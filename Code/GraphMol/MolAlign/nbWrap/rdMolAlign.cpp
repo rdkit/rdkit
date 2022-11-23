@@ -520,7 +520,7 @@ nb::tuple getMMFFO3AForConfs(ROMol &prbMol, ROMol &refMol, int numThreads,
     refMolPropsPtr = refMolProps.get();
   }
 
-  std::vector<boost::shared_ptr<MolAlign::O3A>> res;
+  std::vector<std::shared_ptr<MolAlign::O3A>> res;
   {
     nb::gil_scoped_release release;
     MolAlign::getO3AForProbeConfs(prbMol, refMol, prbMolPropsPtr,
@@ -633,7 +633,7 @@ nb::tuple getCrippenO3AForConfs(ROMol &prbMol, ROMol &refMol, int numThreads,
                                         &refAtomTypeLabels);
   }
 
-  std::vector<boost::shared_ptr<MolAlign::O3A>> res;
+  std::vector<std::shared_ptr<MolAlign::O3A>> res;
   {
     nb::gil_scoped_release release;
     MolAlign::getO3AForProbeConfs(prbMol, refMol, &prbLogpContribs,

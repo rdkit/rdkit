@@ -602,7 +602,7 @@ In this case as the submission is a descriptor, the boost Python bindings are ad
 
   python::class_<
       RDKit::Descriptors::DoubleCubicLatticeVolume,
-      boost::shared_ptr<RDKit::Descriptors::DoubleCubicLatticeVolume>>(
+      std::shared_ptr<RDKit::Descriptors::DoubleCubicLatticeVolume>>(
       "DoubleCubicLatticeVolume",
       "Class for the Double Cubic Lattice Volume method",
       python::init<const RDKit::ROMol &, bool, bool, double, int>(

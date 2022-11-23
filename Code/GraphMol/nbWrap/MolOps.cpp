@@ -234,7 +234,7 @@ nb::dict splitMolByPDBResidues(const ROMol &mol, nb::object pyWhiteList,
       (*whiteList)[i] = nb::cast<std::string>(pyWhiteList[i]);
     }
   }
-  std::map<std::string, boost::shared_ptr<ROMol>> res =
+  std::map<std::string, std::shared_ptr<ROMol>> res =
       MolOps::getMolFragsWithQuery(mol, getResidue, false, whiteList.get(),
                                    negateList);
 
@@ -254,7 +254,7 @@ nb::dict splitMolByPDBChainId(const ROMol &mol, nb::object pyWhiteList,
       (*whiteList)[i] = nb::cast<std::string>(pyWhiteList[i]);
     }
   }
-  std::map<std::string, boost::shared_ptr<ROMol>> res =
+  std::map<std::string, std::shared_ptr<ROMol>> res =
       MolOps::getMolFragsWithQuery(mol, getChainId, false, whiteList.get(),
                                    negateList);
 

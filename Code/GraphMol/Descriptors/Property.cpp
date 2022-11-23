@@ -115,8 +115,8 @@ void registerDescriptors() {
 #endif
 }
 
-std::vector<boost::shared_ptr<PropertyFunctor>> Properties::registry;
-int Properties::registerProperty(boost::shared_ptr<PropertyFunctor> prop) {
+std::vector<std::shared_ptr<PropertyFunctor>> Properties::registry;
+int Properties::registerProperty(std::shared_ptr<PropertyFunctor> prop) {
   for (size_t i = 0; i < Properties::registry.size(); ++i) {
     if (registry[i]->getName() == prop->getName()) {
       Properties::registry[i] = std::move(prop);
@@ -129,7 +129,7 @@ int Properties::registerProperty(boost::shared_ptr<PropertyFunctor> prop) {
 }
 
 int Properties::registerProperty(PropertyFunctor *prop) {
-  return Properties::registerProperty(boost::shared_ptr<PropertyFunctor>(prop));
+  return Properties::registerProperty(std::shared_ptr<PropertyFunctor>(prop));
 }
 
 std::vector<std::string> Properties::getAvailableProperties() {
@@ -141,7 +141,7 @@ std::vector<std::string> Properties::getAvailableProperties() {
   return names;
 }
 
-boost::shared_ptr<PropertyFunctor> Properties::getProperty(
+std::shared_ptr<PropertyFunctor> Properties::getProperty(
     const std::string &name) {
   registerDescriptors();
   for (auto prop : Properties::registry) {
@@ -189,7 +189,7 @@ std::vector<double> Properties::computeProperties(const RDKit::ROMol &mol,
 
 namespace {
 void computePropertyRow(
-    const std::vector<boost::shared_ptr<PropertyFunctor>> &props,
+    const std::vector<std::shared_ptr<PropertyFunctor>> &props,
     const ROMol &mol, std::vector<double> &row) {
   row.resize(props.size());
   for (size_t j = 0; j < props.size(); ++j) {

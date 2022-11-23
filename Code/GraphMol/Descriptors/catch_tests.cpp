@@ -1019,7 +1019,7 @@ namespace {
 class PropertiesFromFunctors : public Descriptors::Properties {
  public:
   PropertiesFromFunctors(
-      std::vector<boost::shared_ptr<Descriptors::PropertyFunctor>> props) {
+      std::vector<std::shared_ptr<Descriptors::PropertyFunctor>> props) {
     m_properties = std::move(props);
   }
 };
@@ -1091,7 +1091,7 @@ struct ThreadRecordingProperty : public Descriptors::PropertyFunctor {
 // saves the static property registry and restores it on scope exit, so tests
 // that register properties cannot leak into other tests even on failure
 class RegistryRestore {
-  std::vector<boost::shared_ptr<Descriptors::PropertyFunctor>> d_saved;
+  std::vector<std::shared_ptr<Descriptors::PropertyFunctor>> d_saved;
 
  public:
   RegistryRestore() : d_saved(Descriptors::Properties::registry) {}
@@ -1239,7 +1239,7 @@ TEST_CASE("Properties::computePropertiesForMols", "[2D][Properties]") {
   }
   SECTION("calculation failures produce NaN") {
     PropertiesFromFunctors failing(
-        {boost::shared_ptr<Descriptors::PropertyFunctor>(new FailingProperty),
+        {std::shared_ptr<Descriptors::PropertyFunctor>(new FailingProperty),
          Descriptors::Properties::getProperty("NumHeavyAtoms")});
     auto m1 = "C"_smiles;
     auto m2 = "CC"_smiles;
@@ -1257,8 +1257,7 @@ TEST_CASE("Properties::computePropertiesForMols", "[2D][Properties]") {
   }
   SECTION("other exceptions are propagated") {
     PropertiesFromFunctors badAlloc(
-        {boost::shared_ptr<Descriptors::PropertyFunctor>(
-            new BadAllocProperty)});
+        {std::shared_ptr<Descriptors::PropertyFunctor>(new BadAllocProperty)});
     auto ms = parseBatch();
     for (int numThreads : {1, 4}) {
       CHECK_THROWS_AS(badAlloc.computePropertiesForMols(asPtrs(ms), numThreads),
@@ -1275,7 +1274,7 @@ TEST_CASE("computePropertiesForMols failure modes", "[2D][Properties]") {
 
   SECTION("THROW-mode exceptions propagate") {
     PropertiesFromFunctors p(
-        {boost::shared_ptr<Descriptors::PropertyFunctor>(new ThrowModeProperty),
+        {std::shared_ptr<Descriptors::PropertyFunctor>(new ThrowModeProperty),
          Descriptors::Properties::getProperty("NumHeavyAtoms")});
     for (int numThreads : {1, 4}) {
       INFO("numThreads: " << numThreads);
@@ -1286,8 +1285,8 @@ TEST_CASE("computePropertiesForMols failure modes", "[2D][Properties]") {
 
   SECTION("DEFAULT_ZERO gives 0, DEFAULT_NAN gives NaN") {
     PropertiesFromFunctors p(
-        {boost::shared_ptr<Descriptors::PropertyFunctor>(new ZeroModeProperty),
-         boost::shared_ptr<Descriptors::PropertyFunctor>(new FailingProperty),
+        {std::shared_ptr<Descriptors::PropertyFunctor>(new ZeroModeProperty),
+         std::shared_ptr<Descriptors::PropertyFunctor>(new FailingProperty),
          Descriptors::Properties::getProperty("NumHeavyAtoms")});
     auto m1 = "C"_smiles;
     auto m2 = "CC"_smiles;
@@ -1307,8 +1306,8 @@ TEST_CASE("computePropertiesForMols failure modes", "[2D][Properties]") {
   }
 
   SECTION("bad_alloc ignores the failure mode") {
-    PropertiesFromFunctors p({boost::shared_ptr<Descriptors::PropertyFunctor>(
-        new BadAllocProperty)});
+    PropertiesFromFunctors p(
+        {std::shared_ptr<Descriptors::PropertyFunctor>(new BadAllocProperty)});
     for (int numThreads : {1, 4}) {
       INFO("numThreads: " << numThreads);
       CHECK_THROWS_AS(p.computePropertiesForMols(ptrs, numThreads),
@@ -1317,10 +1316,10 @@ TEST_CASE("computePropertiesForMols failure modes", "[2D][Properties]") {
   }
 
   SECTION("getProperties returns the instance's functors") {
-    std::vector<boost::shared_ptr<Descriptors::PropertyFunctor>> functors{
-        boost::shared_ptr<Descriptors::PropertyFunctor>(new ThrowModeProperty),
+    std::vector<std::shared_ptr<Descriptors::PropertyFunctor>> functors{
+        std::shared_ptr<Descriptors::PropertyFunctor>(new ThrowModeProperty),
         Descriptors::Properties::getProperty("NumHeavyAtoms"),
-        boost::shared_ptr<Descriptors::PropertyFunctor>(new ZeroModeProperty)};
+        std::shared_ptr<Descriptors::PropertyFunctor>(new ZeroModeProperty)};
     PropertiesFromFunctors p(functors);
     const auto &got = p.getProperties();
     REQUIRE(got.size() == functors.size());
@@ -1336,7 +1335,7 @@ TEST_CASE("computePropertiesForMols failure modes", "[2D][Properties]") {
   SECTION("control: native functors do run on worker threads") {
     auto mutex = std::make_shared<std::mutex>();
     auto ids = std::make_shared<std::vector<std::thread::id>>();
-    PropertiesFromFunctors p({boost::shared_ptr<Descriptors::PropertyFunctor>(
+    PropertiesFromFunctors p({std::shared_ptr<Descriptors::PropertyFunctor>(
         new ThreadRecordingProperty("NativeRecord", mutex, ids))});
     p.computePropertiesForMols(ptrs, 4);
     REQUIRE(ids->size() == ptrs.size());
@@ -1350,13 +1349,13 @@ TEST_CASE("computePropertiesForMols failure modes", "[2D][Properties]") {
 
   SECTION("registry replacement does not change an existing instance") {
     RegistryRestore restore;
-    boost::shared_ptr<Descriptors::PropertyFunctor> original(
+    std::shared_ptr<Descriptors::PropertyFunctor> original(
         new ThrowModeProperty);
     Descriptors::Properties::registerProperty(original);
     Descriptors::Properties instance(
         std::vector<std::string>{original->getName()});
     // same name, different functor
-    boost::shared_ptr<Descriptors::PropertyFunctor> replacement(
+    std::shared_ptr<Descriptors::PropertyFunctor> replacement(
         new ThrowModeProperty);
     Descriptors::Properties::registerProperty(replacement);
     REQUIRE(instance.getProperties().size() == 1);
