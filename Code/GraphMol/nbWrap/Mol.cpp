@@ -173,9 +173,8 @@ class ReadWriteMol : public RWMol {
     beginBatchEdit();
     return this;
   }
-  bool exit(nb::object exc_type, nb::object *exc_val, nb::object traceback) {
-    RDUNUSED_PARAM(exc_val);
-    RDUNUSED_PARAM(traceback);
+  bool exit(nb::object exc_type, [[maybe_unused]] nb::object *exc_val,
+            [[maybe_unused]] nb::object traceback) {
     if (!exc_type.is_none()) {
       // exception thrown, abort the edits
       rollbackBatchEdit();

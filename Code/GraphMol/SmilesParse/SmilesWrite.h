@@ -107,7 +107,6 @@ inline std::string GetAtomSmiles(const Atom *atom, bool doKekule = false,
                                  const Bond * = nullptr,
                                  bool allHsExplicit = false,
                                  bool isomericSmiles = true) {
-  // RDUNUSED_PARAM(bondIn);
   SmilesWriteParams ps;
   ps.doIsomericSmiles = isomericSmiles;
   ps.doKekule = doKekule;
