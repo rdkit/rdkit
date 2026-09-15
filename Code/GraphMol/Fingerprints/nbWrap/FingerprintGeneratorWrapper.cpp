@@ -180,11 +180,11 @@ nb::tuple mtgetFingerprints(FuncType func, nb::object mols, int numThreads) {
     nb::gil_scoped_release release;
     fps = std::move(func(tmols, numThreads));
   }
-  nb::list result;
+  nb::tuple_builder result(fps.size());
   for (auto &fp : fps) {
-    result.append(nb::cast(fp.release(), nb::rv_policy::take_ownership));
+    result.put(nb::cast(fp.release(), nb::rv_policy::take_ownership));
   }
-  return nb::tuple(result);
+  return result.commit();
 }
 
 template <typename OutputType>
@@ -294,78 +294,78 @@ const std::vector<const ROMol *> convertPyArgumentsForBulk(
 nb::list getSparseCountFPBulkPy(nb::object py_molVect, FPType fPType) {
   const auto molVect = convertPyArgumentsForBulk(py_molVect);
   auto tempResult = getSparseCountFPBulk(molVect, fPType);
-  nb::list result;
+  nb::list_builder result(tempResult->size());
 
   for (auto &it : *tempResult) {
-    result.append(nb::cast(it, nb::rv_policy::take_ownership));
+    result.put(nb::cast(it, nb::rv_policy::take_ownership));
   }
   delete tempResult;
-  return result;
+  return result.commit();
 }
 
 nb::list getSparseFPBulkPy(nb::object py_molVect, FPType fpType) {
   const std::vector<const ROMol *> molVect =
       convertPyArgumentsForBulk(py_molVect);
   auto tempResult = getSparseFPBulk(molVect, fpType);
-  nb::list result;
+  nb::list_builder result(tempResult->size());
 
   for (auto &it : *tempResult) {
-    result.append(nb::cast(it, nb::rv_policy::take_ownership));
+    result.put(nb::cast(it, nb::rv_policy::take_ownership));
   }
   delete tempResult;
-  return result;
+  return result.commit();
 }
 
 nb::list getCountFPBulkPy(nb::object py_molVect, FPType fPType) {
   const std::vector<const ROMol *> molVect =
       convertPyArgumentsForBulk(py_molVect);
   auto tempResult = getCountFPBulk(molVect, fPType);
-  nb::list result;
+  nb::list_builder result(tempResult->size());
 
   for (auto &it : *tempResult) {
-    result.append(nb::cast(it, nb::rv_policy::take_ownership));
+    result.put(nb::cast(it, nb::rv_policy::take_ownership));
   }
   delete tempResult;
-  return result;
+  return result.commit();
 }
 
 nb::list getFPBulkPy(nb::object py_molVect, FPType fPType) {
   const std::vector<const ROMol *> molVect =
       convertPyArgumentsForBulk(py_molVect);
   auto tempResult = getFPBulk(molVect, fPType);
-  nb::list result;
+  nb::list_builder result(tempResult->size());
 
   for (auto &it : *tempResult) {
-    result.append(nb::cast(it, nb::rv_policy::take_ownership));
+    result.put(nb::cast(it, nb::rv_policy::take_ownership));
   }
   delete tempResult;
-  return result;
+  return result.commit();
 }
 
 nb::object getAtomCountsHelper(const AdditionalOutput &ao) {
   if (!ao.atomCounts) {
     return nb::none();
   }
-  nb::list res;
+  nb::tuple_builder res(ao.atomCounts->size());
   for (const auto v : *ao.atomCounts) {
-    res.append(v);
+    res.put(v);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::object getAtomToBitsHelper(const AdditionalOutput &ao) {
   if (!ao.atomToBits) {
     return nb::none();
   }
-  nb::list res;
+  nb::tuple_builder res(ao.atomToBits->size());
   for (const auto &lst : *ao.atomToBits) {
-    nb::list local;
+    nb::tuple_builder local(lst.size());
     for (const auto v : lst) {
-      local.append(v);
+      local.put(v);
     }
-    res.append(nb::tuple(local));
+    res.put(local.commit());
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::object getBitPathsHelper(const AdditionalOutput &ao) {
@@ -374,15 +374,15 @@ nb::object getBitPathsHelper(const AdditionalOutput &ao) {
   }
   nb::dict res;
   for (const auto &pr : *ao.bitPaths) {
-    nb::list local;
+    nb::tuple_builder local(pr.second.size());
     for (const auto &lst : pr.second) {
-      nb::list inner;
+      nb::tuple_builder inner(lst.size());
       for (const auto v : lst) {
-        inner.append(v);
+        inner.put(v);
       }
-      local.append(nb::tuple(inner));
+      local.put(inner.commit());
     }
-    res[nb::int_(pr.first)] = nb::tuple(local);
+    res[nb::int_(pr.first)] = local.commit();
   }
   return res;
 }
@@ -393,11 +393,11 @@ nb::object getBitInfoMapHelper(const AdditionalOutput &ao) {
   }
   nb::dict res;
   for (const auto &pr : *ao.bitInfoMap) {
-    nb::list local;
+    nb::tuple_builder local(pr.second.size());
     for (const auto &v : pr.second) {
-      local.append(nb::make_tuple(v.first, v.second));
+      local.put(nb::make_tuple(v.first, v.second));
     }
-    res[nb::int_(pr.first)] = nb::tuple(local);
+    res[nb::int_(pr.first)] = local.commit();
   }
   return res;
 }
@@ -408,15 +408,15 @@ nb::object getAtomsPerBitHelper(const AdditionalOutput &ao) {
   }
   nb::dict res;
   for (const auto &pr : *ao.atomsPerBit) {
-    nb::list local;
+    nb::tuple_builder local(pr.second.size());
     for (const auto &lst : pr.second) {
-      nb::list inner;
+      nb::tuple_builder inner(lst.size());
       for (const auto v : lst) {
-        inner.append(v);
+        inner.put(v);
       }
-      local.append(nb::tuple(inner));
+      local.put(inner.commit());
     }
-    res[nb::int_(pr.first)] = nb::tuple(local);
+    res[nb::int_(pr.first)] = local.commit();
   }
   return res;
 }

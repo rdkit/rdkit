@@ -58,11 +58,11 @@ NB_MODULE(rdShapeAlign, m) {
       .def_prop_rw(
           "atomSubset",
           [](const ShapeInputOptions &opts) {
-            nb::list py_list;
+            nb::tuple_builder res(opts.atomSubset.size());
             for (const auto &val : opts.atomSubset) {
-              py_list.append(val);
+              res.put(val);
             }
-            return nb::tuple(py_list);
+            return res.commit();
           },
           [](ShapeInputOptions &opts, nb::object as) {
             pythonObjectToVect<unsigned int>(as, opts.atomSubset);
@@ -71,11 +71,11 @@ NB_MODULE(rdShapeAlign, m) {
       .def_prop_rw(
           "notColorAtoms",
           [](const ShapeInputOptions &opts) {
-            nb::list py_list;
+            nb::tuple_builder res(opts.notColorAtoms.size());
             for (const auto &val : opts.notColorAtoms) {
-              py_list.append(val);
+              res.put(val);
             }
-            return nb::tuple(py_list);
+            return res.commit();
           },
           [](ShapeInputOptions &opts, nb::object nca) {
             pythonObjectToVect<unsigned int>(nca, opts.notColorAtoms);
@@ -84,11 +84,11 @@ NB_MODULE(rdShapeAlign, m) {
       .def_prop_rw(
           "atomRadii",
           [](const ShapeInputOptions &opts) {
-            nb::list py_list;
+            nb::tuple_builder radii(opts.atomRadii.size());
             for (const auto &val : opts.atomRadii) {
-              py_list.append(nb::make_tuple(static_cast<int>(val.first), val.second));
+              radii.put(nb::make_tuple(static_cast<int>(val.first), val.second));
             }
-            return nb::tuple(py_list);
+            return radii.commit();
           },
           [](ShapeInputOptions &opts, nb::object ar) {
             int len = nb::len(ar);
@@ -104,15 +104,12 @@ NB_MODULE(rdShapeAlign, m) {
       .def_prop_rw(
           "customFeatures",
           [](const ShapeInputOptions &shp) {
-            nb::list py_list;
+            nb::tuple_builder res(shp.customFeatures.size());
             for (const auto &val : shp.customFeatures) {
-              nb::list elem;
-              elem.append(static_cast<int>(std::get<0>(val)));
-              elem.append(std::get<1>(val));
-              elem.append(std::get<2>(val));
-              py_list.append(nb::tuple(elem));
+              res.put(nb::make_tuple(static_cast<int>(std::get<0>(val)),
+                                     std::get<1>(val), std::get<2>(val)));
             }
-            return nb::tuple(py_list);
+            return res.commit();
           },
           [](ShapeInputOptions &shp, nb::object s) {
             shp.customFeatures.clear();
@@ -140,11 +137,11 @@ its inertial frame.  Default=True.)DOC")
       .def_prop_rw(
           "shift",
           [](const ShapeInput &shp) {
-            nb::list py_list;
+            nb::list_builder py_list(shp.shift.size());
             for (const auto &val : shp.shift) {
-              py_list.append(val);
+              py_list.put(val);
             }
-            return py_list;
+            return py_list.commit();
           },
           [](ShapeInput &shp, nb::object s) {
             pythonObjectToVect<double>(s, shp.shift);
@@ -153,11 +150,11 @@ its inertial frame.  Default=True.)DOC")
       .def_prop_ro(
           "inertialRot",
           [](const ShapeInput &shp) {
-            nb::list py_list;
+            nb::list_builder py_list(shp.inertialRot.size());
             for (const auto &val : shp.inertialRot) {
-              py_list.append(val);
+              py_list.put(val);
             }
-            return py_list;
+            return py_list.commit();
           },
           "Rotation applied to put the shape into its principal axes frame of reference.")
       .def_rw("sov", &ShapeInput::sov)
@@ -312,11 +309,11 @@ Returns
         std::vector<float> matrix(12, 0.0);
         auto [nbr_st, nbr_ct] = AlignShape(refShape, fitShape, matrix,
                                            opt_param, max_preiters, max_postiters);
-        nb::list pyMatrix;
+        nb::list_builder pyMatrix(matrix.size());
         for (auto v : matrix) {
-          pyMatrix.append(v);
+          pyMatrix.put(v);
         }
-        return nb::make_tuple(nbr_st, nbr_ct, pyMatrix);
+        return nb::make_tuple(nbr_st, nbr_ct, pyMatrix.commit());
       },
       "refShape"_a, "probeShape"_a, "opt_param"_a = 1.0,
       "max_preiters"_a = 10, "max_postiters"_a = 30,

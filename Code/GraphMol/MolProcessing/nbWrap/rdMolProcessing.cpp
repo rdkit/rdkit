@@ -39,12 +39,12 @@ nb::tuple getFingerprintsHelper(
     fps = MolProcessing::getFingerprintsForMolsInFile(fileName, options,
                                                       generator);
   }
-  nb::list pyFingerprints;
+  nb::tuple_builder pyFingerprints(fps.size());
   for (auto &fp : fps) {
-    pyFingerprints.append(
+    pyFingerprints.put(
         nb::cast(fp.release(), nb::rv_policy::take_ownership));
   }
-  return nb::tuple(pyFingerprints);
+  return pyFingerprints.commit();
 }
 }  // namespace
 
