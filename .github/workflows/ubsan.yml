@@ -46,10 +46,10 @@ jobs:
           # -fno-sanitize-trap=local-bounds makes it print a UBSan report.
           cmake -S . -B build/ubsan -G Ninja \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            -DCMAKE_C_FLAGS="-fsanitize=undefined,local-bounds -fno-sanitize-trap=local-bounds -fno-sanitize-merge -fno-omit-frame-pointer" \
-            -DCMAKE_CXX_FLAGS="-fsanitize=undefined,local-bounds -fno-sanitize-trap=local-bounds -fno-sanitize-merge -fno-omit-frame-pointer" \
-            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=undefined -shared-libsan" \
-            -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=undefined -shared-libsan" \
+            -DCMAKE_C_FLAGS="-fsanitize=undefined,local-bounds,vptr -fno-sanitize-trap=local-bounds -fno-sanitize-merge -fno-omit-frame-pointer" \
+            -DCMAKE_CXX_FLAGS="-fsanitize=undefined,local-bounds,vptr -fno-sanitize-trap=local-bounds -fno-sanitize-merge -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=undefined,vptr -shared-libsan" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=undefined,vptr -shared-libsan" \
             -DPython_EXECUTABLE="$PYTHON_EXECUTABLE" \
             -DRDK_BUILD_CPP_TESTS=ON \
             -DRDK_BUILD_PYTHON_WRAPPERS=ON \
