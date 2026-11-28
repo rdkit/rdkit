@@ -95,7 +95,10 @@ def collectStatistics(tree, records, names, params=None):
   nNodes = src.nNodes
   count = {p: np.zeros(nNodes, dtype=np.int64) for p in names}
   total = {p: np.zeros(nNodes) for p in names}
-  squares = {p: np.zeros(nNodes) for p in names}
+  # the sum of the squared deviations from the mean. The sum of the squares
+  # minus n times the squared mean does not work: for values with a large
+  # shared offset, that difference is mostly rounding error
+  deviations = {p: np.zeros(nNodes) for p in names}
   pending = {p: [] for p in names}
   nPending = 0
   failed = 0
@@ -109,9 +112,20 @@ def collectStatistics(tree, records, names, params=None):
       pending[p] = []
       has = ~np.isnan(values)
       nodes, values = nodes[has], values[has]
-      count[p] += np.bincount(nodes, minlength=nNodes)
-      total[p] += np.bincount(nodes, values, minlength=nNodes)
-      squares[p] += np.bincount(nodes, values * values, minlength=nNodes)
+      n = np.bincount(nodes, minlength=nNodes)
+      s = np.bincount(nodes, values, minlength=nNodes)
+      hit = n > 0
+      mean = np.zeros(nNodes)
+      mean[hit] = s[hit] / n[hit]
+      d = np.bincount(nodes, (values - mean[nodes])**2, minlength=nNodes)
+      # add the batch to the earlier batches (Chan, Golub and LeVeque 1979)
+      nOld, n = count[p][hit], n[hit]
+      # delta is 0 for a node without earlier values. Else a large mean
+      # makes delta * delta infinite, and infinity times 0 is NaN
+      delta = np.where(nOld > 0, mean[hit] - total[p][hit] / np.maximum(nOld, 1), 0.0)
+      deviations[p][hit] += d[hit] + delta * delta * (nOld * (n / (nOld + n)))
+      count[p][hit] += n
+      total[p] += s
 
   for mol, values in records:
     unknown = set(values) - set(names)
@@ -147,11 +161,12 @@ def collectStatistics(tree, records, names, params=None):
     n = count[p]
     with np.errstate(invalid="ignore", divide="ignore"):
       mean = total[p] / n
-      variance = (squares[p] - total[p] * mean) / (n - 1)
-    std = np.sqrt(np.maximum(variance, 0.0))
+      std = np.sqrt(deviations[p] / (n - 1))
     std[n < 2] = np.nan
     if np.nanmax(std, initial=0.0) > np.finfo(np.float16).max:
       raise ValueError(f"a standard deviation of {p} is too large for a float16 column")
+    if n.max(initial=0) > np.iinfo(np.int32).max:
+      raise ValueError(f"a node has more values of {p} than an int32 column can count")
     columns += [(p, DTYPE_F32, mean), (f"{p}_std", DTYPE_F16, std),
                 (f"{p}_count", DTYPE_I32, np.where(n > 0, n, MISSING_INT32))]
   return columns, failed

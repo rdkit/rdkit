@@ -146,7 +146,7 @@ class TestSyntheticTree(unittest.TestCase):
                                                                  ("q_std", container.DTYPE_F16),
                                                                  ("q_count", container.DTYPE_I32)])
     self.assertEqual(columns[2][2][15], container.MISSING_INT32)  # only atom 8 reaches node 15
-    # the sums are the same when they go in after each record
+    # the statistics are the same when they go in after each record
     with mock.patch.object(populate, "_BATCH", 0):
       batched, _ = populate.collectStatistics(_fixturePath(), [(self.mol, {
         "q": values[:1]
@@ -154,7 +154,30 @@ class TestSyntheticTree(unittest.TestCase):
         "q": values[1]
       })], ["q"])
     for (_, _, a), (_, _, b) in zip(columns, batched):
-      np.testing.assert_array_equal(a, b)
+      np.testing.assert_allclose(a, b, rtol=1e-12)
+    # values with a large shared offset keep their spread: atom 0 gets
+    # 99,999,999 and 100,000,001, with a standard deviation of sqrt(2). A third
+    # conformer, which goes in with the second, gives batches of unequal size
+    three = np.vstack([values, values[:1] + 5])
+    reference, _ = populate.collectStatistics(_fixturePath(), [(self.mol, {"q": three})], ["q"])
+    for rows, expected in ((values, columns), (three, reference)):
+      shifted = rows + 99_999_999
+      for batch in (populate._BATCH, 0):
+        with mock.patch.object(populate, "_BATCH", batch):
+          offset, _ = populate.collectStatistics(_fixturePath(), [(self.mol, {
+            "q": shifted[:1]
+          }), (self.mol, {
+            "q": shifted[1:]
+          })], ["q"])
+        np.testing.assert_allclose(offset[1][2], expected[1][2], rtol=1e-6)
+    # a node whose first values have a huge mean must not get a NaN deviation
+    with mock.patch.object(populate, "_BATCH", 0), np.errstate(over="ignore"), \
+         self.assertRaises(ValueError):
+      populate.collectStatistics(_fixturePath(), [(self.mol, {
+        "q": np.full(9, 1e160)
+      }), (self.mol, {
+        "q": np.full(9, -1e160)
+      })], ["q"])
 
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
       out = os.path.join(d, "populated.dash")
