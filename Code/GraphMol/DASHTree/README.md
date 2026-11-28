@@ -33,8 +33,9 @@ charges = tree.GetPartialCharges(mol)                      # one float per atom,
 With no argument, `GetDASHTree()` uses `$RDKIT_DASH_TREE` if it is set, and
 `initial_test` if not. The RDKit repository does not contain the trees.
 `GetDASHTree()` knows them by name (`rdkit.Chem.DASHTree.availableTrees`). The
-build downloads `initial_test` into `Data/DASHTree`. If a named tree is not
-there, `GetDASHTree()` downloads it once into a cache.
+build downloads `initial_test` into `Data/DASHTree`, unless
+`RDK_INSTALL_DASH_TREE` is `OFF`. If a named tree is not there, `GetDASHTree()`
+downloads it once into a cache.
 
 `initial_test` is the legacy MBIS charge tree pruned to 38 MB, see below. It
 carries the `result` and `std` columns only. For seven atomic properties, use
@@ -229,6 +230,10 @@ auto batch = tree.getPartialChargesBatch(mols, RDKit::DASH::NormalizationOptions
 The library target is `DASHTree`. It needs `RDK_USE_BOOST_IOSTREAMS` for the
 memory mapping and a little-endian host. An open tree is immutable and safe to
 query from any number of threads.
+
+At configure time, the build downloads `initial_test` for the tests. For a
+build without network access, set `RDK_INSTALL_DASH_TREE` to `OFF`. The library
+does not need the tree, and the tests that need it then skip.
 
 ## Atoms that fit the same node
 

@@ -46,6 +46,9 @@ def molWithHs(smiles):
 needsPublishedTree = unittest.skipUnless(
   PUBLISHED_TREE, 'set DASH_TREE_FILE to the full published tree, converted by '
   'python -m rdkit.Chem.DASHTree.convert')
+needsInitialTest = unittest.skipUnless(
+  os.path.isfile(INITIAL_TEST_TREE), 'the build downloads initial_test into '
+  'Data/DASHTree only if RDK_INSTALL_DASH_TREE is ON')
 
 
 class TestSyntheticTree(unittest.TestCase):
@@ -211,6 +214,7 @@ class TestSyntheticTree(unittest.TestCase):
     self.assertAlmostEqual(orphan.GetValue('result'), -0.99)
 
 
+@needsInitialTest
 class TestTies(unittest.TestCase):
   """Atoms that fit the same node, on the pruned tree in Data/DASHTree."""
 
@@ -254,6 +258,7 @@ class TestTies(unittest.TestCase):
     self.assertEqual(self.tree.GetAtomNodePath(second, 8), earlier)
 
 
+@needsInitialTest
 class TestDASHTree(unittest.TestCase):
 
   @classmethod
@@ -273,6 +278,7 @@ class TestDASHTree(unittest.TestCase):
     self.assertTrue(math.isnan(self.tree.GetAtomProperty(mol, 11, 'result')))
 
 
+@needsInitialTest
 class TestBatch(unittest.TestCase):
 
   @classmethod

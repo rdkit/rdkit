@@ -39,7 +39,8 @@ from rdkit.Chem import rdDASHTree
 
 #: the trees GetDASHTree() knows by name. initial_test, mbis_pruned_0.01 and
 #: mbis_pruned_0.1 are the MBIS charge tree pruned at 0.02 e, 0.01 e and 0.1 e.
-#: The build downloads initial_test into Data/DASHTree. dash_props is the full
+#: The build downloads initial_test into Data/DASHTree, unless
+#: RDK_INSTALL_DASH_TREE is OFF. dash_props is the full
 #: MBIS charge tree with seven properties of the DASH-properties data set, and
 #: dash_props_pruned_0.02 is dash_props pruned at 0.02 e.
 #: Code/GraphMol/DASHTree/README.md says how accurate each tree is

@@ -17,7 +17,8 @@ extension tests can share it. testFixtureIsReproducible asserts that
 _writeSyntheticTree() writes the same bytes as the copy in the repository.
 
 The tests that need real chemistry run on initial_test, the pruned tree the
-build downloads into Data/DASHTree.
+build downloads into Data/DASHTree. They skip if the tree is missing, as in a
+build with RDK_INSTALL_DASH_TREE OFF.
 """
 
 import contextlib
@@ -283,13 +284,15 @@ class TestSyntheticTree(unittest.TestCase):
       DASHTree.NodePathToSmarts(self.tree, [H])
 
 
+@unittest.skipUnless(
+  os.path.isfile(os.path.join(RDConfig.RDDataDir, "DASHTree", "initial_test.dash")),
+  "the build downloads initial_test into Data/DASHTree only if RDK_INSTALL_DASH_TREE is ON")
 class TestBundledTree(unittest.TestCase):
   """initial_test in Data/DASHTree, which GetDASHTree() opens by default."""
 
   @classmethod
   def setUpClass(cls):
     cls.path = os.path.join(RDConfig.RDDataDir, "DASHTree", "initial_test.dash")
-    assert os.path.isfile(cls.path), "the build downloads initial_test into Data/DASHTree"
     cls.saved = os.environ.pop("RDKIT_DASH_TREE", None)
     cls.tree = DASHTree.GetDASHTree()
 

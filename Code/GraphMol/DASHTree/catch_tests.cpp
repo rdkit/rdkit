@@ -36,6 +36,22 @@ std::unique_ptr<ROMol> molWithHs(const std::string &smiles) {
   REQUIRE(mol);
   return std::unique_ptr<ROMol>(MolOps::addHs(*mol));
 }
+
+// the initial_test tree in Data/DASHTree, or "" if it is missing. The build
+// downloads it only if RDK_INSTALL_DASH_TREE is ON. A test case without it
+// skips
+std::string initialTestTree() {
+  const char *rdbase = std::getenv("RDBASE");
+  REQUIRE(rdbase != nullptr);
+  const auto path = std::string(rdbase) + "/Data/DASHTree/initial_test.dash";
+  if (!std::filesystem::exists(path)) {
+    WARN("skipped: " << path
+                     << " is missing. The build downloads it only if "
+                        "RDK_INSTALL_DASH_TREE is ON");
+    return "";
+  }
+  return path;
+}
 }  // namespace
 
 TEST_CASE("DASH packed match key", "[DASHTree]") {
@@ -59,10 +75,11 @@ TEST_CASE("DASH packed match key", "[DASHTree]") {
 TEST_CASE("DASH assignment", "[DASHTree]") {
   CHECK_THROWS_AS(DASH::DASHTree("no_such_file_at_all.dash"), BadFileException);
 
-  const char *rdbase = std::getenv("RDBASE");
-  REQUIRE(rdbase != nullptr);
-  DASH::DASHTree tree(std::string(rdbase) + "/Data/DASHTree/initial_test.dash",
-                      {"result", "std"});
+  const auto treePath = initialTestTree();
+  if (treePath.empty()) {
+    return;
+  }
+  DASH::DASHTree tree(treePath, {"result", "std"});
 
   std::vector<std::unique_ptr<ROMol>> mols;
   std::vector<const ROMol *> ptrs;
@@ -306,10 +323,11 @@ TEST_CASE("DASH atoms that fit the same node", "[DASHTree]") {
   // carbons look alike at every level. The two CH2 next to 5-aminoisoindoline's
   // ring NH look alike for five levels. The legacy rule takes the first in atom
   // order.
-  const char *rdbase = std::getenv("RDBASE");
-  REQUIRE(rdbase != nullptr);
-  DASH::DASHTree tree(std::string(rdbase) + "/Data/DASHTree/initial_test.dash",
-                      {"result", "std"});
+  const auto treePath = initialTestTree();
+  if (treePath.empty()) {
+    return;
+  }
+  DASH::DASHTree tree(treePath, {"result", "std"});
   DASH::NormalizationOptions legacy;
   legacy.params.legacyTieBreaking = true;
 
