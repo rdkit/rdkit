@@ -34,6 +34,8 @@
 #define _OSMORDRED_H
 
 #include <GraphMol/ROMol.h>
+#include <GraphMol/Descriptors/Property.h>
+#include <string>
 #include <vector>
 
 namespace RDKit {
@@ -301,22 +303,63 @@ struct RDKIT_DESCRIPTORS_EXPORT OsmordredOptions {
   bool isValid() const;  // !< are the options valid for calculating descriptors
 };
 
+//! Calculate Osmordred Properties
+/*!
+  Calcualtes properties in order of getOsmordredDescriptorNames()
+
+  A molecule that fails, or that takes longer than the time limit, gives a
+  row of NaN; std::bad_alloc is rethrown.
+
+  See Properties::setTimeout which is initialized from OsmordredOptions::timeout.
+*/
+class RDKIT_DESCRIPTORS_EXPORT OsmordredProperties : public Properties {
+ public:
+  explicit OsmordredProperties(
+      const OsmordredOptions &opts = OsmordredOptions());
+
+  //! computes the full descriptor set for \c mol.
+  std::vector<double> computeProperties(const RDKit::ROMol &mol,
+                                        bool annotate = false) const override;
+  //! computes the full descriptor set for \c all mols.
+  std::vector<std::vector<double>> computePropertiesForMols(
+      const std::vector<const RDKit::ROMol *> &mols, int numThreads = 1) const;
+
+  //! Return the osmordred options used for cmoputation
+  const OsmordredOptions &getOptions() const { return d_opts; }
+
+ private:
+  OsmordredOptions d_opts;
+};
+
+//! version of the osmordred property functors
+const std::string osmordredVersion = "1.0.0";
+
+//! Return the property functors for Osmordred Calculations
+//! getOsmordredDescriptorNames() order, built on first use.
+/*!
+  These are independent of the registered properties and are intended
+  to be used standalone.
+*/
+RDKIT_DESCRIPTORS_EXPORT const std::vector<boost::shared_ptr<PropertyFunctor>> &
+getOsmordredProperties();
+//! the osmordred property functor called \c name, or null if there is none
+RDKIT_DESCRIPTORS_EXPORT boost::shared_ptr<PropertyFunctor>
+getOsmordredProperty(const std::string &name);
+
 RDKIT_DESCRIPTORS_EXPORT std::vector<double> calcOsmordred(
     const ROMol &mol, const OsmordredOptions &opts = OsmordredOptions());
 
-// Batch from SMILES: parses each SMILES with SmilesToMol() -> NEW mol.
-// Tautomer canonical LOST.
+// Calculated osmordred from smiles, convenience function
 RDKIT_DESCRIPTORS_EXPORT std::vector<std::vector<double>> calcOsmordred(
     const std::vector<std::string> &smiles_list, int n_jobs = 0,
     const OsmordredOptions &opts = OsmordredOptions());
 
-// Batch from mol objects (Python Mol via ToBinary/MolPickler). PRESERVES
-// tautomer canonical.
+// Batch from mol objects
 RDKIT_DESCRIPTORS_EXPORT std::vector<std::vector<double>> calcOsmordred(
     const std::vector<const ROMol *> &mols, int n_jobs = 0,
     const OsmordredOptions &opts = OsmordredOptions());
 
-// Get descriptor names in the same order as calcOsmordred returns values
+// Return the names of the calculated descriptors
 RDKIT_DESCRIPTORS_EXPORT std::vector<std::string> getOsmordredDescriptorNames();
 RDKIT_DESCRIPTORS_EXPORT unsigned int getNumOsmordredDescriptors();
 

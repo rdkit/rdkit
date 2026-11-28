@@ -23,6 +23,8 @@
 #include <GraphMol/Descriptors/BCUT.h>
 #include <GraphMol/Descriptors/Property.h>
 #include <GraphMol/Descriptors/SAScore.h>
+#include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -906,6 +908,17 @@ class PropertiesFromFunctors : public Descriptors::Properties {
   }
 };
 
+// takes 200 ms on molecules with more than one atom
+struct SlowProperty : public Descriptors::PropertyFunctor {
+  SlowProperty() : PropertyFunctor("SlowOnBigMols", "1.0.0") {}
+  double operator()(const ROMol &mol) const override {
+    if (mol.getNumAtoms() > 1) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+    return mol.getNumAtoms();
+  }
+};
+
 struct FailingProperty : public Descriptors::PropertyFunctor {
   FailingProperty() : PropertyFunctor("FailOnSingleAtom", "1.0.0") {}
   double operator()(const ROMol &mol) const override {
@@ -1146,6 +1159,50 @@ TEST_CASE("Properties::computePropertiesForMols", "[2D][Properties]") {
       CHECK_THROWS_AS(badAlloc.computePropertiesForMols(asPtrs(ms), numThreads),
                       std::bad_alloc);
     }
+  }
+}
+
+TEST_CASE("Properties timeout", "[2D][Properties]") {
+  PropertiesFromFunctors props(
+      {boost::shared_ptr<Descriptors::PropertyFunctor>(new SlowProperty),
+       Descriptors::Properties::getProperty("NumHeavyAtoms")});
+  auto fast = "C"_smiles;
+  auto slow = "CC"_smiles;
+  REQUIRE(fast);
+  REQUIRE(slow);
+  auto allNaN = [](const std::vector<double> &row) {
+    return std::all_of(row.begin(), row.end(),
+                       [](double v) { return std::isnan(v); });
+  };
+
+  SECTION("no time limit by default") {
+    CHECK(!props.hasTimeout());
+    CHECK(props.getTimeout() < 0);
+    CHECK(props.computeProperties(*slow) == std::vector<double>{2, 2});
+  }
+  SECTION("a molecule over the limit gives a row of NaN") {
+    props.setTimeout(0.1);
+    CHECK(props.hasTimeout());
+    CHECK(props.getTimeout() == 0.1);
+    CHECK(props.computeProperties(*fast) == std::vector<double>{1, 1});
+    CHECK(allNaN(props.computeProperties(*slow)));
+    for (int numThreads : {1, 2}) {
+      auto res =
+          props.computePropertiesForMols({slow.get(), fast.get()}, numThreads);
+      REQUIRE(res.size() == 2);
+      CHECK(allNaN(res[0]));
+      CHECK(res[1] == std::vector<double>{1, 1});
+    }
+    props.clearTimeout();
+    CHECK(!props.hasTimeout());
+    CHECK(props.computeProperties(*slow) == std::vector<double>{2, 2});
+  }
+  SECTION("zero times out every molecule") {
+    props.setTimeout(0);
+    CHECK(allNaN(props.computeProperties(*fast)));
+  }
+  SECTION("negative timeouts are rejected") {
+    CHECK_THROWS_AS(props.setTimeout(-1), Invar::Invariant);
   }
 }
 

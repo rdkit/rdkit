@@ -1972,6 +1972,18 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
            &RDKit::Descriptors::Properties::getPropertyNames,
            python::args("self"),
            "Return the property names computed by this instance")
+      .def(
+          "SetTimeout", &RDKit::Descriptors::Properties::setTimeout,
+          python::args("self", "seconds"),
+          "Set a time limit, in seconds, for computing one molecule's properties. The time is checked after each property; a molecule over the limit gives a row of NaN.")
+      .def("ClearTimeout", &RDKit::Descriptors::Properties::clearTimeout,
+           python::args("self"), "Remove the time limit")
+      .def("HasTimeout", &RDKit::Descriptors::Properties::hasTimeout,
+           python::args("self"), "Return whether a time limit is set")
+      .def("GetTimeout", &RDKit::Descriptors::Properties::getTimeout,
+           python::args("self"),
+           "Return the time limit in seconds, or a negative value if there "
+           "is none")
       .def("ComputeProperties", computePropertiesForMolsHelper,
            ((python::arg("self"), python::arg("mols")),
             python::arg("numThreads") = 1),

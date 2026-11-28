@@ -1658,6 +1658,17 @@ values = properties.ComputeProperties(mols, numThreads=4))DOC")
       .def("GetPropertyNames",
            &RDKit::Descriptors::Properties::getPropertyNames,
            "Return the property names computed by this instance")
+      .def(
+          "SetTimeout", &RDKit::Descriptors::Properties::setTimeout,
+          "seconds"_a,
+          "Set a time limit, in seconds, for computing one molecule's properties. The time is checked after each property; a molecule over the limit gives a row of NaN.")
+      .def("ClearTimeout", &RDKit::Descriptors::Properties::clearTimeout,
+           "Remove the time limit")
+      .def("HasTimeout", &RDKit::Descriptors::Properties::hasTimeout,
+           "Return whether a time limit is set")
+      .def("GetTimeout", &RDKit::Descriptors::Properties::getTimeout,
+           "Return the time limit in seconds, or a negative value if there "
+           "is none")
       .def("ComputeProperties",
            &RDKit::Descriptors::Properties::computeProperties, "mol"_a,
            "annotateMol"_a = false,
@@ -1685,8 +1696,8 @@ values = properties.ComputeProperties(mols, numThreads=4))DOC")
     cannot be computed are NaN; exceptions raised by Python-defined
     properties are propagated.
 )DOC")
-      .def("ComputePropertiesForMols", &computePropertiesForMolsHelper, "mols"_a,
-           "numThreads"_a = 1,
+      .def("ComputePropertiesForMols", &computePropertiesForMolsHelper,
+           "mols"_a, "numThreads"_a = 1,
            R"DOC(Compute the properties for a sequence of molecules.
       .def("ComputePropertiesForMols", &computePropertiesForMolsHelper, "mols"_a,
            "numThreads"_a = 1,
