@@ -32,17 +32,22 @@
 #include "Property.h"
 #include <RDGeneral/types.h>
 #include <RDGeneral/Invariant.h>
+#include <RDGeneral/RDLog.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/Atom.h>
 #include <GraphMol/Descriptors/MolDescriptors.h>
 #include <GraphMol/Descriptors/Crippen.h>
 #include <GraphMol/Descriptors/MolSurf.h>
 #include <GraphMol/Descriptors/BCUT.h>
+#ifdef RDK_BUILD_OSMORDRED_SUPPORT
+#include <GraphMol/Descriptors/Osmordred.h>
+#endif
 #include <RDGeneral/RDThreads.h>
 
 #include <algorithm>
 #include <exception>
 #include <atomic>
+#include <chrono>
 #include <limits>
 #include <map>
 #include <new>
@@ -191,6 +196,8 @@ void _registerDescriptors() {
 #endif
   registerFunc("BalabanJ", balabanJVersion,
                [](const ROMol &m) { return calcBalabanJ(m); });
+  registerFunc("BalabanJUnweighted", balabanJUnweightedVersion,
+               [](const ROMol &m) { return calcBalabanJUnweighted(m); });
   registerFunc("BertzCT", bertzCTVersion,
                [](const ROMol &m) { return calcBertzCT(m); });
   registerFunc("Chi0", chi0Version, calcChi0);
@@ -266,6 +273,12 @@ boost::shared_ptr<PropertyFunctor> Properties::getProperty(
       return prop;
     }
   }
+#ifdef RDK_BUILD_OSMORDRED_SUPPORT
+  // the osmordred functors are built on first lookup
+  if (auto prop = Osmordred::getOsmordredProperty(name)) {
+    return prop;
+  }
+#endif
   throw KeyErrorException(name);
 }
 
@@ -309,8 +322,7 @@ double failedValue(const PropertyFunctor &prop) {
 // that are elements of it
 class PropertyCalculator {
  public:
-  PropertyCalculator(const ROMol &mol)
-    : d_mol(mol) {}
+  PropertyCalculator(const ROMol &mol) : d_mol(mol) {}
 
   double operator()(const PropertyFunctor &prop) {
     auto vecProp = dynamic_cast<const VectorElementPropertyFunctor *>(&prop);
@@ -363,13 +375,28 @@ class PropertyCalculator {
 };
 }  // namespace
 
-std::vector<double> Properties::computeValues(const RDKit::ROMol &mol) const {
+void Properties::setTimeout(double seconds) {
+  PRECONDITION(seconds >= 0.0, "the timeout must not be negative");
+  d_timeout = seconds;
+}
 
+std::vector<double> Properties::computeValues(const RDKit::ROMol &mol) const {
+  using Clock = std::chrono::steady_clock;
+  const bool timed = hasTimeout();
+  const auto endTime =
+      timed ? Clock::now() + std::chrono::duration_cast<Clock::duration>(
+                                 std::chrono::duration<double>(d_timeout))
+            : Clock::time_point();
   PropertyCalculator calc(mol);
   std::vector<double> res;
   res.reserve(m_properties.size());
   for (const auto &prop : m_properties) {
     res.push_back(calc(*prop));
+    if (timed && Clock::now() >= endTime) {
+      BOOST_LOG(rdWarningLog) << "Property calculation timed out" << std::endl;
+      return std::vector<double>(m_properties.size(),
+                                 std::numeric_limits<double>::quiet_NaN());
+    }
   }
   return res;
 }
@@ -389,8 +416,10 @@ std::vector<double> Properties::computeProperties(const RDKit::ROMol &mol,
 std::vector<std::vector<double>> Properties::computePropertiesForMols(
     const std::vector<const RDKit::ROMol *> &mols, int numThreads) const {
   const auto nan = std::numeric_limits<double>::quiet_NaN();
+  // getPropertyNames(), not m_properties: subclasses may override
+  // computeProperties() without holding PropertyFunctors
   std::vector<std::vector<double>> res(
-      mols.size(), std::vector<double>(m_properties.size(), nan));
+      mols.size(), std::vector<double>(getPropertyNames().size(), nan));
 
   // Each distinct molecule is computed exactly once: property calculators
   // may cache results on the molecule (or initialize its ring info), so the
@@ -458,8 +487,13 @@ void Properties::annotateProperties(RDKit::ROMol &mol) const {
 
 PROP_RANGE_QUERY *makePropertyRangeQuery(const std::string &name, double min,
                                          double max) {
+  auto func = Properties::getProperty(name)->d_dataFunc;
+  if (func == nullptr) {
+    throw ValueErrorException("property " + name +
+                              " cannot be used in a property query");
+  }
   auto *filter = new PROP_RANGE_QUERY(min, max);
-  filter->setDataFunc(Properties::getProperty(name)->d_dataFunc);
+  filter->setDataFunc(func);
   return filter;
 }
 }  // namespace Descriptors

@@ -48,8 +48,8 @@ namespace Descriptors {
 //! What computeProperties() does when a PropertyFunctor calculation
 //! throws a std::exception (std::bad_alloc is always rethrown)
 enum class PropertyFailureMode {
-  THROW,          //!< rethrow to the caller once all workers have finished
-  DEFAULT_ZERO,   //!< use 0.0 for that value
+  THROW,         //!< rethrow to the caller once all workers have finished
+  DEFAULT_ZERO,  //!< use 0.0 for that value
   DEFAULT_NAN    //!< use NaN for that value
 };
 
@@ -92,9 +92,8 @@ struct RDKIT_DESCRIPTORS_EXPORT PropertyFunctor {
 //! A property that is one element of a descriptor vector (e.g. one bin of
 //! PEOE_VSA, or one BCUT2D value).
 /*!
-  Used on its own it computes the whole vector and returns its element.
-  Properties::computeProperties() computes each vector once per molecule and
-  shares it between the properties that are elements of it.
+  Used on its own it computes the whole vector and returns its element,
+  but caches the result so they can be flattened without recomputation.
 */
 struct RDKIT_DESCRIPTORS_EXPORT VectorElementPropertyFunctor
     : public PropertyFunctor {
@@ -102,20 +101,28 @@ struct RDKIT_DESCRIPTORS_EXPORT VectorElementPropertyFunctor
   VectorFunc d_vectorFunc;
   unsigned int d_index;
 
-  //! \c elementFunc must return element \c index of \c vectorFunc; it is
-  //! the plain function used for property queries.
+  //! elementFunc, if not null, must return element index of
+  //! vectorFunc;
   VectorElementPropertyFunctor(std::string name, std::string version,
                                VectorFunc vectorFunc, unsigned int index,
                                double (*elementFunc)(const ROMol &))
       : PropertyFunctor(std::move(name), std::move(version), elementFunc),
         d_vectorFunc(vectorFunc),
         d_index(index) {}
+
+  double operator()(const RDKit::ROMol &mol) const override {
+    if (d_dataFunc != nullptr) {
+      return (*d_dataFunc)(mol);
+    }
+    return d_vectorFunc(mol).at(d_index);
+  }
 };
 
 //! Holds a collection of properties for computation purposes
 class RDKIT_DESCRIPTORS_EXPORT Properties {
  protected:
   std::vector<boost::shared_ptr<PropertyFunctor>> m_properties;
+  double d_timeout = -1.0;  // seconds; negative means no time limit
 
   //! computes the properties for \c mol
   std::vector<double> computeValues(const RDKit::ROMol &mol) const;
@@ -166,6 +173,24 @@ class RDKIT_DESCRIPTORS_EXPORT Properties {
   const std::vector<boost::shared_ptr<PropertyFunctor>> &getProperties() const {
     return m_properties;
   }
+
+  //! Sets a time limit, in seconds, for computing one molecule's
+  //!  full set of properties.
+  /*!
+    The time is checked after each property is computed which means a runaway
+    calculation could still hang.  When triggered, all properties are set to NaN
+    
+    \param seconds  must be >= 0. With 0 every molecule times out once its
+                    first property has been computed.
+  */
+  void setTimeout(double seconds);
+  //! Removes the time limit set by setTimeout()
+  void clearTimeout() { d_timeout = -1.0; }
+  //! Returns whether a time limit is set
+  bool hasTimeout() const { return d_timeout >= 0.0; }
+  //! Returns the time limit in seconds, or a negative value if there is none
+  double getTimeout() const { return d_timeout; }
+  
   void annotateProperties(RDKit::ROMol &mol) const;
 
   //! Register a property function - takes ownership
@@ -198,8 +223,13 @@ typedef Queries::RangeQuery<double, const ROMol &, true> PROP_RANGE_QUERY;
 
 template <class T>
 T *makePropertyQuery(const std::string &name, double what) {
+  auto func = Properties::getProperty(name)->d_dataFunc;
+  if (func == nullptr) {
+    throw ValueErrorException("property " + name +
+                              " cannot be used in a property query");
+  }
   T *t = new T(what);
-  t->setDataFunc(Properties::getProperty(name)->d_dataFunc);
+  t->setDataFunc(func);
   return t;
 }
 
