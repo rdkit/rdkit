@@ -48,8 +48,8 @@ availableTrees = {
   "initial_test": f"{_trees}/raw/v1/initial_test.dash",
   "mbis_pruned_0.01": f"{_trees}/raw/v2/mbis_pruned_0.01.dash",
   "mbis_pruned_0.1": f"{_trees}/raw/v2/mbis_pruned_0.1.dash",
-  "dash_props": f"{_trees}/releases/download/v3/dash_props.dash",
-  "dash_props_pruned_0.02": f"{_trees}/raw/v3/dash_props_pruned_0.02.dash",
+  "dash_props": f"{_trees}/releases/download/v4/dash_props.dash",
+  "dash_props_pruned_0.02": f"{_trees}/raw/v4/dash_props_pruned_0.02.dash",
 }
 
 
