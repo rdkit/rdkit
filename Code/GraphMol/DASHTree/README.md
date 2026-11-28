@@ -74,7 +74,8 @@ The second writes the 151 MB charges-only container to share.
 together with its subtree. An atom whose descent reaches the cut reads the
 deepest node that is still there. So a pruned tree assigns values to every
 molecule the full one accepts, with a more general substructure where nodes are
-missing.
+missing. `--tolerance` compares one column. A node that holds the first value
+of another column on its path stays too, if the output keeps that column.
 
 ```
 python -m rdkit.Chem.DASHTree.prune default.dash small.dash --tolerance 0.02 --props result,std

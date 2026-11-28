@@ -34,6 +34,13 @@ Two rules, combined with "and", choose what stays:
                     and moves charges by 0.014 e RMS.
   --max-level L     keep levels 0..L only
 
+--tolerance compares one column only. So with --tolerance, a node also stays
+when it holds the first value of any column that the output keeps: its subtree
+has a value in that column, and none of its ancestors has one. Without that
+node, the atoms below it would read no value in that column at all. In a tree
+from python -m rdkit.Chem.DASHTree.populate, each ancestor of a node with a
+value has a value too, so this rule keeps no extra node there.
+
 Roots always stay, and so do the children of every Z = 1 root. The descent
 matches a hydrogen through its heavy neighbour, and the C++ refuses a hydrogen
 whose heavy-neighbour node is missing. The tool copies the stop flags unchanged,
@@ -73,6 +80,25 @@ def toleranceMask(parent, level, values, eps):
   err[np.isnan(parentVal)] = np.inf
   err[smin > smax] = 0.0  # only a subtree without values keeps the start values
   return err >= eps
+
+
+def firstValueMask(parent, level, values):
+  """True where a node's subtree has a value but none of its ancestors has one.
+
+  The property walk reads the deepest node on the path that has a value. A
+  node of this mask has no ancestor with a value. If it went, no node left on
+  the path would have a value, and the atoms below it would read none.
+  """
+  has = ~np.isnan(values) if np.issubdtype(values.dtype, np.floating) else values != MISSING_INT32
+  below = has.copy()  # the node or a node in its subtree has a value
+  for depth in range(int(level.max()), 0, -1):
+    nodes = np.nonzero(level == depth)[0]
+    np.logical_or.at(below, parent[nodes], below[nodes])
+  above = np.zeros_like(has)  # an ancestor has a value
+  for depth in range(1, int(level.max()) + 1):
+    nodes = np.nonzero(level == depth)[0]
+    above[nodes] = above[parent[nodes]] | has[parent[nodes]]
+  return below & ~above
 
 
 def renumber(keep, parent, roots):
@@ -128,20 +154,27 @@ def main(argv=None):
 
   # ---- a node stays if it passes all the rules -----------------------------
   passes = np.ones(src.nNodes, dtype=bool)
+  onlyFirst = np.zeros(src.nNodes, dtype=bool)  # what only the first-value rule keeps
   if args.tolerance is not None:
     if args.value_property not in src.props:
       sys.exit(f"no property '{args.value_property}' in the file (available: {list(src.props)})")
     changed = toleranceMask(parent, level, src.props[args.value_property][1], args.tolerance)
     print(f"  tolerance {args.tolerance} on '{args.value_property}': "
           f"{int((~changed).sum()):,} nodes change the value by less")
-    passes &= changed
+    first = np.zeros(src.nNodes, dtype=bool)
+    for p in names:
+      first |= firstValueMask(parent, level, src.props[p][1])
+    passes &= changed | first
+    onlyFirst = first & ~changed
   if args.max_level is not None:
     passes &= level <= args.max_level
     print(f"  max level {args.max_level}: {int((level > args.max_level).sum()):,} nodes deeper")
 
   roots = src.branchRoot.astype(np.int64)
   # the reader matches every Z = 1 atom through its heavy neighbour, so those nodes stay
-  passes[np.isin(parent, roots[src.features["atomicNum"] == 1])] = True
+  hydrogen = np.isin(parent, roots[src.features["atomicNum"] == 1])
+  passes[hydrogen] = True
+  onlyFirst &= ~hydrogen
 
   # closure: a node stays only if every ancestor stays, so visit the shallow levels first
   keep = np.zeros(src.nNodes, dtype=bool)
@@ -150,6 +183,7 @@ def main(argv=None):
     nodes = np.nonzero(level == depth)[0]
     keep[nodes] = keep[parent[nodes]] & passes[nodes]
   nReal = int(keep.sum())
+  nFirst = int((keep & onlyFirst & (parent >= 0)).sum())  # roots stay anyway
 
   # ---- placeholders: a removed child with a kept sibling after it stays as a
   # value-less leaf, so the descent still takes it and stops there ----------
@@ -164,6 +198,8 @@ def main(argv=None):
   print(f"  keep {nReal:,} of {src.nNodes:,} nodes "
         f"({100.0 * nReal / src.nNodes:.2f} %) plus {int(placeholder.sum()):,} "
         f"placeholders")
+  if args.tolerance is not None:
+    print(f"  {nFirst:,} of them stay only because they hold the first value of a column")
 
   # ---- renumber and gather ----------------------------------------------
   old, nChildren, firstChild, newRoots = renumber(keep, parent, roots)

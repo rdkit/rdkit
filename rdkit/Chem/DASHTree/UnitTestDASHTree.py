@@ -136,6 +136,51 @@ class TestSyntheticTree(unittest.TestCase):
       self.assertEqual(pruned.GetNumNodes(), self.tree.GetNumNodes() - 1)
       del pruned
 
+  def testPruningKeepsTheFirstValueOfEachColumn(self):
+    # the column 'late' has values on some nodes of the methyl branch (C0 -> C1
+    # -> O2 -> H8) only. 0.1 on result cuts the O node and the H leaf below it,
+    # 0.01 cuts the H leaf only
+    src = container.Container(_fixturePath())
+    methyl = int(src.branchRoot[M])
+
+    def writeLate(path, tag, values):
+      missing, dtype = (NAN, np.float64) if tag == container.DTYPE_F64 else \
+                       (container.MISSING_INT32, np.int32)
+      late = np.full(src.nNodes, missing, dtype=dtype)
+      for node, value in values:
+        late[methyl + node] = value
+      props = [(name, t, np.array(arr)) for name, (t, arr) in src.props.items()]
+      container.writeContainer(path, src.branchRoot, src.features, src.records, src.attn,
+                               props + [("late", tag, late)], src.threshold)
+
+    cases = [
+      # the only value is on the H leaf. The leaf and the O node above it stay,
+      # so atom 0 still reads the value
+      (((3, 7), ), "0.1", [M, 0, 1, 2, 3], 7, None),
+      # the H leaf goes: the CH2 node has a value, so the leaf's is not the first
+      (((1, 7), (3, 8)), "0.01", [M, 0, 1, 2], 7, self.tree.GetNumNodes() - 1),
+    ]
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+      inp, out = os.path.join(d, "late.dash"), os.path.join(d, "pruned.dash")
+      for tag in (container.DTYPE_F64, container.DTYPE_I32):
+        for values, tolerance, path, expected, nNodes in cases:
+          with self.subTest(tag=tag, values=values):
+            writeLate(inp, tag, values)
+            prune.main([inp, out, "--tolerance", tolerance])
+            pruned = rdDASHTree.DASHTree(out, ["result", "late"])
+            self.assertEqual(list(pruned.GetAtomNodePath(self.mol, 0)), path)
+            self.assertEqual(pruned.GetAtomProperty(self.mol, 0, "late"), expected)
+            if nNodes is not None:
+              self.assertEqual(pruned.GetNumNodes(), nNodes)
+            del pruned
+
+      # a column that the output leaves out keeps no node
+      writeLate(inp, container.DTYPE_F64, ((3, 7), ))
+      prune.main([inp, out, "--tolerance", "0.1", "--props", "result"])
+      pruned = rdDASHTree.DASHTree(out, ["result"])
+      self.assertEqual(list(pruned.GetAtomNodePath(self.mol, 0)), [M, 0, 1])
+      del pruned
+
   def testPopulate(self):
     # two conformers: the values are the atom index, then the index + 2. Atom 8,
     # the OH hydrogen, has none, so the nodes only it reaches stay empty
