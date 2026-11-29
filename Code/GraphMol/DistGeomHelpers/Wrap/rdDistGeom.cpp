@@ -157,6 +157,8 @@ int EmbedMolecule(ROMol &mol, unsigned int maxAttempts, int seed,
       .useMacrocycle14config = useMacrocycle14config};
 
   int res;
+  // keeps the interrupted flag set until it's checked below
+  ControlCHandler hdlr;
   {
     NOGIL gil;
     res = DGeomHelpers::EmbedMolecule(mol, params);
@@ -170,6 +172,8 @@ int EmbedMolecule(ROMol &mol, unsigned int maxAttempts, int seed,
 
 int EmbedMolecule2(ROMol &mol, DGeomHelpers::EmbedParameters &params) {
   int res;
+  // keeps the interrupted flag set until it's checked below
+  ControlCHandler hdlr;
   {
     NOGIL gil;
     res = DGeomHelpers::EmbedMolecule(mol, params);
@@ -226,6 +230,8 @@ INT_VECT EmbedMultipleConfs(
       .useMacrocycle14config = useMacrocycle14config};
 
   INT_VECT res;
+  // keeps the interrupted flag set until it's checked below
+  ControlCHandler hdlr;
   {
     NOGIL gil;
     DGeomHelpers::EmbedMultipleConfs(mol, res, numConfs, params);
@@ -242,6 +248,8 @@ INT_VECT EmbedMultipleConfs(
 INT_VECT EmbedMultipleConfs2(ROMol &mol, unsigned int numConfs,
                              DGeomHelpers::EmbedParameters &params) {
   INT_VECT res;
+  // keeps the interrupted flag set until it's checked below
+  ControlCHandler hdlr;
   {
     NOGIL gil;
     DGeomHelpers::EmbedMultipleConfs(mol, res, numConfs, params);

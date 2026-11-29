@@ -30,6 +30,8 @@ void determineBondOrdersHelper(ROMol &mol, int charge,
                                bool allowChargedFragments, bool embedChiral,
                                bool useAtomMap, size_t maxIterations) {
   auto &wmol = static_cast<RWMol &>(mol);
+  // keeps the interrupted flag set until it's checked below
+  ControlCHandler hdlr;
   determineBondOrders(wmol, charge, allowChargedFragments, embedChiral,
                       useAtomMap, maxIterations);
   if (ControlCHandler::getGotSignal()) {
@@ -42,6 +44,8 @@ void determineBondsHelper(ROMol &mol, bool useHueckel, int charge,
                           bool embedChiral, bool useAtomMap, bool useVdw,
                           size_t maxIterations) {
   auto &wmol = static_cast<RWMol &>(mol);
+  // keeps the interrupted flag set until it's checked below
+  ControlCHandler hdlr;
   determineBonds(wmol, useHueckel, charge, covFactor, allowChargedFragments,
                  embedChiral, useAtomMap, useVdw, maxIterations);
   if (ControlCHandler::getGotSignal()) {

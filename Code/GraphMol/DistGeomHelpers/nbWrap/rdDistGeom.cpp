@@ -132,6 +132,8 @@ static int EmbedMolecule(ROMol &mol, unsigned int maxAttempts, int seed,
       .useMacrocycle14config = useMacrocycle14config};
 
   int res;
+  // keeps the interrupted flag set until it's checked below
+  ControlCHandler hdlr;
   {
     nb::gil_scoped_release release;
     res = DGeomHelpers::EmbedMolecule(mol, params);
@@ -145,6 +147,8 @@ static int EmbedMolecule(ROMol &mol, unsigned int maxAttempts, int seed,
 
 static int EmbedMolecule2(ROMol &mol, PyEmbedParameters &params) {
   int res;
+  // keeps the interrupted flag set until it's checked below
+  ControlCHandler hdlr;
   {
     nb::gil_scoped_release release;
     res = DGeomHelpers::EmbedMolecule(mol, params);
@@ -195,6 +199,8 @@ static INT_VECT EmbedMultipleConfs(
       .useMacrocycleTorsions = useMacrocycleTorsions,
       .useMacrocycle14config = useMacrocycle14config};
   INT_VECT res;
+  // keeps the interrupted flag set until it's checked below
+  ControlCHandler hdlr;
   {
     nb::gil_scoped_release release;
     DGeomHelpers::EmbedMultipleConfs(mol, res, numConfs, params);
@@ -209,6 +215,8 @@ static INT_VECT EmbedMultipleConfs(
 static INT_VECT EmbedMultipleConfs2(ROMol &mol, unsigned int numConfs,
                                     PyEmbedParameters &params) {
   INT_VECT res;
+  // keeps the interrupted flag set until it's checked below
+  ControlCHandler hdlr;
   {
     nb::gil_scoped_release release;
     DGeomHelpers::EmbedMultipleConfs(mol, res, numConfs, params);

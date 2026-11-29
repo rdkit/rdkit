@@ -46,10 +46,14 @@ ControlCHandler::ControlCHandler() {
 #ifdef RDK_BUILD_THREADSAFE_SSS
   std::lock_guard<std::mutex> lock(handlerMutex);
 #endif
-  if (numHandlers++ == 0) {
+  // Set up the first instance before the count becomes positive: other
+  // threads take the fast path above as soon as it is, and must not start
+  // with the flag left by an earlier interrupted calculation.
+  if (numHandlers.load() == 0) {
     detail::controlCGotSignal = false;
     prevHandler = std::signal(SIGINT, signalHandler);
   }
+  ++numHandlers;
 }
 
 ControlCHandler::~ControlCHandler() {
