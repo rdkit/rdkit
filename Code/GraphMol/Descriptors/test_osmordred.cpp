@@ -1325,8 +1325,9 @@ TEST_CASE("osmordred duplicates of standard descriptors", "[duplicates]") {
 
   // osmordred descriptors whose definitions differ from the standard ones
   const std::set<std::string> knownDifferent = {
-      "BertzCT", "Kier1",  "Kier2",  "Kier3", "KierAlpha3",
-      "Xp-0d",   "Xp-0dv", "Xp-1dv", "J"};
+    "KierAlpha3", // 
+    "Xp-0d",   "Xp-0dv", "Xp-1dv" // osmordred considers charges
+  };
 
   const std::vector<std::string> smiles = {
       "C",
