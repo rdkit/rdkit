@@ -342,6 +342,9 @@ std::vector<double> MatrixDescs(const ROMol &mol, Eigen::MatrixXd Mat) {
 }
 
 std::vector<double> calcBaryszMatrixDescs(const ROMol &mol) {
+  if (mol.getNumAtoms() == 0) {
+    return std::vector<double>(104, std::numeric_limits<double>::quiet_NaN());
+  }
   int method = 1;
   const PeriodicTable *tbl = PeriodicTable::getTable();
 

@@ -29,6 +29,7 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 #include "OsmordredHelpers.h"
+#include <limits>
 #include <GraphMol/QueryOps.h>
 #include <GraphMol/Substruct/SubstructMatch.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
@@ -994,11 +995,17 @@ double spAbsL(const std::vector<double> &eigenvalues) {
 
 // Leading Eigenvalue
 double spMaxL(const std::vector<double> &eigenvalues) {
+  if (eigenvalues.empty()) {
+    return std::numeric_limits<double>::quiet_NaN();
+  }
   return *std::max_element(eigenvalues.begin(), eigenvalues.end());
 }
 
 // Spectral Diameter
 double spDiamL(const std::vector<double> &eigenvalues) {
+  if (eigenvalues.empty()) {
+    return std::numeric_limits<double>::quiet_NaN();
+  }
   auto [minIt, maxIt] =
       std::minmax_element(eigenvalues.begin(), eigenvalues.end());
   return *maxIt - *minIt;
@@ -1038,6 +1045,9 @@ double logEEL(const std::vector<double> &eigenvalues) {
 }
 
 double logEE_stable(const std::vector<double> &eigenvalues, double threshold) {
+  if (eigenvalues.empty()) {
+    return std::numeric_limits<double>::quiet_NaN();
+  }
   // Handle small eigenvalues close to zero
   std::vector<double> adjustedEigenvalues = eigenvalues;
   for (auto &val : adjustedEigenvalues) {

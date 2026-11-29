@@ -887,6 +887,9 @@ int computeDetourIndex(const Eigen::MatrixXd &detourmatrix) {
 }
 
 std::vector<double> calcDetourMatrixDescs(const ROMol &mol) {
+  if (mol.getNumAtoms() == 0) {
+    return std::vector<double>(14, std::numeric_limits<double>::quiet_NaN());
+  }
   // See calcDetourMatrixDescsL: guard the NP-hard longest-path detour matrix
   // against exponential blow-up on highly-cyclic molecules.
   const int circuitRank = static_cast<int>(mol.getNumBonds()) -
@@ -1218,6 +1221,9 @@ std::vector<double> calcDetourMatrixDescsL(const ROMol &mol) {
 //// AdjacencyMatrix
 
 std::vector<double> calcAdjMatrixDescs(const ROMol &mol) {
+  if (mol.getNumAtoms() == 0) {
+    return std::vector<double>(12, std::numeric_limits<double>::quiet_NaN());
+  }
   Eigen::MatrixXd AdjMat = calculateAdjacencyMatrix(mol);
 
   int numAtoms = mol.getNumAtoms();
@@ -1310,6 +1316,9 @@ std::vector<double> calcAdjMatrixDescsL(const ROMol &mol) {
 }
 
 std::vector<double> calcDistMatrixDescs(const ROMol &mol) {
+  if (mol.getNumAtoms() == 0) {
+    return std::vector<double>(12, std::numeric_limits<double>::quiet_NaN());
+  }
   Eigen::MatrixXd DMat = calculateDistanceMatrix(mol);
 
   int numAtoms = mol.getNumAtoms();
