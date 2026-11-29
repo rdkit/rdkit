@@ -936,9 +936,10 @@ int registerPropertyHelper(python::object o) {
   return RDKit::Descriptors::Properties::registerProperty(ptr());
 }
 
-PyObject *computePropertiesForMolsHelper(
-    const RDKit::Descriptors::Properties &self, python::object pymols,
-    int numThreads) {
+template <typename PropsT = RDKit::Descriptors::Properties>
+PyObject *computePropertiesForMolsHelper(const PropsT &self,
+                                         python::object pymols,
+                                         int numThreads) {
   // Iterate with the iterator protocol. boost::python::stl_input_iterator
   // would require __iter__, which rejects valid __getitem__-only sequences.
   // A null iterator means the input is not iterable: the TypeError set by
@@ -1984,7 +1985,7 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
            python::args("self"),
            "Return the time limit in seconds, or a negative value if there "
            "is none")
-      .def("ComputeProperties", computePropertiesForMolsHelper,
+      .def("ComputeProperties", computePropertiesForMolsHelper<>,
            ((python::arg("self"), python::arg("mols")),
             python::arg("numThreads") = 1),
            R"DOC(Compute the properties for a sequence of molecules.
@@ -2004,7 +2005,7 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
     cannot be computed are NaN; exceptions raised by Python-defined
     properties are propagated.
 )DOC")
-      .def("ComputePropertiesForMols", computePropertiesForMolsHelper,
+      .def("ComputePropertiesForMols", computePropertiesForMolsHelper<>,
            ((python::arg("self"), python::arg("mols")),
             python::arg("numThreads") = 1),
            R"DOC(Compute the properties for a sequence of molecules.
@@ -2834,7 +2835,12 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
 		.def_readwrite("timeout", 
 			       &RDKit::Descriptors::Osmordred::OsmordredOptions::timeout,
 			       "Per molecule limit for calculation. Note, if a single descriptor"
-			       "takes longer than timeout, that individual calculation will not be halted.");
+			       "takes longer than timeout, that individual calculation will not be halted.")
+		.def("IsValid",
+		     &RDKit::Descriptors::Osmordred::OsmordredOptions::isValid,
+		     python::args("self"),
+		     "Return whether the options can be used to calculate the full "
+		     "osmordred descriptor set (icOptions.maxradius must be 5).");
 			       
     // Fast aggregate binding
     //python::def("CalcOsmordred", RDKit::Descriptors::Osmordred::calcOsmordred,
@@ -2859,9 +2865,40 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
         "Get descriptor names in the same order as CalcOsmordred returns values.\n"
         "Returns a list of strings where multi-value descriptors have suffixes like '_1', '_2', etc.\n");
 
-    python::def("HasOsmordredSupport", hasOsmordredSupport,
-	"Returns True if the RDKit is compiled with osmordred support, False otherwise.\n"
-	"If false, all osmordred functions return zero or empty vectors.");
+    python::def("GetNumOsmordredDescriptors",
+                RDKit::Descriptors::Osmordred::getNumOsmordredDescriptors,
+                "Return the number of values CalcOsmordred returns.\n");
+
+    python::scope().attr("_OsmordredVersion") =
+        RDKit::Descriptors::Osmordred::osmordredVersion;
+
+    python::class_<RDKit::Descriptors::Osmordred::OsmordredProperties,
+                   python::bases<RDKit::Descriptors::Properties>,
+                   boost::shared_ptr<
+                       RDKit::Descriptors::Osmordred::OsmordredProperties>>(
+        "OsmordredProperties",
+        "Computes the full osmordred descriptor set as a Properties object.\n\n"
+        "Property names are in GetOsmordredDescriptorNames() order. A "
+        "molecule that fails, or that takes longer than the time limit, gives "
+        "a row of NaN.\nThe time limit starts at opts.timeout and can be "
+        "changed with SetTimeout().\n\n"
+        "props = rdMolDescriptors.OsmordredProperties()\n"
+        "values = props.ComputeProperties(mol)\n"
+        "matrix = props.ComputeProperties(mols, numThreads=4)\n",
+        python::init<const RDKit::Descriptors::Osmordred::OsmordredOptions &>(
+            (python::arg("self"),
+             python::arg("opts") =
+                 RDKit::Descriptors::Osmordred::OsmordredOptions())))
+        .def("GetOptions",
+             &RDKit::Descriptors::Osmordred::OsmordredProperties::getOptions,
+             python::return_value_policy<python::copy_const_reference>(),
+             python::args("self"),
+             "Return a copy of the osmordred options used for computation");
 
 #endif // osmordred
+
+  python::def("HasOsmordredSupport", hasOsmordredSupport,
+              "Returns True if the RDKit is compiled with osmordred support, "
+              "False otherwise.\n"
+              "If False, none of the osmordred functions are available.");
 }

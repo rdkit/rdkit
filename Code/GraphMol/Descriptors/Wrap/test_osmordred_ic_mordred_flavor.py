@@ -228,4 +228,4 @@ def test_basak_default_is_unchanged_by_this_flavour(payload):
 if __name__ == "__main__":
     import sys
     if yaml:
-        sys.exit(pytest.main([__file__, "-v"]))
+      sys.exit(pytest.main([__file__, "-v"]))
