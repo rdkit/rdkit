@@ -957,6 +957,11 @@ class TestCase(unittest.TestCase):
     self.assertEqual(seen, [signal.SIGINT])
     signal.signal(signal.SIGINT, signal.default_int_handler)
 
+  # The SIGINT is sent from another Python thread, which can only run while
+  # the embedding has released the GIL; builds without RDK_BUILD_THREADSAFE_SSS
+  # keep it
+  @unittest.skipUnless(rdBase._multithreadedEnabled,
+                       "the GIL is only released in thread-safe builds")
   def testKeyboardInterruptDuringEmbedding(self):
     mol = Chem.AddHs(Chem.MolFromSmiles("C" * 40))
     params = rdDistGeom.ETKDGv3()
