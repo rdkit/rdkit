@@ -2582,8 +2582,6 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
         "CalcAromatic function\n");
     python::def("CalcAtomCount", RDKit::Descriptors::Osmordred::calcAtomCounts,
         "CalcAtomCounts function\n");
-    python::def("CalcBertzCT", RDKit::Descriptors::Osmordred::calcBertzCT,
-        "CalcBertzCT function\n");
     python::def("CalcBondCount", RDKit::Descriptors::Osmordred::calcBondCounts,
         "CalcBondCounts function\n");
     python::def("CalcVertexAdjacencyInformation", RDKit::Descriptors::Osmordred::calcVertexAdjacencyInformation,

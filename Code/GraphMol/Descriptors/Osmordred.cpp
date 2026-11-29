@@ -151,7 +151,7 @@ constexpr std::array<OsmordredBlock, 60> kBlocks{{
      }},
     {"BertzCT", 1,
      +[](OsmordredContext &ctx, const OsmordredOptions &) {
-       return toDoubles(calcBertzCT(ctx.mol()));
+       return toDoubles(Descriptors::calcBertzCT(ctx.mol()));
      }},
     {"BondCount", 9,
      +[](OsmordredContext &ctx, const OsmordredOptions &) {
