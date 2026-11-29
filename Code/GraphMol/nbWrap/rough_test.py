@@ -311,6 +311,33 @@ class TestCase(unittest.TestCase):
     self.assertTrue([x.GetEndAtomIdx() for x in bList] == [1, 7, 8, 9])
     self.assertTrue([x.GetEndAtom().GetIdx() for x in bList] == [1, 7, 8, 9])
 
+    bondtype_names = ["UNSPECIFIED", 
+                      "SINGLE", 
+                      "DOUBLE", 
+                      "TRIPLE", 
+                      "QUADRUPLE", 
+                      "QUINTUPLE", 
+                      "HEXTUPLE", 
+                      "ONEANDAHALF", 
+                      "TWOANDAHALF", 
+                      "THREEANDAHALF", 
+                      "FOURANDAHALF", 
+                      "FIVEANDAHALF", 
+                      "AROMATIC", 
+                      "IONIC", 
+                      "HYDROGEN", 
+                      "THREECENTER", 
+                      "DATIVEONE", 
+                      "DATIVE", 
+                      "DATIVEL", 
+                      "DATIVER", 
+                      "OTHER", 
+                      "ZERO"]
+    bondtypes = [getattr(Chem.BondType, bt) for bt in bondtype_names]
+    sorted_bondtypes = list(sorted(bondtypes))
+    assert bondtypes == sorted_bondtypes
+
+    
   def test9Smarts(self):
     query1 = Chem.MolFromSmarts('C(=O)O')
     self.assertTrue(query1)
