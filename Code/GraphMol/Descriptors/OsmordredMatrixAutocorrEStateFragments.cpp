@@ -1204,6 +1204,12 @@ std::vector<double> calcHEStateDescs(const ROMol &mol) {
   return results;
 }
 
+// Returns 0 not inf for nonbounded or non-heavy atom neighbors
+//   i.e. value == 0
+static inline double chiTerm(double c) {
+  return c != 0.0 ? 1.0 / std::sqrt(c) : 0.0;
+}
+  
 // Chi computation Chain dv and d from 3 to 7 orders
 std::vector<double> calcChichain(const ROMol &mol) {
   // Output vector: First 10 elements are MPC 2-10 and Total, next 11 are piPC
@@ -1223,8 +1229,8 @@ std::vector<double> calcChichain(const ROMol &mol) {
           double dv = getValenceElectrons(*at);  // dv
           cdv *= dv;
         }
-        xd += 1. / std::sqrt(cd);
-        xdv += 1. / std::sqrt(cdv);
+        xd += chiTerm(cd);
+        xdv += chiTerm(cdv);
       }
     }
     results[order - 3] = xd;
@@ -1253,8 +1259,8 @@ std::vector<double> calcChicluster(const ROMol &mol) {
           double dv = getValenceElectrons(*at);  // dv
           cdv *= dv;
         }
-        xd += 1. / std::sqrt(cd);
-        xdv += 1. / std::sqrt(cdv);
+        xd += chiTerm(cd);
+        xdv += chiTerm(cdv);
       }
     }
     results[order - 3] = xd;
@@ -1283,8 +1289,8 @@ std::vector<double> calcChipathcluster(const ROMol &mol) {
           double dv = getValenceElectrons(*at);  // dv
           cdv *= dv;
         }
-        xd += 1. / std::sqrt(cd);
-        xdv += 1. / std::sqrt(cdv);
+        xd += chiTerm(cd);
+        xdv += chiTerm(cdv);
       }
     }
     results[order - 4] = xd;
@@ -1310,8 +1316,8 @@ std::vector<double> calcChipath(const ROMol &mol) {
     double dv = getValenceElectrons(*at);  // dv
     cdv *= dv;
 
-    xd += 1. / std::sqrt(cd);
-    xdv += 1. / std::sqrt(cdv);
+    xd += chiTerm(cd);
+    xdv += chiTerm(cdv);
   }
 
   results[0] = xd;
@@ -1336,8 +1342,8 @@ std::vector<double> calcChipath(const ROMol &mol) {
           double dv = getValenceElectrons(*at);  // dv
           cdv *= dv;
         }
-        xd += 1. / std::sqrt(cd);
-        xdv += 1. / std::sqrt(cdv);
+        xd += chiTerm(cd);
+        xdv += chiTerm(cdv);
       }
     }
     results[order] = xd;
@@ -1470,8 +1476,8 @@ std::vector<double> calcAllChiDescriptors(const ROMol &mol) {
     auto idx = atom->getIdx();
     sigmaElectrons[idx] = getSigmaElectrons(*atom);
     valenceElectrons[idx] = getValenceElectrons(*atom);
-    path_0_xd += 1.0 / std::sqrt(sigmaElectrons[idx]);
-    path_0_xdv += 1.0 / std::sqrt(valenceElectrons[idx]);
+    path_0_xd += chiTerm(sigmaElectrons[idx]);
+    path_0_xdv += chiTerm(valenceElectrons[idx]);
   }
 
   // Path-specific accumulators for totals and averages
