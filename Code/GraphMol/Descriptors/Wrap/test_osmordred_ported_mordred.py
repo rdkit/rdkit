@@ -37,17 +37,13 @@ import math, os
 from pathlib import Path
 from typing import Dict, Tuple
 
+import json
 import pytest
 import unittest
 
 from numpy.testing import assert_almost_equal
 from rdkit import Chem, RDConfig
 from rdkit.Chem import rdMolDescriptors as rdMD
-
-try:
-  import yaml
-except ImportError:  # pragma: nocover
-  yaml = None
 
 pytestmark = pytest.mark.skipif(
     not rdMD.HasOsmordredSupport(), reason="No osmordred support"
@@ -3903,11 +3899,10 @@ class TestOsmordred(unittest.TestCase):
         assert_almost_equal(actual, desired, decimal=decimal, err_msg=f"{desc} of {smi}")
 
 
-  @pytest.mark.skipif(yaml is None, reason="PyYAML is required for Mordred YAML reference tests")
   def test_ported_yaml_references(self):
-    if not yaml:
-      return
-    
+    # The references are mordred's YAML files. Each has a JSON copy next to it
+    # (see test_data/mordred_references/convert_yaml_to_json.py) so the tests
+    # do not need PyYAML.
     data_dir = Path(os.path.join(RDConfig.RDBaseDir, 'Code', 'GraphMol',
                                  'Descriptors', 'test_data', 'mordred_references'))
 
@@ -3966,6 +3961,8 @@ class TestOsmordred(unittest.TestCase):
 
     yaml_paths = sorted(data_dir.rglob("*.yaml"))
     assert yaml_paths, f"No YAML files found under {data_dir}"
+    missing_json = [str(p) for p in yaml_paths if not p.with_suffix(".json").exists()]
+    assert not missing_json, f"YAML references without a JSON copy: {missing_json}"
     from collections import defaultdict
     
     checked = 0
@@ -3975,8 +3972,8 @@ class TestOsmordred(unittest.TestCase):
     failures = defaultdict(int)
     
     for yaml_path in yaml_paths:
-      with yaml_path.open("r", encoding="utf-8") as handle:
-        tests = yaml.safe_load(handle) or []
+      with yaml_path.with_suffix(".json").open("r", encoding="utf-8") as handle:
+        tests = json.load(handle) or []
 
       for test in tests:
         dnames = test["names"]

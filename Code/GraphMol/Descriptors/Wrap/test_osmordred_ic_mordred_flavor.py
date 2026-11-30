@@ -21,17 +21,12 @@ and passes 344/344 entries of InformationContent.yaml.
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import re
 
 import pytest
-
-try:
-  import yaml
-except ImportError:  # pragma: nocover
-  yaml = None
-
 
 from rdkit import Chem, RDConfig, RDLogger
 from rdkit.Chem import rdMolDescriptors as rdMD
@@ -42,12 +37,13 @@ REF_DIR = os.path.join(
     RDConfig.RDBaseDir, "Code", "GraphMol", "Descriptors", "test_data",
     "mordred_references",
 )
-YAML_PATH = os.path.join(REF_DIR, "InformationContent.yaml")
+# JSON copy of InformationContent.yaml, so the tests do not need PyYAML.
+JSON_PATH = os.path.join(REF_DIR, "InformationContent.json")
 SMI_PATH = os.path.join(REF_DIR, "structures.smi")
 
 pytestmark = pytest.mark.skipif(
     not hasattr(rdMD, "InformationContentOptions")
-    or not os.path.exists(YAML_PATH),
+    or not os.path.exists(JSON_PATH),
     reason="needs RDK_BUILD_OSMORDRED with InformationContentOptions",
 )
 
@@ -72,8 +68,8 @@ def _structures():
 def _references():
     """{(family, order): {molecule: value}}"""
     refs = {}
-    with open(YAML_PATH) as handle:
-        blocks = yaml.safe_load(handle)
+    with open(JSON_PATH, encoding="utf-8") as handle:
+        blocks = json.load(handle)
     for block in blocks:
         names = block["names"]
         if not isinstance(names, list):
@@ -227,5 +223,4 @@ def test_basak_default_is_unchanged_by_this_flavour(payload):
 
 if __name__ == "__main__":
     import sys
-    if yaml:
-      sys.exit(pytest.main([__file__, "-v"]))
+    sys.exit(pytest.main([__file__, "-v"]))
