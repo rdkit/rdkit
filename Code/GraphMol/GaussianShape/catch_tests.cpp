@@ -14,6 +14,9 @@
 #include <chrono>
 #include <random>
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <vector>
 #include <execution>
 
 #include <catch2/catch_test_macros.hpp>
@@ -25,6 +28,7 @@
 #include <GraphMol/FileParsers/MolSupplier.h>
 #include <GraphMol/GaussianShape/GaussianShape.h>
 #include <GraphMol/GaussianShape/ShapeInput.h>
+#include <GraphMol/GaussianShape/SingleConformerAlignment.h>
 #include <GraphMol/MolTransforms/MolTransforms.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
 #include <RDGeneral/RDLog.h>
@@ -119,9 +123,9 @@ TEST_CASE("basic alignment") {
     ROMol cp(*probe);
     const auto scores = GaussianShape::AlignMolecule(
         *ref, cp, shapeOpts, shapeOpts, nullptr, overlayOpts);
-    CHECK_THAT(scores[0], Catch::Matchers::WithinAbs(0.477, 0.005));
+    CHECK_THAT(scores[0], Catch::Matchers::WithinAbs(0.512, 0.005));
     CHECK_THAT(scores[1], Catch::Matchers::WithinAbs(0.747, 0.005));
-    CHECK_THAT(scores[2], Catch::Matchers::WithinAbs(0.207, 0.005));
+    CHECK_THAT(scores[2], Catch::Matchers::WithinAbs(0.278, 0.005));
     const auto rescores = GaussianShape::ScoreMolecule(*ref, cp, shapeOpts,
                                                        shapeOpts, overlayOpts);
     CHECK_THAT(rescores[0], Catch::Matchers::WithinAbs(scores[0], 0.005));
@@ -1071,4 +1075,95 @@ TEST_CASE("github #9441: problem with explicit Hs") {
     auto scores = GaussianShape::AlignMolecule(*m1, *m2);
     CHECK_THAT(scores[0], Catch::Matchers::WithinAbs(0.4197, 0.0001));
   }
+}
+TEST_CASE("color gradients use their own converters") {
+  // The color converters are stored after the numFitShape shape points'
+  // ones; where they are stored mustn't change the gradients.
+  auto colorGradients = [](int numFitShape) {
+    const double ref[3] = {0.0, 0.0, 0.0}, fit[3] = {1.0, 0.5, -0.3};
+    const double alphas[1] = {1.0};
+    const int types[1] = {1};
+    const double quat[4] = {0.9, 0.1, 0.3, 0.2};
+    std::vector<double> gradConverters(12 * (numFitShape + 1), 0.0);
+    std::array<double, 7> grads{};
+    GaussianShape::calcVolAndGrads(ref, alphas, 1, types, fit, alphas, 1, types,
+                                   numFitShape, gradConverters, false, 0.0,
+                                   quat, grads.data());
+    return grads;
+  };
+  const auto atStart = colorGradients(0);
+  const auto afterShape = colorGradients(2);
+  for (unsigned int g = 1; g < atStart.size(); ++g) {
+    CHECK(atStart[g] != 0.0);
+    CHECK(afterShape[g] == atStart[g]);
+  }
+}
+TEST_CASE("color gradients are mixed into the matching components") {
+  // One atom and one color feature in each of ref and fit.
+  const std::vector<double> ref{0.0, 0.0, 0.0, 0.2, -0.4, 0.1};
+  const std::vector<double> fit{1.0, 0.5, -0.3, -0.6, 0.8, 0.7};
+  const std::vector<double> alphas{0.8, 1.0};
+  const int types[2] = {0, 1};
+  const double mixingParam = 0.5;
+  GaussianShape::SingleConformerAlignment sca(
+      ref, alphas, types, nullptr, 1, 1, 1.0, 1.0, fit, alphas, types, nullptr,
+      1, 1, 1.0, 1.0, {1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
+      GaussianShape::OptimMode::SHAPE_PLUS_COLOR, 1.0, 0.0, mixingParam, false,
+      0.0, 0.001, 100);
+  const std::array<double, 7> quatTrans{1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+  double shapeVol, colorVol;
+  std::array<double, 7> mixed{};
+  sca.calcVolumeAndGradients(quatTrans, shapeVol, colorVol, mixed);
+
+  // The same thing computed piecewise.
+  std::vector<double> gradConverters(24, 0.0);
+  std::array<double, 7> shapeGrads{}, colorGrads{};
+  GaussianShape::calcVolAndGrads(
+      ref.data(), alphas.data(), 1, nullptr, fit.data(), alphas.data(), 1,
+      nullptr, gradConverters, false, 0.0, quatTrans.data(), shapeGrads.data());
+  GaussianShape::calcVolAndGrads(ref.data() + 3, alphas.data() + 1, 1,
+                                 types + 1, fit.data() + 3, alphas.data() + 1,
+                                 1, types + 1, 1, gradConverters, false, 0.0,
+                                 quatTrans.data(), colorGrads.data());
+  double shapeSum = 0.0, colorSum = 0.0;
+  for (unsigned int g = 1; g < 7; ++g) {
+    shapeSum += shapeGrads[g] * shapeGrads[g];
+    colorSum += colorGrads[g] * colorGrads[g];
+  }
+  const auto ratio = std::sqrt(shapeSum / colorSum);
+  for (unsigned int g = 1; g < 7; ++g) {
+    const auto expected =
+        shapeGrads[g] * (1 - mixingParam) + colorGrads[g] * ratio * mixingParam;
+    CHECK_THAT(mixed[g], Catch::Matchers::WithinAbs(expected, 1.0e-10));
+  }
+}
+
+TEST_CASE("Bad Best Tversky Similarity : Github 9918") {
+  auto mol1 =
+      "O=C(c1ccccc1)N1CCCC1 |(0.0443291,-1.81486,-1.76886;0.0506321,-0.858174,-0.921491;1.37975,-0.430412,-0.483603;2.18964,-1.35506,0.144714;3.47088,-1.00454,0.585539;3.93803,0.297573,0.388032;3.1267,1.22739,-0.242406;1.85597,0.849751,-0.670531;-1.14837,-0.261434,-0.446583;-1.26073,0.836916,0.520219;-2.73583,1.04666,0.696614;-3.34033,-0.283345,0.290893;-2.46516,-0.679843,-0.874401)|"_smiles;
+  REQUIRE(mol1);
+  auto mol2 =
+      "[1*]C(=O)c1ccccc1 |(-1.14159,-0.42315,-0.318877;0.0690236,-0.924388,-0.863491;-0.0413875,-1.82621,-1.76281;1.38775,-0.461198,-0.446858;1.73115,0.877788,-0.566431;2.97116,1.35849,-0.183641;3.89602,0.464283,0.335682;3.57521,-0.874049,0.463404;2.33185,-1.34845,0.078804)|"_smiles;
+  REQUIRE(mol2);
+  GaussianShape::ShapeInputOptions shapeOpts;
+  GaussianShape::ShapeInput shape1(*mol1, -1, shapeOpts);
+  GaussianShape::ShapeInput shape2(*mol2, -1, shapeOpts);
+  GaussianShape::ShapeOverlayOptions overlayOpts;
+  overlayOpts.simAlpha = 0.05;
+  overlayOpts.simBeta = 0.95;
+  overlayOpts.optimMode = GaussianShape::OptimMode::SHAPE_ONLY;
+  auto checkScores = GaussianShape::ScoreShape(shape1, shape2, overlayOpts);
+  CHECK(checkScores[0] > 0.95);
+  unsigned int bestThisShape, bestFitShape;
+  RDGeom::Transform3D bestXform;
+  auto bestScores = shape1.bestSimilarity(shape2, bestThisShape, bestFitShape,
+                                          bestXform, 0.7, overlayOpts);
+  MolTransforms::transformConformer(mol2->getConformer(), bestXform);
+  CHECK(bestScores[0] > -0.5);
+  // Because the optimiser works on shape only, it finds a slightly better shape
+  // score than the input, but the combo score is significantly worse (~0.8)
+  // because the color score goes down a lot.  Optimising with SHAPE_AND_COLOR
+  // gives a more intuitive result where the combo score is also better but
+  // it's a bit slower so not ideal for a test.
+  CHECK(bestScores[1] > checkScores[1]);
 }
