@@ -853,6 +853,17 @@ bool updateAtoms(
             }
           }
         }
+        if (haveADupe &&
+            detail::isSymmetricSpiroStereoCandidate(mol, atom, aranks)) {
+          haveADupe = false;
+          nbrs.clear();
+          for (auto nbrIdx : sinfo.controllingAtoms) {
+            auto rnk = aranks[nbrIdx];
+            if (std::find(nbrs.begin(), nbrs.end(), rnk) == nbrs.end()) {
+              nbrs.push_back(rnk);
+            }
+          }
+        }
         if (!haveADupe) {
           auto acs = atomCompareCodes[aidx];
           if (!possibleAtoms[aidx]) {
