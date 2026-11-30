@@ -190,8 +190,13 @@ def GetConformerRMSMatrix(mol, atomIds=None, prealigned=False):
     This way it can be directly used as distance matrix in e.g. Butina
     clustering.
 
+    Raises ZeroDivisionError if two or more conformers are present but the
+    molecule has no atoms to compare.
+
     """
   confIds = [conf.GetId() for conf in mol.GetConformers()]
+  if len(confIds) > 1 and mol.GetNumAtoms() == 0:
+    raise ZeroDivisionError("Cannot calculate conformer RMS for a molecule with no atoms")
   if atomIds is None:
     atomIds = []
   # Compare each atom to itself on the aligned coordinates.

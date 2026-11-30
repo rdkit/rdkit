@@ -4,6 +4,7 @@
 import os
 import random
 import unittest
+from unittest import mock
 
 from rdkit import Chem, RDConfig
 from rdkit.Chem import AllChem, TorsionFingerprints
@@ -29,6 +30,22 @@ class TestCase(unittest.TestCase):
     # the RMS with itself must be zero
     rms2 = AllChem.GetConformerRMS(m1, 0, 0, prealigned=True)
     self.assertAlmostEqual(rms2, 0.0, 4)
+
+  def testConformerRMSMatrixEmptyMolecule(self):
+    mol = Chem.Mol()
+    for _ in range(2):
+      for prealigned in (False, True):
+        self.assertEqual(AllChem.GetConformerRMSMatrix(mol, prealigned=prealigned), [])
+      mol.AddConformer(Chem.Conformer(0), assignId=True)
+
+    # No native RMS or alignment routine should receive empty coordinate sets.
+    with mock.patch.multiple(AllChem, CalcRMS=mock.DEFAULT,
+                             AlignMolConformers=mock.DEFAULT) as native:
+      for prealigned in (False, True):
+        with self.subTest(prealigned=prealigned), self.assertRaises(ZeroDivisionError):
+          AllChem.GetConformerRMSMatrix(mol, prealigned=prealigned)
+      for routine in native.values():
+        routine.assert_not_called()
 
   def testConformerRMSMatrixAlignmentSubset(self):
     mol = Chem.MolFromSmiles('CCCC')
