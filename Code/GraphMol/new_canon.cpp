@@ -25,8 +25,19 @@ namespace Canon {
 namespace {
 void flipIfNeeded(Bond::BondStereo &st1,
                   const canon_atom *const *controllingAtoms) {
+  if (st1 != Bond::STEREOCIS && st1 != Bond::STEREOTRANS) {
+    return;
+  }
   CHECK_INVARIANT(controllingAtoms[0], "missing controlling atom");
   CHECK_INVARIANT(controllingAtoms[2], "missing controlling atom");
+  if ((controllingAtoms[1] &&
+       controllingAtoms[1]->index == controllingAtoms[0]->index) ||
+      (controllingAtoms[3] &&
+       controllingAtoms[3]->index == controllingAtoms[2]->index)) {
+    // The current partition can't choose a reference on this end yet.
+    st1 = Bond::STEREONONE;
+    return;
+  }
   bool flip = false;
   if (controllingAtoms[1] &&
       controllingAtoms[1]->index > controllingAtoms[0]->index) {
@@ -340,15 +351,18 @@ void rankWithFunctor(T &ftor, bool breakTies, std::vector<int> &order,
   unsigned symRingAtoms = 0;
   unsigned ringAtoms = 0;
   bool branchingRingAtom = false;
-  RingInfo *ringInfo = mol.getRingInfo();
+  const auto *ringInfo = mol.getRingInfo();
+  const bool haveRings = ringInfo->isInitialized();
   for (unsigned i = 0; i < nAts; ++i) {
-    if (ringInfo->isInitialized() && ringInfo->numAtomRings(order[i])) {
-      if (count[order[i]] > 2) {
-        symRingAtoms += count[order[i]];
+    const auto numRings = haveRings ? ringInfo->numAtomRings(i) : 0;
+    if (numRings) {
+      // A partition can contain atoms with different ring memberships.
+      const auto partitionSize = count[order[atoms[i].index]];
+      if (partitionSize > 2) {
+        ++symRingAtoms;
       }
-      ringAtoms++;
-      if (ringInfo->isInitialized() && ringInfo->numAtomRings(order[i]) > 1 &&
-          count[order[i]] > 1) {
+      ++ringAtoms;
+      if (numRings > 1 && partitionSize > 1) {
         branchingRingAtom = true;
       }
     }
@@ -413,7 +427,9 @@ void getNbrs(const ROMol &mol, const Atom *at, const std::span<int> ids) {
 
 bondholder makeBondHolder(const Bond *bond, unsigned int otherIdx,
                           bool includeChirality,
-                          const std::vector<Canon::canon_atom> &atoms) {
+                          const std::vector<Canon::canon_atom> &atoms,
+                          const boost::dynamic_bitset<> *atomsInPlay = nullptr,
+                          const boost::dynamic_bitset<> *bondsInPlay = nullptr) {
   PRECONDITION(bond, "bad pointer");
   Bond::BondStereo stereo = Bond::STEREONONE;
   if (includeChirality) {
@@ -426,6 +442,9 @@ bondholder makeBondHolder(const Bond *bond, unsigned int otherIdx,
     res.stype = bond->getStereo();
     if (res.stype == Bond::BondStereo::STEREOCIS ||
         res.stype == Bond::BondStereo::STEREOTRANS) {
+      // Use the same value for cis and trans so neither sorts first here.
+      // Either value works: both are above STEREONONE.
+      res.bondStereo = Bond::STEREOCIS;
       res.controllingAtoms[0] = &atoms[bond->getStereoAtoms()[0]];
       res.controllingAtoms[2] = &atoms[bond->getStereoAtoms()[1]];
       if (bond->getBeginAtom()->getDegree() > 2) {
@@ -445,6 +464,32 @@ bondholder makeBondHolder(const Bond *bond, unsigned int otherIdx,
               nbr->getIdx() !=
                   static_cast<unsigned int>(bond->getStereoAtoms()[1])) {
             res.controllingAtoms[3] = &atoms[nbr->getIdx()];
+          }
+        }
+      }
+      if (atomsInPlay && bondsInPlay) {
+        for (unsigned int i : {0, 2}) {
+          auto endIdx = i == 0 ? bond->getBeginAtomIdx() : bond->getEndAtomIdx();
+          for (auto &ref : std::span(res.controllingAtoms).subspan(i, 2)) {
+            if (ref) {
+              auto refIdx = ref->atom->getIdx();
+              const auto *refBond =
+                  bond->getOwningMol().getBondBetweenAtoms(endIdx, refIdx);
+              if (!(*atomsInPlay)[refIdx] || !refBond ||
+                  !(*bondsInPlay)[refBond->getIdx()]) {
+                ref = nullptr;
+              }
+            }
+          }
+          if (!res.controllingAtoms[i]) {
+            if (!res.controllingAtoms[i + 1]) {
+              res.bondStereo = res.stype = Bond::STEREONONE;
+              break;
+            }
+            // Switching to the surviving ligand reverses relative parity.
+            std::swap(res.controllingAtoms[i], res.controllingAtoms[i + 1]);
+            res.stype = res.stype == Bond::STEREOCIS ? Bond::STEREOTRANS
+                                                     : Bond::STEREOCIS;
           }
         }
       }
@@ -666,10 +711,12 @@ void initFragmentCanonAtoms(const ROMol &mol,
       Canon::canon_atom &endAt = atoms[bond->getEndAtomIdx()];
       begAt.nbrIds[begAt.degree++] = bond->getEndAtomIdx();
       endAt.nbrIds[endAt.degree++] = bond->getBeginAtomIdx();
-      begAt.bonds.push_back(
-          makeBondHolder(bond, bond->getEndAtomIdx(), includeChirality, atoms));
+      begAt.bonds.push_back(makeBondHolder(bond, bond->getEndAtomIdx(),
+                                           includeChirality, atoms, &atomsInPlay,
+                                           &bondsInPlay));
       endAt.bonds.push_back(makeBondHolder(bond, bond->getBeginAtomIdx(),
-                                           includeChirality, atoms));
+                                           includeChirality, atoms, &atomsInPlay,
+                                           &bondsInPlay));
       if (bondSymbols) {
         begAt.bonds.back().p_symbol = &(*bondSymbols)[bond->getIdx()];
         endAt.bonds.back().p_symbol = &(*bondSymbols)[bond->getIdx()];
@@ -787,8 +834,17 @@ void updateAtomNeighborNumSwapsImpl(
         }
       }
 
+      std::span<const bondholder> orderedBonds = atoms[nbrIdx].bonds;
+      BondholderVector rankedBonds;
+      if (!tooManySimilarNbrs) {
+        // Use the same ranks for parity as for tie detection, without changing
+        // the chiral neighbor's cached order.
+        rankedBonds = atoms[nbrIdx].bonds;
+        updateAtomNeighborIndex(atoms, rankedBonds);
+        orderedBonds = rankedBonds;
+      }
       probe.push_back(atomIdx);
-      for (auto &bond : atoms[nbrIdx].bonds) {
+      for (const auto &bond : orderedBonds) {
         if (bond.nbrIdx != atomIdx) {
           probe.push_back(bond.nbrIdx);
         }

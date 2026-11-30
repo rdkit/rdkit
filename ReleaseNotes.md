@@ -6,6 +6,8 @@
 see your contribution acknowledged with your name, please set your name in
 GitHub)
 
+Co5mos, İlker YILMAZ
+
 ## Highlights
 
 ## Backwards incompatible changes:
@@ -18,27 +20,18 @@ GitHub)
   `std::span<const int>` instead of `const INT_VECT &`. These views are
   invalidated when the `RingInfo` is modified. `RingInfo::addRing()` now takes
   `std::span<const int>` arguments. The Python, Java, and C# APIs are unchanged.
-- `GetMorganFeatureAtomInvGen()` now uses the `patterns` it is given. The
-  Boost.Python wrapper could not convert a list or a tuple of molecules, so it
-  silently used the default feature definitions instead; fingerprints from a
-  generator built with `patterns` change accordingly.
-- `getFeatureInvariants()` and `MorganFeatureAtomInvGenerator`
-  (`GetMorganFeatureAtomInvGen()` from Python) now raise a `ValueError` for more
-  than 32 patterns or for a null pattern. Each pattern is one bit of a 32-bit
-  invariant, and the patterns past the 32nd were shifted out of it. A `None`
-  pattern raises a `TypeError` from the Boost.Python wrapper.
-- Reading a `MorganFeatureAtomInvGenerator` from JSON now raises a `ValueError`
-  for more than 32 patterns or for a pattern SMARTS that does not parse. An
-  unparseable pattern was dropped, which moved every later pattern to another
-  bit.
-- Creating a reader from a Python file object with no `read` attribute now
-  raises `ValueError`. Such an object was accepted before, and reading from it
-  returned no molecules.
+- `Flippers.h` has been removed from the installed headers.
 
 ## Code removed in this release:
 
 ## Deprecated code (to be removed in a future release):
-
+- The C++ functions `RingUtils::makeRingNeighborMap()` and
+  `RingUtils::pickFusedRings()` have been deprecated, please use
+  `RingUtils::findFusedRingSystems()` instead.
+- The pure-Python implementation for `EnumerateStereoisomers` has been
+  deprecated in favor of the Python wrappers for the C++ `StereoisomerEnumerator`
+  class. The replacement is almost a drop-in replacement, though the random
+  seed and the default max number of isomers to return are different.
 
 # Release_2026.09.1
 (Changes relative to Release_2026.03.1)
