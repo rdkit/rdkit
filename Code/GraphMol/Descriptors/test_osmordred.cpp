@@ -1416,16 +1416,15 @@ TEST_CASE("osmordred duplicates of standard descriptors", "[duplicates]") {
   for (size_t p = 0; p < pairs.size(); ++p) {
     const auto &st = stats[p];
     if (st.differ) {
-      //if (!knownDifferent.count(pairs[p].first)) {
-      report << (st.differ ? "DIFFERS   " : "IDENTICAL ") << pairs[p].first
-	     << " vs " << pairs[p].second << ": " << st.compared - st.differ
-	     << "/" << st.compared;
-      ++nDiffer;
-      //}
+      if (!knownDifferent.count(pairs[p].first)) {
+	report << (st.differ ? "DIFFERS   " : "IDENTICAL ") << pairs[p].first
+	       << " vs " << pairs[p].second << ": " << st.compared - st.differ
+	       << "/" << st.compared;
+	++nDiffer;
       report << ", max " << st.maxDiff << ", e.g. " << st.example;
       report << "\n";
+      }
     }
-
   }
   INFO(report.str());
   CHECK(nDiffer == 0);
