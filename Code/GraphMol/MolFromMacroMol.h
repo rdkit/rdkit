@@ -18,6 +18,8 @@
 #include <memory>
 
 namespace RDKit {
+namespace v2 {
+namespace MacroMolOps {
 
 //! Parameters for MolFromMacroMol()
 struct RDKIT_GRAPHMOL_EXPORT MolFromMacroMolParams {
@@ -66,6 +68,8 @@ RDKIT_GRAPHMOL_EXPORT std::unique_ptr<RWMol> MolFromMacroMol(
     const MacroMol &macroMol, const MacroMolTemplateLibrary &templates,
     const MolFromMacroMolParams &params = MolFromMacroMolParams());
 
+}  // namespace MacroMolOps
+}  // namespace v2
 }  // namespace RDKit
 
 #endif

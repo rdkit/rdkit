@@ -27,6 +27,7 @@
 #include <vector>
 
 using namespace RDKit;
+using RDKit::v2::MacroMolOps::MolFromMacroMol;
 
 namespace {
 

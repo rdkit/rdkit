@@ -458,6 +458,9 @@ void regenerateDoubleBondNeighborDirections(RWMol &mol) {
 
 }  // namespace
 
+namespace v2 {
+namespace MacroMolOps {
+
 std::unique_ptr<RWMol> MolFromMacroMol(const MacroMol &macroMol,
                                        const MacroMolTemplateLibrary &templates,
                                        const MolFromMacroMolParams &params) {
@@ -483,4 +486,6 @@ std::unique_ptr<RWMol> MolFromMacroMol(const MacroMol &macroMol,
   return result;
 }
 
+}  // namespace MacroMolOps
+}  // namespace v2
 }  // namespace RDKit
