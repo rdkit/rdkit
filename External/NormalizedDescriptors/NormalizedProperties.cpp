@@ -12,6 +12,7 @@
 #include <GraphMol/ROMol.h>
 #include <GraphMol/Descriptors/Property.h>
 #include <GraphMol/Descriptors/FragmentDescriptors.h>
+#include <RDGeneral/Exceptions.h>
 
 #include <algorithm>
 #include <cmath>
@@ -260,10 +261,14 @@ NormalizedProperties::NormalizedProperties(
     : Properties(toPropertyNames(names)),
       d_descriptorNames(names),
       d_tables(std::move(tables)) {
-  // as in descriptastorus, failures normalize to 0.0
-  d_tableIndex.reserve(d_descriptorNames.size());
+  if (!d_tables) {
+    throw ValueErrorException("NormalizedProperties: null HistogramSet");
+  }
+  // as in descriptastorus, descriptors without a table normalize to 0.0
+  d_descriptorTables.reserve(d_descriptorNames.size());
   for (const auto &name : d_descriptorNames) {
-    d_tableIndex.push_back(d_tables->getTableIndex(name));
+    d_descriptorTables.push_back(
+        d_tables->hasTable(name) ? d_tables->getTable(name) : nullptr);
   }
 }
 
@@ -276,11 +281,11 @@ std::vector<double> NormalizedProperties::computeProperties(
     const ROMol &mol, bool annotate) const {
   auto res = computeRawProperties(mol);
   for (size_t i = 0; i < res.size(); ++i) {
-    auto idx = d_tableIndex[i];
-    if (idx < 0 || std::isnan(res[i])) {
+    const auto &table = d_descriptorTables[i];
+    if (!table || std::isnan(res[i])) {
       res[i] = 0.0;
     } else {
-      res[i] = d_tables->getTable(static_cast<size_t>(idx)).normalize(res[i]);
+      res[i] = table->normalize(res[i]);
     }
     if (annotate) {
       mol.setProp<double>(d_descriptorNames[i], res[i]);
@@ -295,10 +300,8 @@ std::vector<double> calcDescriptorValues(const ROMol &mol) {
 
 std::vector<double> calcNormalizedDescriptors(const ROMol &mol,
                                               const HistogramSet &tables) {
-  // the tables outlive this call, so share them rather than copying
-  std::shared_ptr<const HistogramSet> shared(&tables,
-                                             [](const HistogramSet *) {});
-  return NormalizedProperties(getNormalizedDescriptorNames(), shared)
+  // copying the set only copies table pointers, the bins are shared
+  return NormalizedProperties(getNormalizedDescriptorNames(), tables)
       .computeProperties(mol);
 }
 

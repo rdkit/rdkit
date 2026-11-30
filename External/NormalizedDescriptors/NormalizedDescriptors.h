@@ -72,23 +72,34 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT CumulativeHistogram {
 
   Fields are whitespace separated. Blank lines and lines starting with '#'
   are ignored.
+
+  Tables are immutable and can be shared between sets.
 */
 class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT HistogramSet {
  public:
+  using SharedTable = std::shared_ptr<const CumulativeHistogram>;
+
   HistogramSet() = default;
 
   //! adds (or replaces) the table for descriptor \c name
   /*!
     A new table gets the next index (see getTableIndex()); replacing a table
-    keeps its index.
+    keeps its index. Holders of the replaced table (see getSharedTable()) keep
+    the old table.
   */
   void addTable(const std::string &name, CumulativeHistogram table);
+  //! as above, sharing \c table instead of copying it. \c table must not be
+  //! null.
+  void addTable(const std::string &name, SharedTable table);
   bool hasTable(const std::string &name) const;
-  //! throws a KeyErrorException if \c name has no table
-  const CumulativeHistogram &getTable(const std::string &name) const;
-  //! returns the table with index \c idx, throws an IndexErrorException if
-  //! \c idx is out of range
-  const CumulativeHistogram &getTable(size_t idx) const;
+  //! returns the SharedTable referenced by name
+  //! after the table is replaced or the set is destroyed. Throws a
+  //! KeyErrorException if \c name has no table.
+  SharedTable getTable(const std::string &name) const;
+  //! as above, by index. Throws an IndexErrorException if \c idx is out of
+  //! range.
+  SharedTable getTable(size_t idx) const;
+  
   //! returns the index of the table for \c name, or -1 if there is none
   int getTableIndex(const std::string &name) const;
   //! returns the descriptor names, in index order
@@ -105,7 +116,8 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT HistogramSet {
   double normalize(size_t idx, double value) const;
 
   //! reads tables from \c inStream, adding them to this set
-  /*! throws a ValueErrorException on malformed input */
+  /*! throws a ValueErrorException on malformed input; the set is unchanged
+      when that happens */
   void loadFromStream(std::istream &inStream);
   //! reads tables from the file \c fileName, adding them to this set
   void loadFromFile(const std::string &fileName);
@@ -113,7 +125,7 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT HistogramSet {
   void writeToStream(std::ostream &outStream) const;
 
  private:
-  std::vector<CumulativeHistogram> d_tables;
+  std::vector<SharedTable> d_tables;
   std::vector<std::string> d_names;
   std::map<std::string, size_t> d_index;
 };
@@ -181,8 +193,8 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT NormalizedProperties
  private:
   std::vector<std::string> d_descriptorNames;
   std::shared_ptr<const HistogramSet> d_tables;
-  // table index for each descriptor, -1 if it has none
-  std::vector<int> d_tableIndex;
+
+  std::vector<HistogramSet::SharedTable> d_descriptorTables;
 };
 
 //! returns the names of the descriptors calculated by

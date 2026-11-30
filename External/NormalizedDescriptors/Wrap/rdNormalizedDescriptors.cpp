@@ -48,6 +48,21 @@ python::tuple getFractions(const CumulativeHistogram &table) {
   return toTuple(table.getFractions());
 }
 
+std::shared_ptr<const CumulativeHistogram> getTableByName(const HistogramSet &tables,
+                                                    const std::string &name) {
+  return tables.getTable(name);
+}
+
+std::shared_ptr<const CumulativeHistogram> getTableByIndex(const HistogramSet &tables,
+                                                     size_t idx) {
+  return tables.getTable(idx);
+}
+
+void addTableHelper(HistogramSet &tables, const std::string &name,
+                    std::shared_ptr<CumulativeHistogram> table) {
+  tables.addTable(name, HistogramSet::SharedTable(std::move(table)));
+}
+
 python::list getNames(const HistogramSet &tables) {
   python::list res;
   for (const auto &name : tables.getNames()) {
@@ -121,6 +136,16 @@ python::list computeRawHelper(const NormalizedProperties &props,
 double normalizeWithDefaults(const std::string &name, double value) {
   return getDefaultTables().normalize(name, value);
 }
+
+template <typename T>
+  struct ConstSharedPtrToPython {
+    static PyObject* convert(const std::shared_ptr<const T>& ptr) {
+      // Cast away constness and convert using the registered shared_ptr<T> converter
+      std::shared_ptr<T> non_const_ptr = std::const_pointer_cast<T>(ptr);
+      return boost::python::incref(boost::python::object(non_const_ptr).ptr());
+    }
+};
+  
 }  // namespace
 
 BOOST_PYTHON_MODULE(rdNormalizedDescriptors) {
@@ -129,7 +154,7 @@ BOOST_PYTHON_MODULE(rdNormalizedDescriptors) {
       "port of the RDKit2DHistogramNormalized descriptors from "
       "descriptastorus";
 
-  python::class_<CumulativeHistogram>(
+  python::class_<CumulativeHistogram, std::shared_ptr<CumulativeHistogram>>(
       "CumulativeHistogram",
       "A cumulative histogram for one descriptor: the left edge of each bin "
       "and the fraction of the reference set in that bin or below it.\n"
@@ -150,29 +175,31 @@ BOOST_PYTHON_MODULE(rdNormalizedDescriptors) {
       .def("GetEdges", getEdges, python::arg("self"))
       .def("GetFractions", getFractions, python::arg("self"));
 
+
+
+  // convert to non-const for python
+  python::to_python_converter<std::shared_ptr<const CumulativeHistogram>, ConstSharedPtrToPython<CumulativeHistogram>>();
+  // Allow non-const to be converted to const when adding tables
+  python::implicitly_convertible<std::shared_ptr<CumulativeHistogram>, std::shared_ptr<const CumulativeHistogram>>();
+  
   python::class_<HistogramSet>(
       "HistogramSet",
       "A collection of histogram tables keyed by descriptor name",
       python::init<>(python::args("self")))
-      .def("AddTable", &HistogramSet::addTable,
+      .def("AddTable", addTableHelper,
            (python::arg("self"), python::arg("name"), python::arg("table")),
-           "adds (or replaces) the table for a descriptor")
+           "adds (or replaces) the table for a descriptor. The table is "
+           "shared, not copied")
       .def("HasTable", &HistogramSet::hasTable,
            (python::arg("self"), python::arg("name")))
-      .def("GetTable",
-           (const CumulativeHistogram &(HistogramSet::*)(size_t) const) &
-               HistogramSet::getTable,
+      .def("GetTable", getTableByIndex,
            (python::arg("self"), python::arg("idx")),
-           python::return_internal_reference<1>(),
            "returns the table with an index, raises IndexError if out of "
-           "range")
-      .def("GetTable",
-           (const CumulativeHistogram &(HistogramSet::*)(const std::string &)
-                const) &
-               HistogramSet::getTable,
+           "range. The table stays valid if the set is changed or deleted")
+      .def("GetTable", getTableByName,
            (python::arg("self"), python::arg("name")),
-           python::return_internal_reference<1>(),
-           "returns the table for a descriptor, raises KeyError if missing")
+           "returns the table for a descriptor, raises KeyError if missing. "
+           "The table stays valid if the set is changed or deleted")
       .def("GetNames", getNames, python::arg("self"),
            "returns the descriptor names, in index order")
       .def("GetTableIndex", &HistogramSet::getTableIndex,

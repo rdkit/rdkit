@@ -16,6 +16,7 @@
 #include <nanobind/stl/map.h>
 #include <nanobind/stl/tuple.h>
 #include <nanobind/stl/optional.h>
+#include <nanobind/stl/shared_ptr.h>
 #include <nanobind/trampoline.h>
 #include <nanobind/ndarray.h>
 
@@ -49,6 +50,21 @@ nb::tuple getEdges(const CumulativeHistogram &table) {
 
 nb::tuple getFractions(const CumulativeHistogram &table) {
   return toTuple(table.getFractions());
+}
+
+std::shared_ptr<const CumulativeHistogram> getTableByName(const HistogramSet &tables,
+                                                    const std::string &name) {
+  return tables.getTable(name);
+}
+
+std::shared_ptr<const CumulativeHistogram> getTableByIndex(const HistogramSet &tables,
+                                                     size_t idx) {
+  return tables.getTable(idx);
+}
+  
+void addTableHelper(HistogramSet &tables, const std::string &name,
+                    std::shared_ptr<CumulativeHistogram> table) {
+  tables.addTable(name, HistogramSet::SharedTable(std::move(table)));
 }
 
 nb::list getNames(const HistogramSet &tables) {
@@ -149,21 +165,16 @@ NB_MODULE(rdNormalizedDescriptors, m) {
       m, "HistogramSet",
       "A collection of histogram tables keyed by descriptor name")
       .def(nb::init<>())
-      .def("AddTable", &HistogramSet::addTable, "name"_a, "table"_a,
-           "adds (or replaces) the table for a descriptor")
+      .def("AddTable", addTableHelper, "name"_a, "table"_a,
+           "adds (or replaces) the table for a descriptor. The table is "
+           "shared, not copied")
       .def("HasTable", &HistogramSet::hasTable, ("name"_a))
-      .def("GetTable",
-           (const CumulativeHistogram &(HistogramSet::*)(size_t) const) &
-               HistogramSet::getTable,
-           "idx"_a,
+      .def("GetTable", getTableByIndex, "idx"_a,
            "returns the table with an index, raises IndexError if out of "
-           "range")
-      .def("GetTable",
-           (const CumulativeHistogram &(HistogramSet::*)(const std::string &)
-                const) &
-               HistogramSet::getTable,
-           "name"_a,
-           "returns the table for a descriptor, raises KeyError if missing")
+           "range. The table stays valid if the set is changed or deleted")
+      .def("GetTable", getTableByName, "name"_a,
+           "returns the table for a descriptor, raises KeyError if missing. "
+           "The table stays valid if the set is changed or deleted")
       .def("GetNames", getNames, "returns the descriptor names, in index order")
       .def("GetTableIndex", &HistogramSet::getTableIndex, "name"_a,
            "returns the index of the table for a descriptor, -1 if missing")

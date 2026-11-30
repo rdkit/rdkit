@@ -17,6 +17,7 @@
 #include <limits>
 #include <memory>
 #include <sstream>
+#include <string>
 
 #include <GraphMol/ROMol.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
@@ -94,7 +95,7 @@ histogram bar 2
     CHECK(tables.getTableIndex("foo") == 0);
     CHECK(tables.getTableIndex("bar") == 1);
     CHECK(tables.getTableIndex("baz") == -1);
-    CHECK(&tables.getTable(1) == &tables.getTable("bar"));
+    CHECK(tables.getTable(1).get() == tables.getTable("bar").get());
     CHECK(tables.normalize(0, 2.5) == 0.5);
     CHECK_THROWS_AS(tables.getTable(2), IndexErrorException);
     CHECK_THROWS_AS(tables.normalize(2, 1.0), IndexErrorException);
@@ -103,6 +104,23 @@ histogram bar 2
     CHECK(tables.getTableIndex("foo") == 0);
     CHECK(tables.size() == 2);
     CHECK(tables.normalize(0, 0.5) == 0.6);
+  }
+  SECTION("test shared_ptr tables") {
+    HistogramSet copy(tables);
+    CHECK(copy.getTable("bar") == tables.getTable("bar"));
+    copy.addTable("bar", CumulativeHistogram({0}, {0.9}));
+    CHECK(tables.normalize("bar", 0.0) == 0.75);
+    CHECK(copy.normalize("bar", 0.0) == 0.9);
+    CHECK_THROWS_AS(tables.addTable("nul", HistogramSet::SharedTable()),
+                    ValueErrorException);
+    CHECK_THROWS_AS(tables.getTable("baz"), KeyErrorException);
+    CHECK_THROWS_AS(tables.getTable(1000), IndexErrorException);
+  }
+  SECTION("a failed load leaves the set unchanged") {
+    std::istringstream bad("histogram baz 1\n0 0.5\nhistogram qux 2\n0 0\n");
+    CHECK_THROWS_AS(tables.loadFromStream(bad), ValueErrorException);
+    CHECK(tables.size() == 2);
+    CHECK(!tables.hasTable("baz"));
   }
   SECTION("missing descriptors normalize to 0") {
     CHECK(!tables.hasTable("baz"));
@@ -117,10 +135,10 @@ histogram bar 2
     tables2.loadFromStream(inStream2);
     REQUIRE(tables2.getNames() == tables.getNames());
     for (const auto &name : tables.getNames()) {
-      CHECK(tables2.getTable(name).getEdges() ==
-            tables.getTable(name).getEdges());
-      CHECK(tables2.getTable(name).getFractions() ==
-            tables.getTable(name).getFractions());
+      CHECK(tables2.getTable(name)->getEdges() ==
+            tables.getTable(name)->getEdges());
+      CHECK(tables2.getTable(name)->getFractions() ==
+            tables.getTable(name)->getFractions());
     }
   }
   SECTION("malformed input") {
@@ -262,6 +280,9 @@ TEST_CASE("NormalizedProperties") {
     HistogramSet tables;
     tables.addTable("ExactMolWt", CumulativeHistogram({0, 200}, {0.25, 0.5}));
     NormalizedProperties props({"ExactMolWt", "NumHDonors"}, tables);
+    // the properties keep their tables when the set changes or goes away
+    tables.addTable("ExactMolWt", CumulativeHistogram({0}, {0.99}));
+    tables = HistogramSet();
     CHECK(props.getPropertyNames() ==
           std::vector<std::string>{"ExactMolWt", "NumHDonors"});
     auto raw = props.computeRawProperties(*mol);

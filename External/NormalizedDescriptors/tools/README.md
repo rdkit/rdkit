@@ -14,7 +14,8 @@ looking it up in the cumulative bins, exactly as descriptastorus does.
 `../data/normalized_descriptor_histograms.txt`. The first 201 histograms are
 imported unchanged from descriptastorus' `descriptastorus/descriptors/hists.py`.
 The other 17 (SPS, AvgIpc, Phi, BCUT2D_* and the newer counts) are binned from
-descriptastorus' `data/chembl_100k.smi`.
+descriptastorus' `data/chembl_100k.smi`, which is also in this repository as
+`../data/chembl_100k.smi.gz` (both scripts read gzipped SMILES).
 
     # comment lines start with #
     histogram <name> <nbins>
@@ -43,6 +44,49 @@ clipping.
         --smiles /path/to/descriptastorus/data/chembl_100k.smi \
         --out samples $(python make_normalized_histograms.py missing)
     python make_normalized_histograms.py histogram samples/d_*.gz
+
+## Histograms for any `Properties` object
+
+`make_property_distributions.py` builds histograms straight from an
+`rdMolDescriptors.Properties` (or an `rdNormalizedDescriptors.NormalizedProperties`,
+whose raw values are used). It computes every property over
+`../data/chembl_100k.smi.gz` (or `--smiles`), bins each one exactly as above
+and writes a table in the format above. Tables are named by
+`GetPropertyNames()`: registry names (`exactmw`) for a plain `Properties`,
+`_descList` names (`ExactMolWt`) for a `NormalizedProperties`. A
+`NormalizedProperties` made with the same names and the table finds them.
+
+```python
+import sys; sys.path.append('External/NormalizedDescriptors/tools')
+import make_property_distributions as mpd
+from rdkit.Chem import rdMolDescriptors
+from rdkit.Chem import rdNormalizedDescriptors as rdnd
+
+props = rdMolDescriptors.Properties(['exactmw', 'NumHBD', 'tpsa'])
+hists = mpd.make_distributions(props)   # {name: [(edge, cdf), ...]}
+mpd.write_hist_table(hists, 'my_hists.txt')
+
+tables = rdnd.HistogramSet()
+tables.LoadFromFile('my_hists.txt')
+nprops = rdnd.NormalizedProperties(['exactmw', 'NumHBD', 'tpsa'], tables)
+```
+
+From the command line:
+
+    # named registry properties
+    python make_property_distributions.py --out my_hists.txt exactmw NumHBD tpsa
+    # every NormalizedProperties() descriptor, i.e. a full rebuild of the
+    # default table with the installed RDKit
+    python make_property_distributions.py --out ../data/normalized_descriptor_histograms.txt
+    # only some descriptors, keeping the rest of an existing table
+    python make_property_distributions.py --normalized --merge \
+        --out ../data/normalized_descriptor_histograms.txt SPS AvgIpc
+
+`--samples DIR` also writes the raw values as `d_<name>.gz`, `--limit N` uses
+only the first N molecules, and `--nprocs` sets the number of worker
+processes (forked, since `Properties` objects can't be pickled; without fork
+the calculation runs in one process). Values that fail to compute (NaN) are
+left out of the histograms.
 
 ## Rebuilding with the current RDKit
 

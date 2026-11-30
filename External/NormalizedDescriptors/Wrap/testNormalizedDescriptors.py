@@ -63,6 +63,19 @@ class TestCase(unittest.TestCase):
     with self.assertRaises(ValueError):
       rdnd.HistogramSet().LoadFromString("histogram foo 2\n0 0\n")
 
+  def testTableLifetime(self):
+    # tables handed out by a set stay valid after the set changes or goes away
+    tables = rdnd.HistogramSet()
+    tables.AddTable("foo", rdnd.CumulativeHistogram([0, 1], [0.25, 0.5]))
+    foo = tables.GetTable("foo")
+    for i in range(100):  # used to reallocate the set's storage under foo
+      tables.AddTable(f"t{i}", rdnd.CumulativeHistogram([0], [1.0]))
+    tables.AddTable("foo", rdnd.CumulativeHistogram([0, 1], [0.1, 0.2]))
+    self.assertEqual(tables.Normalize("foo", 0.5), 0.2)
+    self.assertEqual(foo.GetFractions(), (0.25, 0.5))
+    del tables
+    self.assertEqual(foo(0.5), 0.5)
+
   def testDefaultTables(self):
     tables = rdnd.GetDefaultTables()
     self.assertGreaterEqual(len(tables), 201)
