@@ -266,6 +266,7 @@ The features which are parsed include:
 - SGroup Data ``SgD``
 - polymer SGroups ``Sg``
 - SGroup Hierarchy ``SgH``
+- joint rings ``jr`` (RDKit extension, see below)
 
 The features which are written by :py:func:`rdkit.Chem.rdmolfiles.MolToCXSmiles` and
 :py:func:`rdkit.Chem.rdmolfiles.MolToCXSmarts` 
@@ -285,6 +286,7 @@ The features which are written by :py:func:`rdkit.Chem.rdmolfiles.MolToCXSmiles`
 - SGroup Data
 - polymer SGroups
 - SGroup Hierarchy
+- joint rings
 
 .. doctest::
 
@@ -297,6 +299,35 @@ The features which are written by :py:func:`rdkit.Chem.rdmolfiles.MolToCXSmiles`
   >>> m.GetBondWithIdx(0).SetBondType(Chem.BondType.ZERO)
   >>> Chem.MolToCXSmiles(m)
   'C~O |$C2;O1$,atomProp:0.p1.5:0.p2.A1:1.p1.2,Z:0|'
+
+
+RDKit Extensions to CXSMILES/CXSMARTS
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+joint rings (``jr``)
+""""""""""""""""""""
+
+This is an extension to CXSMARTS allowing you to specify sets of atoms that either must be or must not be part of the same ring.
+For example, applying the query ``CCCC |jr:0,1,-2,-3|`` specfies that atoms 0 and 1 must be part of the same ring, while atoms 2 and 3 must not be part of the same ring.
+Any atom mentioned in a joint-ring query must be part of a ring, so atoms 2 and 3 above must still be ring atoms.
+
+So for this molecule:
+
+.. image:: images/jointrings_1.png
+
+``(2, 5, 6, 7)`` is one possible match, but ``(2, 3, 4, 5)`` is not allowed.
+
+.. doctest::
+
+  >>> q = Chem.MolFromSmarts('CCCC |jr:0,1,-2,-3|')
+  >>> mol = Chem.MolFromSmiles('CCC1CCC1C1CCC1')
+  >>> matches = mol.GetSubstructMatches(q)
+  >>> tuple(tuple(x) for x in matches)
+  ((2, 5, 6, 7), (2, 5, 6, 9), (4, 5, 6, 7), (4, 5, 6, 9))
+  >>> Chem.MolToCXSmarts(q)
+  '[C&R][C&R][C&R][C&R] |jr:0,1,-2,-3|'
+
+
 
 Reading molecule names
 ----------------------
@@ -351,7 +382,7 @@ Finally, if you disable parsing of both CXSMILES and names, then extra text in t
   >>> m5 is None
   True
 
-The examples in this sectin all used the SMILES parser, but the SMARTS parser behaves the same way.
+The examples in this section all used the SMILES parser, but the SMARTS parser behaves the same way.
 
 SMARTS Support and Extensions
 =============================
