@@ -1,5 +1,5 @@
 //
-// Copyright (C) David Cosgrove 2025.
+//  Copyright (C) 2025-2026 David Cosgrove and other RDKit contributors
 //
 //   @@ All Rights Reserved @@
 //  This file is part of the RDKit.
