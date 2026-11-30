@@ -5338,3 +5338,11 @@ TEST_CASE("getTotalNumHs() and query atoms") {
     CHECK(m->getAtomWithIdx(3)->getTotalNumHs(false) == 0);
   }
 }
+
+TEST_CASE("getConformer error names the missing conformer id") {
+  auto m = "CC"_smiles;
+  REQUIRE(m);
+  m->addConformer(new Conformer(m->getNumAtoms()), true);
+  CHECK_THROWS_WITH(m->getConformer(42),
+                    Catch::Matchers::ContainsSubstring("ID: 42"));
+}
