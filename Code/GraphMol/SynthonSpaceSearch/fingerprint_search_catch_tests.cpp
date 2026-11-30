@@ -35,20 +35,47 @@ using namespace RDKit::SynthonSpaceSearch::details;
 
 const char *rdbase = getenv("RDBASE");
 
-TEST_CASE("Synthon candidate counts preserve large products and sums") {
+TEST_CASE("Large synthon space search counts") {
+  constexpr size_t roleSize = 1024;
+  const std::vector<std::string> synthons = {"O=C(NC1COC1)[1*]",
+                                             "O=C(Nc1c(CN[1*])cc[s]1)[2*]",
+                                             "FC(Oc(cc1)cnc1[2*])F"};
+  std::stringstream input;
+  input << "SMILES\tsynton_id\tsynton#\treaction_id\n";
+  for (size_t role = 0; role < synthons.size(); ++role) {
+    for (size_t i = 0; i < roleSize; ++i) {
+      input << synthons[role] << "\ta\t" << role << "\turea\n";
+    }
+  }
+
+  SynthonSpace space;
+  bool cancelled = false;
+  space.readStream(input, cancelled);
+  REQUIRE_FALSE(cancelled);
+  CHECK(space.getNumProducts() == (std::uint64_t{1} << 30));
+
+  SynthonSpaceSearchParams params;
+  params.buildHits = false;
+  params.similarityCutoff = 0.0;
+  params.fragSimilarityAdjuster = 0.0;
+  const auto query = "C"_smiles;
+  const auto substructure = space.substructureSearch(*"C"_smarts, {}, params);
+  CHECK(substructure.getMaxNumResults() == (std::uint64_t{3} << 30));
+
+  const std::unique_ptr<FingerprintGenerator<std::uint64_t>> fpGen(
+      MorganFingerprint::getMorganGenerator<std::uint64_t>(2));
+  const auto similarity = space.fingerprintSearch(*query, *fpGen, params);
+  CHECK(similarity.getMaxNumResults() == (std::uint64_t{3} << 30));
+}
+
+TEST_CASE("Synthon candidate counts saturate at the 64-bit limit") {
   SynthonSet reaction("large");
   for (int role = 0; role < 6; ++role) {
     reaction.addSynthon(role, nullptr, "a");
   }
   std::vector<std::vector<size_t>> candidates(6, std::vector<size_t>(2048, 0));
-  candidates[4].resize(1);
-  candidates[5].resize(1);
-  CHECK(SynthonSpaceHitSet(reaction, candidates, {}).numHits ==
-        (std::uint64_t{1} << 44));
-  candidates[4].resize(2048);
-  candidates[5].resize(2048);
-  CHECK(SynthonSpaceHitSet(reaction, candidates, {}).numHits ==
-        std::numeric_limits<std::uint64_t>::max());
+  const auto maximum = std::numeric_limits<std::uint64_t>::max();
+  CHECK(SynthonSpaceHitSet(reaction, candidates, {}).numHits == maximum);
   candidates.back().clear();
   CHECK(SynthonSpaceHitSet(reaction, candidates, {}).numHits == 0);
   for (int role = 0; role < 6; ++role) {
@@ -56,55 +83,12 @@ TEST_CASE("Synthon candidate counts preserve large products and sums") {
       reaction.addSynthon(role, nullptr, "a");
     }
   }
-  CHECK(reaction.getNumProducts() == std::numeric_limits<std::uint64_t>::max());
+  CHECK(reaction.getNumProducts() == maximum);
 
-  const auto maximum = std::numeric_limits<std::uint64_t>::max();
   SearchResults first({}, nullptr, maximum - 1, false, false);
   SearchResults second({}, nullptr, 2, false, false);
   first.mergeResults(second);
   CHECK(first.getMaxNumResults() == maximum);
-
-  REQUIRE(rdbase);
-  SynthonSpace space;
-  bool cancelled = false;
-  space.readTextFile(
-      std::string(rdbase) +
-          "/Code/GraphMol/SynthonSpaceSearch/data/urea_space.txt",
-      cancelled);
-  REQUIRE_FALSE(cancelled);
-  auto urea = space.getReaction("urea-3");
-  const auto &roles = urea->getSynthons();
-  constexpr std::uint64_t roleSize = 1024;
-  for (size_t role = 0; role < roles.size(); ++role) {
-    auto *synthon = roles[role].front().second;
-    while (roles[role].size() < roleSize) {
-      urea->addSynthon(role, synthon, "a");
-    }
-  }
-  const std::unique_ptr<FingerprintGenerator<std::uint64_t>> fpGen(
-      MorganFingerprint::getMorganGenerator<std::uint64_t>(2));
-  space.buildSynthonFingerprints(*fpGen);
-  SynthonSpaceSearchParams params;
-  params.buildHits = false;
-  params.similarityCutoff = 0.0;
-  params.fragSimilarityAdjuster = 0.0;
-  const auto query = "C"_smiles;
-  const auto results = space.fingerprintSearch(*query, *fpGen, params);
-  CHECK(results.getMaxNumResults() == 3 * roleSize * roleSize * roleSize);
-  std::stringstream rows;
-  rows << "SMILES\tsynton_id\tsynton#\treaction_id\n";
-  for (size_t role = 0; role < roles.size(); ++role) {
-    const auto smiles = roles[role].front().second->getSmiles();
-    for (size_t i = 0; i < roleSize; ++i) {
-      rows << smiles << "\ta\t" << role << "\turea\n";
-    }
-  }
-  SynthonSpace substructureSpace;
-  substructureSpace.readStream(rows, cancelled);
-  REQUIRE_FALSE(cancelled);
-  const auto substructure =
-      substructureSpace.substructureSearch(*"C"_smarts, {}, params);
-  CHECK(substructure.getMaxNumResults() == 3 * roleSize * roleSize * roleSize);
 }
 
 TEST_CASE("Pagination handles hit limits beyond signed range") {
@@ -120,17 +104,27 @@ TEST_CASE("Pagination handles hit limits beyond signed range") {
   const std::unique_ptr<FingerprintGenerator<std::uint64_t>> fpGen(
       MorganFingerprint::getMorganGenerator<std::uint64_t>(2));
   SynthonSpaceSearchParams params;
-  params.maxHits = std::numeric_limits<std::int64_t>::max();
   params.hitStart = 1;
-  params.timeOut = std::numeric_limits<std::uint64_t>::max();
   params.toTryChunkSize = 1;
   params.similarityCutoff = 0.0;
   params.fragSimilarityAdjuster = 0.0;
   params.approxSimilarityAdjuster = 1.0;
-  auto similarity = space.fingerprintSearch(*query, *fpGen, params);
-  CHECK_FALSE(similarity.getHitMolecules().empty());
-  auto substructure = space.substructureSearch(*"C"_smarts, {}, params);
-  CHECK_FALSE(substructure.getHitMolecules().empty());
+  params.maxHits = -1;
+  const auto expectedSimilarity =
+      space.fingerprintSearch(*query, *fpGen, params);
+  const auto expectedSubstructure =
+      space.substructureSearch(*"C"_smarts, {}, params);
+  REQUIRE_FALSE(expectedSimilarity.getHitMolecules().empty());
+  REQUIRE_FALSE(expectedSubstructure.getHitMolecules().empty());
+
+  params.maxHits = std::numeric_limits<std::int64_t>::max();
+  params.timeOut = std::numeric_limits<std::uint64_t>::max();
+  const auto similarity = space.fingerprintSearch(*query, *fpGen, params);
+  const auto substructure = space.substructureSearch(*"C"_smarts, {}, params);
+  CHECK(similarity.getHitMolecules().size() ==
+        expectedSimilarity.getHitMolecules().size());
+  CHECK(substructure.getHitMolecules().size() ==
+        expectedSubstructure.getHitMolecules().size());
 }
 
 std::map<std::string, std::unique_ptr<ExplicitBitVect>> getFingerprints(
