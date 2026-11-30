@@ -48,6 +48,10 @@ constexpr int32_t versionMajor = 3;
 constexpr int32_t versionMinor = 2;
 constexpr int32_t endianId = 0xa100f;
 
+namespace {
+std::string formattedProductCount(std::uint64_t value);
+}
+
 size_t SynthonSpace::getNumReactions() const { return d_reactions.size(); }
 
 std::vector<std::string> SynthonSpace::getReactionNames() const {
@@ -508,7 +512,9 @@ void SynthonSpace::readStream(std::istream &is, bool &cancelled) {
     if (reaction->getNumRingFormers()) {
       d_hasRingFormer = true;
     }
-    d_numProducts += reaction->getNumProducts();
+    constexpr auto maxCount = std::numeric_limits<std::uint64_t>::max();
+    d_numProducts +=
+        std::min(reaction->getNumProducts(), maxCount - d_numProducts);
     if (reaction->getSynthons().size() > d_maxNumSynthons) {
       d_maxNumSynthons = reaction->getSynthons().size();
     }
@@ -777,7 +783,7 @@ void SynthonSpace::summarise(std::ostream &os) {
     synthCounts[rxn->getSynthons().size()]++;
   }
   os << "Approximate number of molecules in SynthonSpace : "
-     << formattedIntegerString(getNumProducts()) << std::endl;
+     << formattedProductCount(getNumProducts()) << std::endl;
   os << "Number of unique synthons : " << d_synthonPool.size() << std::endl;
   for (unsigned int i = 0; i < MAX_CONNECTOR_NUM; ++i) {
     if (synthCounts[i] > 0) {
@@ -1231,6 +1237,13 @@ class MyFacet : public std::numpunct<Char> {
   std::string do_grouping() const override { return "\3"; }
   Char do_thousands_sep() const override { return ' '; }
 };
+
+std::string formattedProductCount(std::uint64_t value) {
+  std::ostringstream oss;
+  oss.imbue(std::locale(oss.getloc(), new MyFacet<char>));
+  oss << value;
+  return oss.str();
+}
 }  // namespace
 
 std::string formattedIntegerString(std::int64_t value) {

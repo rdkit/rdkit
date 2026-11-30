@@ -558,8 +558,8 @@ SynthonSpaceSubstructureSearcher::searchFragSet(
 double SynthonSpaceSubstructureSearcher::approxSimilarity(
     const SynthonSpaceHitSet *hitset,
     const std::vector<size_t> &synthNums) const {
-  int qbit = getQuery().getNumAtoms();
-  int numAtoms = 0;
+  const auto qbit = getQuery().getNumAtoms();
+  std::uint64_t numAtoms = 0;
   for (size_t i = 0; i < synthNums.size(); i++) {
     const auto &synth = hitset->synthonsToUse[i][synthNums[i]].second;
     numAtoms += synth->getNumHeavyAtoms();

@@ -46,7 +46,8 @@ class RDKIT_SYNTHONSPACESEARCH_EXPORT SearchResults {
    * Returns the upper bound on the number of results the search might return.
    * There may be fewer than this in practice for several reasons such as
    * duplicate reagent sets being removed or the final product not matching the
-   * query even though the synthons suggested it would.
+   * query even though the synthons suggested it would. Counts exceeding
+   * uint64_t are reported as the maximum uint64_t value.
    *
    * @return int
    */

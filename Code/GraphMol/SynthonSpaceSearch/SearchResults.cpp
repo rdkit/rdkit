@@ -9,6 +9,7 @@
 //
 
 #include <GraphMol/SynthonSpaceSearch/SearchResults.h>
+#include <limits>
 
 namespace RDKit::SynthonSpaceSearch {
 SearchResults::SearchResults(std::vector<std::unique_ptr<ROMol>> &&mols,
@@ -35,7 +36,9 @@ SearchResults::SearchResults(const SearchResults &other)
 }
 
 void SearchResults::mergeResults(SearchResults &other) {
-  d_maxNumResults += other.d_maxNumResults;
+  constexpr auto maxCount = std::numeric_limits<std::uint64_t>::max();
+  d_maxNumResults +=
+      std::min(other.d_maxNumResults, maxCount - d_maxNumResults);
   if (other.d_timedOut) {
     d_timedOut = true;
   }
