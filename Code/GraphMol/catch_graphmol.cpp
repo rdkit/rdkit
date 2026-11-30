@@ -5348,6 +5348,7 @@ TEST_CASE("GitHub Issue #9787: Aromaticity of Furan in macrocycle lost") {
   // so this test is a canary to detect these potential regressions.
   auto m =
       "C1=C2CC3=CC=C(CC4=CC=C(CC5=CC=C(CC(=C1)O2)O5)O4)O3.C1=COC=C1"_smiles;
+  REQUIRE(m);
 
   std::vector<unsigned int> aromaticAtoms;
   for (auto atom : m->atoms()) {
