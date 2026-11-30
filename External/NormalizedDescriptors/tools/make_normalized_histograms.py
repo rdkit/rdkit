@@ -173,7 +173,8 @@ def _compute_chunk(smiles):
 
 def read_smiles(path):
   smiles = []
-  with open(path) as f:
+  opener = gzip.open if path.endswith(".gz") else open
+  with opener(path, "rt") as f:
     for line in f:
       line = line.strip()
       if not line or line.startswith("#"):
