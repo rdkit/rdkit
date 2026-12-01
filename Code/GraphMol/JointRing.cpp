@@ -29,11 +29,11 @@ std::vector<JointRingConstraint> collectJRConstraints(const ROMol &mol) {
     }
   };
   for (const auto *atom : mol.atoms()) {
-    if (!atom->hasProp(common_properties::_CXJointRingIDs)) {
+    JointRingIds jrIndices;
+    if (!atom->getPropIfPresent(common_properties::_CXJointRingIDs,
+                                jrIndices)) {
       continue;
     }
-    const auto &jrIndices = rdvalue_cast<const JointRingIds &>(
-        atom->getDict().getRDValue(common_properties::_CXJointRingIDs));
     transfer(jrIndices.joint, atom->getIdx());
     transfer(jrIndices.excluded, atom->getIdx(), true);
   }

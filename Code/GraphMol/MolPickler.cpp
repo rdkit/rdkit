@@ -414,12 +414,11 @@ inline unsigned int getMaxId(const JointRingIds &ids) {
   return maxId;
 }
 
-void pickleJointRingQ(std::ostream &ss, const Atom *atom) {  // TODO implemnt
-  if (!atom->hasProp(common_properties::_CXJointRingIDs)) {
+void pickleJointRingQ(std::ostream &ss, const Atom *atom) {
+  JointRingIds jrIndices;
+  if (!atom->getPropIfPresent(common_properties::_CXJointRingIDs, jrIndices)) {
     return;
   }
-  const auto &jrIndices = rdvalue_cast<const JointRingIds &>(
-      atom->getDict().getRDValue(common_properties::_CXJointRingIDs));
   streamWrite(ss, MolPickler::QUERY_JOINTRINGS);
   streamWrite(ss, getMaxId(jrIndices));
   streamWriteVec(ss, rdvalue_cast<std::vector<unsigned int>>(jrIndices.joint));
