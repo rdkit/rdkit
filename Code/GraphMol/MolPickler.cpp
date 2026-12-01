@@ -409,7 +409,7 @@ inline unsigned int getMaxId(const JointRingIds &ids) {
   if (ids.joint.size()) {
     maxId = std::max(*std::ranges::max_element(ids.joint), maxId);
   }
-  if (ids.excluded.size()) {
+  if (!ids.excluded.empty()) {
     maxId = std::max(*std::ranges::max_element(ids.excluded), maxId);
   }
   return maxId;
