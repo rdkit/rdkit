@@ -1,8 +1,8 @@
 name: Trim and store ccache
 description: >-
   Trim and save the shared ccache cache for a CI job. Only push builds save;
-  pull requests restore their base branch's cache and save nothing, so they
-  cannot evict it from the repository's cache storage.
+  pull requests restore master's cache and add nothing to the repository's
+  cache storage.
 runs:
   using: composite
   steps:

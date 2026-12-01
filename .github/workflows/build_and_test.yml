@@ -48,10 +48,10 @@ jobs:
   Windows_VS2022_x64_swig:
     uses: ./.github/workflows/ci_job_Windows_VS2022_x64_swig.yml
 
-  # Every push saves a ccache cache per job under a key ending in the
-  # commit, and restores only ever pick the newest one for the branch.
-  # Delete the older ones so they don't fill the repository's cache
-  # storage and push out the caches pull requests restore from.
+  # Each push saves one ccache cache per job, keyed by commit, and
+  # restores by prefix take the newest. Delete the older ones so they
+  # don't fill the repository's cache storage and evict the caches pull
+  # requests restore from.
   prune_ccache:
     if: ${{ github.event_name == 'push' && !cancelled() }}
     needs:
