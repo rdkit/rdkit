@@ -27,26 +27,26 @@ std::vector<
     std::pair<std::pair<unsigned int, unsigned int>, std::vector<unsigned int>>>
 findRingPairs(const ROMol &mol, unsigned int minCommonBonds,
               const std::vector<unsigned int> &onlyWithAtoms) {
-  const auto &ringInfo = mol.getRingInfo();
+  PRECONDITION(mol.getRingInfo()->isInitialized(),
+               "RingInfo must be initialized");
+  const auto ringInfo = mol.getRingInfo();
   const auto &rings = ringInfo->bondRings();
 
+  boost::dynamic_bitset<> ringsToUse(ringInfo->numRings());
+  if (onlyWithAtoms.empty()) {
+    ringsToUse.set();
+  } else {
+    for (auto i : onlyWithAtoms) {
+      for (auto r : ringInfo->atomMembers(i)) {
+        ringsToUse.set(r);
+      }
+    }
+  }
+
   std::vector<boost::dynamic_bitset<>> ringMasks(rings.size());
-  for (auto i = 0u; i < rings.size(); ++i) {
+  for (auto i = ringsToUse.find_first(); i != boost::dynamic_bitset<>::npos;
+       i = ringsToUse.find_next(i)) {
     ringMasks[i].resize(mol.getNumBonds());
-    bool hasAtom = onlyWithAtoms.empty();
-    if (!onlyWithAtoms.empty()) {
-      hasAtom = std::ranges::any_of(rings[i], [&mol, &onlyWithAtoms](auto b) {
-        const auto bnd = mol.getBondWithIdx(b);
-        const auto begIdx = bnd->getBeginAtomIdx();
-        const auto endIdx = bnd->getEndAtomIdx();
-        return std::ranges::any_of(onlyWithAtoms, [&begIdx, &endIdx](auto ai) {
-          return begIdx == ai || endIdx == ai;
-        });
-      });
-    }
-    if (!hasAtom) {
-      continue;
-    }
     for (auto b : rings[i]) {
       ringMasks[i].set(b);
     }
@@ -54,8 +54,10 @@ findRingPairs(const ROMol &mol, unsigned int minCommonBonds,
   std::vector<std::pair<std::pair<unsigned int, unsigned int>,
                         std::vector<unsigned int>>>
       ringPairs;
-  for (size_t i = 0; i < rings.size(); ++i) {
-    for (size_t j = i + 1; j < rings.size(); ++j) {
+  for (auto i = ringsToUse.find_first(); i != boost::dynamic_bitset<>::npos;
+       i = ringsToUse.find_next(i)) {
+    for (auto j = ringsToUse.find_next(i); j != boost::dynamic_bitset<>::npos;
+         j = ringsToUse.find_next(j)) {
       auto commonBonds = ringMasks[i] & ringMasks[j];
       if (commonBonds.count() < minCommonBonds) {
         continue;

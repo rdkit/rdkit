@@ -469,10 +469,6 @@ unsigned int calcNumSpiroAtoms(const ROMol &mol,
 const std::string NumBridgeheadAtomsVersion = "3.0.0";
 unsigned int calcNumBridgeheadAtoms(const ROMol &mol,
                                     std::vector<unsigned int> *atoms) {
-  if (!mol.getRingInfo() || !mol.getRingInfo()->isSssrOrBetter()) {
-    // FIX: this may not be good enough?
-    MolOps::findSSSR(mol);
-  }
   auto res = MolOps::findBridgeheadAtoms(mol);
   if (atoms) {
     atoms->clear();
