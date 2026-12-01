@@ -406,7 +406,7 @@ namespace {
 
 inline unsigned int getMaxId(const JointRingIds &ids) {
   unsigned int maxId = 0;
-  if (ids.joint.size()) {
+  if (!ids.joint.empty()) {
     maxId = std::max(*std::ranges::max_element(ids.joint), maxId);
   }
   if (!ids.excluded.empty()) {
