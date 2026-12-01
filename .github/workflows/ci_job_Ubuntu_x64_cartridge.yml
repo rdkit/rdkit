@@ -26,6 +26,10 @@ jobs:
           sudo apt-get install -y postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y postgresql-${PG_VERSION} postgresql-client-${PG_VERSION} postgresql-server-dev-${PG_VERSION}
+          # postgresql-common makes no main cluster when another cluster exists (the runner image has 16/main)
+          if [ ! -d /etc/postgresql/${PG_VERSION}/main ]; then
+            sudo pg_createcluster --start ${PG_VERSION} main
+          fi
           echo "start postgres server"
           sudo systemctl start postgresql.service
           PGPORT=$(pg_conftool ${PG_VERSION} main show port | sed 's/.*= *//')
