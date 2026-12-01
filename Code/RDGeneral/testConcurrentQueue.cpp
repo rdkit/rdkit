@@ -89,6 +89,26 @@ TEST_CASE("testPushAndPop") {
   delete (q);
 }
 
+TEST_CASE("testIsEmptyAndDone") {
+  ConcurrentQueue<int> q(4);
+  int e;
+  // empty and not done:
+  CHECK_FALSE(q.isEmptyAndDone());
+
+  // not empty and not done:
+  q.push(1);
+  CHECK_FALSE(q.isEmptyAndDone());
+
+  // not empty and done: the queued item must still be visible
+  q.setDone();
+  CHECK_FALSE(q.isEmptyAndDone());
+  REQUIRE(q.pop(e));
+  REQUIRE(e == 1);
+
+  // empty and done:
+  CHECK(q.isEmptyAndDone());
+}
+
 void produce(ConcurrentQueue<int> &q, const int numToProduce) {
   for (int i = 0; i < numToProduce; ++i) {
     q.push(i);
