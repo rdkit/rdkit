@@ -6906,3 +6906,83 @@ TEST_CASE(
   // till we support cumulene stereochemistry
   CHECK(potentialStereo.size() == 0);
 }
+
+TEST_CASE("Github #9848: preserve sulfonium and selenonium stereochemistry") {
+  auto useLegacy = GENERATE(true, false);
+  CAPTURE(useLegacy);
+  UseLegacyStereoPerceptionFixture fx(useLegacy);
+
+  SECTION("Asymmetric sulfonium") {
+    auto mol1 = "C[s@+]1cccc1C"_smiles;
+    auto mol2 = "C[s@@+]1cccc1C"_smiles;
+
+    REQUIRE(mol1);
+    REQUIRE(mol2);
+
+    CHECK(mol1->getAtomWithIdx(1)->getChiralTag() == Atom::CHI_TETRAHEDRAL_CW);
+    CHECK(mol2->getAtomWithIdx(1)->getChiralTag() == Atom::CHI_TETRAHEDRAL_CCW);
+
+    CHECK(mol1->getAtomWithIdx(1)->getHybridization() == Atom::SP2);
+    CHECK(mol2->getAtomWithIdx(1)->getHybridization() == Atom::SP2);
+
+    CHECK(MolToSmiles(*mol1) != MolToSmiles(*mol2));
+  }
+
+  SECTION("Asymmetric selenonium") {
+    auto mol1 = "C[se@+]1cccc1C"_smiles;
+    auto mol2 = "C[se@@+]1cccc1C"_smiles;
+
+    REQUIRE(mol1);
+    REQUIRE(mol2);
+
+    CHECK(mol1->getAtomWithIdx(1)->getChiralTag() == Atom::CHI_TETRAHEDRAL_CW);
+    CHECK(mol2->getAtomWithIdx(1)->getChiralTag() == Atom::CHI_TETRAHEDRAL_CCW);
+
+    CHECK(mol1->getAtomWithIdx(1)->getHybridization() == Atom::SP2);
+    CHECK(mol2->getAtomWithIdx(1)->getHybridization() == Atom::SP2);
+
+    CHECK(MolToSmiles(*mol1) != MolToSmiles(*mol2));
+  }
+
+  SECTION("Symmetric sulfonium") {
+    auto mol = "C[s@+]1cccc1"_smiles;
+    REQUIRE(mol);
+
+    CHECK(mol->getAtomWithIdx(1)->getChiralTag() == Atom::CHI_UNSPECIFIED);
+  }
+
+  SECTION("Invalid tetrahedral carbon stereochemistry") {
+    auto mol = "C[C@](F)=C"_smiles;
+    REQUIRE(mol);
+
+    CHECK(mol->getAtomWithIdx(1)->getChiralTag() == Atom::CHI_UNSPECIFIED);
+  }
+
+  SECTION("Explicit tetrahedral permutation") {
+    auto mol = "C[s@+]1cccc1C"_smiles;
+    REQUIRE(mol);
+
+    RWMol copy(*mol);
+    auto atom = copy.getAtomWithIdx(1);
+
+    atom->setChiralTag(Atom::CHI_TETRAHEDRAL);
+    atom->setProp(common_properties::_chiralPermutation, 1u);
+
+    MolOps::cleanupChirality(copy);
+
+    CHECK(atom->getChiralTag() == Atom::CHI_TETRAHEDRAL);
+    CHECK(atom->getProp<unsigned int>(common_properties::_chiralPermutation) ==
+          1u);
+  }
+
+  SECTION("SMILES round-trip") {
+    auto mol = "C[s@+]1cccc1C"_smiles;
+    REQUIRE(mol);
+
+    auto smiles = MolToSmiles(*mol);
+    auto reparsed = v2::SmilesParse::MolFromSmiles(smiles);
+
+    REQUIRE(reparsed);
+    CHECK(MolToSmiles(*reparsed) == smiles);
+  }
+}

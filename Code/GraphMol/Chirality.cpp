@@ -3062,22 +3062,37 @@ void findPotentialStereoBonds(ROMol &mol, bool cleanIt) {
   }
 }
 
-// removes chirality markers from sp and sp2 hybridized centers:
+// Removes invalid chirality markers based on atom geometry
+// and tetrahedral stereo eligibility.
 void cleanupChirality(RWMol &mol) {
+  const auto canRetainTetrahedralTag = [](const Atom *atom) {
+    if (atom->getHybridization() == Atom::SP3) {
+      return true;
+    }
+
+    // Conjugated sulfur and selenium centers can be stereogenic
+    // despite being assigned SP2 hybridization.
+    return atom->getHybridization() == Atom::SP2 &&
+           (atom->getAtomicNum() == 16 || atom->getAtomicNum() == 34) &&
+           Chirality::detail::getAtomNonzeroDegree(atom) == 3 &&
+           atom->getTotalNumHs() == 0 &&
+           Chirality::detail::isAtomPotentialTetrahedralCenter(atom);
+  };
+
   unsigned int degree, perm;
   bool needCleanupStereoGroups = false;
   for (auto atom : mol.atoms()) {
     switch (atom->getChiralTag()) {
       case Atom::CHI_TETRAHEDRAL_CW:
       case Atom::CHI_TETRAHEDRAL_CCW:
-        if (atom->getHybridization() != Atom::SP3) {
+        if (!canRetainTetrahedralTag(atom)) {
           atom->setChiralTag(Atom::CHI_UNSPECIFIED);
           needCleanupStereoGroups = true;
         }
         break;
 
       case Atom::CHI_TETRAHEDRAL:
-        if (atom->getHybridization() != Atom::SP3) {
+        if (!canRetainTetrahedralTag(atom)) {
           atom->setChiralTag(Atom::CHI_UNSPECIFIED);
           needCleanupStereoGroups = true;
         } else {
