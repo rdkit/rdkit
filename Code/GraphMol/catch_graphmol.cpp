@@ -5469,3 +5469,25 @@ TEST_CASE("Query copy assignment survives a failed copy") {
   CHECK(CountedAtomQuery::live == 0);
   CHECK(CountedBondQuery::live == 0);
 }
+
+TEST_CASE("GitHub Issue #9787: Aromaticity of Furan in macrocycle lost") {
+  // This issue could be observed before the SSSR finding algorithm was
+  // changed in #9105. In that PR, we started sorting the rings by size,
+  // which causes the smaller rings to be detected as aromatic before
+  // the larger one is inspected.
+  // This issue will regress if the ring sorting by size is removed or altered,
+  // so this test is a canary to detect these potential regressions.
+  auto m =
+      "C1=C2CC3=CC=C(CC4=CC=C(CC5=CC=C(CC(=C1)O2)O5)O4)O3.C1=COC=C1"_smiles;
+  REQUIRE(m);
+
+  std::vector<unsigned int> aromaticAtoms;
+  for (auto atom : m->atoms()) {
+    if (atom->getIsAromatic()) {
+      aromaticAtoms.push_back(atom->getIdx());
+    }
+  }
+  CHECK(aromaticAtoms == std::vector<unsigned int>{
+                             0,  1,  3,  4,  5,  6,  8,  9,  10, 11, 13, 14, 15,
+                             16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28});
+}
