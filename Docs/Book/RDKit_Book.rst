@@ -308,7 +308,7 @@ joint rings (``jr``)
 """"""""""""""""""""
 
 This is an extension to CXSMARTS allowing you to specify sets of atoms that either must be or must not be part of the same ring.
-For example, applying the query ``CCCC |jr:0,1,-2,-3|`` specfies that atoms 0 and 1 must be part of the same ring, while atoms 2 and 3 must not be part of the same ring.
+For example, applying the query ``CCCC |jr:0,1,-2,-3|`` specifies that atoms 0 and 1 must be part of the same ring, while atoms 2 and 3 must not be part of that ring.
 Any atom mentioned in a joint-ring query must be part of a ring, so atoms 2 and 3 above must still be ring atoms.
 
 So for this molecule:

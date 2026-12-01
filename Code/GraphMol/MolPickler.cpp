@@ -186,10 +186,9 @@ class PropTracker {
           {common_properties::_ChiralityPossible, 0x8},
 
       }};
-  static constexpr std::array<std::string_view, 2> ignoreAtomProps{
-      common_properties::molAtomMapNumber,
-      common_properties::dummyLabel,
-  };
+  static constexpr std::array<std::string_view, 3> ignoreAtomProps{
+      common_properties::molAtomMapNumber, common_properties::dummyLabel,
+      common_properties::_CXJointRingIDs};
   std::unordered_set<std::string_view> ignoreBondProps;
   PropTracker() {
     for (const auto &pr : explicitBondProps) {
