@@ -47,3 +47,42 @@ jobs:
     uses: ./.github/workflows/ci_job_Windows_VS2022_x64_dll.yml
   Windows_VS2022_x64_swig:
     uses: ./.github/workflows/ci_job_Windows_VS2022_x64_swig.yml
+
+  # Every push saves a ccache cache per job under a key ending in the
+  # commit, and restores only ever pick the newest one for the branch.
+  # Delete the older ones so they don't fill the repository's cache
+  # storage and push out the caches pull requests restore from.
+  prune_ccache:
+    if: ${{ github.event_name == 'push' && !cancelled() }}
+    needs:
+      - Ubuntu_x64_base
+      - Ubuntu_x64_new
+      - Ubuntu_x64_nb
+      - Ubuntu_x64_cartridge
+      - Ubuntu_x64_limitexternaldependencies
+      - Ubuntu_x64_java
+      - macOS_arm64
+      - macOS_arm64_java
+      - Windows_VS2022_x64
+      - Windows_VS2022_x64_dll
+      - Windows_VS2022_x64_swig
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete superseded ccache caches
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+        run: |
+          # Group this branch's caches by key without the trailing commit
+          # and print the ids of all but the newest in each group.
+          gh cache list --ref "$REF" --key ccache- --limit 1000 \
+            --json id,key,createdAt \
+            --jq 'group_by(.key | sub("-[0-9a-f]{40}$"; ""))
+                  | map(sort_by(.createdAt) | .[:-1][]) | .[].id' |
+          while read -r id; do
+            gh cache delete "$id" || echo "::warning::Could not delete cache $id"
+          done
