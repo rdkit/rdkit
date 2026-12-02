@@ -251,7 +251,8 @@ std::vector<std::vector<double>> Properties::computePropertiesForMols(
     }
   };
 
-  auto nThreads = std::min<size_t>(todo.size(), getNumThreadsToUse(numThreads));
+  [[maybe_unused]] auto nThreads =
+      std::min<size_t>(todo.size(), getNumThreadsToUse(numThreads));
 #ifdef RDK_BUILD_THREADSAFE_SSS
   if (nThreads <= 1) {
     worker();
@@ -269,7 +270,6 @@ std::vector<std::vector<double>> Properties::computePropertiesForMols(
   }
 #else
   // threads are compiled out: getNumThreadsToUse() is 1 here anyway
-  RDUNUSED_PARAM(nThreads);
   worker();
 #endif
 
