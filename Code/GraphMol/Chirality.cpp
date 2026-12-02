@@ -3066,17 +3066,9 @@ void findPotentialStereoBonds(ROMol &mol, bool cleanIt) {
 // and tetrahedral stereo eligibility.
 void cleanupChirality(RWMol &mol) {
   const auto canRetainTetrahedralTag = [](const Atom *atom) {
-    if (atom->getHybridization() == Atom::SP3) {
-      return true;
-    }
-
-    // Conjugated sulfur and selenium centers can be stereogenic
-    // despite being assigned SP2 hybridization.
-    return atom->getHybridization() == Atom::SP2 &&
-           (atom->getAtomicNum() == 16 || atom->getAtomicNum() == 34) &&
-           Chirality::detail::getAtomNonzeroDegree(atom) == 3 &&
-           atom->getTotalNumHs() == 0 &&
-           Chirality::detail::isAtomPotentialTetrahedralCenter(atom);
+    return atom->getHybridization() == Atom::SP3 ||
+           (atom->getHybridization() == Atom::SP2 &&
+            Chirality::detail::isAtomPotentialTetrahedralChalcogenCenter(atom));
   };
 
   unsigned int degree, perm;
