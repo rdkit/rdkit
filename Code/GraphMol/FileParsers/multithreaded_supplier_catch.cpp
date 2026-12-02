@@ -16,6 +16,10 @@
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/MolOps.h>
+#include <GraphMol/FileParsers/MolWriters.h>
+#include <GraphMol/SmilesParse/SmilesParse.h>
+
+#include <sstream>
 #include <GraphMol/FileParsers/MultithreadedMolSupplier.h>
 #include <GraphMol/FileParsers/MultithreadedSDMolSupplier.h>
 #include <GraphMol/FileParsers/MultithreadedSmilesMolSupplier.h>
@@ -227,4 +231,39 @@ TEST_CASE("multithreaded smiles default names are line numbers") {
     std::sort(names.begin(), names.end());
     CHECK(names == std::vector<std::string>{"3", "5"});
   }
+}
+
+TEST_CASE("atEnd stress", "[.][stress]") {
+  v2::FileParsers::MultithreadedMolSupplier::Parameters params;
+  params.numWriterThreads = 2;
+  // keep the records in memory so parallel runs of this test cannot share a
+  // file:
+  std::string sdfText;
+  {
+    std::stringstream ss;
+    RDKit::SDWriter w(&ss);
+    for (int i = 0; i < 10; ++i) {
+      std::unique_ptr<RDKit::RWMol> m(RDKit::SmilesToMol("CC"));
+      w.write(*m);
+    }
+    sdfText = ss.str();
+  }
+  int bad = 0;
+  int iters = 20000;
+  for (int i = 0; i < iters; ++i) {
+    v2::FileParsers::MultithreadedSDMolSupplier suppl(
+        new std::istringstream(sdfText), true, params);
+    int n = 0;
+    while (!suppl.atEnd()) {
+      auto m = suppl.next();
+      if (m) {
+        ++n;
+      }
+    }
+    if (n != 10) {
+      ++bad;
+    }
+  }
+  INFO("bad reads: " << bad << " / " << iters);
+  CHECK(bad == 0);
 }
