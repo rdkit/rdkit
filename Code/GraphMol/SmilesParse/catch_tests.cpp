@@ -1383,6 +1383,34 @@ TEST_CASE("Linknode writing") {
   }
 }
 
+TEST_CASE("Linknode writing: output atom order is not its own inverse") {
+  // in the other link node tests the output atom order is either the identity
+  // or its own inverse, so they cannot tell atomOrder from its inverse
+  SECTION("explicit outer atoms") {
+    auto mol = "OC(C)N |LN:1:1.2.0.2|"_smiles;
+    REQUIRE(mol);
+    auto cxsmi = MolToCXSmiles(*mol);
+    CHECK(cxsmi == "CC(N)O |LN:1:1.2.3.0|");
+    // the output still describes the same link node when it is read back
+    std::unique_ptr<RWMol> mol2{SmilesToMol(cxsmi)};
+    REQUIRE(mol2);
+    std::string lns;
+    CHECK(mol2->getPropIfPresent(common_properties::molFileLinkNodes, lns));
+    CHECK(lns == "1 2 2 2 4 2 1");
+  }
+  SECTION("two-coordinate") {
+    auto mol = "C(CO)N |LN:0:1.2|"_smiles;
+    REQUIRE(mol);
+    auto cxsmi = MolToCXSmiles(*mol);
+    CHECK(cxsmi == "NCCO |LN:1:1.2|");
+    std::unique_ptr<RWMol> mol2{SmilesToMol(cxsmi)};
+    REQUIRE(mol2);
+    std::string lns;
+    CHECK(mol2->getPropIfPresent(common_properties::molFileLinkNodes, lns));
+    CHECK(lns == "1 2 2 2 1 2 3");
+  }
+}
+
 TEST_CASE("smilesBondOutputOrder") {
   SECTION("basics") {
     auto m = "OCCN.CCO"_smiles;
