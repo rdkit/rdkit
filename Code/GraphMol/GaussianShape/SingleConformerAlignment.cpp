@@ -365,12 +365,14 @@ void SingleConformerAlignment::calcVolumeAndGradients(
     const auto colorSum = sqrt(std::accumulate(
         colorGrads.begin() + 1, colorGrads.end(), 0.0,
         [](const auto init, const auto g) -> double { return init + g * g; }));
-    const auto ratio = shapeSum / colorSum;
-    std::transform(
-        gradients.begin() + 1, gradients.end(), colorGrads.begin() + 1,
-        gradients.begin() + 1, [&](const auto g1, const auto g2) -> double {
-          return g1 * (1 - d_mixingParam) + g2 * ratio * d_mixingParam;
-        });
+    if (colorSum > 1.0e-6) {
+      const auto ratio = shapeSum / colorSum;
+      std::transform(
+          gradients.begin() + 1, gradients.end(), colorGrads.begin() + 1,
+          gradients.begin() + 1, [&](const auto g1, const auto g2) -> double {
+            return g1 * (1 - d_mixingParam) + g2 * ratio * d_mixingParam;
+          });
+    }
   } else {
     colorOvlpVol = 0.0;
   }
