@@ -15,7 +15,6 @@
 
 #include <catch2/catch_all.hpp>
 
-
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/StereoGroup.h>
 #include <GraphMol/Chirality.h>
@@ -23,6 +22,7 @@
 #include <GraphMol/new_canon.h>
 #include <GraphMol/test_fixtures.h>
 
+#include <GraphMol/Depictor/RDDepictor.h>
 #include <GraphMol/FileParsers/FileParsers.h>
 #include <GraphMol/FileParsers/MolFileStereochem.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
@@ -1295,7 +1295,7 @@ TEST_CASE("ring stereo finding is overly aggressive", "[chirality][bug]") {
       auto mol = "N/C=C/C"_smiles;
       CHECK(mol->getBondWithIdx(1)->getStereo() ==
             Bond::BondStereo::STEREOTRANS);
-      auto rwmol = dynamic_cast<RWMol *>(mol.get());
+      auto rwmol = static_cast<RWMol *>(mol.get());
       rwmol->removeBond(0, 1);
       CHECK(mol->getBondWithIdx(0)->getStereo() ==
             Bond::BondStereo::STEREONONE);
@@ -1304,7 +1304,7 @@ TEST_CASE("ring stereo finding is overly aggressive", "[chirality][bug]") {
       auto mol = "N/C=C/C"_smiles;
       CHECK(mol->getBondWithIdx(1)->getStereo() ==
             Bond::BondStereo::STEREOTRANS);
-      auto rwmol = dynamic_cast<RWMol *>(mol.get());
+      auto rwmol = static_cast<RWMol *>(mol.get());
       rwmol->removeBond(2, 3);
       CHECK(mol->getBondWithIdx(1)->getStereo() ==
             Bond::BondStereo::STEREONONE);
@@ -1648,8 +1648,9 @@ TEST_CASE("SHARED-12489: prefer wedging inner ring bonds",
     }
     mol.getAtomWithIdx(0)->setChiralTag(Atom::CHI_TETRAHEDRAL_CW);
 
-    // Add the simple spiro ring first. The center-based ranking must not compare
-    // its candidates with candidates from the separate bridged component.
+    // Add the simple spiro ring first. The center-based ranking must not
+    // compare its candidates with candidates from the separate bridged
+    // component.
     mol.addBond(0, 6, Bond::SINGLE);
     mol.addBond(6, 7, Bond::SINGLE);
     mol.addBond(7, 8, Bond::SINGLE);
@@ -6088,7 +6089,7 @@ TEST_CASE("findMesoCenters") {
             {"C1[C@H](F)C[C@H]1C[C@H]1C[C@H](N)C1", {{1, 4}, {6, 8}}},
             // not sure if this next one is right:
             {"N[C@H]1[C@H](F)[C@@H](N)[C@@H]1F", {{1, 4}, {2, 6}}},
-        };
+    };
     for (auto &[smi, expected] : cases) {
       INFO(smi);
       auto m = v2::SmilesParse::MolFromSmiles(smi);
@@ -6835,4 +6836,73 @@ TEST_CASE("Github #8108: assignStereochemistry should handle atropisomers",
     CHECK(m->getBondBetweenAtoms(0, 14)->getStereo() ==
           Bond::BondStereo::STEREONONE);
   }
+}
+
+TEST_CASE("Github #9681: atropisomer ring-size cutoff",
+          "[chirality][atropisomers][ring-size]") {
+  const auto useLegacy = GENERATE(true, false);
+  const auto ringSize = GENERATE(7u, 8u, 9u);
+  const auto markerDir = GENERATE(Bond::BEGINWEDGE, Bond::BEGINDASH);
+  CAPTURE(useLegacy, ringSize, markerDir);
+  UseLegacyStereoPerceptionFixture fx(useLegacy);
+
+  const auto smiles =
+      "Cc1ccc2c(c1)" + std::string(ringSize - 4, 'C') + "c1ccc(F)cc1-2";
+  auto mol = v2::SmilesParse::MolFromSmiles(smiles);
+  REQUIRE(mol);
+  RDDepict::Compute2DCoordParameters coordParams;
+  coordParams.canonOrient = true;
+  coordParams.forceRDKit = true;
+  RDDepict::compute2DCoords(*mol, coordParams);
+
+  // The final two bonds close the aromatic ring and the axis-containing ring.
+  auto axis = mol->getBondWithIdx(mol->getNumBonds() - 1);
+  REQUIRE(mol->getRingInfo()->minBondRingSize(axis->getIdx()) == ringSize);
+  auto marker = mol->getBondWithIdx(mol->getNumBonds() - 2);
+  marker->setBondDir(markerDir);
+  const auto molBlock = MolToV3KMolBlock(*mol);
+
+  v2::FileParsers::MolFileParserParams rawParams;
+  rawParams.sanitize = false;
+  rawParams.removeHs = false;
+  auto raw = v2::FileParsers::MolFromMolBlock(molBlock, rawParams);
+  REQUIRE(raw);
+  auto rawAxis = raw->getBondWithIdx(axis->getIdx());
+  const auto perceivedStereo = rawAxis->getStereo();
+  REQUIRE((perceivedStereo == Bond::STEREOATROPCW ||
+           perceivedStereo == Bond::STEREOATROPCCW));
+
+  const auto expectedStereo = ringSize < 8 ? Bond::STEREONONE : perceivedStereo;
+
+  SECTION("sanitization and stereo assignment agree") {
+    const auto cleanIt = GENERATE(true, false);
+    CAPTURE(cleanIt);
+    MolOps::sanitizeMol(*raw);
+    CHECK(rawAxis->getStereo() == expectedStereo);
+    MolOps::assignStereochemistry(*raw, cleanIt, true, true);
+    CHECK(rawAxis->getStereo() == expectedStereo);
+  }
+
+  SECTION("sanitized molblock parsing") {
+    v2::FileParsers::MolFileParserParams params;
+    params.removeHs = GENERATE(true, false);
+    CAPTURE(params.removeHs);
+    auto parsed = v2::FileParsers::MolFromMolBlock(molBlock, params);
+    REQUIRE(parsed);
+    CHECK(parsed->getBondWithIdx(axis->getIdx())->getStereo() ==
+          expectedStereo);
+  }
+}
+
+TEST_CASE(
+    "GitHub Issue 9757: findPotentialStereo considers "
+    "cumulene as 3 consecutive double bonds") {
+  auto smiles = GENERATE("CC=C=CC", "CC=C=C=CC", "N=[N+]=[N-]");
+  CAPTURE(smiles);
+  auto m = v2::SmilesParse::MolFromSmiles(smiles);
+  REQUIRE(m);
+  auto potentialStereo = Chirality::findPotentialStereo(*m);
+
+  // till we support cumulene stereochemistry
+  CHECK(potentialStereo.size() == 0);
 }
