@@ -2436,12 +2436,12 @@ std::string get_linknodes_block(const ROMol &mol,
   std::stringstream res;
   res << "LN:";
   for (const auto &ln : linkNodes) {
-    unsigned int atomIdx = atomOrder[ln.bondAtoms[0].first];
+    unsigned int atomIdx = revOrder[ln.bondAtoms[0].first];
     res << atomIdx << ":" << ln.minRep << "." << ln.maxRep;
     if (mol.getAtomWithIdx(ln.bondAtoms[0].first)->getDegree() > 2) {
       // include the outer atom indices
-      res << "." << atomOrder[ln.bondAtoms[0].second] << "."
-          << atomOrder[ln.bondAtoms[1].second];
+      res << "." << revOrder[ln.bondAtoms[0].second] << "."
+          << revOrder[ln.bondAtoms[1].second];
     }
     res << ",";
   }
