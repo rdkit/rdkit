@@ -31,6 +31,7 @@
 #include <GraphMol/SmilesParse/SmilesWrite.h>
 #include <GraphMol/SmilesParse/SmartsWrite.h>
 #include <GraphMol/Resonance.h>
+#include <GraphMol/JointRing.h>
 #include <GraphMol/test_fixtures.h>
 
 using namespace RDKit;
@@ -5359,4 +5360,33 @@ TEST_CASE("GitHub Issue #9787: Aromaticity of Furan in macrocycle lost") {
   CHECK(aromaticAtoms == std::vector<unsigned int>{
                              0,  1,  3,  4,  5,  6,  8,  9,  10, 11, 13, 14, 15,
                              16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28});
+}
+
+TEST_CASE("insertMol and joint ring queries") {
+  auto m1 = "CC |jr:0,jr:1,-0|"_smarts;
+  REQUIRE(m1);
+  RWMol m2(*m1);
+  JointRingIds element;
+  REQUIRE(m2.getAtomWithIdx(0)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{0});
+  CHECK(element.excluded == std::vector<unsigned int>{1});
+  REQUIRE(m2.getAtomWithIdx(1)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{1});
+  CHECK(element.excluded.empty());
+
+  m2.insertMol(*m1);
+  REQUIRE(m2.getAtomWithIdx(0)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{0});
+  CHECK(element.excluded == std::vector<unsigned int>{1});
+  REQUIRE(m2.getAtomWithIdx(2)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{2});
+  CHECK(element.excluded == std::vector<unsigned int>{3});
+  REQUIRE(m2.getAtomWithIdx(3)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{3});
+  CHECK(element.excluded.empty());
 }

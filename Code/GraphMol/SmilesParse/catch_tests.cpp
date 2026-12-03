@@ -1037,7 +1037,7 @@ TEST_CASE("Github #4319 add CXSMARTS support") {
     CHECK(MolFragmentToCXSmarts(*mol, {2, 3}) == "C[C&R] |jr:1|");
   }
 
-  SECTION("parser, confirm joint ring atoms is working with excluction") {
+  SECTION("parser, confirm joint ring atoms is working with exclustion") {
     auto mol = "CCCC |jr:0,1,2,-3|"_smarts;
     REQUIRE(mol);
     REQUIRE(mol->getNumAtoms() == 4);
@@ -1051,6 +1051,14 @@ TEST_CASE("Github #4319 add CXSMARTS support") {
       sssparams.useChirality = true;
       CHECK(SubstructMatch(*smol, *mol, sssparams).size() == 6);
     }
+  }
+
+  SECTION("parser, confirm -0 works in joint ring atoms ") {
+    auto mol = "CCCC |jr:1,2,3,-0|"_smarts;
+    REQUIRE(mol);
+    REQUIRE(mol->getNumAtoms() == 4);
+    CHECK(MolToSmarts(*mol) == "[C&R][C&R][C&R][C&R]");
+    CHECK(MolToCXSmarts(*mol) == "[C&R][C&R][C&R][C&R] |jr:1,2,3,-0|");
   }
 
   SECTION("CXSMARTS parsing bug") {
