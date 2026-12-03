@@ -726,26 +726,22 @@ void RWMol::batchRemoveBonds() {
   // removed bond would make removing many bonds quadratic. The bonds are then
   // removed in order of decreasing index, as before.
   std::vector<Bond *> bondsToRemove;
+  bondsToRemove.reserve(delBonds.count());
   for (auto *bond : bonds()) {
     if (bond->getIdx() < delBonds.size() && delBonds[bond->getIdx()]) {
       bondsToRemove.push_back(bond);
     }
   }
-  std::sort(bondsToRemove.begin(), bondsToRemove.end(),
-            [](const Bond *lhs, const Bond *rhs) {
-              return lhs->getIdx() > rhs->getIdx();
-            });
   // Remove the SubstanceGroups referencing any of the bonds all at once, since
   // doing it for each bond would be quadratic.
   std::vector<unsigned int> bondIndices;
   bondIndices.reserve(bondsToRemove.size());
-  for (auto it = bondsToRemove.rbegin(); it != bondsToRemove.rend(); ++it) {
-    bondIndices.push_back((*it)->getIdx());
-  }
+  std::ranges::transform(bondsToRemove, std::back_inserter(bondIndices),
+                         [](const Bond *b) { return b->getIdx(); });
   removeSubstanceGroupsReferencingBonds(*this, bondIndices);
 
   unsigned int min_idx = getNumBonds();
-  for (auto *bnd : bondsToRemove) {
+  for (auto *bnd : std::ranges::reverse_view(bondsToRemove)) {
     unsigned int idx = bnd->getIdx();
 
     min_idx = idx;
