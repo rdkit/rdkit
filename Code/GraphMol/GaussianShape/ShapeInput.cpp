@@ -402,7 +402,13 @@ const std::array<double, 3> &ShapeInput::calcEigenValues() {
 }
 
 const std::array<size_t, 6> &ShapeInput::calcExtremes() {
-  if (!d_normalizationOKs[d_activeShape]) {
+  if (!d_normalizationOKs[d_activeShape] ||
+      (d_extremePointss[d_activeShape][0] == 0 &&
+       d_extremePointss[d_activeShape][1] == 0 &&
+       d_extremePointss[d_activeShape][2] == 0 &&
+       d_extremePointss[d_activeShape][3] == 0 &&
+       d_extremePointss[d_activeShape][4] == 0 &&
+       d_extremePointss[d_activeShape][5] == 0)) {
     calculateExtremes();
   }
   return d_extremePointss[d_activeShape];
