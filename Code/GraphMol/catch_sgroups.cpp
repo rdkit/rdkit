@@ -595,7 +595,7 @@ TEST_CASE("removing SubstanceGroups referencing several atoms or bonds",
     const auto fName = rdbase +
                        "/Code/GraphMol/test_data/sgroups_and_remove_atoms_" +
                        std::to_string(fileNum) + ".mol";
-    std::unique_ptr<RWMol> mol(MolFileToMol(fName));
+    auto mol = v2::FileParsers::MolFromMolFile(fName);
     REQUIRE(mol);
     REQUIRE(!getSubstanceGroups(*mol).empty());
     for (unsigned int step : {2u, 3u, 5u, 1000u}) {
