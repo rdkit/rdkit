@@ -1953,6 +1953,8 @@ TEST_CASE("batch removal of many atoms preserves stereochemistry",
   // chiral tags refer to.
   auto m = "C/C=C/[C@H](N)[C@@H](O)C(=O)N[C@@H](C)C(=O)O"_smiles;
   REQUIRE(m);
+  RWMol original(*m);
+
   MolOps::addHs(*m);
   // interleave the Hs with the heavy atoms, so that removed and kept atoms
   // alternate (addHs() puts all the Hs at the end)
@@ -1970,6 +1972,14 @@ TEST_CASE("batch removal of many atoms preserves stereochemistry",
   }
   std::unique_ptr<RWMol> reordered(
       static_cast<RWMol *>(MolOps::renumberAtoms(*m, order)));
+
+  // make sure that the full removeHs call works
+  RWMol removed(*reordered);
+  MolOps::removeHs(removed);
+  REQUIRE(original.getNumAtoms() == removed.getNumAtoms());
+  REQUIRE(original.getNumBonds() == removed.getNumBonds());
+  CHECK(MolToSmiles(original) == MolToSmiles(removed));
+
   std::vector<unsigned int> toRemove;
   for (const auto atom : reordered->atoms()) {
     if (atom->getAtomicNum() == 1 || atom->getAtomicNum() == 8) {
@@ -1986,6 +1996,7 @@ TEST_CASE("batch removal of many atoms preserves stereochemistry",
     batch.removeAtom(idx);
   }
   batch.commitBatchEdit();
+
   REQUIRE(batch.getNumAtoms() == sequential.getNumAtoms());
   REQUIRE(batch.getNumBonds() == sequential.getNumBonds());
   for (const auto atom : batch.atoms()) {
