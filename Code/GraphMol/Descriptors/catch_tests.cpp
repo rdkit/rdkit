@@ -23,12 +23,15 @@
 #include <GraphMol/Descriptors/BCUT.h>
 #include <GraphMol/Descriptors/Property.h>
 #include <GraphMol/Descriptors/SAScore.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <memory>
 #include <mutex>
 #include <new>
+#include <numeric>
+#include <set>
 #include <thread>
 #include <vector>
 #ifdef RDK_BUILD_DESCRIPTORS3D
@@ -1412,5 +1415,43 @@ TEST_CASE("SA score") {
     CHECK_THROWS_AS(Descriptors::SAScoreFragmentTable(truncatedPath),
                     ValueErrorException);
     std::remove(truncatedPath.c_str());
+  }
+}
+
+TEST_CASE("Github #9887: AUTOCORR2D values depend on atom order") {
+  SECTION("as reported") {
+    auto m1 = "CC(O)C(=O)OCCCCCO"_smiles;
+    REQUIRE(m1);
+    auto m2 = "C(COC(C(C)O)=O)CCCO"_smiles;
+    REQUIRE(m2);
+    std::vector<double> vals1;
+    Descriptors::AUTOCORR2D(*m1, vals1);
+    std::vector<double> vals2;
+    Descriptors::AUTOCORR2D(*m2, vals2);
+    REQUIRE(vals1.size() == vals2.size());
+    for (size_t i = 0; i < vals1.size(); ++i) {
+      INFO(i);
+      CHECK(vals1[i] == vals2[i]);
+    }
+  }
+  SECTION("every atom order of small molecules") {
+    // each of these has values which are exactly halfway between two
+    // multiples of 0.001, e.g. -0.0625. Together they cover the centered,
+    // Moran and Geary autocorrelations.
+    for (const auto smiles : {"CC(O)CO", "CC(C)(C)Br", "O=C1CCCO1"}) {
+      INFO(smiles);
+      auto m = v2::SmilesParse::MolFromSmiles(smiles);
+      REQUIRE(m);
+      std::vector<unsigned int> order(m->getNumAtoms());
+      std::iota(order.begin(), order.end(), 0);
+      std::set<std::vector<double>> distinctVals;
+      do {
+        std::unique_ptr<ROMol> renumbered{MolOps::renumberAtoms(*m, order)};
+        std::vector<double> vals;
+        Descriptors::AUTOCORR2D(*renumbered, vals);
+        distinctVals.insert(vals);
+      } while (std::next_permutation(order.begin(), order.end()));
+      CHECK(distinctVals.size() == 1);
+    }
   }
 }
