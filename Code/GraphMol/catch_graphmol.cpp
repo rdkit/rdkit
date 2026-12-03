@@ -31,6 +31,7 @@
 #include <GraphMol/SmilesParse/SmilesWrite.h>
 #include <GraphMol/SmilesParse/SmartsWrite.h>
 #include <GraphMol/Resonance.h>
+#include <GraphMol/JointRing.h>
 #include <GraphMol/test_fixtures.h>
 
 using namespace RDKit;
@@ -5339,6 +5340,137 @@ TEST_CASE("getTotalNumHs() and query atoms") {
   }
 }
 
+namespace {
+// Counts live instances so tests can see QueryAtom and QueryBond free the
+// query they replace. It is never matched against.
+template <typename QueryType>
+class CountedQuery : public QueryType {
+ public:
+  static int live;
+  CountedQuery() { ++live; }
+  ~CountedQuery() override { --live; }
+  QueryType *copy() const override { return new CountedQuery(); }
+};
+template <typename QueryType>
+int CountedQuery<QueryType>::live = 0;
+using CountedAtomQuery = CountedQuery<QueryAtom::QUERYATOM_QUERY>;
+using CountedBondQuery = CountedQuery<QueryBond::QUERYBOND_QUERY>;
+
+// Its copy() throws, so tests can see an assignment survive a failed copy.
+template <typename QueryType>
+class ThrowingCopyQuery : public QueryType {
+ public:
+  QueryType *copy() const override {
+    throw std::runtime_error("copy failed");
+  }
+};
+}  // namespace
+
+TEST_CASE("QueryAtom and QueryBond move members") {
+  SECTION("QueryAtom move assignment") {
+    QueryAtom source(6);
+    QueryAtom dest(7);
+    dest = std::move(source);
+    CHECK(!source.hasQuery());
+    REQUIRE(dest.hasQuery());
+    CHECK(dest.getAtomicNum() == 6);
+    Atom carbon(6);
+    Atom nitrogen(7);
+    CHECK(dest.Match(&carbon));
+    CHECK(!dest.Match(&nitrogen));
+  }
+  SECTION("QueryBond move construction") {
+    QueryBond source(Bond::DOUBLE);
+    QueryBond dest(std::move(source));
+    CHECK(!source.hasQuery());
+    REQUIRE(dest.hasQuery());
+    CHECK(dest.getBondType() == Bond::DOUBLE);
+  }
+  SECTION("QueryBond move assignment") {
+    QueryBond source(Bond::DOUBLE);
+    QueryBond dest(Bond::SINGLE);
+    dest = std::move(source);
+    CHECK(!source.hasQuery());
+    REQUIRE(dest.hasQuery());
+    CHECK(dest.getBondType() == Bond::DOUBLE);
+    Bond doubleBond(Bond::DOUBLE);
+    Bond singleBond(Bond::SINGLE);
+    CHECK(dest.Match(&doubleBond));
+    CHECK(!dest.Match(&singleBond));
+  }
+}
+
+TEST_CASE("QueryAtom and QueryBond assignment frees the replaced query") {
+  CountedAtomQuery::live = 0;
+  CountedBondQuery::live = 0;
+  SECTION("QueryAtom move assignment") {
+    QueryAtom source;
+    source.setQuery(new CountedAtomQuery());
+    QueryAtom dest;
+    dest.setQuery(new CountedAtomQuery());
+    REQUIRE(CountedAtomQuery::live == 2);
+    dest = std::move(source);
+    CHECK(CountedAtomQuery::live == 1);
+  }
+  SECTION("QueryBond move assignment") {
+    QueryBond source;
+    source.setQuery(new CountedBondQuery());
+    QueryBond dest;
+    dest.setQuery(new CountedBondQuery());
+    REQUIRE(CountedBondQuery::live == 2);
+    dest = std::move(source);
+    CHECK(CountedBondQuery::live == 1);
+  }
+  SECTION("QueryBond copy assignment") {
+    QueryBond source;
+    source.setQuery(new CountedBondQuery());
+    QueryBond dest;
+    dest.setQuery(new CountedBondQuery());
+    REQUIRE(CountedBondQuery::live == 2);
+    dest = source;
+    CHECK(CountedBondQuery::live == 2);
+    CHECK(dest.getQuery() != source.getQuery());
+  }
+  SECTION("QueryBond self-assignment") {
+    QueryBond bond;
+    bond.setQuery(new CountedBondQuery());
+    const auto query = bond.getQuery();
+    auto &alias = bond;
+    bond = alias;
+    CHECK(bond.getQuery() == query);
+    CHECK(CountedBondQuery::live == 1);
+  }
+  CHECK(CountedAtomQuery::live == 0);
+  CHECK(CountedBondQuery::live == 0);
+}
+
+TEST_CASE("Query copy assignment survives a failed copy") {
+  CountedAtomQuery::live = 0;
+  CountedBondQuery::live = 0;
+  SECTION("QueryAtom") {
+    QueryAtom source;
+    source.setQuery(new ThrowingCopyQuery<QueryAtom::QUERYATOM_QUERY>());
+    QueryAtom dest;
+    dest.setQuery(new CountedAtomQuery());
+    const auto original = dest.getQuery();
+    CHECK_THROWS_WITH(dest = source, "copy failed");
+    CHECK(dest.getQuery() == original);
+    CHECK(CountedAtomQuery::live == 1);
+  }
+  SECTION("QueryBond") {
+    QueryBond source;
+    source.setQuery(new ThrowingCopyQuery<QueryBond::QUERYBOND_QUERY>());
+    QueryBond dest;
+    dest.setQuery(new CountedBondQuery());
+    const auto original = dest.getQuery();
+    CHECK_THROWS_WITH(dest = source, "copy failed");
+    CHECK(dest.getQuery() == original);
+    CHECK(CountedBondQuery::live == 1);
+  }
+  CHECK(CountedAtomQuery::live == 0);
+  CHECK(CountedBondQuery::live == 0);
+}
+
 TEST_CASE("GitHub Issue #9787: Aromaticity of Furan in macrocycle lost") {
   // This issue could be observed before the SSSR finding algorithm was
   // changed in #9105. In that PR, we started sorting the rings by size,
@@ -5359,6 +5491,35 @@ TEST_CASE("GitHub Issue #9787: Aromaticity of Furan in macrocycle lost") {
   CHECK(aromaticAtoms == std::vector<unsigned int>{
                              0,  1,  3,  4,  5,  6,  8,  9,  10, 11, 13, 14, 15,
                              16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28});
+}
+
+TEST_CASE("insertMol and joint ring queries") {
+  auto m1 = "CC |jr:0,jr:1,-0|"_smarts;
+  REQUIRE(m1);
+  RWMol m2(*m1);
+  JointRingIds element;
+  REQUIRE(m2.getAtomWithIdx(0)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{0});
+  CHECK(element.excluded == std::vector<unsigned int>{1});
+  REQUIRE(m2.getAtomWithIdx(1)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{1});
+  CHECK(element.excluded.empty());
+
+  m2.insertMol(*m1);
+  REQUIRE(m2.getAtomWithIdx(0)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{0});
+  CHECK(element.excluded == std::vector<unsigned int>{1});
+  REQUIRE(m2.getAtomWithIdx(2)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{2});
+  CHECK(element.excluded == std::vector<unsigned int>{3});
+  REQUIRE(m2.getAtomWithIdx(3)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{3});
+  CHECK(element.excluded.empty());
 }
 
 TEST_CASE("replaceBond updates StereoGroups") {
