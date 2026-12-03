@@ -176,7 +176,7 @@ ShapeInput::ShapeInput(const ROMol &mol, const int confId,
   }
   d_activeShape = 0;
   calcNormalization();
-  calcExtremes();
+  calculateExtremes();
   calculateSelfOverlaps(overlayOpts);
   if (opts.shapePruneThreshold > 0.0 && tmpMol->getNumConformers() > 1) {
     pruneShapes(opts.shapePruneThreshold);
