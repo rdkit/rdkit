@@ -8,6 +8,7 @@
 //  of the RDKit source tree.
 //
 
+#include <limits>
 #include <GraphMol/SynthonSpaceSearch/SynthonSpaceHitSet.h>
 
 namespace RDKit::SynthonSpaceSearch {
@@ -26,11 +27,16 @@ SynthonSpaceHitSet::SynthonSpaceHitSet(
   }
 
   frags = fragSet;
-  numHits = std::accumulate(
-      stu.begin(), stu.end(), size_t(1),
-      [](const int prevRes, const std::vector<size_t> &s2) -> size_t {
-        return prevRes * s2.size();
-      });
+  numHits = 1;
+  constexpr auto maxCount = std::numeric_limits<std::uint64_t>::max();
+  for (const auto &indices : stu) {
+    if (indices.empty()) {
+      numHits = 0;
+      break;
+    }
+    const auto count = static_cast<std::uint64_t>(indices.size());
+    numHits = numHits > maxCount / count ? maxCount : numHits * count;
+  }
 }
 
 SynthonSpaceFPHitSet::SynthonSpaceFPHitSet(
