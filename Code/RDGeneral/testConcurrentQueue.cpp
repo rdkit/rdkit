@@ -47,6 +47,14 @@ TEST_CASE("ControlCHandler records SIGINT and reset rearms it") {
   }
   const auto restored = std::signal(SIGINT, original);
   CHECK(restored == countPreviousSigInt);
+  // the flag is kept after the last handler is gone, so that callers can
+  // still see that the calculation was interrupted; the next calculation
+  // clears it
+  CHECK(ControlCHandler::getGotSignal());
+  {
+    ControlCHandler handler;
+    CHECK_FALSE(ControlCHandler::getGotSignal());
+  }
   CHECK_FALSE(ControlCHandler::getGotSignal());
 }
 

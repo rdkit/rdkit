@@ -54,6 +54,8 @@ Args:
       "DetermineBondOrders",
       [](ROMol &mol, int charge, bool allowChargedFragments, bool embedChiral,
          bool useAtomMap, size_t maxIterations) {
+        // keeps the interrupted flag set until it's checked below
+        ControlCHandler hdlr;
         determineBondOrders(static_cast<RWMol &>(mol), charge,
                             allowChargedFragments, embedChiral, useAtomMap,
                             maxIterations);
@@ -91,6 +93,8 @@ Args:
       [](ROMol &mol, bool useHueckel, int charge, double covFactor,
          bool allowChargedFragments, bool embedChiral, bool useAtomMap,
          bool useVdw, size_t maxIterations) {
+        // keeps the interrupted flag set until it's checked below
+        ControlCHandler hdlr;
         determineBonds(static_cast<RWMol &>(mol), useHueckel, charge,
                        covFactor, allowChargedFragments, embedChiral,
                        useAtomMap, useVdw, maxIterations);
