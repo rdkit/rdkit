@@ -97,6 +97,12 @@ TEST_CASE("SmilesMolSupplier") {
     REQUIRE(mol);
     CHECK(mol->getNumAtoms() == 7);
   }
+  SECTION("length of a table with only a title line") {
+    std::istringstream inStream("SMILES Name\n");
+    FileParsers::SmilesMolSupplier smsup(&inStream, false);
+    CHECK(smsup.length() == 0);
+    CHECK(smsup.atEnd());
+  }
   SECTION("getItemText on a fresh supplier") {
     FileParsers::SmilesMolSupplier smsup;
     smsup.setData("SMILES Name\nCCO ethanol\nc1ccccc1 benzene\n");

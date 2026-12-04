@@ -539,7 +539,8 @@ unsigned int SmilesMolSupplier::length() {
     // now remember to set the stream to its original position:
     dp_inStream->clear();
     dp_inStream->seekg(oPos);
-    df_end = endHolder;
+    // a table with no molecules has nothing left to read
+    df_end = endHolder || d_molpos.empty();
     d_len = d_molpos.size();
     return d_len;
   }
