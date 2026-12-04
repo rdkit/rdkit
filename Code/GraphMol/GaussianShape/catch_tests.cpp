@@ -1184,3 +1184,18 @@ TEST_CASE("NaN returned for Color gradients : Github 9955") {
                                              &xform, ovOpts);
   CHECK(scores[0] > 0.1);
 }
+
+TEST_CASE("Shape extremes not initialized : Github 9963") {
+  const auto mol =
+      "FC1(F)C[C@H](C(O)=O)N(Cc2ocnc2)C1 |(-13.7799,-5.76066,4.42449;-13.5271,-6.62223,3.41219;-12.4707,-7.37583,3.76844;-13.2679,-5.8659,2.12715;-14.6435,-5.78022,1.46335;-15.139,-4.37081,1.41003;-14.7786,-3.78046,0.244433;-15.7838,-3.81972,2.28974;-15.5606,-6.52351,2.33643;-16.628,-7.19488,1.60806;-17.7234,-6.24049,1.21312;-18.3383,-5.54964,2.21298;-19.2578,-4.78996,1.55674;-19.2808,-4.93485,0.251035;-18.298,-5.86438,0.0244256;-14.7486,-7.4588,3.11797),wU:4.4|"_smiles;
+  REQUIRE(mol);
+  GaussianShape::ShapeInputOptions shapeOpts;
+  auto refShape = GaussianShape::ShapeInput(*mol, -1, shapeOpts);
+  const auto &extremes = refShape.calcExtremes();
+  CHECK(extremes[0] == 13);
+  CHECK(extremes[1] == 8);
+  CHECK(extremes[2] == 12);
+  CHECK(extremes[3] == 7);
+  CHECK(extremes[4] == 2);
+  CHECK(extremes[5] == 6);
+}
