@@ -92,6 +92,10 @@ class RDKIT_SYNTHONSPACESEARCH_EXPORT SearchResults {
   void mergeResults(SearchResults &other);
 
  private:
+  friend class SynthonSpace;
+  // Apply an offset and limit to the merged, deduplicated hits.
+  void limitHits(std::uint64_t start, std::int64_t maxHits);
+
   std::vector<std::unique_ptr<ROMol>> d_hitMolecules;
   // Only used when merging in another set, so will be
   // filled in then if needed, empty otherwise.

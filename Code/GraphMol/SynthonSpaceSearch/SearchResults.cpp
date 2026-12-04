@@ -35,6 +35,16 @@ SearchResults::SearchResults(const SearchResults &other)
   }
 }
 
+void SearchResults::limitHits(std::uint64_t start, std::int64_t maxHits) {
+  const auto first = std::min<std::uint64_t>(start, d_hitMolecules.size());
+  d_hitMolecules.erase(d_hitMolecules.begin(),
+                       d_hitMolecules.begin() + static_cast<size_t>(first));
+  if (maxHits >= 0 && std::cmp_greater(d_hitMolecules.size(), maxHits)) {
+    d_hitMolecules.resize(static_cast<size_t>(maxHits));
+  }
+  d_molNames.clear();
+}
+
 void SearchResults::mergeResults(SearchResults &other) {
   constexpr auto maxCount = std::numeric_limits<std::uint64_t>::max();
   d_maxNumResults +=

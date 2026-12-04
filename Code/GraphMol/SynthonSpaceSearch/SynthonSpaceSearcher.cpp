@@ -542,7 +542,7 @@ bool SynthonSpaceSearcher::quickVerify(
     const SynthonSpaceHitSet *hitset,
     const std::vector<size_t> &synthNums) const {
   if (getParams().minHitHeavyAtoms || getParams().maxHitHeavyAtoms > -1) {
-    std::uint64_t numHeavyAtoms = 0;
+    unsigned int numHeavyAtoms = 0;
     for (unsigned int i = 0; i < synthNums.size(); ++i) {
       numHeavyAtoms +=
           hitset->synthonsToUse[i][synthNums[i]].second->getNumHeavyAtoms();
@@ -564,8 +564,8 @@ bool SynthonSpaceSearcher::quickVerify(
     }
   }
   if (getParams().minHitChiralAtoms || getParams().maxHitChiralAtoms > -1) {
-    std::uint64_t numChiralAtoms = 0;
-    std::uint64_t numExcDummies = 0;
+    unsigned int numChiralAtoms = 0;
+    unsigned int numExcDummies = 0;
     for (unsigned int i = 0; i < synthNums.size(); ++i) {
       numChiralAtoms +=
           hitset->synthonsToUse[i][synthNums[i]].second->getNumChiralAtoms();

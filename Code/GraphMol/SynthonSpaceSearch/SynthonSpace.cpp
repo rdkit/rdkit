@@ -1100,20 +1100,38 @@ SearchResults SynthonSpace::extendedSearch(
   return results;
 }
 
+namespace {
+std::uint64_t savedHitsToCollect(const SynthonSpaceSearchParams &params) {
+  if (params.maxHits < -1 || params.hitStart < 0) {
+    throw std::invalid_argument("Invalid maxHits or hitStart.");
+  }
+  return params.maxHits == -1 ? std::numeric_limits<std::uint64_t>::max()
+                              : static_cast<std::uint64_t>(params.maxHits) +
+                                    static_cast<std::uint64_t>(params.hitStart);
+}
+}  // namespace
+
 SearchResults SynthonSpace::extendedSearch(
     const MolBundle &query, const SubstructMatchParameters &matchParams,
     const SynthonSpaceSearchParams &params, std::uint64_t startLine,
     std::uint64_t finishLine) {
+  const auto requested = savedHitsToCollect(params);
   SearchResults results;
   SynthonSpaceSearchParams tmpParams(params);
+  // Each alternative must see all matching saved rows so duplicate hits do
+  // not consume the limit before another alternative can add unique hits.
+  tmpParams.maxHits = -1;
+  tmpParams.hitStart = 0;
   for (unsigned int i = 0; i < query.size(); ++i) {
     auto theseResults = substructureSearch(*query[i], matchParams, tmpParams,
                                            startLine, finishLine);
-    if (tmpParams.maxHits != -1) {
-      tmpParams.maxHits -= theseResults.getHitMolecules().size();
-    }
     results.mergeResults(theseResults);
+    if (params.maxHits != -1 &&
+        std::cmp_greater_equal(results.getHitMolecules().size(), requested)) {
+      break;
+    }
   }
+  results.limitHits(params.hitStart, params.maxHits);
   return results;
 }
 
@@ -1122,16 +1140,21 @@ SearchResults SynthonSpace::extendedSearch(
     const SubstructMatchParameters &matchParams,
     const SynthonSpaceSearchParams &params, std::uint64_t startLine,
     std::uint64_t finishLine) {
+  const auto requested = savedHitsToCollect(params);
   SearchResults results;
   SynthonSpaceSearchParams tmpParams(params);
+  tmpParams.maxHits = -1;
+  tmpParams.hitStart = 0;
   for (const auto &tq : *query) {
     auto theseResults =
         extendedSearch(*tq, matchParams, tmpParams, startLine, finishLine);
-    if (tmpParams.maxHits != -1) {
-      tmpParams.maxHits -= theseResults.getHitMolecules().size();
-    }
     results.mergeResults(theseResults);
+    if (params.maxHits != -1 &&
+        std::cmp_greater_equal(results.getHitMolecules().size(), requested)) {
+      break;
+    }
   }
+  results.limitHits(params.hitStart, params.maxHits);
   return results;
 }
 
@@ -1139,16 +1162,21 @@ SearchResults SynthonSpace::extendedSearch(
     const TautomerQuery &query, const SubstructMatchParameters &matchParams,
     const SynthonSpaceSearchParams &params, std::uint64_t startLine,
     std::uint64_t finishLine) {
+  const auto requested = savedHitsToCollect(params);
   SearchResults results;
   SynthonSpaceSearchParams tmpParams(params);
+  tmpParams.maxHits = -1;
+  tmpParams.hitStart = 0;
   for (const auto &tq : query.getTautomers()) {
     auto theseResults =
         substructureSearch(*tq, matchParams, tmpParams, startLine, finishLine);
-    if (tmpParams.maxHits != -1) {
-      tmpParams.maxHits -= theseResults.getHitMolecules().size();
-    }
     results.mergeResults(theseResults);
+    if (params.maxHits != -1 &&
+        std::cmp_greater_equal(results.getHitMolecules().size(), requested)) {
+      break;
+    }
   }
+  results.limitHits(params.hitStart, params.maxHits);
   return results;
 }
 

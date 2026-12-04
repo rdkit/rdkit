@@ -1063,3 +1063,89 @@ TEST_CASE("S Write Possible Hits") {
     CHECK(results.getHitMolecules().size() == 2);
   }
 }
+
+TEST_CASE("Saved extended queries apply limits after merging hits") {
+#ifdef RDK_USE_BOOST_SERIALIZATION
+  const std::string filename = "saved_extended_limits.txt";
+  {
+    std::ofstream out(filename);
+    out << "C[1*].O[1*] a;r\n"
+        << "C[1*].N[1*] b;r\n"
+        << "N[1*].N[1*] c;r\n";
+  }
+  const auto oxygen = "[#8]"_smarts;
+  const auto carbon = "[#6]"_smarts;
+  const auto nitrogen = "[#7]"_smarts;
+  auto bundle = std::make_unique<MolBundle>();
+  bundle->addMol(ROMOL_SPTR(new ROMol(*oxygen)));
+  bundle->addMol(ROMOL_SPTR(new ROMol(*carbon)));
+  bundle->addMol(ROMOL_SPTR(new ROMol(*nitrogen)));
+  GeneralizedSubstruct::ExtendedQueryMol query(std::move(bundle));
+
+  SynthonSpace space;
+  SynthonSpaceSearchParams params;
+  params.possibleHitsFile = filename;
+  params.maxHits = -1;
+  const auto all = space.substructureSearch(query, {}, params, 0);
+  REQUIRE(all.getHitMolecules().size() == 3);
+  const auto getNames = [](const SearchResults &results) {
+    std::vector<std::string> names;
+    for (const auto &mol : results.getHitMolecules()) {
+      names.push_back(mol->getProp<std::string>(common_properties::_Name));
+    }
+    return names;
+  };
+  const auto allNames = getNames(all);
+  CHECK(allNames == std::vector<std::string>{"a;r", "b;r", "c;r"});
+
+  params.maxHits = 2;
+  const auto first = space.substructureSearch(query, {}, params, 0);
+  CHECK(getNames(first) == std::vector<std::string>{"a;r", "b;r"});
+  params.hitStart = 1;
+  const auto next = space.substructureSearch(query, {}, params, 0);
+  CHECK(getNames(next) == std::vector<std::string>{"b;r", "c;r"});
+  params.maxHits = 0;
+  CHECK(
+      space.substructureSearch(query, {}, params, 0).getHitMolecules().empty());
+  params.maxHits = -1;
+  CHECK(getNames(space.substructureSearch(query, {}, params, 0)) ==
+        std::vector<std::string>{"b;r", "c;r"});
+  params.hitStart = 0;
+  params.maxHits = 1;
+  const auto one = space.substructureSearch(query, {}, params, 0);
+  CHECK(getNames(one) == std::vector<std::string>{"a;r"});
+  CHECK(space.substructureSearch(query, {}, params, 1, 2)
+            .getHitMolecules()
+            .size() == 1);
+
+  const auto makeTautomerQuery = [](std::vector<ROMOL_SPTR> alternatives) {
+    const auto *templateMol = new ROMol(*alternatives.front());
+    return std::make_unique<TautomerQuery>(std::move(alternatives), templateMol,
+                                           std::vector<size_t>{},
+                                           std::vector<size_t>{});
+  };
+  const auto asMol = [](const ROMol &mol) {
+    return ROMOL_SPTR(new ROMol(mol));
+  };
+  GeneralizedSubstruct::ExtendedQueryMol tautomer(
+      makeTautomerQuery({asMol(*oxygen), asMol(*carbon), asMol(*nitrogen)}));
+  params.maxHits = 2;
+  CHECK(getNames(space.substructureSearch(tautomer, {}, params, 0)) ==
+        std::vector<std::string>{"a;r", "b;r"});
+  params.hitStart = 1;
+  CHECK(getNames(space.substructureSearch(tautomer, {}, params, 0)) ==
+        std::vector<std::string>{"b;r", "c;r"});
+
+  auto tautomerBundle =
+      std::make_unique<std::vector<std::unique_ptr<TautomerQuery>>>();
+  tautomerBundle->push_back(makeTautomerQuery({asMol(*oxygen)}));
+  tautomerBundle->push_back(
+      makeTautomerQuery({asMol(*carbon), asMol(*nitrogen)}));
+  GeneralizedSubstruct::ExtendedQueryMol tautomerBundleQuery(
+      std::move(tautomerBundle));
+  CHECK(
+      getNames(space.substructureSearch(tautomerBundleQuery, {}, params, 0)) ==
+      std::vector<std::string>{"b;r", "c;r"});
+  std::remove(filename.c_str());
+#endif
+}
