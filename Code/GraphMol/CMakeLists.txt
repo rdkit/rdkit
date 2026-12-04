@@ -13,6 +13,7 @@ rdkit_library(GraphMol
         new_canon.cpp SubstanceGroup.cpp FindStereo.cpp MonomerInfo.cpp
         NontetrahedralStereo.cpp Atropisomers.cpp
         WedgeBonds.cpp MolProps.cpp Subset.cpp Bridgeheads.cpp
+        JointRing.cpp
         SHARED
         LINK_LIBRARIES RDGeometryLib RDGeneral)
 target_compile_definitions(GraphMol PRIVATE RDKIT_GRAPHMOL_BUILD)
@@ -57,8 +58,9 @@ rdkit_headers(Atom.h
         MonomerInfo.h
         new_canon.h
         MolBundle.h
-	Subset.h
+	      Subset.h
         Bridgeheads.h
+        JointRing.h
         DEST GraphMol)
 
 add_subdirectory(SmilesParse)
