@@ -5360,9 +5360,7 @@ using CountedBondQuery = CountedQuery<QueryBond::QUERYBOND_QUERY>;
 template <typename QueryType>
 class ThrowingCopyQuery : public QueryType {
  public:
-  QueryType *copy() const override {
-    throw std::runtime_error("copy failed");
-  }
+  QueryType *copy() const override { throw std::runtime_error("copy failed"); }
 };
 }  // namespace
 
@@ -5531,8 +5529,7 @@ class CountedMonomerInfo : public AtomMonomerInfo {
   CountedMonomerInfo() : AtomMonomerInfo(AtomMonomerInfo::OTHER, "counted") {
     ++live;
   }
-  CountedMonomerInfo(const CountedMonomerInfo &other)
-      : AtomMonomerInfo(other) {
+  CountedMonomerInfo(const CountedMonomerInfo &other) : AtomMonomerInfo(other) {
     ++live;
   }
   ~CountedMonomerInfo() override { --live; }
@@ -5591,4 +5588,24 @@ TEST_CASE("Bond copy assignment matches copy construction") {
   CHECK(assigned.getStereoAtoms() == copied.getStereoAtoms());
   CHECK(!copied.hasOwningMol());
   CHECK(!assigned.hasOwningMol());
+}
+
+TEST_CASE("RWMol from a pickle honors the property flags") {
+  auto m = "CC"_smiles;
+  REQUIRE(m);
+  m->setProp("molProp", 42);
+  m->getAtomWithIdx(0)->setProp("atomProp", 7);
+  const unsigned int flags = PicklerOps::PropertyPickleOptions::AllProps;
+  std::string pickle;
+  MolPickler::pickleMol(*m, pickle, flags);
+  SECTION("RWMol") {
+    RWMol unpickled(pickle, flags);
+    CHECK(unpickled.getProp<int>("molProp") == 42);
+    CHECK(unpickled.getAtomWithIdx(0)->getProp<int>("atomProp") == 7);
+  }
+  SECTION("ROMol") {
+    ROMol unpickled(pickle, flags);
+    CHECK(unpickled.getProp<int>("molProp") == 42);
+    CHECK(unpickled.getAtomWithIdx(0)->getProp<int>("atomProp") == 7);
+  }
 }

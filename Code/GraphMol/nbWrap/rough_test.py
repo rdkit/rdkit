@@ -8669,6 +8669,18 @@ M  END
     self.assertEqual(bridgeheads[0].ring1, [0, 1, 2, 6, 5])
     self.assertEqual(bridgeheads[0].ring2, [2, 3, 4, 5, 6])
 
+  def testRWMolFromPickleKeepsProperties(self):
+    m = Chem.MolFromSmiles('CC')
+    m.SetIntProp('molProp', 42)
+    m.GetAtomWithIdx(0).SetIntProp('atomProp', 7)
+    flags = Chem.PropertyPickleOptions.AllProps
+    pkl = m.ToBinary(flags)
+    for cls in (Chem.Mol, Chem.RWMol):
+      unpickled = cls(pkl, flags)
+      self.assertEqual(unpickled.GetIntProp('molProp'), 42)
+      self.assertEqual(unpickled.GetAtomWithIdx(0).GetIntProp('atomProp'), 7)
+
+
 if __name__ == '__main__':
   if "RDTESTCASE" in os.environ:
     suite = unittest.TestSuite()
