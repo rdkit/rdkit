@@ -34,6 +34,7 @@
 #include <boost/dynamic_bitset.hpp>
 #include <algorithm>
 #include <limits>
+#include <memory>
 
 namespace RDDepict {
 
@@ -527,6 +528,29 @@ void loadDefaultRingSystemTemplates() {
   coordinate_templates.loadDefaultTemplates();
 }
 
+#ifdef RDK_BUILD_COORDGEN_SUPPORT
+namespace {
+double closestAtomDistanceSquared(const RDKit::Conformer &conf,
+                                  double cutoffSquared) {
+  auto positions = conf.getPositions();
+  std::sort(positions.begin(), positions.end(),
+            [](const auto &a, const auto &b) { return a.x < b.x; });
+
+  auto closest = cutoffSquared;
+  for (auto first = positions.begin(); first != positions.end(); ++first) {
+    for (auto second = first + 1; second != positions.end(); ++second) {
+      const auto dx = second->x - first->x;
+      if (dx * dx >= closest) {
+        break;
+      }
+      closest = std::min(closest, (*second - *first).lengthSq());
+    }
+  }
+  return closest;
+}
+}  // namespace
+#endif
+
 unsigned int compute2DCoords(RDKit::ROMol &mol,
                              const RDGeom::INT_POINT2D_MAP *coordMap,
                              bool canonOrient, bool clearConfs,
@@ -566,6 +590,9 @@ unsigned int compute2DCoords(RDKit::ROMol &mol,
     mol.updatePropertyCache(false);
   }
 #ifdef RDK_BUILD_COORDGEN_SUPPORT
+  std::unique_ptr<RDKit::Conformer> coordGenConformer;
+  const double collisionSquared = COLLISION_THRES * COLLISION_THRES;
+  double coordGenDistance = collisionSquared;
   // default to use CoordGen if we have it installed
   if (!params.forceRDKit && preferCoordGen) {
     RDKit::CoordGen::CoordGenParams coordgen_params;
@@ -573,8 +600,23 @@ unsigned int compute2DCoords(RDKit::ROMol &mol,
       coordgen_params.coordMap = *params.coordMap;
     }
     auto cid = RDKit::CoordGen::addCoords(mol, &coordgen_params);
-    return cid;
-  };
+    const auto *rings = mol.getRingInfo();
+    if (!coordgen_params.coordMap.empty() || !rings->isInitialized() ||
+        rings->numRings() < 2) {
+      return cid;
+    }
+    const auto &conf = mol.getConformer(cid);
+    coordGenDistance = closestAtomDistanceSquared(conf, collisionSquared);
+    if (coordGenDistance >= collisionSquared) {
+      return cid;
+    }
+
+    // CoordGen can collapse atom positions in polycyclic systems. Let the
+    // RDKit depiction algorithm try the same molecule without constraints
+    // and keep the result with better atom separation.
+    coordGenConformer = std::make_unique<RDKit::Conformer>(conf);
+    mol.removeConformer(cid);
+  }
 #endif
 
   RDKit::ROMol cp(mol);
@@ -637,6 +679,14 @@ unsigned int compute2DCoords(RDKit::ROMol &mol,
     }
   }
 
+#ifdef RDK_BUILD_COORDGEN_SUPPORT
+  if (coordGenConformer &&
+      closestAtomDistanceSquared(mol.getConformer(cid), collisionSquared) <=
+          coordGenDistance) {
+    mol.removeConformer(cid);
+    return mol.addConformer(coordGenConformer.release(), true);
+  }
+#endif
   return cid;
 }
 
