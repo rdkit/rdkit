@@ -6985,6 +6985,8 @@ TEST_CASE("Github #9848: preserve sulfonium and selenonium stereochemistry") {
 
     REQUIRE(reparsed);
     CHECK(MolToSmiles(*reparsed) == smiles);
+  }
+}
 namespace {
 // re-parses a mol block and returns the value of the stereo field (the fourth
 // column of the bond block) for the bond between begIdx and endIdx. Returns 0
