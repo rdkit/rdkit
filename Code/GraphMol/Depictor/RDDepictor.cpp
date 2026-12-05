@@ -530,6 +530,20 @@ void loadDefaultRingSystemTemplates() {
 
 #ifdef RDK_BUILD_COORDGEN_SUPPORT
 namespace {
+double medianBondLengthSquared(const RDKit::ROMol &mol,
+                               const RDKit::Conformer &conf) {
+  std::vector<double> lengths;
+  lengths.reserve(mol.getNumBonds());
+  for (const auto bond : mol.bonds()) {
+    const auto delta = conf.getAtomPos(bond->getBeginAtomIdx()) -
+                       conf.getAtomPos(bond->getEndAtomIdx());
+    lengths.push_back(delta.lengthSq());
+  }
+  auto median = lengths.begin() + lengths.size() / 2;
+  std::nth_element(lengths.begin(), median, lengths.end());
+  return *median;
+}
+
 double closestAtomDistanceSquared(const RDKit::Conformer &conf,
                                   double cutoffSquared) {
   auto positions = conf.getPositions();
@@ -591,8 +605,10 @@ unsigned int compute2DCoords(RDKit::ROMol &mol,
   }
 #ifdef RDK_BUILD_COORDGEN_SUPPORT
   std::unique_ptr<RDKit::Conformer> coordGenConformer;
-  const double collisionSquared = COLLISION_THRES * COLLISION_THRES;
-  double coordGenDistance = collisionSquared;
+  const double relativeCutoff = COLLISION_THRES / BOND_LEN;
+  const double relativeCutoffSquared = relativeCutoff * relativeCutoff;
+  double coordGenScore = relativeCutoffSquared;
+  double coordGenBondLengthSquared = 0.0;
   // default to use CoordGen if we have it installed
   if (!params.forceRDKit && preferCoordGen) {
     RDKit::CoordGen::CoordGenParams coordgen_params;
@@ -605,9 +621,21 @@ unsigned int compute2DCoords(RDKit::ROMol &mol,
         rings->numRings() < 2) {
       return cid;
     }
+    auto bonds = mol.bonds();
+    if (std::none_of(bonds.begin(), bonds.end(), [rings](const auto bond) {
+          return rings->numBondRings(bond->getIdx()) > 1;
+        })) {
+      return cid;
+    }
     const auto &conf = mol.getConformer(cid);
-    coordGenDistance = closestAtomDistanceSquared(conf, collisionSquared);
-    if (coordGenDistance >= collisionSquared) {
+    coordGenBondLengthSquared = medianBondLengthSquared(mol, conf);
+    if (coordGenBondLengthSquared <= 0.0) {
+      return cid;
+    }
+    coordGenScore = closestAtomDistanceSquared(
+                        conf, relativeCutoffSquared * coordGenBondLengthSquared) /
+                    coordGenBondLengthSquared;
+    if (coordGenScore >= relativeCutoffSquared) {
       return cid;
     }
 
@@ -680,11 +708,20 @@ unsigned int compute2DCoords(RDKit::ROMol &mol,
   }
 
 #ifdef RDK_BUILD_COORDGEN_SUPPORT
-  if (coordGenConformer &&
-      closestAtomDistanceSquared(mol.getConformer(cid), collisionSquared) <=
-          coordGenDistance) {
-    mol.removeConformer(cid);
-    return mol.addConformer(coordGenConformer.release(), true);
+  if (coordGenConformer) {
+    auto &conf = mol.getConformer(cid);
+    const auto bondLengthSquared = medianBondLengthSquared(mol, conf);
+    if (bondLengthSquared <= 0.0 ||
+        closestAtomDistanceSquared(conf, relativeCutoffSquared * bondLengthSquared) /
+                bondLengthSquared <= coordGenScore) {
+      mol.removeConformer(cid);
+      return mol.addConformer(coordGenConformer.release(), true);
+    }
+
+    const auto scale = std::sqrt(coordGenBondLengthSquared / bondLengthSquared);
+    for (auto &position : conf.getPositions()) {
+      position *= scale;
+    }
   }
 #endif
   return cid;

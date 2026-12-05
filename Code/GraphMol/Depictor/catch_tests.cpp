@@ -8,6 +8,7 @@
 //  of the RDKit source tree.
 //
 
+#include <limits>
 #include <ranges>
 #include <catch2/catch_all.hpp>
 #include <GraphMol/MolAlign/AlignMolecules.h>
@@ -2978,3 +2979,32 @@ TEST_CASE("path angle expansion preserves bonds in bridged ring systems") {
     CHECK(expandedLength == Catch::Approx(controlLength).margin(1e-8));
   }
 }
+
+#ifdef RDK_BUILD_COORDGEN_SUPPORT
+TEST_CASE("CoordGen preserves atom separation in polycyclic depictions") {
+  const auto smiles = GENERATE(
+      "O=C1CN2CCC(CC2)N1",
+      "NCC#Cc1cc2c(N3C(=O)CN4CCC3CC4)cccc2n1CC(F)(F)F",
+      "C[C@@]12CC[C@H]3[C@@](CC[C@@H]4[C@]3(C)CCC[C@]4(C)C(=O)O)(CC1=O)C2",
+      "CN1OC2C=CC1C1C(C[Si](C)(C)C)C21",
+      "C=C1CC2C=CC=C(C(=O)OC)C(C2=O)C1C#N",
+      "CC1CCCCC1", "c1ccc2ccccc2c1");
+  CAPTURE(smiles);
+  auto mol = v2::SmilesParse::MolFromSmiles(smiles);
+  REQUIRE(mol);
+  const auto oldPreference = RDDepict::preferCoordGen;
+  RDDepict::preferCoordGen = true;
+  const auto confId = RDDepict::compute2DCoords(*mol);
+  RDDepict::preferCoordGen = oldPreference;
+  REQUIRE(mol->getNumConformers() == 1);
+  const auto &conf = mol->getConformer(confId);
+  double separation = std::numeric_limits<double>::infinity();
+  for (unsigned int i = 0; i < conf.getNumAtoms(); ++i) {
+    for (unsigned int j = 0; j < i; ++j) {
+      separation = std::min(
+          separation, (conf.getAtomPos(i) - conf.getAtomPos(j)).length());
+    }
+  }
+  CHECK(separation > 0.45);
+}
+#endif
