@@ -1448,17 +1448,17 @@ bool detail::isSymmetricSpiroStereoCandidate(
   const auto atomRings = ringInfo->atomRings();
   const auto ring1Members = atomRings[ringIndices[0]];
   const auto ring2Members = atomRings[ringIndices[1]];
-  boost::dynamic_bitset<> ring1(mol.getNumAtoms());
-  boost::dynamic_bitset<> ring2(mol.getNumAtoms());
-  for (auto idx : ring1Members) {
-    ring1.set(idx);
-  }
-  for (auto idx : ring2Members) {
-    ring2.set(idx);
-  }
-  const auto shared = ring1 & ring2;
-  if (shared.count() != 1 || !shared.test(atom->getIdx())) {
-    return false;
+  const bool ring1IsSmaller = ring1Members.size() <= ring2Members.size();
+  const auto smallerRing = ring1IsSmaller ? ring1Members : ring2Members;
+  const auto otherRingIndex = ring1IsSmaller ? ringIndices[1] : ringIndices[0];
+  for (auto idx : smallerRing) {
+    if (idx == static_cast<int>(atom->getIdx())) {
+      continue;
+    }
+    const auto memberships = ringInfo->atomMembers(idx);
+    if (std::ranges::find(memberships, otherRingIndex) != memberships.end()) {
+      return false;
+    }
   }
 
   std::set<unsigned int> neighborRanks;
@@ -1468,13 +1468,15 @@ bool detail::isSymmetricSpiroStereoCandidate(
     const auto nbrIdx = nbr->getIdx();
     const auto rank = atomRanks[nbrIdx];
     neighborRanks.insert(rank);
-    if (ring1.test(nbrIdx) && !ring2.test(nbrIdx)) {
-      ring1Ranks.push_back(rank);
-    } else if (ring2.test(nbrIdx) && !ring1.test(nbrIdx)) {
-      ring2Ranks.push_back(rank);
-    } else {
+    const auto memberships = ringInfo->atomMembers(nbrIdx);
+    const bool inRing1 =
+        std::ranges::find(memberships, ringIndices[0]) != memberships.end();
+    const bool inRing2 =
+        std::ranges::find(memberships, ringIndices[1]) != memberships.end();
+    if (inRing1 == inRing2) {
       return false;
     }
+    (inRing1 ? ring1Ranks : ring2Ranks).push_back(rank);
   }
   return neighborRanks.size() == 2 && ring1Ranks.size() == 2 &&
          ring2Ranks.size() == 2 && ring1Ranks[0] != ring1Ranks[1] &&
