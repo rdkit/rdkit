@@ -3317,7 +3317,7 @@ static bool assignNontetrahedralChiralTypeFrom3D(ROMol &mol,
           } else if (pair[1] == 3) {  // b c
             if (v[0].angleTo(v[3]) < 100 * M_PI / 180.0) {
               tag = Atom::ChiralType::CHI_OCTAHEDRAL;
-              perm = VOLTEST(0, 1, 3) ? 10 : 8;
+              perm = VOLTEST(0, 1, 3) ? 8 : 10;
             } else {
               tag = Atom::ChiralType::CHI_TRIGONALBIPYRAMIDAL;
               perm = VOLTEST(1, 0, 3) ? 13 : 14;
@@ -3325,7 +3325,7 @@ static bool assignNontetrahedralChiralTypeFrom3D(ROMol &mol,
           } else if (pair[1] == 4) {  // b d
             if (v[0].angleTo(v[2]) < 100 * M_PI / 180.0) {
               tag = Atom::ChiralType::CHI_OCTAHEDRAL;
-              perm = VOLTEST(0, 1, 3) ? 1 : 2;
+              perm = VOLTEST(0, 1, 2) ? 1 : 2;
             } else {
               tag = Atom::ChiralType::CHI_TRIGONALBIPYRAMIDAL;
               perm = VOLTEST(1, 0, 2) ? 10 : 12;
@@ -3333,7 +3333,7 @@ static bool assignNontetrahedralChiralTypeFrom3D(ROMol &mol,
           } else /* pair[2] == 4 */ {  // c d
             if (v[0].angleTo(v[1]) < 100 * M_PI / 180.0) {
               tag = Atom::ChiralType::CHI_OCTAHEDRAL;
-              perm = VOLTEST(0, 1, 3) ? 4 : 14;
+              perm = VOLTEST(0, 1, 2) ? 4 : 14;
             } else {
               tag = Atom::ChiralType::CHI_TRIGONALBIPYRAMIDAL;
               perm = VOLTEST(3, 0, 1) ? 16 : 19;
