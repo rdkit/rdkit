@@ -2397,6 +2397,60 @@ TEST_CASE("nontetrahedral stereo from 3D", "[nontetrahedral]") {
   }
 }
 
+TEST_CASE("Four-coordinate octahedral permutations agree with complete geometry",
+          "[nontetrahedral]") {
+  AllowNontetrahedralChiralityFixture reset_non_tetrahedral_allowed;
+  Chirality::setAllowNontetrahedralChirality(true);
+  auto perceive = [](const std::array<RDGeom::Point3D, 6> &positions,
+                     unsigned int count) {
+    constexpr std::array<unsigned int, 6> elements{9, 17, 35, 53, 7, 8};
+    RWMol mol;
+    const auto center = mol.addAtom();
+    mol.getAtomWithIdx(center)->setAtomicNum(78);
+    auto *conformer = new Conformer(count + 1);
+    conformer->set3D(true);
+    conformer->setAtomPos(center, RDGeom::Point3D(0, 0, 0));
+    for (unsigned int i = 0; i < count; ++i) {
+      const auto ligand = mol.addAtom();
+      mol.getAtomWithIdx(ligand)->setAtomicNum(elements[i]);
+      mol.addBond(center, ligand, Bond::BondType::SINGLE);
+      conformer->setAtomPos(ligand, positions[i]);
+    }
+    mol.addConformer(conformer, true);
+    mol.updatePropertyCache(false);
+    MolOps::assignChiralTypesFrom3D(mol);
+    const auto *atom = mol.getAtomWithIdx(center);
+    REQUIRE(atom->getChiralTag() == Atom::ChiralType::CHI_OCTAHEDRAL);
+    return atom->getProp<unsigned int>(common_properties::_chiralPermutation);
+  };
+
+  for (unsigned int first = 0; first < 4; ++first) {
+    for (unsigned int second = first + 1; second < 4; ++second) {
+      for (int sign : {-1, 1}) {
+        CAPTURE(first, second, sign);
+        std::array<RDGeom::Point3D, 6> positions;
+        positions[first] = RDGeom::Point3D(1, 0, 0);
+        positions[second] = RDGeom::Point3D(-1, 0, 0);
+        const std::array<RDGeom::Point3D, 2> otherDirections{
+            RDGeom::Point3D(0, 1, 0), RDGeom::Point3D(0, 0, sign)};
+        unsigned int nextDirection = 0;
+        for (unsigned int i = 0; i < 4; ++i) {
+          if (i != first && i != second) {
+            positions[i] = otherDirections[nextDirection++];
+          }
+        }
+        positions[4] = RDGeom::Point3D(0, -1, 0);
+        positions[5] = RDGeom::Point3D(0, 0, -sign);
+        const auto sparse = perceive(positions, 4);
+        const auto full = perceive(positions, 6);
+        std::swap(positions[4], positions[5]);
+        const auto swapped = perceive(positions, 6);
+        CHECK((sparse == full || sparse == swapped));
+      }
+    }
+  }
+}
+
 TEST_CASE("assignStereochemistry shouldn't remove nontetrahedral stereo",
           "[nontetrahedral]") {
   SECTION("basics") {
