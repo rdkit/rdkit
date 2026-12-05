@@ -1426,6 +1426,63 @@ void findAtomNeighborsHelper(const ROMol &mol, const Atom *atom,
   }
 }
 
+bool detail::isSymmetricSpiroStereoCandidate(
+    const ROMol &mol, const Atom *atom,
+    const std::vector<unsigned int> &atomRanks) {
+  PRECONDITION(atom, "bad atom");
+  PRECONDITION(atomRanks.size() == mol.getNumAtoms(), "bad rank vector size");
+  if (atom->getDegree() != 4 ||
+      !detail::isAtomPotentialTetrahedralCenter(atom)) {
+    return false;
+  }
+
+  const auto *ringInfo = mol.getRingInfo();
+  if (!ringInfo->isInitialized()) {
+    return false;
+  }
+  const auto ringIndices = ringInfo->atomMembers(atom->getIdx());
+  if (ringIndices.size() != 2) {
+    return false;
+  }
+
+  const auto atomRings = ringInfo->atomRings();
+  const auto ring1Members = atomRings[ringIndices[0]];
+  const auto ring2Members = atomRings[ringIndices[1]];
+  const bool ring1IsSmaller = ring1Members.size() <= ring2Members.size();
+  const auto smallerRing = ring1IsSmaller ? ring1Members : ring2Members;
+  const auto otherRingIndex = ring1IsSmaller ? ringIndices[1] : ringIndices[0];
+  for (auto idx : smallerRing) {
+    if (idx == static_cast<int>(atom->getIdx())) {
+      continue;
+    }
+    const auto memberships = ringInfo->atomMembers(idx);
+    if (std::ranges::find(memberships, otherRingIndex) != memberships.end()) {
+      return false;
+    }
+  }
+
+  std::set<unsigned int> neighborRanks;
+  std::vector<unsigned int> ring1Ranks;
+  std::vector<unsigned int> ring2Ranks;
+  for (const auto nbr : mol.atomNeighbors(atom)) {
+    const auto nbrIdx = nbr->getIdx();
+    const auto rank = atomRanks[nbrIdx];
+    neighborRanks.insert(rank);
+    const auto memberships = ringInfo->atomMembers(nbrIdx);
+    const bool inRing1 =
+        std::ranges::find(memberships, ringIndices[0]) != memberships.end();
+    const bool inRing2 =
+        std::ranges::find(memberships, ringIndices[1]) != memberships.end();
+    if (inRing1 == inRing2) {
+      return false;
+    }
+    (inRing1 ? ring1Ranks : ring2Ranks).push_back(rank);
+  }
+  return neighborRanks.size() == 2 && ring1Ranks.size() == 2 &&
+         ring2Ranks.size() == 2 && ring1Ranks[0] != ring1Ranks[1] &&
+         ring2Ranks[0] != ring2Ranks[1];
+}
+
 // conditions for an atom to be a candidate for ring stereochem:
 //   1) two non-ring neighbors that have different ranks (the ring neighbors
 //      will have the same rank)
@@ -2435,9 +2492,14 @@ void legacyStereoPerception(ROMol &mol, bool cleanIt,
     Chirality::findChiralAtomSpecialCases(mol, possibleSpecialCases, atomRanks);
 
     for (auto atom : mol.atoms()) {
+      const bool symmetricSpiro =
+          atom->getChiralTag() != Atom::CHI_UNSPECIFIED &&
+          !atom->hasProp(common_properties::_CIPCode) && !atomRanks.empty() &&
+          Chirality::detail::isSymmetricSpiroStereoCandidate(mol, atom,
+                                                             atomRanks);
       if (atom->getChiralTag() != Atom::CHI_UNSPECIFIED &&
           !Chirality::hasNonTetrahedralStereo(atom) &&
-          !atom->hasProp(common_properties::_CIPCode) &&
+          !atom->hasProp(common_properties::_CIPCode) && !symmetricSpiro &&
           (!possibleSpecialCases[atom->getIdx()] ||
            !atom->hasProp(common_properties::_ringStereoAtoms))) {
         atom->setChiralTag(Atom::CHI_UNSPECIFIED);
