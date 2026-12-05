@@ -267,8 +267,9 @@ class TestCase(unittest.TestCase):
     # length that does not fit in the stored data read (and wrote) past the end
     # of the allocation
     # header words: version, type, bitsPerVal, mask, length, numInts
-    pkl = struct.pack('<iIIIII', -1, int(ds.DiscreteValueType.EIGHTBITVALUE), 8, 0xff, 4,
-                      1) + b'\x01\x02\x03\x04'
+    # the type word is spelled out as an int because DiscreteValueType isn't
+    # int-convertible with every wrapper (3 is EIGHTBITVALUE)
+    pkl = struct.pack('<iIIIII', -1, 3, 8, 0xff, 4, 1) + b'\x01\x02\x03\x04'
     v = ds.DiscreteValueVect(pkl)
     self.assertEqual(len(v), 4)
     self.assertEqual(list(v), [1, 2, 3, 4])
