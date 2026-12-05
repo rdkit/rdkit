@@ -976,11 +976,12 @@ bool distMatrixChiralityTest(RDGeom::PointPtrVect *positions,
 
 bool _checkFinalCenterInVolume(RDGeom::PointPtrVect *positions,
                                const detail::EmbedArgs &eargs,
-                               EmbedParameters &embedParams) {
+                               EmbedParameters &embedParams,
+                               double tolerance = 0.10) {
   for (const auto &chiralSet : *eargs.chiralCenters) {
     // it could happen that the centroid is outside the volume defined
     // by the other four points. That is also a fail.
-    if (!_centerInVolume(chiralSet, *positions)) {
+    if (!_centerInVolume(chiralSet, *positions, tolerance)) {
 #ifdef DEBUG_EMBEDDING
       std::cerr << " fail3b! (" << chiralSet->d_idx0 << ") iter: "  //<< iter
                 << std::endl;
@@ -1211,7 +1212,8 @@ bool embedPointsAIO(RDGeom::PointPtrVect *positions,
           continue;
         }
 
-        gotCoords = _checkFinalCenterInVolume(positions, eargs, embedParams);
+        gotCoords = _checkFinalCenterInVolume(
+            positions, eargs, embedParams, TETRAHEDRAL_CENTERINVOLUME_TOL);
         if (!gotCoords) {
           continue;
         }
