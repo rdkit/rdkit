@@ -3076,22 +3076,29 @@ void findPotentialStereoBonds(ROMol &mol, bool cleanIt) {
   }
 }
 
-// removes chirality markers from sp and sp2 hybridized centers:
+// Removes invalid chirality markers based on atom geometry
+// and tetrahedral stereo eligibility.
 void cleanupChirality(RWMol &mol) {
+  const auto canRetainTetrahedralTag = [](const Atom *atom) {
+    return atom->getHybridization() == Atom::SP3 ||
+           (atom->getHybridization() == Atom::SP2 &&
+            Chirality::detail::isAtomPotentialTetrahedralChalcogenCenter(atom));
+  };
+
   unsigned int degree, perm;
   bool needCleanupStereoGroups = false;
   for (auto atom : mol.atoms()) {
     switch (atom->getChiralTag()) {
       case Atom::CHI_TETRAHEDRAL_CW:
       case Atom::CHI_TETRAHEDRAL_CCW:
-        if (atom->getHybridization() != Atom::SP3) {
+        if (!canRetainTetrahedralTag(atom)) {
           atom->setChiralTag(Atom::CHI_UNSPECIFIED);
           needCleanupStereoGroups = true;
         }
         break;
 
       case Atom::CHI_TETRAHEDRAL:
-        if (atom->getHybridization() != Atom::SP3) {
+        if (!canRetainTetrahedralTag(atom)) {
           atom->setChiralTag(Atom::CHI_UNSPECIFIED);
           needCleanupStereoGroups = true;
         } else {
