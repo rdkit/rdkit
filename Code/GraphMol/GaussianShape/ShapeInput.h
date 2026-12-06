@@ -200,6 +200,11 @@ class RDKIT_GAUSSIANSHAPE_EXPORT ShapeInput {
   //! Return whether the coordinates for the current active shape are
   //! normalized.
   bool getIsNormalized() const { return d_normalizeds[d_activeShape]; }
+  //! Return the transform that normalizeCoords() applies (or has applied) to
+  //! the active shape, i.e. input coords -> canonical frame.  The identity if
+  //! normalization has not been calculated.  For callers that need to express
+  //! something in input coordinates and have it used after normalization.
+  RDGeom::Transform3D getNormalizationTransform();
   //! Return the feature types of all atoms/features in the shape.  Atoms
   //! have type 0.
   const std::vector<int> &getFeatureTypes() const { return d_types; }
