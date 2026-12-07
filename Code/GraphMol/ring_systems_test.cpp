@@ -205,6 +205,19 @@ TEST_CASE("bulk performance") {
 }
 #endif
 
+TEST_CASE("sanitization symmetrizes rings after kekulization") {
+  UseLegacyRingFindingFixture fix(false);
+  const auto [smi, numRings] = GENERATE(table<const char *, unsigned int>({
+      {"c1ccccc1", 1},
+      {"c1ccccc1.C12C3C4C1C5C2C3C45", 7},  // six cubane faces plus benzene
+  }));
+  CAPTURE(smi);
+  auto mol = v2::SmilesParse::MolFromSmiles(smi);
+  REQUIRE(mol);
+  CHECK(mol->getRingInfo()->isSymmSssr());
+  CHECK(mol->getRingInfo()->numRings() == numRings);
+}
+
 TEST_CASE("max number of relevant cycles") {
   SECTION("clipping") {
     std::string unit = "-C1CCC(CC1)";
