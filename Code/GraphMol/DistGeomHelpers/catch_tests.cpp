@@ -1436,6 +1436,29 @@ M  END)CTAB"_ctab;
   CHECK(cids.size() == 10);
 }
 
+TEST_CASE("Basic knowledge keeps sulfur diimides bent") {
+  auto params = DGeomHelpers::ETKDGv3;
+  params.useLegacyImplementation = GENERATE(true, false);
+  params.useExpTorsionAnglePrefs = false;
+  params.randomSeed = 42;
+
+  SECTION("sulfur diimide") {
+    auto mol = "CN=S=NC"_smiles;
+    REQUIRE(mol);
+    MolOps::addHs(*mol);
+    REQUIRE(DGeomHelpers::EmbedMolecule(*mol, params) >= 0);
+    CHECK_THAT(MolTransforms::getAngleDeg(mol->getConformer(), 1, 2, 3),
+               Catch::Matchers::WithinAbs(115., 20.));
+  }
+  SECTION("carbodiimide") {
+    auto mol = "CN=C=NC"_smiles;
+    REQUIRE(mol);
+    MolOps::addHs(*mol);
+    REQUIRE(DGeomHelpers::EmbedMolecule(*mol, params) >= 0);
+    CHECK(MolTransforms::getAngleDeg(mol->getConformer(), 1, 2, 3) > 175.);
+  }
+}
+
 TEST_CASE("allenes and cumulenes") {
   SECTION("allene") {
     auto m = "C=C=C"_smiles;
