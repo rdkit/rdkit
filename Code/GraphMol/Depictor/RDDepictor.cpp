@@ -34,6 +34,7 @@
 #include <boost/dynamic_bitset.hpp>
 #include <algorithm>
 #include <limits>
+#include <memory>
 
 namespace RDDepict {
 
@@ -527,6 +528,43 @@ void loadDefaultRingSystemTemplates() {
   coordinate_templates.loadDefaultTemplates();
 }
 
+#ifdef RDK_BUILD_COORDGEN_SUPPORT
+namespace {
+double medianBondLengthSquared(const RDKit::ROMol &mol,
+                               const RDKit::Conformer &conf) {
+  std::vector<double> lengths;
+  lengths.reserve(mol.getNumBonds());
+  for (const auto bond : mol.bonds()) {
+    const auto delta = conf.getAtomPos(bond->getBeginAtomIdx()) -
+                       conf.getAtomPos(bond->getEndAtomIdx());
+    lengths.push_back(delta.lengthSq());
+  }
+  auto median = lengths.begin() + lengths.size() / 2;
+  std::nth_element(lengths.begin(), median, lengths.end());
+  return *median;
+}
+
+double closestAtomDistanceSquared(const RDKit::Conformer &conf,
+                                  double cutoffSquared) {
+  auto positions = conf.getPositions();
+  std::sort(positions.begin(), positions.end(),
+            [](const auto &a, const auto &b) { return a.x < b.x; });
+
+  auto closest = cutoffSquared;
+  for (auto first = positions.begin(); first != positions.end(); ++first) {
+    for (auto second = first + 1; second != positions.end(); ++second) {
+      const auto dx = second->x - first->x;
+      if (dx * dx >= closest) {
+        break;
+      }
+      closest = std::min(closest, (*second - *first).lengthSq());
+    }
+  }
+  return closest;
+}
+}  // namespace
+#endif
+
 unsigned int compute2DCoords(RDKit::ROMol &mol,
                              const RDGeom::INT_POINT2D_MAP *coordMap,
                              bool canonOrient, bool clearConfs,
@@ -566,6 +604,11 @@ unsigned int compute2DCoords(RDKit::ROMol &mol,
     mol.updatePropertyCache(false);
   }
 #ifdef RDK_BUILD_COORDGEN_SUPPORT
+  std::unique_ptr<RDKit::Conformer> coordGenConformer;
+  const double relativeCutoff = COLLISION_THRES / BOND_LEN;
+  const double relativeCutoffSquared = relativeCutoff * relativeCutoff;
+  double coordGenScore = relativeCutoffSquared;
+  double coordGenBondLengthSquared = 0.0;
   // default to use CoordGen if we have it installed
   if (!params.forceRDKit && preferCoordGen) {
     RDKit::CoordGen::CoordGenParams coordgen_params;
@@ -573,8 +616,35 @@ unsigned int compute2DCoords(RDKit::ROMol &mol,
       coordgen_params.coordMap = *params.coordMap;
     }
     auto cid = RDKit::CoordGen::addCoords(mol, &coordgen_params);
-    return cid;
-  };
+    const auto *rings = mol.getRingInfo();
+    if (!coordgen_params.coordMap.empty() || !rings->isInitialized() ||
+        rings->numRings() < 2) {
+      return cid;
+    }
+    auto bonds = mol.bonds();
+    if (std::none_of(bonds.begin(), bonds.end(), [rings](const auto bond) {
+          return rings->numBondRings(bond->getIdx()) > 1;
+        })) {
+      return cid;
+    }
+    const auto &conf = mol.getConformer(cid);
+    coordGenBondLengthSquared = medianBondLengthSquared(mol, conf);
+    if (coordGenBondLengthSquared <= 0.0) {
+      return cid;
+    }
+    coordGenScore = closestAtomDistanceSquared(
+                        conf, relativeCutoffSquared * coordGenBondLengthSquared) /
+                    coordGenBondLengthSquared;
+    if (coordGenScore >= relativeCutoffSquared) {
+      return cid;
+    }
+
+    // CoordGen can collapse atom positions in polycyclic systems. Let the
+    // RDKit depiction algorithm try the same molecule without constraints
+    // and keep the result with better atom separation.
+    coordGenConformer = std::make_unique<RDKit::Conformer>(conf);
+    mol.removeConformer(cid);
+  }
 #endif
 
   RDKit::ROMol cp(mol);
@@ -637,6 +707,23 @@ unsigned int compute2DCoords(RDKit::ROMol &mol,
     }
   }
 
+#ifdef RDK_BUILD_COORDGEN_SUPPORT
+  if (coordGenConformer) {
+    auto &conf = mol.getConformer(cid);
+    const auto bondLengthSquared = medianBondLengthSquared(mol, conf);
+    if (bondLengthSquared <= 0.0 ||
+        closestAtomDistanceSquared(conf, relativeCutoffSquared * bondLengthSquared) /
+                bondLengthSquared <= coordGenScore) {
+      mol.removeConformer(cid);
+      return mol.addConformer(coordGenConformer.release(), true);
+    }
+
+    const auto scale = std::sqrt(coordGenBondLengthSquared / bondLengthSquared);
+    for (auto &position : conf.getPositions()) {
+      position *= scale;
+    }
+  }
+#endif
   return cid;
 }
 
