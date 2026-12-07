@@ -66,3 +66,7 @@ We have a yearly user group meeting (the UGM) where members of the community do 
 ## License
 
 Code released under the [BSD license](https://github.com/rdkit/rdkit/blob/master/license.txt).
+
+## Related MCP resources
+
+- [Ensembl Genomics Variants MCP](https://mcpstamp.com/free-servers/ensembl-genomics-variants-mcp/) provides zero-key lookups for gene annotations, transcripts, and genetic variants.
