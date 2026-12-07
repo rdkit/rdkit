@@ -1746,13 +1746,9 @@ void collectBondsAndAngles(const ROMol &mol,
                  bondj->getBondType() == Bond::DOUBLE &&
                  mol.getAtomWithIdx(tmp[1])->getDegree() == 2) {
         const auto *center = mol.getAtomWithIdx(tmp[1]);
-        // Keep the bent geometry from the distance bounds for sulfur diimides.
-        const bool sulfurDiimide =
-            center->getAtomicNum() == 16 &&
-            center->getHybridization() == Atom::SP2 &&
-            mol.getAtomWithIdx(tmp[0])->getAtomicNum() == 7 &&
-            mol.getAtomWithIdx(tmp[2])->getAtomicNum() == 7;
-        tmp[3] = !sulfurDiimide;
+        // For sp2 sulfur the distance bounds already describe a bent angle.
+        tmp[3] = !(center->getAtomicNum() == 16 &&
+                   center->getHybridization() == Atom::SP2);
       }
 
       angles.push_back(tmp);
