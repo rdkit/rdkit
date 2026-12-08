@@ -2788,7 +2788,7 @@ $$$$
 TEST_CASE("chunk boundary inside the $$$$ line, LF and CRLF") {
   const size_t CHUNK_SIZE = 65536;
   for (const std::string eol : {"\n", "\r\n"}) {
-    for (const std::string dollarLine : {"$$$$" + eol, "$$$$  " + eol}) {
+    for (const std::string &dollarLine : {"$$$$" + eol, "$$$$  " + eol}) {
       auto molBlock = [&eol](const std::string &name,
                              const std::string &element) {
         return name + eol + "     RDKit          3D" + eol + eol +
