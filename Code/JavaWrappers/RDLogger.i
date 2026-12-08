@@ -32,7 +32,6 @@
 * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 */
 %ignore boost::logging::rdLogger::SetTee(std::ostream &stream);
-%ignore boost::logging::rdLogger::df_enabled;
 %ignore rdAppLog;
 %ignore rdDebugLog;
 %ignore rdInfoLog;
@@ -65,11 +64,15 @@ boost::logging::rdLogger& getRdStatusLog() {
   return *rdStatusLog;
 }
 %}
+// df_enabled is a std::atomic<bool>, which SWIG cannot wrap directly. Expose
+// it as a bool attribute: Java keeps getDf_enabled()/setDf_enabled() and C#
+// keeps the df_enabled property.
+%include <attribute.i>
+%warnfilter(SWIGWARN_PARSE_REDEFINED) boost::logging::rdLogger::df_enabled;
+%attribute_custom(boost::logging::rdLogger, bool, df_enabled, getDf_enabled,
+                  setDf_enabled, self_->df_enabled.load(),
+                  self_->df_enabled.store(val_));
 %include <RDGeneral/RDLog.h>
-%extend boost::logging::rdLogger {
-  bool getDf_enabled() { return $self->df_enabled; }
-  void setDf_enabled(bool enabled) { $self->df_enabled = enabled; }
-}
 
 boost::logging::rdLogger& getRdAppLog();
 boost::logging::rdLogger& getRdDebugLog();
