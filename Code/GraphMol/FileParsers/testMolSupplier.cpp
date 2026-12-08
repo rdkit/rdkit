@@ -2784,3 +2784,39 @@ $$$$
   CHECK(mol->getProp<std::string>("_Name") == "mol3");
   delete mol;
 }
+
+TEST_CASE("chunk boundary inside the $$$$ line, LF and CRLF") {
+  const size_t CHUNK_SIZE = 65536;
+  for (const std::string eol : {"\n", "\r\n"}) {
+    for (const std::string dollarLine : {"$$$$" + eol, "$$$$  " + eol}) {
+      auto molBlock = [&eol](const std::string &name,
+                             const std::string &element) {
+        return name + eol + "     RDKit          3D" + eol + eol +
+               "  1  0  0  0  0  0  0  0  0  0999 V2000" + eol +
+               "    0.0000    0.0000    0.0000 " + element +
+               "   0  0  0  0  0  0  0  0  0  0  0  0" + eol + "M  END" + eol;
+      };
+      const std::string head = molBlock("mol1", "C") + "> <comment>" + eol;
+      const std::string tail = eol + eol + dollarLine + molBlock("mol2", "O") +
+                               dollarLine + molBlock("mol3", "N") + dollarLine;
+      // split: how many bytes of the first $$$$ line are in the first chunk
+      for (size_t split = 0; split <= dollarLine.size(); ++split) {
+        CAPTURE(eol.size(), dollarLine.size(), split);
+        const size_t padding =
+            CHUNK_SIZE - split - head.size() - 2 * eol.size();
+        const std::string data = head + std::string(padding, 'x') + tail;
+        REQUIRE(data.find("$$$$") == CHUNK_SIZE - split);
+
+        SDMolSupplier supplier;
+        supplier.setData(data);
+        CHECK(supplier.length() == 3);
+        unsigned int idx = 0;
+        for (const auto name : {"mol1", "mol2", "mol3"}) {
+          std::unique_ptr<ROMol> mol{supplier[idx++]};
+          REQUIRE(mol);
+          CHECK(mol->getProp<std::string>("_Name") == name);
+        }
+      }
+    }
+  }
+}
