@@ -421,9 +421,8 @@ void pickleJointRingQ(std::ostream &ss, const Atom *atom) {
   }
   streamWrite(ss, MolPickler::QUERY_JOINTRINGS);
   streamWrite(ss, getMaxId(jrIndices));
-  streamWriteVec(ss, rdvalue_cast<std::vector<unsigned int>>(jrIndices.joint));
-  streamWriteVec(ss,
-                 rdvalue_cast<std::vector<unsigned int>>(jrIndices.excluded));
+  streamWriteVec(ss, jrIndices.joint);
+  streamWriteVec(ss, jrIndices.excluded);
 }
 
 void unpickleJointRingQ(std::istream &ss, Atom *atom) {
