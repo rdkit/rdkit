@@ -1146,6 +1146,32 @@ TEST_CASE("Saved extended queries apply limits after merging hits") {
   CHECK(
       getNames(space.substructureSearch(tautomerBundleQuery, {}, params, 0)) ==
       std::vector<std::string>{"b;r", "c;r"});
+
+  // Saved rows are deterministic even when random sampling was requested.
+  // Repeated names across batch boundaries must not consume the limit.
+  {
+    std::ofstream out(filename);
+    for (int i = 0; i < 70; ++i) {
+      out << "C[1*].O[1*] a;r\n";
+    }
+    out << "C[1*].N[1*] b;r\n"
+        << "N[1*].N[1*] c;r\n";
+  }
+  params.randomSample = true;
+  params.numThreads = 2;
+  for (const auto *extended : {&query, &tautomer, &tautomerBundleQuery}) {
+    CHECK(getNames(space.substructureSearch(*extended, {}, params, 0)) ==
+          std::vector<std::string>{"b;r", "c;r"});
+  }
+  params.maxHits = -1;
+  CHECK_THROWS_AS(space.substructureSearch(query, {}, params, 0),
+                  std::runtime_error);
+  params.randomSample = false;
+  auto emptyBundle = std::make_unique<MolBundle>();
+  emptyBundle->addMol(ROMOL_SPTR(new ROMol()));
+  GeneralizedSubstruct::ExtendedQueryMol emptyQuery(std::move(emptyBundle));
+  CHECK_THROWS(space.substructureSearch(emptyQuery, {}, params, 0));
+  CHECK_THROWS(space.substructureSearch(query, {}, params, 2, 1));
   std::remove(filename.c_str());
 #endif
 }

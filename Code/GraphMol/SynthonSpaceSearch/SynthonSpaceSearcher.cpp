@@ -313,6 +313,69 @@ SearchResults SynthonSpaceSearcher::checkPossibleHits(
                        ControlCHandler::getGotSignal()};
 }
 
+SearchResults SynthonSpaceSearcher::checkPossibleHits(
+    std::uint64_t startLine, std::uint64_t finishLine,
+    const std::unordered_set<std::string> &excludedNames,
+    std::uint64_t maxNewHits) {
+  if (getParams().possibleHitsFile.empty() || !maxNewHits) {
+    return SearchResults();
+  }
+  const auto checkLines =
+      readPossHitsLines(getParams().possibleHitsFile, startLine, finishLine);
+  auto seen = excludedNames;
+  std::vector<std::unique_ptr<ROMol>> results;
+  const unsigned int numThreads = getNumThreadsToUse(getParams().numThreads);
+  std::unique_ptr<ProgressBar> pbar;
+  if (getParams().useProgressBar && !checkLines.empty()) {
+    std::cout << "\nBuilding and checking up to " << checkLines.size()
+              << " potential hits." << std::endl;
+    pbar.reset(new ProgressBar(true, checkLines.size()));
+  }
+  // Batches preserve input order and allow parallel verification. Grow batches
+  // for selective queries to avoid launching a new set of workers every 64
+  // rows, while bounding extra work after enough unique hits have been found.
+  size_t batchSize = 64;
+  for (size_t begin = 0; begin < checkLines.size() &&
+                         results.size() < maxNewHits &&
+                         !ControlCHandler::getGotSignal();) {
+    const auto end = begin + std::min(batchSize, checkLines.size() - begin);
+    std::vector<std::pair<std::string, std::string>> batch(
+        checkLines.begin() + begin, checkLines.begin() + end);
+    std::vector<std::unique_ptr<ROMol>> batchResults(batch.size());
+    std::atomic<std::int64_t> mostRecentLine = -1;
+    if (numThreads > 1) {
+      std::vector<std::future<void>> futures;
+      for (unsigned int i = 0; i < std::min<size_t>(numThreads, batch.size());
+           ++i) {
+        futures.emplace_back(
+            std::async(std::launch::async, checkPossibleHitsPart,
+                       std::ref(batch), std::ref(mostRecentLine), this,
+                       std::ref(batchResults), std::ref(pbar)));
+      }
+      for (auto &future : futures) {
+        future.get();
+      }
+    } else {
+      checkPossibleHitsPart(batch, mostRecentLine, this, batchResults, pbar);
+    }
+    for (auto &mol : batchResults) {
+      if (mol &&
+          seen.insert(mol->getProp<std::string>(common_properties::_Name))
+              .second) {
+        results.push_back(std::move(mol));
+        if (results.size() >= maxNewHits) {
+          break;
+        }
+      }
+    }
+    begin = end;
+    batchSize = std::min<size_t>(batchSize * 2, 8192);
+  }
+  return SearchResults{std::move(results), std::move(d_bestHitFound),
+                       checkLines.size(), false,
+                       ControlCHandler::getGotSignal()};
+}
+
 std::unique_ptr<ROMol> SynthonSpaceSearcher::buildHit(
     const SynthonSpaceHitSet *hitset, const std::vector<size_t> &synthNums,
     std::vector<const std::string *> &synthNames) const {
