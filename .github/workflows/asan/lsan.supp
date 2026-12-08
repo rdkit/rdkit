@@ -1,8 +1,12 @@
-# Python module teardown leaves some strings and floats allocated.
-# These rules also hide runtime leaks of those types.
+# Python module teardown leaves some strings allocated.
+# These rules also hide runtime leaks of that type.
 leak:^PyUnicode_New$
 leak:^resize_compact$
-leak:^PyFloat_FromDouble$
+
+# CPython 3.14 with NumPy leaks two os.stat() time floats during some imports,
+# without RDKit: `import random; import numpy` leaks the st_mtime and st_ctime
+# of numpy/dtypes.py. fill_time is inlined, so this needs python3-dbg symbols.
+leak:^fill_time$
 
 # Boost.Python caches demangled type names without freeing the cached strings.
 # https://github.com/boostorg/python/blob/boost-1.90.0/src/converter/type_id.cpp
