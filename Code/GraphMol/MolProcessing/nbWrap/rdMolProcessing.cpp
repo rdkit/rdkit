@@ -25,12 +25,10 @@ nb::tuple getFingerprintsHelper(
     const std::string &fileName, nb::object pyGenerator,
     const GeneralMolSupplier::SupplierOptions &options) {
   FingerprintGenerator<OutputType> *generator = nullptr;
-  if (!pyGenerator.is_none()) {
-    try {
-      generator = nb::cast<FingerprintGenerator<OutputType> *>(pyGenerator);
-    } catch (const nb::cast_error &) {
-      throw nb::next_overload();
-    }
+  if (!pyGenerator.is_none() &&
+      !nb::try_cast<FingerprintGenerator<OutputType> *>(pyGenerator,
+                                                        generator)) {
+    throw nb::next_overload();
   }
 
   std::vector<std::unique_ptr<ExplicitBitVect>> fps;

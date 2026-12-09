@@ -81,12 +81,7 @@ struct PyMCSAtomCompare {
 
   // Returns true if the object is a predefined AtomComparator enum value.
   bool extractAtomComparator(AtomComparator &ac) const {
-    try {
-      ac = nb::cast<AtomComparator>(d_pyObject);
-      return true;
-    } catch (const nb::cast_error &) {
-      return false;
-    }
+    return nb::try_cast<AtomComparator>(d_pyObject, ac);
   }
 
   const nb::object &pyObject() const { return d_pyObject; }
@@ -119,12 +114,7 @@ struct PyMCSBondCompare {
   explicit PyMCSBondCompare(nb::object obj) : d_pyObject(std::move(obj)) {}
 
   bool extractBondComparator(BondComparator &bc) const {
-    try {
-      bc = nb::cast<BondComparator>(d_pyObject);
-      return true;
-    } catch (const nb::cast_error &) {
-      return false;
-    }
+    return nb::try_cast<BondComparator>(d_pyObject, bc);
   }
 
   const nb::object &pyObject() const { return d_pyObject; }

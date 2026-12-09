@@ -147,11 +147,11 @@ class pyobjFunctor {
   ~pyobjFunctor() = default;
   int operator()(const ROMol &m) {
     nb::object result = dp_obj(m);
-    try {
-      return nb::cast<int>(result);
-    } catch (const nb::cast_error &) {
+    int score = 0;
+    if (!nb::try_cast<int>(result, score)) {
       throw nb::type_error("scoring function must return a numeric value");
     }
+    return score;
   }
 
  private:
@@ -177,9 +177,7 @@ inline std::vector<ROMOL_SPTR> extractPythonIterable(const nb::object &o) {
   std::vector<ROMOL_SPTR> result;
   for (nb::handle h : o) {
     RDKit::ROMol *molPtr = nullptr;
-    try {
-      molPtr = nb::cast<RDKit::ROMol *>(h);
-    } catch (const nb::cast_error &) {
+    if (!nb::try_cast<RDKit::ROMol *>(h, molPtr) || !molPtr) {
       throw nb::type_error(
           "the passed object should be an iterable of Mol objects");
     }
@@ -192,23 +190,21 @@ inline std::vector<ROMOL_SPTR> extractPythonIterable(const nb::object &o) {
 
 ROMol *pickCanonicalHelper(const MolStandardize::TautomerEnumerator &self,
                            const nb::object &o) {
-  try {
-    auto e = nb::cast<MolStandardize::TautomerEnumeratorResult *>(o);
+  MolStandardize::TautomerEnumeratorResult *e = nullptr;
+  if (nb::try_cast(o, e) && e) {
     return self.pickCanonical(*e);
-  } catch (const nb::cast_error &) {
-    return self.pickCanonical(extractPythonIterable(o));
   }
+  return self.pickCanonical(extractPythonIterable(o));
 }
 
 ROMol *pickCanonicalHelper2(const MolStandardize::TautomerEnumerator &self,
                             const nb::object &o, nb::object scoreFunc) {
   pyobjFunctor ftor(scoreFunc);
-  try {
-    auto e = nb::cast<MolStandardize::TautomerEnumeratorResult *>(o);
+  MolStandardize::TautomerEnumeratorResult *e = nullptr;
+  if (nb::try_cast(o, e) && e) {
     return self.pickCanonical(*e, ftor);
-  } catch (const nb::cast_error &) {
-    return self.pickCanonical(extractPythonIterable(o), ftor);
   }
+  return self.pickCanonical(extractPythonIterable(o), ftor);
 }
 
 MolStandardize::TautomerEnumeratorResult enumerateHelper(
