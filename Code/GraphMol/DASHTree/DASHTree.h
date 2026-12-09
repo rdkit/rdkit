@@ -357,21 +357,21 @@ class RDKIT_DASHTREE_EXPORT DASHTreeNode {
 /*!
   getNormalizedMolProperty() with the molecule's formal charge as the target.
 */
-std::vector<double> getPartialCharges(
+RDKIT_DASHTREE_EXPORT std::vector<double> getPartialCharges(
     const DASHTree &tree, const ROMol &mol,
     const NormalizationOptions &options = NormalizationOptions(),
     bool throwOnFailure = true);
 
 //! partial charges and their intermediates, as
 //! getNormalizedMolPropertyDetails() reports them
-std::tuple<std::vector<double>, std::vector<double>, std::vector<double>,
-           std::vector<unsigned int>>
+RDKIT_DASHTREE_EXPORT std::tuple<std::vector<double>, std::vector<double>,
+                                 std::vector<double>, std::vector<unsigned int>>
 getPartialChargesDetails(
     const DASHTree &tree, const ROMol &mol,
     const NormalizationOptions &options = NormalizationOptions(),
     bool throwOnFailure = true);
 //! partial charges for every atom of every molecule
-std::vector<std::vector<double>> getPartialChargesBatch(
+RDKIT_DASHTREE_EXPORT std::vector<std::vector<double>> getPartialChargesBatch(
     const DASHTree &tree, const std::vector<const ROMol *> &mols,
     const NormalizationOptions &options = NormalizationOptions(),
     int numThreads = 1, bool throwOnFailure = false);
