@@ -3554,3 +3554,26 @@ TEST_CASE(
     }
   }
 }
+
+TEST_CASE("ETKDGv4 embeds a strained fused three-membered ring") {
+  auto mol = "C1CC[C@@H]2C[C@H]2C1"_smiles;
+  REQUIRE(mol);
+  MolOps::addHs(*mol);
+  auto params = DGeomHelpers::ETKDGv4;
+  params.randomSeed = 1;
+  params.maxIterations = 200;
+  params.initialEmbeddingMode =
+      GENERATE(DGeomHelpers::InitialEmbeddingMode::DG_EMBEDDING,
+               DGeomHelpers::InitialEmbeddingMode::INTERNAL_COORDINATE_EMBEDDING);
+
+  const auto confId = DGeomHelpers::EmbedMolecule(*mol, params);
+  REQUIRE(confId >= 0);
+  RWMol from3D(*mol);
+  MolOps::assignStereochemistryFrom3D(from3D, confId, true);
+  for (const auto atom : mol->atoms()) {
+    if (atom->getChiralTag() != Atom::CHI_UNSPECIFIED) {
+      CHECK(from3D.getAtomWithIdx(atom->getIdx())->getChiralTag() ==
+            atom->getChiralTag());
+    }
+  }
+}

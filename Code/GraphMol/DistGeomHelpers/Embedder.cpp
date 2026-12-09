@@ -338,7 +338,7 @@ bool _volumeTest(const DistGeom::ChiralSetPtr &chiralSet,
 
 bool _sameSide(const RDGeom::Point3D &v1, const RDGeom::Point3D &v2,
                const RDGeom::Point3D &v3, const RDGeom::Point3D &v4,
-               const RDGeom::Point3D &p0, double tol = 0.1) {
+               const RDGeom::Point3D &p0, double vertexTol, double centerTol) {
   RDGeom::Point3D normal = (v2 - v1).crossProduct(v3 - v1);
   normal.normalize();
   auto v41 = v4 - v1;
@@ -347,14 +347,14 @@ bool _sameSide(const RDGeom::Point3D &v1, const RDGeom::Point3D &v2,
   p01.normalize();
   double d1 = normal.dotProduct(v41);
   // make sure that there's actually a volume to be inside:
-  if (fabs(d1) < tol) {
+  if (fabs(d1) < vertexTol) {
     return false;
   }
   // now make sure that the point is inside the volume
   // if the point is too close to the plane, consider it inside the volume
   // Changing the tolerance here by a factor of 2 is an empirical adjustment
   double d2 = normal.dotProduct(p01);
-  if (fabs(d2) < tol / 2) {
+  if (fabs(d2) < centerTol / 2) {
     return true;
   }
   return d1 * d2 > 0;
@@ -362,8 +362,8 @@ bool _sameSide(const RDGeom::Point3D &v1, const RDGeom::Point3D &v2,
 
 bool _centerInVolume(unsigned int idx0, unsigned int idx1, unsigned int idx2,
                      unsigned int idx3, unsigned int idx4,
-                     const RDGeom::PointPtrVect &positions, double tol,
-                     bool verbose = false) {
+                     const RDGeom::PointPtrVect &positions, double vertexTol,
+                     double centerTol, bool verbose = false) {
   RDGeom::Point3D p0((*positions[idx0])[0], (*positions[idx0])[1],
                      (*positions[idx0])[2]);
   RDGeom::Point3D p1((*positions[idx1])[0], (*positions[idx1])[1],
@@ -377,29 +377,30 @@ bool _centerInVolume(unsigned int idx0, unsigned int idx1, unsigned int idx2,
 
   // RDGeom::Point3D centroid = (p1+p2+p3+p4)/4.;
   if (verbose) {
-    std::cerr << _sameSide(p1, p2, p3, p4, p0, tol) << " "
-              << _sameSide(p2, p3, p4, p1, p0, tol) << " "
-              << _sameSide(p3, p4, p1, p2, p0, tol) << " "
-              << _sameSide(p4, p1, p2, p3, p0, tol) << std::endl;
+    std::cerr << _sameSide(p1, p2, p3, p4, p0, vertexTol, centerTol) << " "
+              << _sameSide(p2, p3, p4, p1, p0, vertexTol, centerTol) << " "
+              << _sameSide(p3, p4, p1, p2, p0, vertexTol, centerTol) << " "
+              << _sameSide(p4, p1, p2, p3, p0, vertexTol, centerTol) << std::endl;
   }
-  bool res = _sameSide(p1, p2, p3, p4, p0, tol) &&
-             _sameSide(p2, p3, p4, p1, p0, tol) &&
-             _sameSide(p3, p4, p1, p2, p0, tol) &&
-             _sameSide(p4, p1, p2, p3, p0, tol);
+  bool res = _sameSide(p1, p2, p3, p4, p0, vertexTol, centerTol) &&
+             _sameSide(p2, p3, p4, p1, p0, vertexTol, centerTol) &&
+             _sameSide(p3, p4, p1, p2, p0, vertexTol, centerTol) &&
+             _sameSide(p4, p1, p2, p3, p0, vertexTol, centerTol);
   // return true;
   return res;
 }
 
 bool _centerInVolume(const DistGeom::ChiralSetPtr &chiralSet,
-                     const RDGeom::PointPtrVect &positions, double tol = 0.10,
-                     bool verbose = false) {
+                     const RDGeom::PointPtrVect &positions, double vertexTol,
+                     double centerTol, bool verbose = false) {
   if (chiralSet->d_idx0 ==
       chiralSet->d_idx4) {  // this happens for three-coordinate centers
     return true;
   }
   return _centerInVolume(chiralSet->d_idx0, chiralSet->d_idx1,
                          chiralSet->d_idx2, chiralSet->d_idx3,
-                         chiralSet->d_idx4, positions, tol, verbose);
+                         chiralSet->d_idx4, positions, vertexTol,
+                         centerTol, verbose);
 }
 bool _boundsFulfilled(const std::vector<std::size_t> &atoms,
                       const DistGeom::BoundsMatrix &mmat,
@@ -645,11 +646,11 @@ bool checkTetrahedralCenters(const RDGeom::PointPtrVect *positions,
     // by the other
     // four points. That is also a fail.
     if (!_volumeTest(tetSet, *positions) ||
-        !_centerInVolume(tetSet, *positions, tol)) {
+        !_centerInVolume(tetSet, *positions, tol, tol)) {
 #ifdef DEBUG_EMBEDDING
       std::cerr << " fail2! (" << tetSet->d_idx0 << ") iter: "  //<< iter
                 << " vol: " << _volumeTest(tetSet, *positions, true)
-                << " center: " << _centerInVolume(tetSet, *positions, tol, true)
+                << " center: " << _centerInVolume(tetSet, *positions, tol, tol, true)
                 << std::endl;
 #endif
       return false;
@@ -976,11 +977,12 @@ bool distMatrixChiralityTest(RDGeom::PointPtrVect *positions,
 
 bool _checkFinalCenterInVolume(RDGeom::PointPtrVect *positions,
                                const detail::EmbedArgs &eargs,
-                               EmbedParameters &embedParams) {
+                               EmbedParameters &embedParams,
+                               double tolerance = 0.10) {
   for (const auto &chiralSet : *eargs.chiralCenters) {
     // it could happen that the centroid is outside the volume defined
     // by the other four points. That is also a fail.
-    if (!_centerInVolume(chiralSet, *positions)) {
+    if (!_centerInVolume(chiralSet, *positions, 0.10, tolerance)) {
 #ifdef DEBUG_EMBEDDING
       std::cerr << " fail3b! (" << chiralSet->d_idx0 << ") iter: "  //<< iter
                 << std::endl;
@@ -1211,7 +1213,10 @@ bool embedPointsAIO(RDGeom::PointPtrVect *positions,
           continue;
         }
 
-        gotCoords = _checkFinalCenterInVolume(positions, eargs, embedParams);
+        // Permit a strained center near a tetrahedron face without changing
+        // the non-planarity check on the tetrahedron's vertices.
+        gotCoords = _checkFinalCenterInVolume(
+            positions, eargs, embedParams, TETRAHEDRAL_CENTERINVOLUME_TOL);
         if (!gotCoords) {
           continue;
         }
