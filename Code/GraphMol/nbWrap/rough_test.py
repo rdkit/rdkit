@@ -8680,6 +8680,20 @@ M  END
       self.assertEqual(unpickled.GetIntProp('molProp'), 42)
       self.assertEqual(unpickled.GetAtomWithIdx(0).GetIntProp('atomProp'), 7)
 
+  def testSeqHolderIteratorKeepsParentMolAlive(self):
+    atoms, bonds, confs = [], [], []
+    for _ in range(50):
+      m = Chem.MolFromSmiles('c1ccccc1')
+      atoms.extend(m.GetAtoms())
+      atoms.extend(m.GetAtomWithIdx(0).GetNeighbors())
+      atoms.extend(m.GetAromaticAtoms())
+      bonds.extend(m.GetBonds())
+      bonds.extend(m.GetAtomWithIdx(0).GetBonds())
+      m.AddConformer(Chem.Conformer(m.GetNumAtoms()))
+      confs.extend(m.GetConformers())
+    self.assertTrue(all(a.GetAtomicNum() == 6 for a in atoms))
+    self.assertTrue(all(b.GetBondType() == Chem.BondType.AROMATIC for b in bonds))
+    self.assertTrue(all(c.GetNumAtoms() == 6 for c in confs))
 
 if __name__ == '__main__':
   if "RDTESTCASE" in os.environ:
