@@ -9,7 +9,7 @@
 //
 //! \file Charges.cpp
 /// \brief charge normalization and the threaded batch entry points
-#include "DashTree.h"
+#include "DASHTree.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
