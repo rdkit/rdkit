@@ -200,15 +200,16 @@ class PropTracker {
 bool pickleAtomProperties(std::ostream &ss, const RDProps &props,
                           unsigned int pickleFlags) {
   const static PropTracker aprops;
-  static std::unordered_set<std::string_view> ignoreProps;
-  if (ignoreProps.empty()) {
+  static const std::unordered_set<std::string_view> ignoreProps = [] {
+    std::unordered_set<std::string_view> res;
     for (const auto &pr : aprops.explicitAtomProps) {
-      ignoreProps.insert(pr.first);
+      res.insert(pr.first);
     }
     for (const auto &pn : aprops.ignoreAtomProps) {
-      ignoreProps.insert(pn);
+      res.insert(pn);
     }
-  }
+    return res;
+  }();
 
   if (!pickleFlags) {
     return false;
