@@ -164,19 +164,17 @@ void setProgressCallbackHelper(ResonanceMolSupplier &suppl,
     suppl.setProgressCallback(nullptr);
     return;
   }
-  try {
-    nb::cast<PyResonanceMolSupplierCallback *>(callback);
-    if (!PyCallable_Check(callback.ptr())) {
-      throw nb::attribute_error(
-          "The __call__ attribute in the rdchem.ResonanceMolSupplierCallback "
-          "subclass must be a callable method");
-    }
-    suppl.setProgressCallback(new PyResonanceMolSupplierCallback(callback));
-  } catch (const nb::cast_error &) {
+  if (!nb::isinstance<PyResonanceMolSupplierCallback>(callback)) {
     throw nb::type_error(
         "Expected an instance of a rdchem.ResonanceMolSupplierCallback "
         "subclass");
   }
+  if (!PyCallable_Check(callback.ptr())) {
+    throw nb::attribute_error(
+        "The __call__ attribute in the rdchem.ResonanceMolSupplierCallback "
+        "subclass must be a callable method");
+  }
+  suppl.setProgressCallback(new PyResonanceMolSupplierCallback(callback));
 }
 
 std::string resonanceMolSupplierCallbackClassDoc =
