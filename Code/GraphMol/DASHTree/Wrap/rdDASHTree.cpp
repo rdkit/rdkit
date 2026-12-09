@@ -60,26 +60,31 @@ python::tuple getMatchedSubstructure(const DASH::DASHTree &self,
 
 python::list getMolProperty(const DASH::DASHTree &self, const ROMol &mol,
                             const std::string &property,
-                            const DASH::DASHParams &params) {
-  return listFrom(self.getMolProperty(mol, property, params));
+                            const DASH::DASHParams &params,
+                            bool throwOnFailure) {
+  return listFrom(self.getMolProperty(mol, property, params, throwOnFailure));
 }
 
 python::list getPartialCharges(const DASH::DASHTree &self, const ROMol &mol,
-                               const DASH::NormalizationOptions &options) {
-  return listFrom(self.getPartialCharges(mol, options));
+                               const DASH::NormalizationOptions &options,
+                               bool throwOnFailure) {
+  return listFrom(self.getPartialCharges(mol, options, throwOnFailure));
 }
 
-python::list getNormalizedMolProperty(
-    const DASH::DASHTree &self, const ROMol &mol, double target,
-    const DASH::NormalizationOptions &options) {
-  return listFrom(self.getNormalizedMolProperty(mol, target, options));
+python::list getNormalizedMolProperty(const DASH::DASHTree &self,
+                                      const ROMol &mol, double target,
+                                      const DASH::NormalizationOptions &options,
+                                      bool throwOnFailure) {
+  return listFrom(
+      self.getNormalizedMolProperty(mol, target, options, throwOnFailure));
 }
 
-python::dict getPartialChargesDetails(
-    const DASH::DASHTree &self, const ROMol &mol,
-    const DASH::NormalizationOptions &options) {
+python::dict getPartialChargesDetails(const DASH::DASHTree &self,
+                                      const ROMol &mol,
+                                      const DASH::NormalizationOptions &options,
+                                      bool throwOnFailure) {
   const auto [charges, rawValues, stds, matchDepths] =
-      self.getPartialChargesDetails(mol, options);
+      self.getPartialChargesDetails(mol, options, throwOnFailure);
   python::dict res;
   res["charges"] = listFrom(charges);
   res["raw"] = listFrom(rawValues);
@@ -110,13 +115,14 @@ python::list nestedToPython(const std::vector<std::vector<double>> &values) {
 python::list getPartialChargesBatch(const DASH::DASHTree &self,
                                     const python::object &mols,
                                     const DASH::NormalizationOptions &options,
-                                    int numThreads) {
+                                    int numThreads, bool throwOnFailure) {
   const python::list items(mols);
   const std::vector<const ROMol *> molPtrs = molsFromPython(items);
   std::vector<std::vector<double>> charges;
   {
     NOGIL gil;
-    charges = self.getPartialChargesBatch(molPtrs, options, numThreads);
+    charges = self.getPartialChargesBatch(molPtrs, options, numThreads,
+                                          throwOnFailure);
   }
   return nestedToPython(charges);
 }
@@ -124,7 +130,7 @@ python::list getPartialChargesBatch(const DASH::DASHTree &self,
 python::list getNormalizedMolPropertyBatch(
     const DASH::DASHTree &self, const python::object &mols,
     const python::object &targets, const DASH::NormalizationOptions &options,
-    int numThreads) {
+    int numThreads, bool throwOnFailure) {
   const python::list items(mols);
   const std::vector<const ROMol *> molPtrs = molsFromPython(items);
   std::vector<double> targetValues;
@@ -133,7 +139,7 @@ python::list getNormalizedMolPropertyBatch(
   {
     NOGIL gil;
     values = self.getNormalizedMolPropertyBatch(molPtrs, targetValues, options,
-                                                numThreads);
+                                                numThreads, throwOnFailure);
   }
   return nestedToPython(values);
 }
@@ -141,14 +147,15 @@ python::list getNormalizedMolPropertyBatch(
 python::list getMolPropertyBatch(const DASH::DASHTree &self,
                                  const python::object &mols,
                                  const std::string &property,
-                                 const DASH::DASHParams &params,
-                                 int numThreads) {
+                                 const DASH::DASHParams &params, int numThreads,
+                                 bool throwOnFailure) {
   const python::list items(mols);
   const std::vector<const ROMol *> molPtrs = molsFromPython(items);
   std::vector<std::vector<double>> values;
   {
     NOGIL gil;
-    values = self.getMolPropertyBatch(molPtrs, property, params, numThreads);
+    values = self.getMolPropertyBatch(molPtrs, property, params, numThreads,
+                                      throwOnFailure);
   }
   return nestedToPython(values);
 }
@@ -362,11 +369,13 @@ BOOST_PYTHON_MODULE(rdDASHTree) {
           "  on the path carries one.\n")
       .def("GetMolProperty", getMolProperty,
            (python::arg("self"), python::arg("mol"), python::arg("property"),
-            python::arg("params") = DASH::DASHParams()),
+            python::arg("params") = DASH::DASHParams(),
+            python::arg("throwOnFailure") = true),
            "Returns the value of a property for every atom of a molecule.\n")
       .def("GetNormalizedMolProperty", getNormalizedMolProperty,
            (python::arg("self"), python::arg("mol"), python::arg("target"),
-            python::arg("options") = DASH::NormalizationOptions()),
+            python::arg("options") = DASH::NormalizationOptions(),
+            python::arg("throwOnFailure") = true),
            "Returns the value of options.valueProperty for every atom, "
            "adjusted\n"
            "so the values sum to target. GetPartialCharges is this with the\n"
@@ -374,19 +383,22 @@ BOOST_PYTHON_MODULE(rdDASHTree) {
       .def("GetNormalizedMolPropertyBatch", getNormalizedMolPropertyBatch,
            (python::arg("self"), python::arg("mols"), python::arg("targets"),
             python::arg("options") = DASH::NormalizationOptions(),
-            python::arg("numThreads") = 1),
+            python::arg("numThreads") = 1,
+            python::arg("throwOnFailure") = false),
            "Runs GetNormalizedMolProperty for an iterable of molecules, one "
            "target\n"
            "each. See GetPartialChargesBatch for the threading semantics.\n")
       .def("GetPartialCharges", getPartialCharges,
            (python::arg("self"), python::arg("mol"),
-            python::arg("options") = DASH::NormalizationOptions()),
+            python::arg("options") = DASH::NormalizationOptions(),
+            python::arg("throwOnFailure") = true),
            "Returns one partial charge per atom, normalized so they sum to "
            "the\n"
            "molecule's formal charge.\n")
       .def("GetPartialChargesDetails", getPartialChargesDetails,
            (python::arg("self"), python::arg("mol"),
-            python::arg("options") = DASH::NormalizationOptions()),
+            python::arg("options") = DASH::NormalizationOptions(),
+            python::arg("throwOnFailure") = true),
            "Like GetPartialCharges, but returns a dict that also holds the raw "
            "tree\n"
            "values ('raw'), the deviations used ('std') and how deep each "
@@ -396,7 +408,8 @@ BOOST_PYTHON_MODULE(rdDASHTree) {
       .def("GetPartialChargesBatch", getPartialChargesBatch,
            (python::arg("self"), python::arg("mols"),
             python::arg("options") = DASH::NormalizationOptions(),
-            python::arg("numThreads") = 1),
+            python::arg("numThreads") = 1,
+            python::arg("throwOnFailure") = false),
            "Returns partial charges for an iterable of molecules.\n\n"
            "  ARGUMENTS:\n"
            "    - mols: an iterable of molecules. None entries give empty "
@@ -408,7 +421,8 @@ BOOST_PYTHON_MODULE(rdDASHTree) {
       .def("GetMolPropertyBatch", getMolPropertyBatch,
            (python::arg("self"), python::arg("mols"), python::arg("property"),
             python::arg("params") = DASH::DASHParams(),
-            python::arg("numThreads") = 1),
+            python::arg("numThreads") = 1,
+            python::arg("throwOnFailure") = false),
            "Returns the value of a property for every atom of every molecule "
            "in\n"
            "an iterable. See GetPartialChargesBatch for the threading "

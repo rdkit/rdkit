@@ -175,7 +175,11 @@ class TestSyntheticTree(unittest.TestCase):
     with self.assertRaisesRegex(ValueError, "explicit hydrogens"):
       self.tree.GetPartialCharges(Chem.MolFromSmiles("CCO"))
     with self.assertRaises(ValueError):  # also from a worker thread of a batch
-      self.tree.GetPartialChargesBatch([self.mol, Chem.MolFromSmiles("CCO")], numThreads=2)
+      self.tree.GetPartialChargesBatch([self.mol, Chem.MolFromSmiles("CCO")], numThreads=2, throwOnFailure=True)
+    # the default in batch mode is not to throw:
+    chgs = self.tree.GetPartialChargesBatch([self.mol, Chem.MolFromSmiles("CCO")], numThreads=2)
+    self.assertAlmostEqual(len(chgs), 2)
+    self.assertEqual(chgs[1], [])
     with self.assertRaisesRegex(ValueError, "property cache"):
       self.tree.GetPartialCharges(Chem.MolFromSmiles("CO", sanitize=False))
     n = self.mol.GetNumAtoms()
