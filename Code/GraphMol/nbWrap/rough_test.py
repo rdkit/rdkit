@@ -8681,18 +8681,27 @@ M  END
       self.assertEqual(unpickled.GetAtomWithIdx(0).GetIntProp('atomProp'), 7)
 
   def testSeqHolderIteratorKeepsParentMolAlive(self):
-    atoms, bonds, confs = [], [], []
-    for _ in range(50):
+    def mol():
       m = Chem.MolFromSmiles('c1ccccc1')
-      atoms.extend(m.GetAtoms())
-      atoms.extend(m.GetAtomWithIdx(0).GetNeighbors())
-      atoms.extend(m.GetAromaticAtoms())
-      bonds.extend(m.GetBonds())
-      bonds.extend(m.GetAtomWithIdx(0).GetBonds())
       m.AddConformer(Chem.Conformer(m.GetNumAtoms()))
-      confs.extend(m.GetConformers())
+      return m
+
+    atoms = [a for _ in range(50) for a in mol().GetAtoms()]
     self.assertTrue(all(a.GetAtomicNum() == 6 for a in atoms))
+
+    neighbors = [a for _ in range(50) for a in mol().GetAtomWithIdx(0).GetNeighbors()]
+    self.assertTrue(all(a.GetAtomicNum() == 6 for a in neighbors))
+
+    arom = [a for _ in range(50) for a in mol().GetAromaticAtoms()]
+    self.assertTrue(all(a.GetAtomicNum() == 6 for a in arom))
+
+    bonds = [b for _ in range(50) for b in mol().GetBonds()]
     self.assertTrue(all(b.GetBondType() == Chem.BondType.AROMATIC for b in bonds))
+
+    atom_bonds = [b for _ in range(50) for b in mol().GetAtomWithIdx(0).GetBonds()]
+    self.assertTrue(all(b.GetBondType() == Chem.BondType.AROMATIC for b in atom_bonds))
+
+    confs = [c for _ in range(50) for c in mol().GetConformers()]
     self.assertTrue(all(c.GetNumAtoms() == 6 for c in confs))
 
 if __name__ == '__main__':
