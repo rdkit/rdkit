@@ -90,7 +90,7 @@ TEST_CASE("DASH assignment", "[DASHTree]") {
 
   // the charges of a molecule must sum to its formal charge
   for (const auto *mol : ptrs) {
-    const std::vector<double> charges = tree.getPartialCharges(*mol);
+    const std::vector<double> charges = DASH::getPartialCharges(tree, *mol);
     REQUIRE(charges.size() == mol->getNumAtoms());
     double total = 0.0;
     for (const auto charge : charges) {
@@ -101,10 +101,10 @@ TEST_CASE("DASH assignment", "[DASHTree]") {
   }
 
   // and threading must not change an answer
-  const std::vector<double> single = tree.getPartialCharges(*ptrs[1]);
+  const std::vector<double> single = DASH::getPartialCharges(tree, *ptrs[1]);
   for (const int numThreads : {1, 0}) {  // 0 means every core
-    const auto batch = tree.getPartialChargesBatch(
-        ptrs, DASH::NormalizationOptions(), numThreads);
+    const auto batch = getPartialChargesBatch(
+        tree, ptrs, DASH::NormalizationOptions(), numThreads);
     REQUIRE(batch.size() == ptrs.size());
     CHECK(batch[1] == single);
   }
@@ -162,7 +162,7 @@ TEST_CASE("DASH integration on the synthetic tree", "[DASHTree]") {
   std::vector<double> charges, rawOut, devOut;
   std::vector<unsigned int> depths;
   std::tie(charges, rawOut, devOut, depths) =
-      tree.getPartialChargesDetails(*mol);
+      DASH::getPartialChargesDetails(tree, *mol);
   CHECK(rawOut == raw);
   CHECK(devOut == dev);
   CHECK(depths == std::vector<unsigned int>{4, 3, 2, 3, 3, 3, 2, 2, 3});
@@ -177,7 +177,7 @@ TEST_CASE("DASH integration on the synthetic tree", "[DASHTree]") {
   }
   DASH::NormalizationOptions symmetric;
   symmetric.normalization = DASH::Normalization::SYMMETRIC;
-  charges = tree.getPartialCharges(*mol, symmetric);
+  charges = DASH::getPartialCharges(tree, *mol, symmetric);
   for (std::size_t i = 0; i < raw.size(); ++i) {
     CHECK_THAT(charges[i],
                Catch::Matchers::WithinAbs(raw[i] + deficit / 9.0, 1e-12));
@@ -186,7 +186,7 @@ TEST_CASE("DASH integration on the synthetic tree", "[DASHTree]") {
   // charges are the normalized assignment with the formal charge as target.
   // Any other target works the same way. The tree refuses a non-positive
   // default deviation, because the normalization divides by it.
-  charges = tree.getPartialCharges(*mol);
+  charges = DASH::getPartialCharges(tree, *mol);
   std::vector<double> values = tree.getNormalizedMolProperty(*mol, 0.0);
   CHECK(values == charges);
   values = tree.getNormalizedMolProperty(*mol, 1.0);
@@ -220,30 +220,33 @@ TEST_CASE("DASH integration on the synthetic tree", "[DASHTree]") {
   CHECK_THROWS_AS(root.getValue("no_such_property"), ValueErrorException);
 
   // a threaded batch agrees with the single call, and a null entry is empty
-  const auto batch = tree.getPartialChargesBatch(
-      {mol.get(), nullptr, mol.get()}, DASH::NormalizationOptions(), 0);
+  const auto batch = getPartialChargesBatch(
+      tree, {mol.get(), nullptr, mol.get()}, DASH::NormalizationOptions(), 0);
   REQUIRE(batch.size() == 3);
   CHECK(batch[1].empty());
-  charges = tree.getPartialCharges(*mol);
+  charges = DASH::getPartialCharges(tree, *mol);
   CHECK(batch[0] == charges);
   CHECK(batch[2] == charges);
 
   // the tree refuses an atom outside its classes
-  CHECK_THROWS_AS(tree.getPartialCharges(*molWithHs("C")), ValueErrorException);
+  CHECK_THROWS_AS(DASH::getPartialCharges(tree, *molWithHs("C")),
+                  ValueErrorException);
 
   // the tree refuses an unsanitized molecule until its property cache is
   // updated and its hydrogens are added. It then assigns values to the
   // molecule, with a warning.
   std::unique_ptr<RWMol> unsanitized(SmilesToMol("CCO", 0, false));
-  CHECK_THROWS_AS(tree.getPartialCharges(*unsanitized), ValueErrorException);
+  CHECK_THROWS_AS(DASH::getPartialCharges(tree, *unsanitized),
+                  ValueErrorException);
   unsanitized->updatePropertyCache();
-  CHECK_THROWS_AS(tree.getPartialCharges(*unsanitized), ValueErrorException);
+  CHECK_THROWS_AS(DASH::getPartialCharges(tree, *unsanitized),
+                  ValueErrorException);
   MolOps::addHs(*unsanitized);
   {
     RDLog::CaptureLog capture{rdWarningLog};
-    tree.getPartialCharges(*mol);
+    DASH::getPartialCharges(tree, *mol);
     CHECK(capture.messages().empty());
-    tree.getPartialCharges(*unsanitized);
+    DASH::getPartialCharges(tree, *unsanitized);
     CHECK(capture.messages().find("sanitized") != std::string::npos);
   }
 
@@ -312,7 +315,7 @@ TEST_CASE("DASH corrupt containers", "[DASHTree]") {
   auto mol = molWithHs("CCO");
   for (const std::uint32_t firstChild : {0u, 0xFFFFFF00u}) {
     auto tree = load(patch(offNodeRecord + 4, firstChild));
-    CHECK_THROWS_AS(tree->getPartialCharges(*mol), ValueErrorException);
+    CHECK_THROWS_AS(DASH::getPartialCharges(*tree, *mol), ValueErrorException);
     CHECK_THROWS_AS(tree->getRoot(0).getChild(0), ValueErrorException);
   }
   std::filesystem::remove(path);
@@ -332,9 +335,9 @@ TEST_CASE("DASH atoms that fit the same node", "[DASHTree]") {
   legacy.params.legacyTieBreaking = true;
 
   auto pyridine = molWithHs("c1ccncc1");
-  std::vector<double> charges = tree.getPartialCharges(*pyridine);
+  std::vector<double> charges = DASH::getPartialCharges(tree, *pyridine);
   CHECK(charges[1] == charges[5]);
-  charges = tree.getPartialCharges(*pyridine, legacy);
+  charges = DASH::getPartialCharges(tree, *pyridine, legacy);
   CHECK(charges[1] != charges[5]);
 
   // the ring NH is atom 6 of one SMILES and atom 8 of the other
@@ -356,19 +359,19 @@ TEST_CASE("handling problems") {
         "[H]N([H])C(N([H])C([H])([H])C([H])([H])C([H])([H])C([H])([H])C(=O)[O-])=[N+]([H])[H]",
         params);
     REQUIRE(mol);
-    CHECK_THROWS_AS(tree.getPartialCharges(*mol), ValueErrorException);
+    CHECK_THROWS_AS(DASH::getPartialCharges(tree, *mol), ValueErrorException);
     CHECK_THROWS_AS(tree.getMolProperty(*mol, "result"), ValueErrorException);
 
     DASH::NormalizationOptions norm;
     bool throwOnFailure = false;
-    CHECK(tree.getPartialCharges(*mol, norm, throwOnFailure).empty());
+    CHECK(DASH::getPartialCharges(tree, *mol, norm, throwOnFailure).empty());
     DASH::DASHParams dparams;
     CHECK(tree.getMolProperty(*mol, "result", dparams, throwOnFailure).empty());
 
     // batch calls don't throw by default
     std::vector<const ROMol *> mols{mol.get()};
     {
-      auto res = tree.getPartialChargesBatch(mols);
+      auto res = getPartialChargesBatch(tree, mols);
       CHECK(res.size() == 1);
       CHECK(res[0].empty());
     }
@@ -381,7 +384,7 @@ TEST_CASE("handling problems") {
     throwOnFailure = true;
     int numThreads = 1;
     CHECK_THROWS_AS(
-        tree.getPartialChargesBatch(mols, norm, numThreads, throwOnFailure),
+        getPartialChargesBatch(tree, mols, norm, numThreads, throwOnFailure),
         ValueErrorException);
     CHECK_THROWS_AS(tree.getMolPropertyBatch(mols, "result", dparams,
                                              numThreads, throwOnFailure),
@@ -390,11 +393,11 @@ TEST_CASE("handling problems") {
   SECTION("no Hs") {
     auto mol = v2::SmilesParse::MolFromSmiles("Nc1ccc2CNCc2c1");
     REQUIRE(mol);
-    CHECK_THROWS_AS(tree.getPartialCharges(*mol), ValueErrorException);
+    CHECK_THROWS_AS(DASH::getPartialCharges(tree, *mol), ValueErrorException);
     CHECK_THROWS_AS(tree.getMolProperty(*mol, "result"), ValueErrorException);
     std::vector<const ROMol *> mols{mol.get()};
     {
-      auto res = tree.getPartialChargesBatch(mols);
+      auto res = getPartialChargesBatch(tree, mols);
       CHECK(res.size() == 1);
       CHECK(res[0].empty());
     }
@@ -449,7 +452,7 @@ TEST_CASE("timing") {
   {  // time the execution of this loop
     auto start = std::chrono::high_resolution_clock::now();
     for (auto loop = 0; loop < 100; loop++) {
-      auto res = tree.getPartialChargesBatch(pmols);
+      auto res = getPartialChargesBatch(tree, pmols);
     }
     auto end = std::chrono::high_resolution_clock::now();
     std::chrono::duration<double> elapsed = end - start;

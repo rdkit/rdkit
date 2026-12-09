@@ -230,18 +230,18 @@ std::vector<double> DASHTree::getNormalizedMolProperty(
 
 std::tuple<std::vector<double>, std::vector<double>, std::vector<double>,
            std::vector<unsigned int>>
-DASHTree::getPartialChargesDetails(const ROMol &mol,
-                                   const NormalizationOptions &options,
-                                   bool throwOnFailure) const {
-  return getNormalizedMolPropertyDetails(mol, MolOps::getFormalCharge(mol),
-                                         options, throwOnFailure);
+getPartialChargesDetails(const DASHTree &tree, const ROMol &mol,
+                         const NormalizationOptions &options,
+                         bool throwOnFailure) {
+  return tree.getNormalizedMolPropertyDetails(mol, MolOps::getFormalCharge(mol),
+                                              options, throwOnFailure);
 }
 
-std::vector<double> DASHTree::getPartialCharges(
-    const ROMol &mol, const NormalizationOptions &options,
-    bool throwOnFailure) const {
-  return getNormalizedMolProperty(mol, MolOps::getFormalCharge(mol), options,
-                                  throwOnFailure);
+std::vector<double> getPartialCharges(const DASHTree &tree, const ROMol &mol,
+                                      const NormalizationOptions &options,
+                                      bool throwOnFailure) {
+  return tree.getNormalizedMolProperty(mol, MolOps::getFormalCharge(mol),
+                                       options, throwOnFailure);
 }
 
 std::vector<std::vector<double>> DASHTree::getMolPropertyBatch(
@@ -286,17 +286,17 @@ std::vector<std::vector<double>> DASHTree::getNormalizedMolPropertyBatch(
   return res;
 }
 
-std::vector<std::vector<double>> DASHTree::getPartialChargesBatch(
-    const std::vector<const ROMol *> &mols, const NormalizationOptions &options,
-    int numThreads, bool throwOnFailure) const {
+std::vector<std::vector<double>> getPartialChargesBatch(
+    const DASHTree &tree, const std::vector<const ROMol *> &mols,
+    const NormalizationOptions &options, int numThreads, bool throwOnFailure) {
   std::vector<double> targets(mols.size(), 0.0);
   for (std::size_t i = 0; i < mols.size(); ++i) {
     if (mols[i]) {
       targets[i] = MolOps::getFormalCharge(*mols[i]);
     }
   }
-  return getNormalizedMolPropertyBatch(mols, targets, options, numThreads,
-                                       throwOnFailure);
+  return tree.getNormalizedMolPropertyBatch(mols, targets, options, numThreads,
+                                            throwOnFailure);
 }
 
 }  // namespace DASH

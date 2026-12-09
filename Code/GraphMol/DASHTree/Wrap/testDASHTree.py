@@ -110,7 +110,7 @@ class TestSyntheticTree(unittest.TestCase):
     raw = [-0.45, -0.18, -0.65, 0.12, 0.12, 0.12, 0.08, 0.08, 0.31]  # deepest node with a value
     std = [0.03, 0.02, 0.05, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02]
     deficit = 0.0 - sum(raw)
-    details = self.tree.GetPartialChargesDetails(self.mol)
+    details = rdDASHTree.GetPartialChargesDetails(self.tree, self.mol)
     for got, want in zip(details["raw"], raw):
       self.assertAlmostEqual(got, want)
     for got, want in zip(details["std"], std):
@@ -123,25 +123,25 @@ class TestSyntheticTree(unittest.TestCase):
                                  [r + deficit * s / sum(std) for r, s in zip(raw, std)])):
       options = rdDASHTree.NormalizationOptions()
       options.normalization = normalization
-      charges = self.tree.GetPartialCharges(self.mol, options)
-      self.assertEqual(self.tree.GetPartialChargesDetails(self.mol, options)["charges"], charges)
+      charges = rdDASHTree.GetPartialCharges(self.tree, self.mol, options)
+      self.assertEqual(rdDASHTree.GetPartialChargesDetails(self.tree, self.mol, options)["charges"], charges)
       for got, w in zip(charges, want):
         self.assertAlmostEqual(got, w)
     # a batch agrees with the single-molecule call, and None yields an empty row
-    batch = self.tree.GetPartialChargesBatch([self.mol, None, self.mol], numThreads=0)
+    batch = rdDASHTree.GetPartialChargesBatch(self.tree, [self.mol, None, self.mol], numThreads=0)
     self.assertEqual(batch[1], [])
-    self.assertEqual(batch[0], self.tree.GetPartialCharges(self.mol))
+    self.assertEqual(batch[0], rdDASHTree.GetPartialCharges(self.tree, self.mol))
     self.assertEqual(batch[0], batch[2])
     # molecules that nothing but the generator holds stay alive for the batch
-    self.assertEqual(self.tree.GetPartialChargesBatch(Chem.Mol(self.mol) for _ in range(2)),
+    self.assertEqual(rdDASHTree.GetPartialChargesBatch(self.tree, [Chem.Mol(self.mol) for _ in range(2)]),
                      [batch[0], batch[0]])
 
   def testNormalizedMolProperty(self):
     # charges are the normalized assignment with the formal charge as target
-    charges = self.tree.GetPartialCharges(self.mol)
+    charges = rdDASHTree.GetPartialCharges(self.tree, self.mol)
     self.assertEqual(self.tree.GetNormalizedMolProperty(self.mol, 0.0), charges)
     self.assertAlmostEqual(sum(self.tree.GetNormalizedMolProperty(self.mol, 1.0)), 1.0, places=12)
-    details = self.tree.GetPartialChargesDetails(self.mol)
+    details = rdDASHTree.GetPartialChargesDetails(self.tree, self.mol)
     batch = self.tree.GetNormalizedMolPropertyBatch([self.mol, None, self.mol], [0.0, 0.0, 1.0])
     self.assertEqual(batch[0], charges)
     self.assertEqual(batch[1], [])
@@ -173,15 +173,15 @@ class TestSyntheticTree(unittest.TestCase):
     with self.assertRaises(AttributeError):  # a typo is not silently stored
       rdDASHTree.DASHParams().maxdepth = 3
     with self.assertRaisesRegex(ValueError, "explicit hydrogens"):
-      self.tree.GetPartialCharges(Chem.MolFromSmiles("CCO"))
+      rdDASHTree.GetPartialCharges(self.tree, Chem.MolFromSmiles("CCO"))
     with self.assertRaises(ValueError):  # also from a worker thread of a batch
-      self.tree.GetPartialChargesBatch([self.mol, Chem.MolFromSmiles("CCO")], numThreads=2, throwOnFailure=True)
+      rdDASHTree.GetPartialChargesBatch(self.tree, [self.mol, Chem.MolFromSmiles("CCO")], numThreads=2, throwOnFailure=True)
     # the default in batch mode is not to throw:
-    chgs = self.tree.GetPartialChargesBatch([self.mol, Chem.MolFromSmiles("CCO")], numThreads=2)
+    chgs = rdDASHTree.GetPartialChargesBatch(self.tree, [self.mol, Chem.MolFromSmiles("CCO")], numThreads=2)
     self.assertAlmostEqual(len(chgs), 2)
     self.assertEqual(chgs[1], [])
     with self.assertRaisesRegex(ValueError, "property cache"):
-      self.tree.GetPartialCharges(Chem.MolFromSmiles("CO", sanitize=False))
+      rdDASHTree.GetPartialCharges(self.tree, Chem.MolFromSmiles("CO", sanitize=False))
     n = self.mol.GetNumAtoms()
     with self.assertRaises(IndexError):
       self.tree.GetAtomNodePath(self.mol, n)
@@ -278,7 +278,7 @@ class TestDASHTree(unittest.TestCase):
     # this bridging [N+] classifies into a branch that holds one node with no value
     mol = molWithHs('COC(=O)C1=CO[C@@H](C)[C@H]2C=[N+]3CCc4c([nH]c5ccccc45)[C@@H]3C[C@H]12')
     with self.assertRaises(ValueError):
-      self.tree.GetPartialCharges(mol)
+      rdDASHTree.GetPartialCharges(self.tree, mol)
     self.assertTrue(math.isnan(self.tree.GetAtomProperty(mol, 11, 'result')))
 
 
@@ -296,15 +296,15 @@ class TestBatch(unittest.TestCase):
     ]
 
   def testEveryThreadCountAgrees(self):
-    single = [self.tree.GetPartialCharges(m) for m in self.mols]
+    single = [rdDASHTree.GetPartialCharges(self.tree, m) for m in self.mols]
     for numThreads in (1, 4, 0, -1):
-      batch = self.tree.GetPartialChargesBatch(self.mols, rdDASHTree.NormalizationOptions(),
+      batch = rdDASHTree.GetPartialChargesBatch(self.tree, self.mols, rdDASHTree.NormalizationOptions(),
                                                numThreads)
       self.assertEqual(batch, single, msg=str(numThreads))
 
   def testEmptyBatch(self):
     self.assertEqual(
-      len(self.tree.GetPartialChargesBatch([], rdDASHTree.NormalizationOptions(), 4)), 0)
+      len(rdDASHTree.GetPartialChargesBatch(self.tree, [], rdDASHTree.NormalizationOptions(), 4)), 0)
 
   def testPropertyBatch(self):
     batch = self.tree.GetMolPropertyBatch(self.mols, 'result', rdDASHTree.DASHParams(), 4)

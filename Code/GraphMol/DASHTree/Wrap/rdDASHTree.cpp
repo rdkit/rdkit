@@ -65,10 +65,10 @@ python::list getMolProperty(const DASH::DASHTree &self, const ROMol &mol,
   return listFrom(self.getMolProperty(mol, property, params, throwOnFailure));
 }
 
-python::list getPartialCharges(const DASH::DASHTree &self, const ROMol &mol,
+python::list getPartialCharges(const DASH::DASHTree &tree, const ROMol &mol,
                                const DASH::NormalizationOptions &options,
                                bool throwOnFailure) {
-  return listFrom(self.getPartialCharges(mol, options, throwOnFailure));
+  return listFrom(DASH::getPartialCharges(tree, mol, options, throwOnFailure));
 }
 
 python::list getNormalizedMolProperty(const DASH::DASHTree &self,
@@ -79,12 +79,12 @@ python::list getNormalizedMolProperty(const DASH::DASHTree &self,
       self.getNormalizedMolProperty(mol, target, options, throwOnFailure));
 }
 
-python::dict getPartialChargesDetails(const DASH::DASHTree &self,
+python::dict getPartialChargesDetails(const DASH::DASHTree &tree,
                                       const ROMol &mol,
                                       const DASH::NormalizationOptions &options,
                                       bool throwOnFailure) {
   const auto [charges, rawValues, stds, matchDepths] =
-      self.getPartialChargesDetails(mol, options, throwOnFailure);
+      DASH::getPartialChargesDetails(tree, mol, options, throwOnFailure);
   python::dict res;
   res["charges"] = listFrom(charges);
   res["raw"] = listFrom(rawValues);
@@ -112,7 +112,7 @@ python::list nestedToPython(const std::vector<std::vector<double>> &values) {
 // meanwhile raises KeyboardInterrupt once python has the GIL again. The list
 // keeps the molecules alive while it runs, whatever iterable they came in.
 
-python::list getPartialChargesBatch(const DASH::DASHTree &self,
+python::list getPartialChargesBatch(const DASH::DASHTree &tree,
                                     const python::object &mols,
                                     const DASH::NormalizationOptions &options,
                                     int numThreads, bool throwOnFailure) {
@@ -121,8 +121,8 @@ python::list getPartialChargesBatch(const DASH::DASHTree &self,
   std::vector<std::vector<double>> charges;
   {
     NOGIL gil;
-    charges = self.getPartialChargesBatch(molPtrs, options, numThreads,
-                                          throwOnFailure);
+    charges = DASH::getPartialChargesBatch(tree, molPtrs, options, numThreads,
+                                           throwOnFailure);
   }
   return nestedToPython(charges);
 }
@@ -378,8 +378,7 @@ BOOST_PYTHON_MODULE(rdDASHTree) {
             python::arg("throwOnFailure") = true),
            "Returns the value of options.valueProperty for every atom, "
            "adjusted\n"
-           "so the values sum to target. GetPartialCharges is this with the\n"
-           "molecule's formal charge as the target.\n")
+           "so the values sum to target.\n")
       .def("GetNormalizedMolPropertyBatch", getNormalizedMolPropertyBatch,
            (python::arg("self"), python::arg("mols"), python::arg("targets"),
             python::arg("options") = DASH::NormalizationOptions(),
@@ -388,36 +387,6 @@ BOOST_PYTHON_MODULE(rdDASHTree) {
            "Runs GetNormalizedMolProperty for an iterable of molecules, one "
            "target\n"
            "each. See GetPartialChargesBatch for the threading semantics.\n")
-      .def("GetPartialCharges", getPartialCharges,
-           (python::arg("self"), python::arg("mol"),
-            python::arg("options") = DASH::NormalizationOptions(),
-            python::arg("throwOnFailure") = true),
-           "Returns one partial charge per atom, normalized so they sum to "
-           "the\n"
-           "molecule's formal charge.\n")
-      .def("GetPartialChargesDetails", getPartialChargesDetails,
-           (python::arg("self"), python::arg("mol"),
-            python::arg("options") = DASH::NormalizationOptions(),
-            python::arg("throwOnFailure") = true),
-           "Like GetPartialCharges, but returns a dict that also holds the raw "
-           "tree\n"
-           "values ('raw'), the deviations used ('std') and how deep each "
-           "atom's\n"
-           "match went ('matchDepth').\n")
-
-      .def("GetPartialChargesBatch", getPartialChargesBatch,
-           (python::arg("self"), python::arg("mols"),
-            python::arg("options") = DASH::NormalizationOptions(),
-            python::arg("numThreads") = 1,
-            python::arg("throwOnFailure") = false),
-           "Returns partial charges for an iterable of molecules.\n\n"
-           "  ARGUMENTS:\n"
-           "    - mols: an iterable of molecules. None entries give empty "
-           "results\n"
-           "    - numThreads: how many threads to use. 0 means every hardware\n"
-           "      thread. A negative value leaves that many of them unused.\n\n"
-           "  Each thread takes one molecule at a time, so a batch of unequal\n"
-           "  molecules still balances across the threads.\n")
       .def("GetMolPropertyBatch", getMolPropertyBatch,
            (python::arg("self"), python::arg("mols"), python::arg("property"),
             python::arg("params") = DASH::DASHParams(),
@@ -436,4 +405,36 @@ BOOST_PYTHON_MODULE(rdDASHTree) {
            (python::arg("self"), python::arg("atom")),
            "Returns the branch index of an atom, or -1 if the atom is in none\n"
            "of the tree's atom-feature classes.\n");
+  python::def("GetPartialCharges", getPartialCharges,
+              (python::arg("tree"), python::arg("mol"),
+               python::arg("options") = DASH::NormalizationOptions(),
+               python::arg("throwOnFailure") = true),
+              "Returns one partial charge per atom, normalized so they sum to "
+              "the\n"
+              "molecule's formal charge.\n");
+  python::def(
+      "GetPartialChargesDetails", getPartialChargesDetails,
+      (python::arg("tree"), python::arg("mol"),
+       python::arg("options") = DASH::NormalizationOptions(),
+       python::arg("throwOnFailure") = true),
+      "Like GetPartialCharges, but returns a dict that also holds the raw "
+      "tree\n"
+      "values ('raw'), the deviations used ('std') and how deep each "
+      "atom's\n"
+      "match went ('matchDepth').\n");
+
+  python::def(
+      "GetPartialChargesBatch", getPartialChargesBatch,
+      (python::arg("tree"), python::arg("mols"),
+       python::arg("options") = DASH::NormalizationOptions(),
+       python::arg("numThreads") = 1, python::arg("throwOnFailure") = false),
+      "Returns partial charges for an iterable of molecules.\n\n"
+      "  ARGUMENTS:\n"
+      "    - tree: the DASH tree to use\n"
+      "    - mols: an iterable of molecules. None entries give empty "
+      "results\n"
+      "    - numThreads: how many threads to use. 0 means every hardware\n"
+      "      thread. A negative value leaves that many of them unused.\n\n"
+      "  Each thread takes one molecule at a time, so a batch of unequal\n"
+      "  molecules still balances across the threads.\n");
 }

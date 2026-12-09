@@ -24,10 +24,11 @@ from a legacy tree.
 ```python
 from rdkit import Chem
 from rdkit.Chem.DASHTree import GetDASHTree
+from rdkit.Chem.DASHTree import rdDASHTree
 
 mol = Chem.AddHs(Chem.MolFromSmiles("CC(=O)Nc1ccc(O)cc1"))  # hydrogens carry charge, so make them explicit
 tree = GetDASHTree()                                       # the initial_test tree, see below
-charges = tree.GetPartialCharges(mol)                      # one float per atom, with the formal charge as their sum
+charges = rdDASHTree.GetPartialCharges(tree, mol)                      # one float per atom, with the formal charge as their sum
 ```
 
 With no argument, `GetDASHTree()` uses `$RDKIT_DASH_TREE` if it is set, and
@@ -171,17 +172,17 @@ tree = GetDASHTree("charges.dash", ["result", "std"])
 mol = Chem.AddHs(Chem.MolFromSmiles("CC(=O)Nc1ccc(O)cc1"))
 
 # charges, and the data DASH computes them from
-charges = tree.GetPartialCharges(mol)
-details = tree.GetPartialChargesDetails(mol)        # 'charges', 'raw', 'std', 'matchDepth'
+charges = rdDASHTree.GetPartialCharges(tree, mol)
+details = rdDASHTree.GetPartialChargesDetails(tree, mol)        # 'charges', 'raw', 'std', 'matchDepth'
 
 # the rule that makes the charges sum to the formal charge
 options = rdDASHTree.NormalizationOptions()
 options.normalization = rdDASHTree.Normalization.SYMMETRIC   # or NONE, or STD_WEIGHTED (default)
-charges = tree.GetPartialCharges(mol, options)
+charges = rdDASHTree.GetPartialCharges(tree, mol, options)
 
 # many molecules at once, numThreads=0 uses every core
 mols = [mol, Chem.AddHs(Chem.MolFromSmiles("c1ccncc1"))]
-batch = tree.GetPartialChargesBatch(mols, numThreads=0)
+batch = rdDASHTree.GetPartialChargesBatch(tree, mols, numThreads=0)
 
 # the substructure an atom's descent matched, as SMARTS with the atom mapped as :1
 smarts = GetAtomMatchSmarts(tree, mol, 0)           # [#6X4H3+0:1]-[#6X3H0+0](~[#8X1H0+0])~[#7X3H1+0]~...
@@ -223,9 +224,9 @@ Three things to know about the input:
 #include <GraphMol/DASHTree/DASHTree.h>
 
 RDKit::DASH::DASHTree tree("charges.dash", {"result", "std"});
-auto charges = tree.getPartialCharges(*mol);
+auto charges = rdDASHTree.GetPartialCharges(tree, (*mol);
 auto values = tree.getNormalizedMolProperty(*mol, target, options);
-auto batch = tree.getPartialChargesBatch(mols, RDKit::DASH::NormalizationOptions(), 0);
+auto batch = DASH::getPartialChargesBatch(tree, mols, RDKit::DASH::NormalizationOptions(), 0);
 ```
 
 The library target is `DASHTree`. It needs `RDK_USE_BOOST_IOSTREAMS` for the
@@ -257,7 +258,7 @@ two rules differ by 0.011 e RMS and by 0.24 e at most.
 ```python
 options = rdDASHTree.NormalizationOptions()
 options.params.legacyTieBreaking = True
-charges = tree.GetPartialCharges(mol, options)      # the DASH-tree package's values
+charges = rdDASHTree.GetPartialCharges(tree, mol, options)      # the DASH-tree package's values
 ```
 
 The rule decides which nodes collect the values when you populate a tree. So

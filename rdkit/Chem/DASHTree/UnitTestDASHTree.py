@@ -376,7 +376,7 @@ class TestBundledTree(unittest.TestCase):
     self.assertEqual(len(mols), 100)
     options = rdDASHTree.NormalizationOptions()
     options.params.legacyTieBreaking = True
-    charges = [self.tree.GetPartialCharges(m, options) for m in mols]
+    charges = [rdDASHTree.GetPartialCharges(self.tree, m, options) for m in mols]
     diffs = []
     with open(os.path.join(testData, "dash_ref_values.txt")) as f:
       for line in f:

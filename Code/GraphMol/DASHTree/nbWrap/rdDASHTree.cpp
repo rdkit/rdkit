@@ -248,8 +248,7 @@ NB_MODULE(rdDASHTree, m) {
           "throwOnFailure"_a = true,
           "Returns the value of options.valueProperty for every atom, "
           "adjusted\n"
-          "so the values sum to target. GetPartialCharges is this with the\n"
-          "molecule's formal charge as the target.\n")
+          "so the values sum to target.\n")
       .def(
           "GetNormalizedMolPropertyBatch",
           [](const DASH::DASHTree &self, const nb::object &mols,
@@ -268,65 +267,6 @@ NB_MODULE(rdDASHTree, m) {
           "target\n"
           "each. See GetPartialChargesBatch for the threading semantics.\n"
           "throwOnFailure controls whether exceptions are thrown on failure.\n")
-      .def(
-          "GetPartialCharges",
-          [](const DASH::DASHTree &self, const ROMol &mol,
-             const DASH::NormalizationOptions &options, bool throwOnFailure) {
-            return self.getPartialCharges(mol, options, throwOnFailure);
-          },
-          "mol"_a, "options"_a = DASH::NormalizationOptions(),
-          "throwOnFailure"_a = true,
-          "Returns one partial charge per atom, normalized so they sum to "
-          "the\n"
-          "molecule's formal charge.\n"
-          "throwOnFailure controls whether exceptions are thrown on failure.\n")
-      .def(
-          "GetPartialChargesDetails",
-          [](const DASH::DASHTree &self, const ROMol &mol,
-             const DASH::NormalizationOptions &options, bool throwOnFailure) {
-            const auto [charges, rawValues, stds, matchDepths] =
-                self.getPartialChargesDetails(mol, options, throwOnFailure);
-            nb::dict res;
-            res["charges"] = nb::cast(charges);
-            res["raw"] = nb::cast(rawValues);
-            res["std"] = nb::cast(stds);
-            res["matchDepth"] = nb::cast(matchDepths);
-            return res;
-          },
-          "mol"_a, "options"_a = DASH::NormalizationOptions(),
-          "throwOnFailure"_a = true,
-          "Like GetPartialCharges, but returns a dict that also holds the raw "
-          "tree\n"
-          "values ('raw'), the deviations used ('std') and how deep each "
-          "atom's\n"
-          "match went ('matchDepth').\n")
-
-      .def(
-          "GetPartialChargesBatch",
-          [](const DASH::DASHTree &self, const nb::object &mols,
-             const DASH::NormalizationOptions &options, int numThreads,
-             bool throwOnFailure) {
-            // the list keeps the molecules alive while the GIL is released
-            const nb::list items(mols);
-            const std::vector<const ROMol *> molPtrs = molsFromPython(items);
-            // the batch touches no python objects, so it runs without the GIL.
-            // A Ctrl-C meanwhile raises KeyboardInterrupt once python has the
-            // GIL again
-            NOGIL gil;
-            return self.getPartialChargesBatch(molPtrs, options, numThreads,
-                                               throwOnFailure);
-          },
-          "mols"_a, "options"_a = DASH::NormalizationOptions(),
-          "numThreads"_a = 1, "throwOnFailure"_a = false,
-          "Returns partial charges for an iterable of molecules.\n\n"
-          "  ARGUMENTS:\n"
-          "    - mols: an iterable of molecules. None entries give empty "
-          "results\n"
-          "    - numThreads: how many threads to use. 0 means every hardware\n"
-          "      thread. A negative value leaves that many of them unused.\n"
-          "    - throwOnFailure: controls whether exceptions are thrown on failure.\n\n"
-          "  Each thread takes one molecule at a time, so a batch of unequal\n"
-          "  molecules still balances across the threads.\n")
       .def(
           "GetMolPropertyBatch",
           [](const DASH::DASHTree &self, const nb::object &mols,
@@ -357,4 +297,63 @@ NB_MODULE(rdDASHTree, m) {
            "atom"_a,
            "Returns the branch index of an atom, or -1 if the atom is in none\n"
            "of the tree's atom-feature classes.\n");
+  m.def(
+      "GetPartialCharges",
+      [](const DASH::DASHTree &tree, const ROMol &mol,
+         const DASH::NormalizationOptions &options, bool throwOnFailure) {
+        return DASH::getPartialCharges(tree, mol, options, throwOnFailure);
+      },
+      "tree"_a, "mol"_a, "options"_a = DASH::NormalizationOptions(),
+      "throwOnFailure"_a = true,
+      "Returns one partial charge per atom, normalized so they sum to "
+      "the\n"
+      "molecule's formal charge.\n"
+      "throwOnFailure controls whether exceptions are thrown on failure.\n");
+  m.def(
+      "GetPartialChargesDetails",
+      [](const DASH::DASHTree &tree, const ROMol &mol,
+         const DASH::NormalizationOptions &options, bool throwOnFailure) {
+        const auto [charges, rawValues, stds, matchDepths] =
+            DASH::getPartialChargesDetails(tree, mol, options, throwOnFailure);
+        nb::dict res;
+        res["charges"] = nb::cast(charges);
+        res["raw"] = nb::cast(rawValues);
+        res["std"] = nb::cast(stds);
+        res["matchDepth"] = nb::cast(matchDepths);
+        return res;
+      },
+      "tree"_a, "mol"_a, "options"_a = DASH::NormalizationOptions(),
+      "throwOnFailure"_a = true,
+      "Like GetPartialCharges, but returns a dict that also holds the raw "
+      "tree\n"
+      "values ('raw'), the deviations used ('std') and how deep each "
+      "atom's\n"
+      "match went ('matchDepth').\n");
+
+  m.def(
+      "GetPartialChargesBatch",
+      [](const DASH::DASHTree &tree, const nb::object &mols,
+         const DASH::NormalizationOptions &options, int numThreads,
+         bool throwOnFailure) {
+        // the list keeps the molecules alive while the GIL is released
+        const nb::list items(mols);
+        const std::vector<const ROMol *> molPtrs = molsFromPython(items);
+        // the batch touches no python objects, so it runs without the GIL.
+        // A Ctrl-C meanwhile raises KeyboardInterrupt once python has the
+        // GIL again
+        NOGIL gil;
+        return DASH::getPartialChargesBatch(tree, molPtrs, options, numThreads,
+                                            throwOnFailure);
+      },
+      "tree"_a, "mols"_a, "options"_a = DASH::NormalizationOptions(),
+      "numThreads"_a = 1, "throwOnFailure"_a = false,
+      "Returns partial charges for an iterable of molecules.\n\n"
+      "  ARGUMENTS:\n"
+      "    - mols: an iterable of molecules. None entries give empty "
+      "results\n"
+      "    - numThreads: how many threads to use. 0 means every hardware\n"
+      "      thread. A negative value leaves that many of them unused.\n"
+      "    - throwOnFailure: controls whether exceptions are thrown on failure.\n\n"
+      "  Each thread takes one molecule at a time, so a batch of unequal\n"
+      "  molecules still balances across the threads.\n");
 }
