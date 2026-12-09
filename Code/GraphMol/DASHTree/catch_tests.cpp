@@ -344,3 +344,115 @@ TEST_CASE("DASH atoms that fit the same node", "[DASHTree]") {
   CHECK(tree.getAtomNodePath(*first, 6, legacy.params) !=
         tree.getAtomNodePath(*second, 8, legacy.params));
 }
+TEST_CASE("handling problems") {
+  const char *rdbase = std::getenv("RDBASE");
+  REQUIRE(rdbase != nullptr);
+  DASH::DASHTree tree(std::string(rdbase) + "/Data/DASHTree/initial_test.dash",
+                      {"result", "std"});
+  SECTION("missing atom types") {
+    v2::SmilesParse::SmilesParserParams params;
+    params.removeHs = false;
+    auto mol = v2::SmilesParse::MolFromSmiles(
+        "[H]N([H])C(N([H])C([H])([H])C([H])([H])C([H])([H])C([H])([H])C(=O)[O-])=[N+]([H])[H]",
+        params);
+    REQUIRE(mol);
+    CHECK_THROWS_AS(tree.getPartialCharges(*mol), ValueErrorException);
+    CHECK_THROWS_AS(tree.getMolProperty(*mol, "result"), ValueErrorException);
+
+    DASH::NormalizationOptions norm;
+    bool throwOnFailure = false;
+    CHECK(tree.getPartialCharges(*mol, norm, throwOnFailure).empty());
+    DASH::DASHParams dparams;
+    CHECK(tree.getMolProperty(*mol, "result", dparams, throwOnFailure).empty());
+
+    // batch calls don't throw by default
+    std::vector<const ROMol *> mols{mol.get()};
+    {
+      auto res = tree.getPartialChargesBatch(mols);
+      CHECK(res.size() == 1);
+      CHECK(res[0].empty());
+    }
+    {
+      auto res = tree.getMolPropertyBatch(mols, "result");
+      CHECK(res.size() == 1);
+      CHECK(res[0].empty());
+    }
+    // but we can make them do so:
+    throwOnFailure = true;
+    int numThreads = 1;
+    CHECK_THROWS_AS(
+        tree.getPartialChargesBatch(mols, norm, numThreads, throwOnFailure),
+        ValueErrorException);
+    CHECK_THROWS_AS(tree.getMolPropertyBatch(mols, "result", dparams,
+                                             numThreads, throwOnFailure),
+                    ValueErrorException);
+  }
+  SECTION("no Hs") {
+    auto mol = v2::SmilesParse::MolFromSmiles("Nc1ccc2CNCc2c1");
+    REQUIRE(mol);
+    CHECK_THROWS_AS(tree.getPartialCharges(*mol), ValueErrorException);
+    CHECK_THROWS_AS(tree.getMolProperty(*mol, "result"), ValueErrorException);
+    std::vector<const ROMol *> mols{mol.get()};
+    {
+      auto res = tree.getPartialChargesBatch(mols);
+      CHECK(res.size() == 1);
+      CHECK(res[0].empty());
+    }
+    {
+      auto res = tree.getMolPropertyBatch(mols, "result");
+      CHECK(res.size() == 1);
+      CHECK(res[0].empty());
+    }
+  }
+}
+TEST_CASE("timing") {
+  std::vector<std::string> smileses{
+      "CC(=O)OC(C)(C)CCC1OC(C)(C)OC1(C)C1CCC2(O)C3=CC(=O)C4CC5OC(C)(C)OC5CC4(C)C3CCC12C ZINC70701530",
+      "O=C([O-])CC[NH2+]CCCC[NH2+]CCC(=O)[O-] ZINC01628630",
+      "CCOC(=O)C1CCC[NH+](Cc2c([O-])ccc3c2O/C(=C\\c2cc(Br)cc4c2OCOC4)C3=O)C1 ZINC71389266",
+      "COc1ccc(C(C)OCS(=O)(=O)c2ccccc2)cc1 ZINC03847541",
+      "CC(=O)OC1CC(O)C2(C)C(CC(OC(C)=O)C3(C)C2CCC2(C)C(c4ccoc4)C(=O)C4OC423)C1(C)C ZINC67911113",
+      "CCCC[NH+](CCCC)Cc1c([O-])cc(C)c2c1O/C(=C\\C=C\\c1ccccc1)C2=O ZINC41584184",
+      "CC([NH2+]CCC(=O)[O-])C(O)c1ccccc1 ZINC02124320",
+      "O=C(OCc1ccccc1)C(F)Cl ZINC02386460",
+      "CC(=O)NCC(C)CCC(=O)OC1CC2C3CC=C4CC(OC(C)=O)CCC4(C)C3CCC2(C)C1NC(C)=O ZINC70698628",
+      "CCCC[NH+](C)Cc1c([O-])cc(C)c2c1O/C(=C\\c1cc(Cl)cc3c1OCOC3)C2=O ZINC41584052",
+      "Cc1cc2c(c3c1C(=O)/C(=C/c1ccc(Br)cc1)O3)CN(CCCc1ccccc1)CO2 ZINC41648570",
+      "CSc1nc(N(C)c2ccccc2)n2nccc2n1 ZINC71404846",
+      "C=C1CCCC2(C)CC3OC(=O)C(C[NH+](Cc4ccc(OC)c(OC)c4)CC(C)O)C3CC12 ZINC08790343",
+      "O=C(NCCc1ccccc1F)c1cc2c3ccccc3[nH]c2c(-c2ccc3c(c2)OCO3)n1 ZINC08790829",
+      "Cc1cc([O-])c(C[NH+]2CCN(c3ccc(F)cc3)CC2)c2c1C(=O)/C(=C/c1ccc(Cl)cc1Cl)O2 ZINC41585528",
+      "C=C(C)CCCC1(C)CCCC(C)O1 ZINC02132870",
+      "OCC1OC(C[NH2+]C2CCOCC2)C(N2CCCC2)C1O ZINC20465048",
+      "CC(=O)Oc1ccc2c(c1)CCC1C2CCC2(C)C1CCC21OCCO1 ZINC04026970",
+      "CC(=O)c1cccc(OCC(=O)Nc2ccc(C)cc2)c1 ZINC03499981",
+      "CC(C)(C)C(=O)COc1ccc2c(-c3cc4ccccc4oc3=O)cc(=O)oc2c1 ZINC02138521",
+  };
+  std::vector<std::unique_ptr<RWMol>> mols;
+  for (const auto &smiles : smileses) {
+    auto m = v2::SmilesParse::MolFromSmiles(smiles);
+    REQUIRE(m);
+    MolOps::addHs(*m);
+    mols.push_back(std::move(m));
+  }
+  std::vector<const ROMol *> pmols;
+  for (auto loop = 0; loop < 10; loop++) {
+    std::transform(mols.begin(), mols.end(), std::back_inserter(pmols),
+                   [](const std::unique_ptr<RWMol> &m) { return m.get(); });
+  }
+
+  const char *rdbase = std::getenv("RDBASE");
+  REQUIRE(rdbase != nullptr);
+  DASH::DASHTree tree(std::string(rdbase) + "/Data/DASHTree/initial_test.dash",
+                      {"result", "std"});
+
+  {  // time the execution of this loop
+    auto start = std::chrono::high_resolution_clock::now();
+    for (auto loop = 0; loop < 100; loop++) {
+      auto res = tree.getPartialChargesBatch(pmols);
+    }
+    auto end = std::chrono::high_resolution_clock::now();
+    std::chrono::duration<double> elapsed = end - start;
+    std::cout << "Elapsed time: " << elapsed.count() << " seconds\n";
+  }
+}

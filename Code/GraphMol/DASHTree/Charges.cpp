@@ -118,9 +118,13 @@ const PropertyColumn *stdColumnFor(const DASHTree::Impl &impl,
 auto assignNormalized(MolMatcher &matcher, const ROMol &mol, double target,
                       const PropertyColumn &valueColumn,
                       const PropertyColumn *stdColumn,
-                      const NormalizationOptions &options) {
+                      const NormalizationOptions &options,
+                      bool throwOnFailure) {
   const unsigned int nAtoms = mol.getNumAtoms();
-  matcher.setMolecule(mol);
+  if (!matcher.setMolecule(mol, throwOnFailure)) {
+    return std::make_tuple(std::vector<double>(), std::vector<double>(),
+                           std::vector<double>(), std::vector<unsigned int>());
+  }
   std::vector<double> rawValues(nAtoms), stds(nAtoms);
   std::vector<unsigned int> matchDepths(nAtoms);
 
@@ -133,11 +137,18 @@ auto assignNormalized(MolMatcher &matcher, const ROMol &mol, double target,
       // the case where the reference python implementation raises too, though
       // it does so from inside pandas.
       const Atom *atom = mol.getAtomWithIdx(i);
-      throw ValueErrorException(
-          "the DASH tree holds no '" + options.valueProperty + "' for atom " +
-          std::to_string(i) + " (" + atom->getSymbol() + ", degree " +
-          std::to_string(atom->getDegree()) + ", charge " +
-          std::to_string(atom->getFormalCharge()) + ")");
+      std::string msg = "the DASH tree holds no '" + options.valueProperty +
+                        "' for atom " + std::to_string(i) + " (" +
+                        atom->getSymbol() + ", degree " +
+                        std::to_string(atom->getDegree()) + ", charge " +
+                        std::to_string(atom->getFormalCharge()) + ")";
+      if (!throwOnFailure) {
+        BOOST_LOG(rdWarningLog) << msg << std::endl;
+        return std::make_tuple(std::vector<double>(), std::vector<double>(),
+                               std::vector<double>(),
+                               std::vector<unsigned int>());
+      }
+      throw ValueErrorException(msg);
     }
     // a zero deviation would give the atom no share of the normalization, and
     // an absent one (NaN) would poison the whole molecule
@@ -199,48 +210,55 @@ void forEachMol(const DASHTree::Impl &tree,
 
 std::tuple<std::vector<double>, std::vector<double>, std::vector<double>,
            std::vector<unsigned int>>
-DASHTree::getNormalizedMolPropertyDetails(
-    const ROMol &mol, double target,
-    const NormalizationOptions &options) const {
+DASHTree::getNormalizedMolPropertyDetails(const ROMol &mol, double target,
+                                          const NormalizationOptions &options,
+                                          bool throwOnFailure) const {
   checkOptions(options);
   const PropertyColumn &valueColumn = d_impl->property(options.valueProperty);
   const PropertyColumn *stdColumn = stdColumnFor(*d_impl, options);
   MolMatcher matcher(*d_impl);
-  return assignNormalized(matcher, mol, target, valueColumn, stdColumn,
-                          options);
+  return assignNormalized(matcher, mol, target, valueColumn, stdColumn, options,
+                          throwOnFailure);
 }
 
 std::vector<double> DASHTree::getNormalizedMolProperty(
-    const ROMol &mol, double target,
-    const NormalizationOptions &options) const {
-  return std::get<0>(getNormalizedMolPropertyDetails(mol, target, options));
+    const ROMol &mol, double target, const NormalizationOptions &options,
+    bool throwOnFailure) const {
+  return std::get<0>(
+      getNormalizedMolPropertyDetails(mol, target, options, throwOnFailure));
 }
 
 std::tuple<std::vector<double>, std::vector<double>, std::vector<double>,
            std::vector<unsigned int>>
 DASHTree::getPartialChargesDetails(const ROMol &mol,
-                                   const NormalizationOptions &options) const {
+                                   const NormalizationOptions &options,
+                                   bool throwOnFailure) const {
   return getNormalizedMolPropertyDetails(mol, MolOps::getFormalCharge(mol),
-                                         options);
+                                         options, throwOnFailure);
 }
 
 std::vector<double> DASHTree::getPartialCharges(
-    const ROMol &mol, const NormalizationOptions &options) const {
-  return getNormalizedMolProperty(mol, MolOps::getFormalCharge(mol), options);
+    const ROMol &mol, const NormalizationOptions &options,
+    bool throwOnFailure) const {
+  return getNormalizedMolProperty(mol, MolOps::getFormalCharge(mol), options,
+                                  throwOnFailure);
 }
 
 std::vector<std::vector<double>> DASHTree::getMolPropertyBatch(
     const std::vector<const ROMol *> &mols, const std::string &property,
-    const DASHParams &params, int numThreads) const {
+    const DASHParams &params, int numThreads, bool throwOnFailure) const {
   const PropertyColumn &column = d_impl->property(property);
   std::vector<std::vector<double>> res(mols.size());
   forEachMol(*d_impl, mols, numThreads,
              [&](MolMatcher &matcher, const ROMol &mol, std::size_t i) {
-               matcher.setMolecule(mol);
-               res[i].resize(mol.getNumAtoms());
-               for (unsigned int a = 0; a < mol.getNumAtoms(); ++a) {
-                 matcher.match(a, params);
-                 res[i][a] = matcher.pathValue(column);
+               if (!matcher.setMolecule(mol, throwOnFailure)) {
+                 res[i].resize(0);
+               } else {
+                 res[i].resize(mol.getNumAtoms());
+                 for (unsigned int a = 0; a < mol.getNumAtoms(); ++a) {
+                   matcher.match(a, params);
+                   res[i][a] = matcher.pathValue(column);
+                 }
                }
              });
   return res;
@@ -248,7 +266,8 @@ std::vector<std::vector<double>> DASHTree::getMolPropertyBatch(
 
 std::vector<std::vector<double>> DASHTree::getNormalizedMolPropertyBatch(
     const std::vector<const ROMol *> &mols, const std::vector<double> &targets,
-    const NormalizationOptions &options, int numThreads) const {
+    const NormalizationOptions &options, int numThreads,
+    bool throwOnFailure) const {
   if (targets.size() != mols.size()) {
     throw ValueErrorException(
         "one target per molecule: " + std::to_string(targets.size()) +
@@ -260,22 +279,24 @@ std::vector<std::vector<double>> DASHTree::getNormalizedMolPropertyBatch(
   std::vector<std::vector<double>> res(mols.size());
   forEachMol(*d_impl, mols, numThreads,
              [&](MolMatcher &matcher, const ROMol &mol, std::size_t i) {
-               res[i] = std::get<0>(assignNormalized(
-                   matcher, mol, targets[i], valueColumn, stdColumn, options));
+               res[i] = std::get<0>(assignNormalized(matcher, mol, targets[i],
+                                                     valueColumn, stdColumn,
+                                                     options, throwOnFailure));
              });
   return res;
 }
 
 std::vector<std::vector<double>> DASHTree::getPartialChargesBatch(
     const std::vector<const ROMol *> &mols, const NormalizationOptions &options,
-    int numThreads) const {
+    int numThreads, bool throwOnFailure) const {
   std::vector<double> targets(mols.size(), 0.0);
   for (std::size_t i = 0; i < mols.size(); ++i) {
     if (mols[i]) {
       targets[i] = MolOps::getFormalCharge(*mols[i]);
     }
   }
-  return getNormalizedMolPropertyBatch(mols, targets, options, numThreads);
+  return getNormalizedMolPropertyBatch(mols, targets, options, numThreads,
+                                       throwOnFailure);
 }
 
 }  // namespace DASH

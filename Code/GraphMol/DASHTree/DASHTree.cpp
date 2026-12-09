@@ -237,14 +237,19 @@ void DASHTree::Impl::throwCorruptChildren(std::uint32_t node) const {
 //  MolMatcher, the descent
 // ---------------------------------------------------------------------------
 
-void MolMatcher::setMolecule(const ROMol &mol) {
+bool MolMatcher::setMolecule(const ROMol &mol, bool throwOnFailure) {
   // The feature tuple needs the implicit-valence cache. RDKit would throw from
   // deep inside getTotalNumHs. Say so here instead, and say it once rather than
   // from N threads.
   if (mol.needsUpdatePropertyCache()) {
-    throw ValueErrorException(
-        "DASH needs the molecule's property cache. Call "
-        "updatePropertyCache() or sanitize the molecule first");
+    std::string msg =
+        "DASH needs the molecule's property cache. Call updatePropertyCache() or sanitize the molecule first";
+    BOOST_LOG(rdWarningLog) << msg << std::endl;
+    if (throwOnFailure) {
+      throw ValueErrorException(msg);
+    }
+    BOOST_LOG(rdWarningLog) << msg << std::endl;
+    return false;
   }
   // only sanitization sets the conjugation flags the atom classes read, and it
   // always initializes the ring info, so the ring info is a proxy for it
@@ -263,23 +268,33 @@ void MolMatcher::setMolecule(const ROMol &mol) {
     // hydrogens carry charges of their own and the tree matches them as atoms,
     // so DASH would assign wrong values to a molecule with implicit ones
     if (atom->getTotalNumHs(false)) {
-      throw ValueErrorException(
+      std::string msg =
           "DASH needs explicit hydrogens, but atom " + std::to_string(i) +
           " (" + atom->getSymbol() + ") has " +
           std::to_string(atom->getTotalNumHs(false)) +
           " that are not atoms of the molecule. Add them first with Chem.AddHs "
-          "or MolOps::addHs");
+          "or MolOps::addHs";
+      if (throwOnFailure) {
+        throw ValueErrorException(msg);
+      }
+      BOOST_LOG(rdWarningLog) << msg << std::endl;
+      return false;
     }
     const int feature = d_tree.d_features.index(atom);
     if (feature < 0) {
-      throw ValueErrorException(
-          "DASH cannot assign values to atom " + std::to_string(i) + " (" +
-          atom->getSymbol() + ", degree " + std::to_string(atom->getDegree()) +
-          ", charge " + std::to_string(atom->getFormalCharge()) + ", " +
-          std::to_string(atom->getTotalNumHs(true)) +
-          " H): it is in none of the " +
-          std::to_string(d_tree.d_features.size()) +
-          " atom-feature classes of this tree");
+      std::string msg = "DASH cannot assign values to atom " +
+                        std::to_string(i) + " (" + atom->getSymbol() +
+                        ", degree " + std::to_string(atom->getDegree()) +
+                        ", charge " + std::to_string(atom->getFormalCharge()) +
+                        ", " + std::to_string(atom->getTotalNumHs(true)) +
+                        " H): it is in none of the " +
+                        std::to_string(d_tree.d_features.size()) +
+                        " atom-feature classes of this tree";
+      if (throwOnFailure) {
+        throw ValueErrorException(msg);
+      }
+      BOOST_LOG(rdWarningLog) << msg << std::endl;
+      return false;
     }
     d_feature[i] = feature;
     d_nbrStart[i + 1] = atom->getDegree();
@@ -308,6 +323,7 @@ void MolMatcher::setMolecule(const ROMol &mol) {
       ++at;
     }
   }
+  return true;
 }
 
 // The next node is the first child, in tree order, that any live embedding can
@@ -599,8 +615,10 @@ double DASHTree::getAtomProperty(const ROMol &mol, unsigned int atomIdx,
 
 std::vector<double> DASHTree::getMolProperty(const ROMol &mol,
                                              const std::string &property,
-                                             const DASHParams &params) const {
-  return std::move(getMolPropertyBatch({&mol}, property, params)[0]);
+                                             const DASHParams &params,
+                                             bool throwOnFailure) const {
+  return std::move(
+      getMolPropertyBatch({&mol}, property, params, 1, throwOnFailure)[0]);
 }
 
 // ---------------------------------------------------------------------------

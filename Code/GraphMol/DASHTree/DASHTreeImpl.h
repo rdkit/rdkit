@@ -266,7 +266,7 @@ class MolMatcher {
             tree's atom-feature classes. The reference python implementation
             fails at the same point.
   */
-  void setMolecule(const ROMol &mol);
+  bool setMolecule(const ROMol &mol, bool throwOnFailure = true);
 
   //! \brief descends the tree for one atom
   /*!
