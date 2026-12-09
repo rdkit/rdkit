@@ -38,13 +38,10 @@ void expandQuery(QueryAtom *self, const QueryAtom *other,
   if (!other) {
     throw ValueErrorException("other Atom is null");
   }
-  std::cerr << "\n**** expandQuery **** " << other->hasQuery() << std::endl;
   if (other->hasQuery()) {
     const QueryAtom::QUERYATOM_QUERY *qry = other->getQuery();
     self->expandQuery(qry->copy(), how, maintainOrder);
   }
-  std::cerr << "\n**** expandQuery done **** "
-            << self->getQuery()->getDescription() << std::endl;
 }
 
 void setQuery(QueryAtom *self, const QueryAtom *other) {
@@ -486,7 +483,7 @@ struct atom_wrapper {
   ARGUMENTS:
     - key: the name of the property to return (a ExplicitBitVect).
 
-  RETURNS: an ExplicitBitVect 
+  RETURNS: an ExplicitBitVect
 
   NOTE:
     - If the property has not been set, a KeyError exception will be raised.

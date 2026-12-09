@@ -99,10 +99,7 @@ class ReadOnlySeq {
   const ROMol &_mol;
 
  public:
-  ~ReadOnlySeq() {
-    std::cerr << "\n**** delete ReadOnlySeq ****" << this << std::endl;
-  }
-  // ~ReadOnlySeq() = default;
+  ~ReadOnlySeq() = default;
   ReadOnlySeq(
       const ROMol &mol, T1 start, T1 end, T3 lenFunc,
       Mapper mapper = [](T1 it) { return *it; })
@@ -113,9 +110,7 @@ class ReadOnlySeq {
         _lenFunc(lenFunc),
         _origLen(lenFunc()),
         _mapper(mapper),
-        _mol(mol) {
-    std::cerr << "\n**** new ReadOnlySeq ****" << this << std::endl;
-  }
+        _mol(mol) {}
   ReadOnlySeq(const ReadOnlySeq<T1, T2, T3, Mapper> &other)
       : _start(other._start),
         _end(other._end),
@@ -124,26 +119,18 @@ class ReadOnlySeq {
         _lenFunc(other._lenFunc),
         _origLen(other._origLen),
         _mapper(other._mapper),
-        _mol(other._mol) {
-    std::cerr << "\n**** new ReadOnlySeq2 ****" << this << std::endl;
-  }
+        _mol(other._mol) {}
   T1 begin() { return _start; }
   T1 end() { return _end; }
-  void reset() {
-    // std::cerr << "**** reset ****" << this<< std::endl;
-    _pos = _start;
-  }
+  void reset() { _pos = _start; }
   ReadOnlySeq<T1, T2, T3> *__iter__() {
-    std::cerr << "**** ITER ****" << this << std::endl;
     reset();
-    std::cerr << "  finish ****" << this << std::endl;
     return this;
   }
   T2 next() {
     if (_pos == _end) {
       throw nb::stop_iteration();
     }
-    std::cerr << "\tnext: " << std::endl;
     if (_lenFunc() != _origLen) {
       throw std::runtime_error("Sequence modified during iteration");
     }
@@ -152,7 +139,6 @@ class ReadOnlySeq {
     return res;
   }
   T2 get_item(int which) {
-    std::cerr << "get_item: " << which << std::endl;
     if (which >= len()) {
       throw nb::index_error("End of sequence hit");
     }
@@ -166,15 +152,12 @@ class ReadOnlySeq {
     return _mapper(it);
   }
   int len() {
-    std::cerr << "len " << std::endl;
     if (_size < 0) {
       _size = 0;
       for (T1 tmp = _start; tmp != _end; tmp++) {
-        std::cerr << "\tincr: " << std::endl;
         _size++;
       }
     }
-    std::cerr << "\tret" << std::endl;
     return _size;
   }
 };
