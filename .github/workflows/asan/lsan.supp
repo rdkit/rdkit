@@ -5,8 +5,11 @@ leak:^resize_compact$
 
 # CPython 3.14 with NumPy leaks two os.stat() time floats during some imports,
 # without RDKit: `import random; import numpy` leaks the st_mtime and st_ctime
-# of numpy/dtypes.py. fill_time is inlined, so this needs python3-dbg symbols.
-leak:^fill_time$
+# of numpy/dtypes.py. CPython reuses freed floats, and LSan reports where the
+# memory was first allocated, so the leaked float can show any allocation
+# stack, e.g. the parser compiling a float literal. Only a rule on the float
+# allocator catches it reliably. This also hides other leaked Python floats.
+leak:^PyFloat_FromDouble$
 
 # Boost.Python caches demangled type names without freeing the cached strings.
 # https://github.com/boostorg/python/blob/boost-1.90.0/src/converter/type_id.cpp

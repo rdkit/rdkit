@@ -34,8 +34,8 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          # python3-dbg ships symbols for the release interpreter, which
-          # LSan suppressions need to match inlined CPython frames.
+          # python3-dbg ships symbols for the release interpreter, so leak
+          # reports and suppressions see inlined and static CPython frames.
           sudo apt-get install --yes --no-install-recommends \
             clang-22 libclang-rt-22-dev llvm-22 ninja-build \
             libboost-all-dev libcairo2-dev libeigen3-dev libfreetype6-dev \
