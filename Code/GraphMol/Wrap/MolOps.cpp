@@ -22,6 +22,7 @@
 #include <GraphMol/RDKitQueries.h>
 #include <GraphMol/MonomerInfo.h>
 #include <GraphMol/Chirality.h>
+#include <GraphMol/Bridgeheads.h>
 #include <GraphMol/Substruct/SubstructMatch.h>
 #include <GraphMol/Substruct/SubstructUtils.h>
 #include <GraphMol/Wrap/substructmethods.h>
@@ -306,9 +307,7 @@ ROMol *addHs2(const ROMol &orig, MolOps::AddHsParameters params,
   if (onlyOnAtoms) {
     onlyOn = pythonObjectToVect(onlyOnAtoms, orig.getNumAtoms());
   }
-  auto res = std::make_unique<RWMol>(orig);
-  MolOps::addHs(*res, params, onlyOn.get());
-  return static_cast<ROMol *>(res.release());
+  return MolOps::addHs(orig, params, onlyOn.get());
 }
 
 ROMol *addHs(const ROMol &orig, bool explicitOnly, bool addCoords,
@@ -589,8 +588,8 @@ python::tuple GetMolFragsWithMapping(
     auto &fragsList = reinterpret_cast<python::list &>(frags);
     auto &fragsMolAtomMappingList =
         reinterpret_cast<python::list &>(fragsMolAtomMapping);
-    bool hasFrags = fragsList != python::object();
-    bool hasFragsMolAtomMapping = fragsMolAtomMappingList != python::object();
+    bool hasFrags = !fragsList.is_none();
+    bool hasFragsMolAtomMapping = !fragsMolAtomMappingList.is_none();
     molFrags =
         hasFrags || hasFragsMolAtomMapping
             ? MolOps::getMolFrags(
@@ -708,10 +707,10 @@ ExplicitBitVect *wrapRDKFingerprintMol(
   std::vector<std::vector<std::uint32_t>> *lAtomBits = nullptr;
   std::map<std::uint32_t, std::vector<std::vector<int>>> *lBitInfo = nullptr;
   // if(!(atomBits.is_none())){
-  if (atomBits != python::object()) {
+  if (!atomBits.is_none()) {
     lAtomBits = new std::vector<std::vector<std::uint32_t>>(mol.getNumAtoms());
   }
-  if (bitInfo != python::object()) {
+  if (!bitInfo.is_none()) {
     lBitInfo = new std::map<std::uint32_t, std::vector<std::vector<int>>>;
   }
   ExplicitBitVect *res;
@@ -765,11 +764,11 @@ SparseIntVect<boost::uint64_t> *wrapUnfoldedRDKFingerprintMol(
   std::map<boost::uint64_t, std::vector<std::vector<int>>> *lBitInfo = nullptr;
 
   // if(!(atomBits.is_none())){
-  if (atomBits != python::object()) {
+  if (!atomBits.is_none()) {
     lAtomBits =
         new std::vector<std::vector<boost::uint64_t>>(mol.getNumAtoms());
   }
-  if (bitInfo != python::object()) {
+  if (!bitInfo.is_none()) {
     lBitInfo = new std::map<boost::uint64_t, std::vector<std::vector<int>>>;
   }
 
@@ -858,7 +857,7 @@ PATH_TYPE findAtomEnvironmentOfRadiusNHelper(const ROMol &mol,
                                              bool useHs, bool enforceSize,
                                              python::object atomMap) {
   PATH_TYPE path;
-  if (atomMap == python::object()) {
+  if (atomMap.is_none()) {
     path = findAtomEnvironmentOfRadiusN(mol, radius, rootedAtAtom, useHs,
                                         enforceSize);
   } else {
@@ -884,7 +883,7 @@ ROMol *pathToSubmolHelper(const ROMol &mol, python::object &path, bool useQuery,
   }
   std::map<int, int> mapping;
   result = Subgraphs::pathToSubmol(mol, pth, useQuery, mapping);
-  if (atomMap != python::object()) {
+  if (!atomMap.is_none()) {
     // make sure the optional argument actually was a dictionary
     python::dict typecheck = python::extract<python::dict>(atomMap);
     atomMap.attr("clear")();
@@ -898,7 +897,7 @@ ROMol *pathToSubmolHelper(const ROMol &mol, python::object &path, bool useQuery,
 
 ROMol *adjustQueryPropertiesHelper(const ROMol &mol, python::object pyparams) {
   MolOps::AdjustQueryParameters params;
-  if (pyparams != python::object()) {
+  if (!pyparams.is_none()) {
     params = python::extract<MolOps::AdjustQueryParameters>(pyparams);
   }
   return MolOps::adjustQueryProperties(mol, &params);
@@ -907,7 +906,7 @@ ROMol *adjustQueryPropertiesHelper(const ROMol &mol, python::object pyparams) {
 ROMol *adjustQueryPropertiesWithGenericGroupsHelper(const ROMol &mol,
                                                     python::object pyparams) {
   MolOps::AdjustQueryParameters params;
-  if (pyparams != python::object()) {
+  if (!pyparams.is_none()) {
     params = python::extract<MolOps::AdjustQueryParameters>(pyparams);
   }
   return GenericGroups::adjustQueryPropertiesWithGenericGroups(mol, &params);
@@ -1168,6 +1167,24 @@ ROMol *copyMolSubsetHelper4(const ROMol &mol, python::object path,
   return copyMolSubset(mol, *pathvect, selectionInfo, options).release();
 }
 
+std::vector<unsigned int> findBridgeheadAtomsHelper(
+    const ROMol &mol, python::object onlyWithAtoms) {
+  auto onlyWithAtomsVect = pythonObjectToVect<unsigned int>(onlyWithAtoms);
+  if (!onlyWithAtomsVect.get()) {
+    onlyWithAtomsVect = std::make_unique<std::vector<unsigned int>>();
+  }
+  return MolOps::findBridgeheadAtoms(mol, *onlyWithAtomsVect);
+}
+
+std::vector<MolOps::Bridgehead> findBridgeheadsHelper(
+    ROMol &mol, python::object onlyWithAtoms) {
+  auto onlyWithAtomsVect = pythonObjectToVect<unsigned int>(onlyWithAtoms);
+  if (!onlyWithAtomsVect.get()) {
+    onlyWithAtomsVect = std::make_unique<std::vector<unsigned int>>();
+  }
+  return MolOps::findBridgeheads(mol, *onlyWithAtomsVect);
+}
+
 struct molops_wrapper {
   static void wrap() {
     std::string docString;
@@ -1315,6 +1332,7 @@ struct molops_wrapper {
          python::arg("algorithm") = MolOps::SymmetrizeSSSRAlgorithm::DEFAULT,
          python::arg("recalcSSSR") = true),
         docString.c_str());
+    python::scope().attr("MAX_SYMMETRIZED_RINGS") = MAX_SYMMETRIZED_RINGS;
 
     // ------------------------------------------------------------------------
     docString =
@@ -3585,6 +3603,27 @@ ARGUMENTS:\n\
          python::arg("options") = SubsetOptions()),
         "copy a subset of a molecule",
         python::return_value_policy<python::manage_new_object>());
+
+    docString = R"DOC(Bridgehead)DOC";
+    python::class_<MolOps::Bridgehead>("Bridgehead", docString.c_str())
+        .def_readonly("atom1", &MolOps::Bridgehead::atom1,
+                      "first bridgehead atom")
+        .def_readonly("atom2", &MolOps::Bridgehead::atom2,
+                      "second bridgehead atom")
+        .def_readonly("ring1", &MolOps::Bridgehead::ring1, "first ring")
+        .def_readonly("ring2", &MolOps::Bridgehead::ring2, "second ring");
+
+    bool noproxy = true;
+    RegisterVectorConverter<MolOps::Bridgehead>("BridgeheadList", noproxy);
+
+    python::def(
+        "FindBridgeheads", findBridgeheadsHelper,
+        (python::arg("mol"), python::arg("onlyWithAtoms") = python::object()),
+        "Find bridgehead atoms in a molecule");
+    python::def(
+        "FindBridgeheadAtoms", findBridgeheadAtomsHelper,
+        (python::arg("mol"), python::arg("onlyWithAtoms") = python::object()),
+        "Find bridgehead atoms in a molecule");
   }
 };
 }  // namespace RDKit

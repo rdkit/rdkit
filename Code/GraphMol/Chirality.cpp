@@ -15,6 +15,7 @@
 #include <RDGeneral/Ranking.h>
 #include <GraphMol/new_canon.h>
 #include <GraphMol/Atropisomers.h>
+#include <RDGeneral/Exceptions.h>
 #include <RDGeneral/Invariant.h>
 #include <RDGeneral/RDLog.h>
 #include <RDGeneral/types.h>
@@ -929,6 +930,20 @@ void setStereoForBond(ROMol &mol, Bond *bond, Bond::BondStereo stereo,
     mol.setProp("_needsDetectBondStereo", 1);
   }
 }
+
+bool hasUnknownStereoAnnotation(const Bond *bond) {
+  int hasWigglyBond = 0;
+  return bond->getBondDir() == Bond::BondDir::UNKNOWN ||
+         (bond->getPropIfPresent<int>(common_properties::_UnknownStereo,
+                                      hasWigglyBond) &&
+          hasWigglyBond);
+}
+
+bool isWigglyBond(const Bond *bond, const Atom *atom) {
+  return bond->getBeginAtomIdx() == atom->getIdx() &&
+         bond->getBondType() == Bond::BondType::SINGLE &&
+         hasUnknownStereoAnnotation(bond);
+}
 }  // namespace detail
 
 typedef std::pair<int, int> INT_PAIR;
@@ -1503,7 +1518,8 @@ bool atomIsCandidateForRingStereochem(
 // at the moment this is just candidates for ring stereochemistry
 void findChiralAtomSpecialCases(ROMol &mol,
                                 boost::dynamic_bitset<> &possibleSpecialCases,
-                                const std::vector<unsigned int> &atomRanks) {
+                                const std::vector<unsigned int> &atomRanks,
+                                bool allowPartialGroups = true) {
   PRECONDITION(possibleSpecialCases.size() >= mol.getNumAtoms(),
                "bit vector too small");
   possibleSpecialCases.reset();
@@ -1543,6 +1559,8 @@ void findChiralAtomSpecialCases(ROMol &mol,
       }
     }
     INT_VECT ringStereoAtoms(0);
+    std::vector<const Atom *> taggedAtoms{atom};
+    bool completeGroup = true;
     if (!nextAtoms.empty()) {
       atom->getPropIfPresent(common_properties::_ringStereoAtoms,
                              ringStereoAtoms);
@@ -1552,6 +1570,9 @@ void findChiralAtomSpecialCases(ROMol &mol,
       const Atom *ratom = nextAtoms.front();
       nextAtoms.pop_front();
       atomsSeen.set(ratom->getIdx());
+      if (ratom->getChiralTag() != Atom::CHI_UNSPECIFIED) {
+        taggedAtoms.push_back(ratom);
+      }
       if (ratom->getChiralTag() != Atom::CHI_UNSPECIFIED &&
           !ratom->hasProp(common_properties::_CIPCode) &&
           atomIsCandidateForRingStereochem(mol, ratom, atomRanks)) {
@@ -1564,6 +1585,8 @@ void findChiralAtomSpecialCases(ROMol &mol,
         ratom->setProp(common_properties::_ringStereoAtoms, oringatoms, true);
         possibleSpecialCases.set(ratom->getIdx());
         possibleSpecialCases.set(atom->getIdx());
+      } else if (ratom->getChiralTag() != Atom::CHI_UNSPECIFIED) {
+        completeGroup = false;
       }
       // now push this atom's neighbors
       for (const auto bond : mol.atomBonds(ratom)) {
@@ -1580,7 +1603,14 @@ void findChiralAtomSpecialCases(ROMol &mol,
         }
       }
     }  // end of BFS
-    if (ringStereoAtoms.size() != 0) {
+    if (!allowPartialGroups && !completeGroup) {
+      // Inverting only part of a coupled ring system can change its stereoisomer.
+      // Discard provisional partner lists as well as any previously cached lists.
+      for (const auto taggedAtom : taggedAtoms) {
+        taggedAtom->clearProp(common_properties::_ringStereoAtoms);
+        possibleSpecialCases.reset(taggedAtom->getIdx());
+      }
+    } else if (ringStereoAtoms.size() != 0) {
       atom->setProp(common_properties::_ringStereoAtoms, ringStereoAtoms, true);
       // because we're only going to hit each ring atom once, the first atom we
       // encounter in a ring is going to end up with all the other atoms set as
@@ -2257,12 +2287,10 @@ void detectAtropisomersPostSanitization(ROMol &mol, bool cleanIt) {
   }
   bool removedAny = false;
   for (auto bond : mol.bonds()) {
-    // bonds in macrocycles (rings with 9 or more members) are left alone,
-    // since they can link actual atropisomeric portions
     if ((bond->getStereo() == Bond::BondStereo::STEREOATROPCW ||
          bond->getStereo() == Bond::BondStereo::STEREOATROPCCW) &&
         ri->numBondRings(bond->getIdx()) > 0 &&
-        ri->minBondRingSize(bond->getIdx()) < 9) {
+        ri->minBondRingSize(bond->getIdx()) < minRingSizeForDoubleBondStereo ) {
       bond->setStereo(Bond::BondStereo::STEREONONE);
       removedAny = true;
     }
@@ -2902,6 +2930,37 @@ void addStereoAnnotations(ROMol &mol, std::string absLabel, std::string orLabel,
   }
 }
 
+void restoreTetrahedralParity(
+    const Atom &srcAtom, Atom &newAtom,
+    const std::function<unsigned int(unsigned int)> &mapIdx) {
+  const auto chiralTag = newAtom.getChiralTag();
+  if (chiralTag != Atom::CHI_TETRAHEDRAL_CW &&
+      chiralTag != Atom::CHI_TETRAHEDRAL_CCW) {
+    return;
+  }
+  const auto &srcMol = srcAtom.getOwningMol();
+  const auto &newMol = newAtom.getOwningMol();
+  if (srcAtom.getDegree() != newAtom.getDegree()) {
+    throw ValueErrorException(
+        "restoreTetrahedralParity: atoms have different degrees");
+  }
+  INT_LIST bondOrder;
+  for (const auto bond : srcMol.atomBonds(&srcAtom)) {
+    const auto newNbrIdx = mapIdx(bond->getOtherAtomIdx(srcAtom.getIdx()));
+    const auto newBond =
+        newMol.getBondBetweenAtoms(newAtom.getIdx(), newNbrIdx);
+    if (!newBond) {
+      throw ValueErrorException(
+          "restoreTetrahedralParity: mapped neighbor is not bonded to the "
+          "new atom");
+    }
+    bondOrder.push_back(newBond->getIdx());
+  }
+  if (newAtom.getPerturbationOrder(bondOrder) % 2) {
+    newAtom.invertChirality();
+  }
+}
+
 }  // namespace Chirality
 
 namespace MolOps {
@@ -3049,22 +3108,29 @@ void findPotentialStereoBonds(ROMol &mol, bool cleanIt) {
   }
 }
 
-// removes chirality markers from sp and sp2 hybridized centers:
+// Removes invalid chirality markers based on atom geometry
+// and tetrahedral stereo eligibility.
 void cleanupChirality(RWMol &mol) {
+  const auto canRetainTetrahedralTag = [](const Atom *atom) {
+    return atom->getHybridization() == Atom::SP3 ||
+           (atom->getHybridization() == Atom::SP2 &&
+            Chirality::detail::isAtomPotentialTetrahedralChalcogenCenter(atom));
+  };
+
   unsigned int degree, perm;
   bool needCleanupStereoGroups = false;
   for (auto atom : mol.atoms()) {
     switch (atom->getChiralTag()) {
       case Atom::CHI_TETRAHEDRAL_CW:
       case Atom::CHI_TETRAHEDRAL_CCW:
-        if (atom->getHybridization() != Atom::SP3) {
+        if (!canRetainTetrahedralTag(atom)) {
           atom->setChiralTag(Atom::CHI_UNSPECIFIED);
           needCleanupStereoGroups = true;
         }
         break;
 
       case Atom::CHI_TETRAHEDRAL:
-        if (atom->getHybridization() != Atom::SP3) {
+        if (!canRetainTetrahedralTag(atom)) {
           atom->setChiralTag(Atom::CHI_UNSPECIFIED);
           needCleanupStereoGroups = true;
         } else {
@@ -3188,18 +3254,6 @@ static unsigned int OctahedralPermFrom3D(unsigned char *pair,
   return 0;
 }
 
-bool isWigglyBond(const Bond *bond, const Atom *atom) {
-  int hasWigglyBond = 0;
-  if (bond->getBeginAtomIdx() == atom->getIdx() &&
-      bond->getBondType() == Bond::BondType::SINGLE &&
-      (bond->getBondDir() == Bond::BondDir::UNKNOWN ||
-       (bond->getPropIfPresent<int>(common_properties::_UnknownStereo,
-                                    hasWigglyBond) &&
-        hasWigglyBond))) {
-    return true;
-  }
-  return false;
-}
 // The tolerance here is pretty high in order to accomodate things coming from
 // the dgeom code As we get more experience with real-world structures and/or
 // improve the dgeom code, we can think about lowering this.
@@ -3215,7 +3269,7 @@ static bool assignNontetrahedralChiralTypeFrom3D(ROMol &mol,
 
   // check for wiggly bonds
   for (const auto bond : mol.atomBonds(atom)) {
-    if (isWigglyBond(bond, atom)) {
+    if (Chirality::detail::isWigglyBond(bond, atom)) {
       return false;
     }
   }
@@ -3466,7 +3520,7 @@ void assignChiralTypesFrom3D(ROMol &mol, int confId, bool replaceExistingTags) {
     unsigned int nbrIdx = 0;
     int hasWigglyBond = 0;
     for (const auto bond : mol.atomBonds(atom)) {
-      hasWigglyBond = isWigglyBond(bond, atom);
+      hasWigglyBond = Chirality::detail::isWigglyBond(bond, atom);
       if (hasWigglyBond) {
         break;
       }
@@ -3857,6 +3911,9 @@ void removeStereochemistry(ROMol &mol) {
     } else if (bond->getBondType() == Bond::SINGLE) {
       bond->setBondDir(Bond::BondDir::NONE);
     }
+    // wiggly bonds are also recorded as a property, which the writers and
+    // wedgeMolBonds() would otherwise restore them from
+    bond->clearProp(common_properties::_UnknownStereo);
   }
   std::vector<StereoGroup> sgs;
   static_cast<RWMol &>(mol).setStereoGroups(std::move(sgs));

@@ -31,6 +31,7 @@
 #include <GraphMol/SmilesParse/SmilesWrite.h>
 #include <GraphMol/SmilesParse/SmartsWrite.h>
 #include <GraphMol/Resonance.h>
+#include <GraphMol/JointRing.h>
 #include <GraphMol/test_fixtures.h>
 
 using namespace RDKit;
@@ -2314,9 +2315,11 @@ TEST_CASE("getBondTypeAsDouble()") {
         {Bond::BondType::AROMATIC, 1.5},
         {Bond::BondType::DATIVEONE, 1.0},
         {Bond::BondType::DATIVE, 1.0},
-        {Bond::BondType::HYDROGEN, 0}
-
-    };
+        {Bond::BondType::DATIVEL, 1.0},
+        {Bond::BondType::DATIVER, 1.0},
+        {Bond::BondType::HYDROGEN, 0},
+        {Bond::BondType::THREECENTER, 0},
+        {Bond::BondType::OTHER, 0}};
     for (const auto &pr : vals) {
       Bond bnd(pr.first);
       CHECK(bnd.getBondType() == pr.first);
@@ -2333,9 +2336,9 @@ TEST_CASE("getBondTypeAsDouble()") {
         {Bond::BondType::THREEANDAHALF, 7}, {Bond::BondType::FOURANDAHALF, 9},
         {Bond::BondType::FIVEANDAHALF, 11}, {Bond::BondType::AROMATIC, 3},
         {Bond::BondType::DATIVEONE, 2},     {Bond::BondType::DATIVE, 2},
-        {Bond::BondType::HYDROGEN, 0}
-
-    };
+        {Bond::BondType::DATIVEL, 2},       {Bond::BondType::DATIVER, 2},
+        {Bond::BondType::HYDROGEN, 0},      {Bond::BondType::THREECENTER, 0},
+        {Bond::BondType::OTHER, 0}};
     for (const auto &pr : vals) {
       Bond bnd(pr.first);
       CHECK(bnd.getBondType() == pr.first);
@@ -2577,7 +2580,7 @@ void check_dest(RWMol *m1, const ROMol &m2) {
   CHECK(m1->getRingInfo() == nullptr);
 
   // make sure we can still do something with m1:
-  *m1 = m2;
+  *m1 = RWMol(m2);
   CHECK(!m1->getDict().empty());
   CHECK(m1->getNumAtoms() == 8);
   CHECK(m1->getNumBonds() == 7);
@@ -2911,6 +2914,8 @@ TEST_CASE("Github #5849: aromatic tag allows bad valences to pass") {
   SECTION("edge cases atoms") {
     std::vector<std::string> smis = {
         "c1c(ccc2NC(CN=c(c21)=C)=O)O",     // exocyclic double bond
+        "Cc1(C)=NCCCc1",                   // a hexavalent C atom
+        "Cc1(C)nCCCC=1",                   // a hexavalent C atom
         "c1c(ccc2NC(Cn=c(c21)(C)C)=O)O",   // even more bogus aromatic atoms
         "c1c(ccc2NC(CN=c(c21)(:c)C)=O)O",  // even more bogus aromatic atoms
     };
@@ -2922,8 +2927,6 @@ TEST_CASE("Github #5849: aromatic tag allows bad valences to pass") {
   SECTION("edge cases kekulization") {
     std::vector<std::string> smis = {
         "c12ccccc1=NCCC2",  // adjacent to an actual aromatic ring
-        "Cc1(C)=NCCCc1",    // two bogus aromatic atoms
-        "Cc1(C)nCCCC=1",    // two bogus aromatic atoms
         "Cc1(C)nCCCc1",     // three bogus aromatic atoms
         "Cc:1(C):nCCCc:1",  // three bogus aromatic atoms
     };
@@ -2949,6 +2952,17 @@ TEST_CASE("Stop caching ring finding results") {
     MolOps::fastFindRings(*m);
     CHECK(m->getRingInfo()->numRings() == 2);
   }
+}
+
+TEST_CASE("Symmetrized SSSR results retain their ring type", "[rings][bug]") {
+  auto algorithm = GENERATE(MolOps::SymmetrizeSSSRAlgorithm::LEGACY,
+                            MolOps::SymmetrizeSSSRAlgorithm::RDL);
+  CAPTURE(algorithm);
+  auto mol = "C1C2CC1CCC2"_smiles;
+  REQUIRE(mol);
+  VECT_INT_VECT rings;
+  CHECK(MolOps::symmetrizeSSSR(*mol, rings, algorithm) == 3);
+  CHECK(mol->getRingInfo()->isSymmSssr());
 }
 
 TEST_CASE("molecules with more than 255 rings produce a bad pickle") {
@@ -5142,6 +5156,97 @@ TEST_CASE("canonical re-kekulization after sanitization preserves stereo",
   }
 }
 
+TEST_CASE("github #9629: renumberAtoms drops ring families and ring type") {
+  UseLegacyRingFindingFixture fix(false);
+
+  auto m = "C1CCN2CCCC2C1"_smiles;
+  REQUIRE(m);
+  REQUIRE(m->getRingInfo()->areRingFamiliesInitialized());
+
+  // identity renumbering must preserve everything about ring info
+  std::vector<unsigned int> perm(m->getNumAtoms());
+  std::iota(perm.begin(), perm.end(), 0u);
+  std::unique_ptr<ROMol> nmol(MolOps::renumberAtoms(*m, perm));
+  REQUIRE(nmol->getRingInfo()->isInitialized());
+  CHECK(nmol->getRingInfo()->getRingType() == m->getRingInfo()->getRingType());
+  CHECK(nmol->getRingInfo()->areRingFamiliesInitialized());
+  CHECK(nmol->getRingInfo()->numRingFamilies() ==
+        m->getRingInfo()->numRingFamilies());
+
+  // the reported symptom: the perceived stereo-center count changed.
+  // Mirror what Descriptors::numAtomStereoCenters() does internally
+  auto countPossible = [](const ROMol &mol) {
+    RWMol tmol(mol);
+    constexpr bool cleanIt = true;
+    constexpr bool force = true;
+    constexpr bool flagPossible = true;
+    MolOps::assignStereochemistry(tmol, cleanIt, force, flagPossible);
+    unsigned int res = 0;
+    for (const auto &atom : tmol.atoms()) {
+      if (atom->hasProp(common_properties::_ChiralityPossible)) {
+        ++res;
+      }
+    }
+    return res;
+  };
+  CHECK(countPossible(*nmol) == countPossible(*m));
+
+  SECTION("ring family contents are remapped to the new atom order") {
+    std::vector<unsigned int> rperm(m->getNumAtoms());
+    std::iota(rperm.rbegin(), rperm.rend(), 0u);  // reversed order
+    std::vector<unsigned int> revOrder(m->getNumAtoms());
+    for (unsigned int i = 0; i < rperm.size(); ++i) {
+      revOrder[rperm[i]] = i;
+    }
+    std::unique_ptr<ROMol> rnmol(MolOps::renumberAtoms(*m, rperm));
+    REQUIRE(rnmol->getRingInfo()->areRingFamiliesInitialized());
+
+    auto normalize = [](std::vector<std::vector<int>> fams) {
+      for (auto &fam : fams) {
+        std::sort(fam.begin(), fam.end());
+      }
+      std::sort(fams.begin(), fams.end());
+      return fams;
+    };
+
+    std::vector<std::vector<int>> expectedAtomFams;
+    for (auto fam : m->getRingInfo()->atomRingFamilies()) {
+      for (auto &idx : fam) {
+        idx = revOrder[idx];
+      }
+      expectedAtomFams.push_back(std::move(fam));
+    }
+    CHECK(normalize(rnmol->getRingInfo()->atomRingFamilies()) ==
+          normalize(expectedAtomFams));
+
+    // bonds keep their original indices across renumbering
+    CHECK(normalize(rnmol->getRingInfo()->bondRingFamilies()) ==
+          normalize(m->getRingInfo()->bondRingFamilies()));
+  }
+
+  SECTION("ring families preserve the original bond selection") {
+    auto dm = "N->1CCN->[Pt]1"_smiles;
+    REQUIRE(dm);
+    dm->getRingInfo()->resetRingFamilies();
+    MolOps::findRingFamilies(*dm, true);
+    REQUIRE(dm->getRingInfo()->numRingFamilies() == 1);
+    std::vector<unsigned int> dperm(dm->getNumAtoms());
+    std::iota(dperm.begin(), dperm.end(), 0u);
+    std::unique_ptr<ROMol> dnmol(MolOps::renumberAtoms(*dm, dperm));
+    CHECK(dnmol->getRingInfo()->numRingFamilies() == 1);
+
+    auto hm = "CC1O[H]O=C(C)C1 |H:4.3|"_smiles;
+    REQUIRE(hm);
+    hm->getRingInfo()->resetRingFamilies();
+    MolOps::findRingFamilies(*hm, false, true);
+    REQUIRE(hm->getRingInfo()->numRingFamilies() == 1);
+    std::vector<unsigned int> hperm(hm->getNumAtoms());
+    std::iota(hperm.begin(), hperm.end(), 0u);
+    std::unique_ptr<ROMol> hnmol(MolOps::renumberAtoms(*hm, hperm));
+    CHECK(hnmol->getRingInfo()->numRingFamilies() == 1);
+  }
+}
+
 TEST_CASE("duplicate atoms/bonds in StereoGroups") {
   SECTION("atoms") {
     auto m = "C[C@H](O)C[C@H](F)Cl"_smiles;
@@ -5167,4 +5272,343 @@ TEST_CASE("duplicate atoms/bonds in StereoGroups") {
             std::vector<Bond *>{m->getBondWithIdx(1), m->getBondWithIdx(1)}),
         ValueErrorException);
   }
+}
+
+TEST_CASE(
+    "GitHub #9735: Valence checks for aromatic atoms allows them to be hypervalent") {
+  auto runCheck = [](const char *smiles, bool expectKekulizeError = false) {
+    const v2::SmilesParse::SmilesParserParams p{.sanitize = false,
+                                                .replacements = {}};
+
+    auto mol = v2::SmilesParse::MolFromSmiles(smiles, p);
+    REQUIRE(mol);
+
+    auto failures = MolOps::detectChemistryProblems(*mol);
+
+    REQUIRE(failures.size() == (expectKekulizeError ? 2 : 1));
+
+    REQUIRE(failures[0]->getType() == "AtomValenceException");
+    auto valenceFailure =
+        dynamic_cast<AtomValenceException *>(failures[0].get());
+    REQUIRE(valenceFailure);
+
+    REQUIRE(valenceFailure->getAtomIdx() == 4);
+
+    if (expectKekulizeError) {
+      REQUIRE(failures[1]->getType() == "KekulizeException");
+    }
+  };
+
+  SECTION("aliphatic pentavalent carbon") {
+    // the [C] atom is pentavalent, and parsing the SMILES fails
+    // sanitization at the valence checks in SANITIZE_PROPERTIES
+    runCheck("Oc1cc2=[C](=O)c(cccn2)n1");
+  }
+
+  SECTION("aromatic pentavalent carbon") {
+    // ... but when the atom is aromatic, the valence check doesn't
+    // catch the pentavalent carbon (this is the reported issue)
+    runCheck("Oc1cc2=[c](=O)c(cccn2)n1");
+  }
+
+  SECTION("hypervalent aromatic with explicit Hs") {
+    // using [cH2] would not trigger the valence error,
+    // since the valence check would consider the case where both
+    // ring bonds are kekulized to single bonds, but kekulization
+    // will fail (the ring can't be aromatic if these bonds are both
+    // single).
+    // With [cH3], both the valence and the kekulization checks
+    // will fail.
+
+    bool expectKekulizeError = true;
+    runCheck("c1ccc[cH3]c1", expectKekulizeError);
+  }
+}
+
+TEST_CASE("getTotalNumHs() and query atoms") {
+  SECTION("basics") {
+    auto m = "C[CH][CH][CH,NH2]"_smarts;
+    REQUIRE(m);
+    m->getAtomWithIdx(2)->setNoImplicit(false);
+    CHECK(m->getAtomWithIdx(0)->getTotalNumHs(false) == 0);
+    CHECK(m->getAtomWithIdx(1)->getTotalNumHs(false) == 1);
+    CHECK_THROWS_AS(
+        m->getAtomWithIdx(2)->getValence(Atom::ValenceType::IMPLICIT),
+        std::runtime_error);
+    CHECK(m->getAtomWithIdx(2)->getTotalNumHs(false) == 1);
+    CHECK(m->getAtomWithIdx(3)->getTotalNumHs(false) == 0);
+  }
+}
+
+namespace {
+// Counts live instances so tests can see QueryAtom and QueryBond free the
+// query they replace. It is never matched against.
+template <typename QueryType>
+class CountedQuery : public QueryType {
+ public:
+  static int live;
+  CountedQuery() { ++live; }
+  ~CountedQuery() override { --live; }
+  QueryType *copy() const override { return new CountedQuery(); }
+};
+template <typename QueryType>
+int CountedQuery<QueryType>::live = 0;
+using CountedAtomQuery = CountedQuery<QueryAtom::QUERYATOM_QUERY>;
+using CountedBondQuery = CountedQuery<QueryBond::QUERYBOND_QUERY>;
+
+// Its copy() throws, so tests can see an assignment survive a failed copy.
+template <typename QueryType>
+class ThrowingCopyQuery : public QueryType {
+ public:
+  QueryType *copy() const override {
+    throw std::runtime_error("copy failed");
+  }
+};
+}  // namespace
+
+TEST_CASE("QueryAtom and QueryBond move members") {
+  SECTION("QueryAtom move assignment") {
+    QueryAtom source(6);
+    QueryAtom dest(7);
+    dest = std::move(source);
+    CHECK(!source.hasQuery());
+    REQUIRE(dest.hasQuery());
+    CHECK(dest.getAtomicNum() == 6);
+    Atom carbon(6);
+    Atom nitrogen(7);
+    CHECK(dest.Match(&carbon));
+    CHECK(!dest.Match(&nitrogen));
+  }
+  SECTION("QueryBond move construction") {
+    QueryBond source(Bond::DOUBLE);
+    QueryBond dest(std::move(source));
+    CHECK(!source.hasQuery());
+    REQUIRE(dest.hasQuery());
+    CHECK(dest.getBondType() == Bond::DOUBLE);
+  }
+  SECTION("QueryBond move assignment") {
+    QueryBond source(Bond::DOUBLE);
+    QueryBond dest(Bond::SINGLE);
+    dest = std::move(source);
+    CHECK(!source.hasQuery());
+    REQUIRE(dest.hasQuery());
+    CHECK(dest.getBondType() == Bond::DOUBLE);
+    Bond doubleBond(Bond::DOUBLE);
+    Bond singleBond(Bond::SINGLE);
+    CHECK(dest.Match(&doubleBond));
+    CHECK(!dest.Match(&singleBond));
+  }
+}
+
+TEST_CASE("QueryAtom and QueryBond assignment frees the replaced query") {
+  CountedAtomQuery::live = 0;
+  CountedBondQuery::live = 0;
+  SECTION("QueryAtom move assignment") {
+    QueryAtom source;
+    source.setQuery(new CountedAtomQuery());
+    QueryAtom dest;
+    dest.setQuery(new CountedAtomQuery());
+    REQUIRE(CountedAtomQuery::live == 2);
+    dest = std::move(source);
+    CHECK(CountedAtomQuery::live == 1);
+  }
+  SECTION("QueryBond move assignment") {
+    QueryBond source;
+    source.setQuery(new CountedBondQuery());
+    QueryBond dest;
+    dest.setQuery(new CountedBondQuery());
+    REQUIRE(CountedBondQuery::live == 2);
+    dest = std::move(source);
+    CHECK(CountedBondQuery::live == 1);
+  }
+  SECTION("QueryBond copy assignment") {
+    QueryBond source;
+    source.setQuery(new CountedBondQuery());
+    QueryBond dest;
+    dest.setQuery(new CountedBondQuery());
+    REQUIRE(CountedBondQuery::live == 2);
+    dest = source;
+    CHECK(CountedBondQuery::live == 2);
+    CHECK(dest.getQuery() != source.getQuery());
+  }
+  SECTION("QueryBond self-assignment") {
+    QueryBond bond;
+    bond.setQuery(new CountedBondQuery());
+    const auto query = bond.getQuery();
+    auto &alias = bond;
+    bond = alias;
+    CHECK(bond.getQuery() == query);
+    CHECK(CountedBondQuery::live == 1);
+  }
+  CHECK(CountedAtomQuery::live == 0);
+  CHECK(CountedBondQuery::live == 0);
+}
+
+TEST_CASE("Query copy assignment survives a failed copy") {
+  CountedAtomQuery::live = 0;
+  CountedBondQuery::live = 0;
+  SECTION("QueryAtom") {
+    QueryAtom source;
+    source.setQuery(new ThrowingCopyQuery<QueryAtom::QUERYATOM_QUERY>());
+    QueryAtom dest;
+    dest.setQuery(new CountedAtomQuery());
+    const auto original = dest.getQuery();
+    CHECK_THROWS_WITH(dest = source, "copy failed");
+    CHECK(dest.getQuery() == original);
+    CHECK(CountedAtomQuery::live == 1);
+  }
+  SECTION("QueryBond") {
+    QueryBond source;
+    source.setQuery(new ThrowingCopyQuery<QueryBond::QUERYBOND_QUERY>());
+    QueryBond dest;
+    dest.setQuery(new CountedBondQuery());
+    const auto original = dest.getQuery();
+    CHECK_THROWS_WITH(dest = source, "copy failed");
+    CHECK(dest.getQuery() == original);
+    CHECK(CountedBondQuery::live == 1);
+  }
+  CHECK(CountedAtomQuery::live == 0);
+  CHECK(CountedBondQuery::live == 0);
+}
+
+TEST_CASE("GitHub Issue #9787: Aromaticity of Furan in macrocycle lost") {
+  // This issue could be observed before the SSSR finding algorithm was
+  // changed in #9105. In that PR, we started sorting the rings by size,
+  // which causes the smaller rings to be detected as aromatic before
+  // the larger one is inspected.
+  // This issue will regress if the ring sorting by size is removed or altered,
+  // so this test is a canary to detect these potential regressions.
+  auto m =
+      "C1=C2CC3=CC=C(CC4=CC=C(CC5=CC=C(CC(=C1)O2)O5)O4)O3.C1=COC=C1"_smiles;
+  REQUIRE(m);
+
+  std::vector<unsigned int> aromaticAtoms;
+  for (auto atom : m->atoms()) {
+    if (atom->getIsAromatic()) {
+      aromaticAtoms.push_back(atom->getIdx());
+    }
+  }
+  CHECK(aromaticAtoms == std::vector<unsigned int>{
+                             0,  1,  3,  4,  5,  6,  8,  9,  10, 11, 13, 14, 15,
+                             16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28});
+}
+
+TEST_CASE("insertMol and joint ring queries") {
+  auto m1 = "CC |jr:0,jr:1,-0|"_smarts;
+  REQUIRE(m1);
+  RWMol m2(*m1);
+  JointRingIds element;
+  REQUIRE(m2.getAtomWithIdx(0)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{0});
+  CHECK(element.excluded == std::vector<unsigned int>{1});
+  REQUIRE(m2.getAtomWithIdx(1)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{1});
+  CHECK(element.excluded.empty());
+
+  m2.insertMol(*m1);
+  REQUIRE(m2.getAtomWithIdx(0)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{0});
+  CHECK(element.excluded == std::vector<unsigned int>{1});
+  REQUIRE(m2.getAtomWithIdx(2)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{2});
+  CHECK(element.excluded == std::vector<unsigned int>{3});
+  REQUIRE(m2.getAtomWithIdx(3)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{3});
+  CHECK(element.excluded.empty());
+}
+
+TEST_CASE("RWMol from a pickle honors the property flags") {
+  auto m = "CC"_smiles;
+  REQUIRE(m);
+  m->setProp("molProp", 42);
+  m->getAtomWithIdx(0)->setProp("atomProp", 7);
+  const unsigned int flags = PicklerOps::PropertyPickleOptions::AllProps;
+  std::string pickle;
+  MolPickler::pickleMol(*m, pickle, flags);
+  SECTION("RWMol") {
+    RWMol unpickled(pickle, flags);
+    CHECK(unpickled.getProp<int>("molProp") == 42);
+    CHECK(unpickled.getAtomWithIdx(0)->getProp<int>("atomProp") == 7);
+  }
+  SECTION("ROMol") {
+    ROMol unpickled(pickle, flags);
+    CHECK(unpickled.getProp<int>("molProp") == 42);
+    CHECK(unpickled.getAtomWithIdx(0)->getProp<int>("atomProp") == 7);
+  }
+}
+
+namespace {
+// Counts live instances so tests can see Atom copy, transfer, and free its
+// monomer info.
+class CountedMonomerInfo : public AtomMonomerInfo {
+ public:
+  static int live;
+  CountedMonomerInfo() : AtomMonomerInfo(AtomMonomerInfo::OTHER, "counted") {
+    ++live;
+  }
+  CountedMonomerInfo(const CountedMonomerInfo &other)
+      : AtomMonomerInfo(other) {
+    ++live;
+  }
+  ~CountedMonomerInfo() override { --live; }
+  AtomMonomerInfo *copy() const override {
+    return new CountedMonomerInfo(*this);
+  }
+};
+int CountedMonomerInfo::live = 0;
+}  // namespace
+
+TEST_CASE("Atom special members own the monomer info") {
+  CountedMonomerInfo::live = 0;
+  SECTION("move construction") {
+    Atom source(6);
+    source.setMonomerInfo(new CountedMonomerInfo());
+    Atom dest(std::move(source));
+    CHECK(source.getMonomerInfo() == nullptr);
+    REQUIRE(dest.getMonomerInfo() != nullptr);
+    CHECK(dest.getMonomerInfo()->getName() == "counted");
+    CHECK(CountedMonomerInfo::live == 1);
+  }
+  SECTION("move assignment") {
+    Atom source(6);
+    source.setMonomerInfo(new CountedMonomerInfo());
+    Atom dest(7);
+    dest.setMonomerInfo(new CountedMonomerInfo());
+    REQUIRE(CountedMonomerInfo::live == 2);
+    dest = std::move(source);
+    CHECK(source.getMonomerInfo() == nullptr);
+    CHECK(dest.getMonomerInfo() != nullptr);
+    CHECK(dest.getAtomicNum() == 6);
+    CHECK(CountedMonomerInfo::live == 1);
+  }
+  SECTION("copy assignment") {
+    Atom source(6);
+    source.setMonomerInfo(new CountedMonomerInfo());
+    Atom dest(7);
+    dest.setMonomerInfo(new CountedMonomerInfo());
+    dest = source;
+    CHECK(dest.getMonomerInfo() != nullptr);
+    CHECK(dest.getMonomerInfo() != source.getMonomerInfo());
+    CHECK(CountedMonomerInfo::live == 2);
+  }
+  CHECK(CountedMonomerInfo::live == 0);
+}
+
+TEST_CASE("Bond copy assignment matches copy construction") {
+  auto m = "C/C=C/C"_smiles;
+  REQUIRE(m);
+  const auto source = m->getBondWithIdx(1);
+  REQUIRE(source->getStereo() == Bond::STEREOE);
+  Bond copied(*source);
+  Bond assigned;
+  assigned = *source;
+  CHECK(assigned.getStereo() == copied.getStereo());
+  CHECK(assigned.getStereoAtoms() == copied.getStereoAtoms());
+  CHECK(!copied.hasOwningMol());
+  CHECK(!assigned.hasOwningMol());
 }

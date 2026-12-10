@@ -48,6 +48,17 @@ bool isAtomPotentialNontetrahedralCenter(const Atom *atom) {
 
   return false;
 }
+
+bool isAtomPotentialTetrahedralChalcogenCenter(const Atom *atom) {
+  PRECONDITION(atom, "atom is null");
+
+  return (atom->getAtomicNum() == 16 || atom->getAtomicNum() == 34) &&
+         getAtomNonzeroDegree(atom) == 3 && atom->getTotalNumHs() == 0 &&
+         (atom->getValence(Atom::ValenceType::EXPLICIT) == 4 ||
+          (atom->getValence(Atom::ValenceType::EXPLICIT) == 3 &&
+           atom->getFormalCharge() == 1));
+}
+
 bool isAtomPotentialTetrahedralCenter(const Atom *atom) {
   PRECONDITION(atom, "atom is null");
   auto nzDegree = getAtomNonzeroDegree(atom);
@@ -87,10 +98,7 @@ bool isAtomPotentialTetrahedralCenter(const Atom *atom) {
         // but there are a few special cases we'll accept
         // sulfur or selenium with either a positive charge or a double
         // bond:
-        if ((atom->getAtomicNum() == 16 || atom->getAtomicNum() == 34) &&
-            (atom->getValence(Atom::ValenceType::EXPLICIT) == 4 ||
-             (atom->getValence(Atom::ValenceType::EXPLICIT) == 3 &&
-              atom->getFormalCharge() == 1))) {
+        if (isAtomPotentialTetrahedralChalcogenCenter(atom)) {
           legalCenter = true;
         } else if (atom->getAtomicNum() == 7) {
           // three-coordinate N additional requirements:
@@ -127,7 +135,7 @@ bool isAtomPotentialStereoAtom(const Atom *atom) {
 
 StereoInfo getStereoInfo(const Bond *bond) {
   PRECONDITION(bond, "bond is null");
-  StereoInfo sinfo;
+  StereoInfo sinfo{.type = StereoType::Unspecified, .controllingAtoms = {}};
   const auto beginAtom = bond->getBeginAtom();
   const auto endAtom = bond->getEndAtom();
   if (bond->getBondType() == Bond::BondType::DOUBLE) {
@@ -136,8 +144,6 @@ StereoInfo getStereoInfo(const Bond *bond) {
       throw ValueErrorException("invalid atom degree in getStereoInfo(bond)");
     }
 
-    sinfo.type = StereoType::Bond_Double;
-    sinfo.centeredOn = bond->getIdx();
     sinfo.controllingAtoms.reserve(4);
 
     bool seenSquiggleBond = false;
@@ -145,23 +151,41 @@ StereoInfo getStereoInfo(const Bond *bond) {
 
     auto explore_bond_end = [&mol, &bond, &sinfo,
                              &seenSquiggleBond](const Atom *atom) {
+      bool otherDoubleBond = false;
       for (const auto nbr : mol.atomBonds(atom)) {
-        if (nbr->getIdx() != bond->getIdx()) {
-          if (nbr->getBondDir() == Bond::BondDir::UNKNOWN) {
-            seenSquiggleBond = true;
-          }
-          sinfo.controllingAtoms.push_back(
-              nbr->getOtherAtomIdx(atom->getIdx()));
+        if (nbr->getIdx() == bond->getIdx()) {
+          continue;
         }
+        if (nbr->getBondType() == Bond::BondType::DOUBLE) {
+          otherDoubleBond = true;
+        }
+        if (nbr->getBondDir() == Bond::BondDir::UNKNOWN) {
+          seenSquiggleBond = true;
+        }
+        sinfo.controllingAtoms.push_back(nbr->getOtherAtomIdx(atom->getIdx()));
+      }
+      if (otherDoubleBond && atom->getDegree() == 2 &&
+          atom->getTotalValence() == 4) {
+        // This doesn't look like a stereo double bond
+        return false;
       }
 
       for (unsigned i = atom->getDegree(); i < 3; ++i) {
         sinfo.controllingAtoms.push_back(Atom::NOATOM);
       }
+      return true;
     };
 
-    explore_bond_end(beginAtom);
-    explore_bond_end(endAtom);
+    if (!explore_bond_end(beginAtom) || !explore_bond_end(endAtom)) {
+      // This is not really a stereo double bond -- it might be
+      // an allene / cumulene like, but we don't support these yet
+      sinfo.type = StereoType::Unspecified;
+      sinfo.controllingAtoms.clear();
+      return sinfo;
+    }
+
+    sinfo.type = StereoType::Bond_Double;
+    sinfo.centeredOn = bond->getIdx();
 
     if (!seenSquiggleBond) {
       // check to see if either the begin or end atoms has the _UnknownStereo
@@ -270,8 +294,6 @@ StereoInfo getStereoInfo(const Bond *bond) {
       default:
         UNDER_CONSTRUCTION("unrecognized bond stereo type");
     }
-  } else {
-    sinfo.type = StereoType::Unspecified;
   }
 
   return sinfo;
@@ -289,11 +311,14 @@ StereoInfo getStereoInfo(const Atom *atom) {
   int explicitUnknownStereo = 0;
   for (const auto &nbri : boost::make_iterator_range(mol.getAtomBonds(atom))) {
     const auto &bnd = mol[nbri];
-    if (bnd->getBondDir() == Bond::UNKNOWN) {
-      explicitUnknownStereo = 1;
-    } else if (!explicitUnknownStereo) {
-      bnd->getPropIfPresent<int>(common_properties::_UnknownStereo,
-                                 explicitUnknownStereo);
+    // a wiggly bond only marks the atom at its narrow (begin) end as unknown
+    if (bnd->getBeginAtom() == atom) {
+      if (bnd->getBondDir() == Bond::UNKNOWN) {
+        explicitUnknownStereo = 1;
+      } else if (!explicitUnknownStereo) {
+        bnd->getPropIfPresent<int>(common_properties::_UnknownStereo,
+                                   explicitUnknownStereo);
+      }
     }
     sinfo.controllingAtoms.push_back(bnd->getOtherAtomIdx(atom->getIdx()));
   }
@@ -692,8 +717,8 @@ void flagRingStereo(ROMol &mol,
   auto ringInfo = mol.getRingInfo();
   boost::dynamic_bitset<> possibleAtomsInRing(mol.getNumAtoms());
   for (unsigned int ridx = 0; ridx < ringInfo->atomRings().size(); ++ridx) {
-    const auto &aring = ringInfo->atomRings()[ridx];
-    const auto &bring = ringInfo->bondRings()[ridx];
+    const auto aring = ringInfo->atomRings()[ridx];
+    const auto bring = ringInfo->bondRings()[ridx];
     unsigned int nHere = 0;
     auto sz = aring.size();
     bool ringIsOddSized = sz % 2;
@@ -883,7 +908,7 @@ bool updateAtoms(
             // update all the other atoms/bonds in rings that we're in:
             for (unsigned int ridx = 0;
                  ridx < mol.getRingInfo()->atomRings().size(); ++ridx) {
-              const auto &aring = mol.getRingInfo()->atomRings()[ridx];
+              const auto aring = mol.getRingInfo()->atomRings()[ridx];
               unsigned int nHere = 0;
               for (auto raidx : aring) {
                 // Ring stereo changed, so un-fix atoms in this ring so we can
@@ -906,7 +931,8 @@ bool updateAtoms(
                     }
                   }
                 }
-                for (auto rbidx : mol.getRingInfo()->bondRings()[ridx]) {
+                const auto bring = mol.getRingInfo()->bondRings()[ridx];
+                for (auto rbidx : bring) {
                   if (possibleRingStereoBonds[rbidx]) {
                     --possibleRingStereoBonds[rbidx];
                   }
@@ -1096,7 +1122,8 @@ void cleanMolStereo(ROMol &mol, const boost::dynamic_bitset<> &fixedAtoms,
 
 void findChiralAtomSpecialCases(ROMol &mol,
                                 boost::dynamic_bitset<> &possibleSpecialCases,
-                                const std::vector<unsigned int> &atomRanks);
+                                const std::vector<unsigned int> &atomRanks,
+                                bool allowPartialGroups);
 
 std::vector<StereoInfo> runCleanup(ROMol &mol, bool flagPossible,
                                    bool cleanIt) {
@@ -1247,7 +1274,8 @@ std::vector<StereoInfo> runCleanup(ROMol &mol, bool flagPossible,
   }
 
   boost::dynamic_bitset<> possibleSpecialCases(mol.getNumAtoms());
-  findChiralAtomSpecialCases(mol, possibleSpecialCases, aranks);
+  findChiralAtomSpecialCases(mol, possibleSpecialCases, aranks,
+                             false /* allowPartialGroups */);
 
   for (const auto atom : mol.atoms()) {
     atom->setProp<unsigned int>(common_properties::_ChiralAtomRank,

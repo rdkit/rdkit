@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from rdkit import Chem, DataStructs
+from rdkit import Chem, DataStructs, rdBase
 from rdkit.Chem import rdFingerprintGenerator
 
 
@@ -96,6 +96,36 @@ class TestCase(unittest.TestCase):
     g2 = rdFingerprintGenerator.GetMorganGenerator(radius=2, bondInvariantsGenerator=binvgen)
     self.assertEqual(g.GetSparseCountFingerprint(ms[0]), g2.GetSparseCountFingerprint(ms[0]))
     self.assertEqual(g.GetSparseCountFingerprint(ms[1]), g2.GetSparseCountFingerprint(ms[1]))
+
+  def testMorganFeatureAtomInvGenPatterns(self):
+    m = Chem.MolFromSmiles('OCCN')
+    default = rdFingerprintGenerator.GetMorganGenerator(
+      radius=2, atomInvariantsGenerator=rdFingerprintGenerator.GetMorganFeatureAtomInvGen())
+    pattern = Chem.MolFromSmarts('[OX2]')
+    for patterns in ([pattern], (pattern, ), (p for p in [pattern])):
+      with self.subTest(kind=type(patterns).__name__):
+        # The patterns replace the default feature definitions.
+        invGen = rdFingerprintGenerator.GetMorganFeatureAtomInvGen(patterns)
+        g = rdFingerprintGenerator.GetMorganGenerator(radius=2, atomInvariantsGenerator=invGen)
+        self.assertNotEqual(g.GetSparseCountFingerprint(m).GetNonzeroElements(),
+                            default.GetSparseCountFingerprint(m).GetNonzeroElements())
+
+  def testMorganFeatureAtomInvGenPatternLimit(self):
+    pattern = Chem.MolFromSmarts('[OX2]')
+    # Each pattern is one bit of a 32-bit atom invariant.
+    rdFingerprintGenerator.GetMorganFeatureAtomInvGen([pattern] * 32)
+    with self.assertRaisesRegex(ValueError, 'takes at most 32 patterns'):
+      rdFingerprintGenerator.GetMorganFeatureAtomInvGen([pattern] * 33)
+
+  def testMorganFeatureAtomInvGenNonePattern(self):
+    pattern = Chem.MolFromSmarts('[OX2]')
+    if rdBase._wrapperType == 'nanobind':
+      # nanobind casts None to a null pattern, which the generator rejects.
+      error, message = ValueError, 'null pattern'
+    else:
+      error, message = TypeError, 'NoneType'
+    with self.assertRaisesRegex(error, message):
+      rdFingerprintGenerator.GetMorganFeatureAtomInvGen([pattern, None])
 
   def testRDKitFPGenerator(self):
     m = Chem.MolFromSmiles('CCCCC')
@@ -277,12 +307,14 @@ class TestCase(unittest.TestCase):
       oarr = np.zeros((bv.GetNumBits(), ), 'u1')
       DataStructs.ConvertToNumpyArray(bv, oarr)
       arr = gen.GetFingerprintAsNumPy(m)
+      self.assertEqual(arr.dtype, np.dtype("uint8"))
       np.testing.assert_array_equal(oarr, arr)
 
       fp = gen.GetCountFingerprint(m)
       oarr = np.zeros((fp.GetLength(), ), 'u4')
       DataStructs.ConvertToNumpyArray(fp, oarr)
       arr = gen.GetCountFingerprintAsNumPy(m)
+      self.assertEqual(arr.dtype, np.dtype("uint32"))
       np.testing.assert_array_equal(oarr, arr)
 
   def testMorganRedundantEnvironments(self):
@@ -385,6 +417,15 @@ class TestCase(unittest.TestCase):
     tfps = g.GetSparseCountFingerprints(ms, numThreads=4)
     for ofp, tfp in zip(ofps, tfps):
       self.assertEqual(ofp, tfp)
+
+  @unittest.skipUnless(rdBase._wrapperType == 'nanobind',
+                       'Generator inputs are only supported by nanobind')
+  def testFreshMoleculesFromGenerator(self):
+    smiles = ['CC', 'CCO', 'c1ccccc1']
+    generator = rdFingerprintGenerator.GetMorganGenerator()
+    expected = tuple(generator.GetFingerprint(Chem.MolFromSmiles(s)) for s in smiles)
+    actual = generator.GetFingerprints((Chem.MolFromSmiles(s) for s in smiles))
+    self.assertEqual(actual, expected)
 
   def testFingerprintGeneratorOptionsLifetime(self):
     # this should not result in a seg fault

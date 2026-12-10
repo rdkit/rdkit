@@ -1,3 +1,42 @@
+# Release_2027.03.1
+(Changes relative to Release_2026.09.1)
+
+## Acknowledgements
+(Note: I'm no longer attempting to manually curate names. If you would like to
+see your contribution acknowledged with your name, please set your name in
+GitHub)
+
+Co5mos, İlker YILMAZ
+
+## Highlights
+
+## Backwards incompatible changes:
+- `RingInfo` now stores its rings in flat, contiguous arrays, and most of its
+  C++ methods that returned references to `std::vector`s now return
+  non-owning `std::span`s or span-based views. Specifically,
+  `RingInfo::atomRings()` and `RingInfo::bondRings()` now return a
+  `RingInfo::RingsView` instead of `const VECT_INT_VECT &`, and
+  `RingInfo::atomMembers()` and `RingInfo::bondMembers()` now return
+  `std::span<const int>` instead of `const INT_VECT &`. These views are
+  invalidated when the `RingInfo` is modified. `RingInfo::addRing()` now takes
+  `std::span<const int>` arguments. The Python, Java, and C# APIs are unchanged.
+- `Flippers.h` has been removed from the installed headers.
+- The algorithm used to identify bridgehead atoms has changed slightly. The
+  function CalcNumBridgeheadAtoms() may now return different results for some
+  molecules. To reflect this, the version number of that descriptor has been
+  increased from 2.0 to 3.0.
+
+## Code removed in this release:
+
+## Deprecated code (to be removed in a future release):
+- The C++ functions `RingUtils::makeRingNeighborMap()` and
+  `RingUtils::pickFusedRings()` have been deprecated, please use
+  `RingUtils::findFusedRingSystems()` instead.
+- The pure-Python implementation for `EnumerateStereoisomers` has been
+  deprecated in favor of the Python wrappers for the C++ `StereoisomerEnumerator`
+  class. The replacement is almost a drop-in replacement, though the random
+  seed and the default max number of isomers to return are different.
+
 # Release_2026.09.1
 (Changes relative to Release_2026.03.1)
 

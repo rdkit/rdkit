@@ -20,6 +20,7 @@
 #include <functional>
 #include <mutex>
 #include <random>
+#include <unordered_set>
 
 #include <RDGeneral/export.h>
 #include <GraphMol/ROMol.h>
@@ -55,6 +56,11 @@ class SynthonSpaceSearcher {
   // any that match.
   SearchResults checkPossibleHits(std::uint64_t startLine,
                                   std::uint64_t finishLine);
+  // Check until maxNewHits distinct names outside excludedNames are found.
+  SearchResults checkPossibleHits(
+      std::uint64_t startLine, std::uint64_t finishLine,
+      const std::unordered_set<std::string> &excludedNames,
+      std::uint64_t maxNewHits);
 
   SynthonSpace *getSpace() const { return d_space; }
   const ROMol &getQuery() const { return d_query; }
@@ -108,7 +114,10 @@ class SynthonSpaceSearcher {
   // If the similarity found is greater than d_bestSimilarity, replace
   // d_bestHitFound with a copy of possBest and update d_bestSimilarity.
   void updateBestHitSoFar(const ROMol &possBest, double sim);
-  double getBestSimilaritySoFar() const { return d_bestSimilarity; }
+  double getBestSimilaritySoFar() const {
+    std::lock_guard lock{d_bestHitsMutex};
+    return d_bestSimilarity;
+  }
 
   void makeHitsFromToTry(
       const std::vector<
@@ -131,7 +140,7 @@ class SynthonSpaceSearcher {
   double d_bestSimilarity{0.0};
 
   // This for updating d_bestHitFound and d_bestSimilarity
-  std::mutex d_bestHitsMutex;
+  mutable std::mutex d_bestHitsMutex;
 
   // Generally, the search needs the query fragmented into no more than
   // the largest number synthon sets in any reaction.  Substructure search

@@ -4,6 +4,7 @@ rdkit_library(GraphMol
         MacroAtomInfo.cpp
         MacroMol.cpp
         MacroMolTemplate.cpp
+        MolFromMacroMol.cpp
         PeriodicTable.cpp
         atomic_data.cpp QueryOps.cpp MolPickler.cpp Canon.cpp
         AtomIterators.cpp BondIterators.cpp Aromaticity.cpp Kekulize.cpp
@@ -12,7 +13,8 @@ rdkit_library(GraphMol
         Renumber.cpp AdjustQuery.cpp Resonance.cpp StereoGroup.cpp
         new_canon.cpp SubstanceGroup.cpp FindStereo.cpp MonomerInfo.cpp
         NontetrahedralStereo.cpp Atropisomers.cpp
-        WedgeBonds.cpp MolProps.cpp Subset.cpp
+        WedgeBonds.cpp MolProps.cpp Subset.cpp Bridgeheads.cpp
+        JointRing.cpp
         SHARED
         LINK_LIBRARIES RDGeometryLib RDGeneral)
 target_compile_definitions(GraphMol PRIVATE RDKIT_GRAPHMOL_BUILD)
@@ -50,16 +52,41 @@ rdkit_headers(Atom.h
         MacroBondInfo.h
         MacroMol.h
         MacroMolTemplate.h
+        MacroMolTemplateLibrary.h
+        MolFromMacroMol.h
         SanitException.h
         SubstanceGroup.h
         StereoGroup.h
         MonomerInfo.h
         new_canon.h
         MolBundle.h
-	Subset.h
+	      Subset.h
+        Bridgeheads.h
+        JointRing.h
         DEST GraphMol)
 
 add_subdirectory(SmilesParse)
+set(defaultMonomersJson "${CMAKE_SOURCE_DIR}/Data/DefaultMonomers.json")
+set(defaultMonomersCpp "${CMAKE_CURRENT_BINARY_DIR}/DefaultMonomers.cpp")
+set(defaultMonomersTrackedCopy
+    "${CMAKE_CURRENT_SOURCE_DIR}/DefaultMonomers.cpp.cmake")
+# The generated file is also copied to DefaultMonomers.cpp.cmake in the source
+# tree whenever it changes; that copy is checked in so it can be inspected.
+add_custom_command(OUTPUT "${defaultMonomersCpp}"
+        COMMAND ${CMAKE_COMMAND} -DINPUT=${defaultMonomersJson}
+                -DOUTPUT=${defaultMonomersCpp}
+                -DSOURCE_ROOT=${CMAKE_SOURCE_DIR}
+                -DTRACKED_COPY=${defaultMonomersTrackedCopy}
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/EmbedDefaultMonomers.cmake
+        DEPENDS "${defaultMonomersJson}"
+                "${CMAKE_CURRENT_SOURCE_DIR}/EmbedDefaultMonomers.cmake"
+        COMMENT "Embedding default MacroMol monomer definitions")
+rdkit_library(MacroMolTemplateLibrary MacroMolTemplateLibrary.cpp
+        "${defaultMonomersCpp}"
+        SHARED LINK_LIBRARIES GraphMol SmilesParse)
+target_compile_definitions(MacroMolTemplateLibrary PRIVATE
+        RDKIT_MACROMOLTEMPLATELIBRARY_BUILD)
+
 add_subdirectory(Depictor)
 add_subdirectory(MarvinParse)
 add_subdirectory(FileParsers)
@@ -227,3 +254,15 @@ rdkit_catch_test(ringSystemsTest ring_systems_test.cpp LINK_LIBRARIES SmilesPars
 
 rdkit_catch_test(testMacroMolTemplate testMacroMolTemplate.cpp
         LINK_LIBRARIES SmilesParse GraphMol)
+
+rdkit_catch_test(testMacroMolTemplateLibrary testMacroMolTemplateLibrary.cpp
+        LINK_LIBRARIES MacroMolTemplateLibrary SmilesParse GraphMol)
+
+rdkit_catch_test(testMolFromMacroMol testMolFromMacroMol.cpp
+        LINK_LIBRARIES MacroMolTemplateLibrary SmilesParse GraphMol)
+
+rdkit_catch_test(testMacroMolTemplateLibraryEnv testMacroMolTemplateLibraryEnv.cpp
+        LINK_LIBRARIES MacroMolTemplateLibrary SmilesParse GraphMol)
+
+rdkit_catch_test(graphmolBridgeheadsCatch catch_bridgeheads.cpp
+        LINK_LIBRARIES SmilesParse FileParsers GraphMol)

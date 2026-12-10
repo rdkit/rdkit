@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <string_view>
 #include <boost/algorithm/string.hpp>
+#include <GraphMol/JointRing.h>
 
 #ifdef RDK_BUILD_THREADSAFE_SSS
 #include <mutex>
@@ -35,7 +36,7 @@ using std::uint32_t;
 namespace RDKit {
 
 constexpr int32_t MolPickler::versionMajor = 16;
-constexpr int32_t MolPickler::versionMinor = 4;
+constexpr int32_t MolPickler::versionMinor = 5;
 constexpr int32_t MolPickler::versionPatch = 0;
 constexpr int32_t MolPickler::endianId = 0xDEADBEEF;
 
@@ -185,10 +186,9 @@ class PropTracker {
           {common_properties::_ChiralityPossible, 0x8},
 
       }};
-  static constexpr std::array<std::string_view, 2> ignoreAtomProps{
-      common_properties::molAtomMapNumber,
-      common_properties::dummyLabel,
-  };
+  static constexpr std::array<std::string_view, 3> ignoreAtomProps{
+      common_properties::molAtomMapNumber, common_properties::dummyLabel,
+      common_properties::_CXJointRingIDs};
   std::unordered_set<std::string_view> ignoreBondProps;
   PropTracker() {
     for (const auto &pr : explicitBondProps) {
@@ -200,15 +200,16 @@ class PropTracker {
 bool pickleAtomProperties(std::ostream &ss, const RDProps &props,
                           unsigned int pickleFlags) {
   const static PropTracker aprops;
-  static std::unordered_set<std::string_view> ignoreProps;
-  if (ignoreProps.empty()) {
+  static const std::unordered_set<std::string_view> ignoreProps = [] {
+    std::unordered_set<std::string_view> res;
     for (const auto &pr : aprops.explicitAtomProps) {
-      ignoreProps.insert(pr.first);
+      res.insert(pr.first);
     }
     for (const auto &pn : aprops.ignoreAtomProps) {
-      ignoreProps.insert(pn);
+      res.insert(pn);
     }
-  }
+    return res;
+  }();
 
   if (!pickleFlags) {
     return false;
@@ -402,6 +403,43 @@ template RDKIT_GRAPHMOL_EXPORT QueryDetails getQueryDetails<RDKit::Bond>(
 }  // namespace PicklerOps
 
 namespace {
+
+inline unsigned int getMaxId(const JointRingIds &ids) {
+  unsigned int maxId = 0;
+  if (!ids.joint.empty()) {
+    maxId = std::max(*std::ranges::max_element(ids.joint), maxId);
+  }
+  if (!ids.excluded.empty()) {
+    maxId = std::max(*std::ranges::max_element(ids.excluded), maxId);
+  }
+  return maxId;
+}
+
+void pickleJointRingQ(std::ostream &ss, const Atom *atom) {
+  JointRingIds jrIndices;
+  if (!atom->getPropIfPresent(common_properties::_CXJointRingIDs, jrIndices)) {
+    return;
+  }
+  streamWrite(ss, MolPickler::QUERY_JOINTRINGS);
+  streamWrite(ss, getMaxId(jrIndices));
+  streamWriteVec(ss, rdvalue_cast<std::vector<unsigned int>>(jrIndices.joint));
+  streamWriteVec(ss,
+                 rdvalue_cast<std::vector<unsigned int>>(jrIndices.excluded));
+}
+
+void unpickleJointRingQ(std::istream &ss, Atom *atom) {
+  JointRingIds elem;
+  unsigned int maxId;
+  streamRead(ss, maxId);
+  streamReadVec(ss, elem.joint);
+  streamReadVec(ss, elem.excluded);
+  // ensuring that we don't get larger ring
+  // ids than expected
+  CHECK_INVARIANT(getMaxId(elem) <= maxId,
+                  "Unpickling JR constraints: corrupted ring ids");
+  atom->setProp(common_properties::_CXJointRingIDs, std::move(elem));
+}
+
 template <class T>
 void pickleQuery(std::ostream &ss, const Query<int, T const *, true> *query) {
   PRECONDITION(query, "no query");
@@ -1418,16 +1456,13 @@ void MolPickler::_depickle(std::istream &ss, ROMol *mol, int version,
   // -------------------
   streamRead(ss, tag, version);
   bool ringFound = false;
-  bool ringFamiliesFound = false;
   FIND_RING_TYPE ringType =
       RDKit::FIND_RING_TYPE::FIND_RING_TYPE_OTHER_OR_UNKNOWN;
   if (tag == BEGINSSSR) {
     ringFound = true;
-    ringFamiliesFound = true;
     ringType = FIND_RING_TYPE::FIND_RING_TYPE_SSSR;
   } else if (tag == BEGINSYMMSSSR) {
     ringFound = true;
-    ringFamiliesFound = true;
     ringType = FIND_RING_TYPE::FIND_RING_TYPE_SYMM_SSSR;
   } else if (tag == BEGINFASTFIND) {
     ringFound = true;
@@ -1439,12 +1474,6 @@ void MolPickler::_depickle(std::istream &ss, ROMol *mol, int version,
   if (ringFound) {
     _addRingInfoFromPickle<T>(ss, mol, version, directMap, ringType);
     streamRead(ss, tag, version);
-  }
-  if (ringFamiliesFound) {
-    // findSSSR now initializes ring families, so make sure
-    // unpickled mols have done this to prevent issues with
-    // code that expects ring families to be initialized.
-    MolOps::findRingFamilies(*mol);
   }
 
   // -------------------
@@ -1775,6 +1804,7 @@ void MolPickler::_pickleAtom(std::ostream &ss, const Atom *atom) {
   if (atom->hasQuery()) {
     streamWrite(ss, BEGINQUERY);
     pickleQuery(ss, static_cast<const QueryAtom *>(atom)->getQuery());
+    pickleJointRingQ(ss, atom);
     streamWrite(ss, ENDQUERY);
   }
   if (getAtomMapNumber(atom, tmpInt)) {
@@ -1963,6 +1993,10 @@ Atom *MolPickler::_addAtomFromPickle(std::istream &ss, ROMol *mol,
     }
     static_cast<QueryAtom *>(atom)->setQuery(unpickleQuery(ss, atom, version));
     streamRead(ss, tag, version);
+    if (version >= 16050 && tag == QUERY_JOINTRINGS) {
+      unpickleJointRingQ(ss, atom);
+      streamRead(ss, tag, version);
+    }
     if (tag != ENDQUERY) {
       throw MolPicklerException("Bad pickle format: ENDQUERY tag not found.");
     }
@@ -2245,7 +2279,8 @@ void MolPickler::_pickleSSSR(std::ostream &ss, const RingInfo *ringInfo,
   streamWrite(ss, nrings);
   for (unsigned int i = 0; i < ringInfo->numRings(); i++) {
     INT_VECT ring;
-    ring = ringInfo->atomRings()[i];
+    const auto ringView = ringInfo->atomRings()[i];
+    ring.assign(ringView.begin(), ringView.end());
     T tmpT = static_cast<T>(ring.size());
     streamWrite(ss, tmpT);
     for (int &j : ring) {
@@ -2276,12 +2311,16 @@ void MolPickler::_addRingInfoFromPickle(std::istream &ss, ROMol *mol,
 
   if (numRings > 0) {
     ringInfo->preallocate(mol->getNumAtoms(), mol->getNumBonds());
+    VECT_INT_VECT atomRings;
+    VECT_INT_VECT bondRings;
+    atomRings.reserve(numRings);
+    bondRings.reserve(numRings);
     for (unsigned int i = 0; i < static_cast<unsigned int>(numRings); i++) {
       T tmpT;
       T ringSize;
       streamRead(ss, ringSize, version);
-      if (ringSize < 0) {
-        throw MolPicklerException("negative ring size");
+      if (ringSize <= 0) {
+        throw MolPicklerException("invalid ring size");
       }
       INT_VECT atoms(static_cast<int>(ringSize));
       INT_VECT bonds(static_cast<int>(ringSize));
@@ -2314,14 +2353,23 @@ void MolPickler::_addRingInfoFromPickle(std::istream &ss, ROMol *mol,
         }
       } else {
         for (unsigned int j = 1; j < static_cast<unsigned int>(ringSize); ++j) {
-          bonds[j - 1] =
-              mol->getBondBetweenAtoms(atoms[j - 1], atoms[j])->getIdx();
+          const auto bond = mol->getBondBetweenAtoms(atoms[j - 1], atoms[j]);
+          if (!bond) {
+            throw MolPicklerException("ring-bond not found");
+          }
+          bonds[j - 1] = bond->getIdx();
         }
-        bonds[ringSize - 1] =
-            mol->getBondBetweenAtoms(atoms[0], atoms[ringSize - 1])->getIdx();
+        const auto bond =
+            mol->getBondBetweenAtoms(atoms[0], atoms[ringSize - 1]);
+        if (!bond) {
+          throw MolPicklerException("ring-bond not found");
+        }
+        bonds[ringSize - 1] = bond->getIdx();
       }
-      ringInfo->addRing(atoms, bonds);
+      atomRings.push_back(std::move(atoms));
+      bondRings.push_back(std::move(bonds));
     }
+    ringInfo->addRings(atomRings, bondRings);
   }
 }
 
