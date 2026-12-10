@@ -303,6 +303,9 @@ double *getAdjacencyMatrix(const ROMol &mol, bool useBO, int emptyVal,
     propName += "_emptyVal" + std::to_string(emptyVal);
   }
   if (bondsToUse) {
+    // boost::to_string writes exactly one '0' or '1' per bit, size()
+    // characters in all, so the key is canonical: bitsets with the same
+    // size and bits share a key, and any other two bitsets do not.
     std::string bondBits;
     boost::to_string(*bondsToUse, bondBits);
     propName += "_bonds" + bondBits;
