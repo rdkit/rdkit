@@ -1996,6 +1996,9 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
                 python::arg("includeLigand") = true,
                 python::arg("probeRadius") = 1.4, python::arg("confId") = -1)),
            docString.c_str())
+      .def_readwrite(
+          "dotDensity", &RDKit::Descriptors::DoubleCubicLatticeVolume::dotDensity,
+          "Number of dots per atom: 320 (default) or 5120. Unsupported values raise ValueError on calculation.")
       .def("GetSurfaceArea",
            &RDKit::Descriptors::DoubleCubicLatticeVolume::getSurfaceArea,
            (python::args("self")),

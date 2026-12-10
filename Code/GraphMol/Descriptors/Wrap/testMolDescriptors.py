@@ -976,6 +976,22 @@ class TestCase(unittest.TestCase):
         
 
 
+  def testDCLVDotDensity(self):
+    fname = Path(environ["RDBASE"]) / 'Code' / 'GraphMol' / 'Descriptors' / 'test_data' / 'ethane.sdf'
+    mol = Chem.MolFromMolFile(str(fname))
+    dclv = rdMD.DoubleCubicLatticeVolume(mol)
+    self.assertEqual(dclv.dotDensity, 320)
+    self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 320)
+    coarse_area = dclv.GetSurfaceArea()
+    dclv.dotDensity = 5120
+    self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 5120)
+    self.assertNotEqual(dclv.GetSurfaceArea(), coarse_area)
+    dclv.dotDensity = 123
+    with self.assertRaises(ValueError):
+      dclv.GetSurfaceArea()
+    dclv.dotDensity = 320
+    self.assertAlmostEqual(dclv.GetSurfaceArea(), coarse_area)
+
   def testPortedDescriptors(self):
     m = Chem.MolFromSmiles('c1ccccc1C(=O)NCC[NH3+]')
     estate = rdMD.CalcEStateIndices(m)

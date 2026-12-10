@@ -45,6 +45,11 @@ class RDKIT_DESCRIPTORS_EXPORT DoubleCubicLatticeVolume {
   int confId = -1;
   double maxRadius = 1.7;  // treat default max radius as Carbon
 
+  //! Number of dots per atom: 320 (default) or 5120.
+  //! Cached results are recalculated after this is changed. Unsupported
+  //! values raise ValueErrorException on the next calculation.
+  unsigned int dotDensity = 320;
+
   /*!
 
     \param mol: input molecule or protein
@@ -110,6 +115,10 @@ class RDKIT_DESCRIPTORS_EXPORT DoubleCubicLatticeVolume {
   double getPackingDensity();
 
  private:
+  struct DotSet;
+  const DotSet &getDotSet();
+  unsigned int cachedDotDensity = 320;
+
   // used by methods
   unsigned int numAtoms = 0;
   std::vector<RDGeom::Point3D> positions;
@@ -122,6 +131,7 @@ class RDKIT_DESCRIPTORS_EXPORT DoubleCubicLatticeVolume {
   double vdwVolume = 0.0;
   std::map<unsigned int, std::vector<RDGeom::Point3D>> surfacePoints;
   std::map<unsigned int, std::vector<RDGeom::Point3D>> allSurfacePoints;
+  bool surfacePointsComplete = false;
 
   // helpers
   bool testPoint(const RDGeom::Point3D &vect, double solvrad,

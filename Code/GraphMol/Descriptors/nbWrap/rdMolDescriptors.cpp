@@ -1744,6 +1744,9 @@ query.Match( mol ))DOC",
    - includeLigand: flag to include or exclude a bound ligand when input is a protein (default=True)
    - probeRadius: radius of the solvent probe (default=1.2)
    - confId: conformer ID to consider (default=-1))DOC")
+      .def_rw(
+          "dotDensity", &RDKit::Descriptors::DoubleCubicLatticeVolume::dotDensity,
+          "Number of dots per atom: 320 (default) or 5120. Unsupported values raise ValueError on calculation.")
       .def("GetSurfaceArea",
            &RDKit::Descriptors::DoubleCubicLatticeVolume::getSurfaceArea,
            "Get the Surface Area of the Molecule or Protein")
