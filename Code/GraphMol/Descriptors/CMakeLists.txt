@@ -13,7 +13,7 @@ rdkit_library(Descriptors
               AUTOCORR2D.cpp Data3Ddescriptors.cpp MolData3Ddescriptors.cpp
               USRDescriptor.cpp AtomFeat.cpp
               OxidationNumbers.cpp
-              DCLV.cpp
+              DCLV.cpp DCLV_dots_5120.h
               GraphDescriptors.cpp EState.cpp MiscDescriptors.cpp
               FragmentDescriptors.cpp QED.cpp SpacialScore.cpp
               SAScore.cpp
@@ -78,6 +78,8 @@ endif(RDK_BUILD_DESCRIPTORS3D)
 rdkit_catch_test(descriptorsTestCatch catch_tests.cpp LINK_LIBRARIES Descriptors SmilesParse FileParsers)
 
 rdkit_catch_test(descriptorsPyPortsTestCatch catch_pyports.cpp LINK_LIBRARIES Descriptors SmilesParse)
+
+rdkit_catch_test(dclvDotsTestCatch catch_dclv_dots.cpp LINK_LIBRARIES RDGeometryLib)
 
 if(RDK_BUILD_BOOST_PYTHON_WRAPPERS)
 add_subdirectory(Wrap)
