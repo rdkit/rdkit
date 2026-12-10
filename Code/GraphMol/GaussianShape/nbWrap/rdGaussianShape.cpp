@@ -186,10 +186,10 @@ nb::list getCustomStartsHelper(
   python::list res;
   for (const auto &ss : self.customStarts) {
     res.append(python::make_tuple(
-        nb::make_tuple(ss.fitTranslation.x, ss.fitTranslation.y,
-                           ss.fitTranslation.z),
         nb::make_tuple(ss.rotation[0], ss.rotation[1], ss.rotation[2],
-                           ss.rotation[3])));
+		       ss.rotation[3]),
+        nb::make_tuple(ss.fitTranslation.x, ss.fitTranslation.y,
+		       ss.fitTranslation.z)));
   }
   return res;
 }
@@ -340,7 +340,7 @@ as a fraction of 1.  Default=0.5.)DOC")
                     "Starting points for StartMode.CUSTOM_STARTS, as a sequence"
                     " of ((w, x, y, z), (dx, dy, dz)):  translation after rotation
                     " by the unit quaternion"
-                    " ((1,0,0,0), (1,0,0)) is the identity."
+                    " ((1,0,0,0), (0,0,0)) is the identity."
     		    "Setting an empty list is an error")
 
       .def_rw(

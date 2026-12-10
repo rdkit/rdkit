@@ -345,10 +345,11 @@ python::list getCustomStartsHelper(
   python::list res;
   for (const auto &ss : self.customStarts) {
     res.append(python::make_tuple(
-        python::make_tuple(ss.fitTranslation.x, ss.fitTranslation.y,
-                           ss.fitTranslation.z),
         python::make_tuple(ss.rotation[0], ss.rotation[1], ss.rotation[2],
-                           ss.rotation[3])));
+                           ss.rotation[3]),
+	python::make_tuple(ss.fitTranslation.x, ss.fitTranslation.y,
+			   ss.fitTranslation.z)));
+
   }
   return res;
 }
