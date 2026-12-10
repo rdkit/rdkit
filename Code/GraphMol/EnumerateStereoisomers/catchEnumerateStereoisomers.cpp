@@ -1053,3 +1053,59 @@ TEST_CASE("Ring system patterns") {
 
   REQUIRE(patterns.size() == 10);
 }
+
+TEST_CASE(
+    "GitHub Issue #9964: StereoisomerEnumerator may return mols with incorrect wedge/dash bonds") {
+  auto m = R"CTAB(
+     RDKit          2D
+
+  0  0  0  0  0  0  0  0  0  0999 V3000
+M  V30 BEGIN CTAB
+M  V30 COUNTS 6 5 0 0 0
+M  V30 BEGIN ATOM
+M  V30 1 C 0.000000 0.000000 0.000000 0
+M  V30 2 C 1.299038 0.750000 0.000000 0
+M  V30 3 N 1.299038 2.250000 0.000000 0
+M  V30 4 C 2.598076 -0.000000 0.000000 0
+M  V30 5 C 3.897114 0.750000 0.000000 0
+M  V30 6 O 2.598076 -1.500000 0.000000 0
+M  V30 END ATOM
+M  V30 BEGIN BOND
+M  V30 1 1 2 1 CFG=1
+M  V30 2 1 2 3
+M  V30 3 1 2 4
+M  V30 4 1 4 5 CFG=1
+M  V30 5 1 4 6
+M  V30 END BOND
+M  V30 END CTAB
+M  END
+    )CTAB"_ctab;
+  REQUIRE(m);
+
+  // Input has no wedges, but has mol bond cfg properties
+  for (auto idx : {0, 3}) {
+    CAPTURE(idx);
+    auto b = m->getBondWithIdx(idx);
+    REQUIRE(b->getBondDir() == Bond::NONE);
+    REQUIRE(b->hasProp(common_properties::_MolFileBondCfg));
+    REQUIRE(b->getBeginAtom()->getChiralTag() == Atom::CHI_TETRAHEDRAL_CW);
+  }
+
+  unsigned int isomersSeen = 0;
+  std::unordered_set<std::string> smiles;
+  StereoEnumerationOptions opts;
+  opts.onlyUnassigned = false;
+  for (auto isomer : StereoisomerEnumerator(*m, opts)) {
+    ++isomersSeen;
+
+    // Roundtrip through MolBlock: exporting to mol block will
+    // honor the wedge/dash bond directions
+    auto m2 = MolBlockToMol(MolToMolBlock(isomer));
+    smiles.insert(MolToSmiles(*m2));
+  }
+  REQUIRE(isomersSeen == 4);
+
+  // Check that the isomers are still different after roundtripping
+  // through MolBlock
+  REQUIRE(smiles.size() == 4);
+}
