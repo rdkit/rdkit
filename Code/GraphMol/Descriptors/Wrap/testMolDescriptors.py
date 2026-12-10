@@ -1,3 +1,11 @@
+# Copyright (C) 2009-2026 Greg Landrum and other RDKit contributors
+#   All rights reserved.
+#
+#  This file is part of the RDKit.
+#  The contents are covered by the terms of the BSD license
+#  which is included in the file license.txt, found at the root
+#  of the RDKit source tree.
+
 import gc
 from os import environ
 from pathlib import Path
@@ -972,9 +980,6 @@ class TestCase(unittest.TestCase):
       for i in range(len(all_pts)):
         self.assertTrue(len(all_pts[i]) == 320)
         self.assertTrue(len(all_pts[i]) >= len(pts[i]))
-
-        
-
 
   def testDCLVDotDensity(self):
     fname = Path(environ["RDBASE"]) / 'Code' / 'GraphMol' / 'Descriptors' / 'test_data' / 'ethane.sdf'
