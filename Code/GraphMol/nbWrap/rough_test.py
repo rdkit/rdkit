@@ -8685,6 +8685,30 @@ M  END
       self.assertEqual(unpickled.GetIntProp('molProp'), 42)
       self.assertEqual(unpickled.GetAtomWithIdx(0).GetIntProp('atomProp'), 7)
 
+  def testSeqHolderIteratorKeepsParentMolAlive(self):
+    def mol():
+      m = Chem.MolFromSmiles('c1ccccc1')
+      m.AddConformer(Chem.Conformer(m.GetNumAtoms()))
+      return m
+
+    atoms = [a for _ in range(50) for a in mol().GetAtoms()]
+    self.assertTrue(all(a.GetAtomicNum() == 6 for a in atoms))
+
+    neighbors = [a for _ in range(50) for a in mol().GetAtomWithIdx(0).GetNeighbors()]
+    self.assertTrue(all(a.GetAtomicNum() == 6 for a in neighbors))
+
+    arom = [a for _ in range(50) for a in mol().GetAromaticAtoms()]
+    self.assertTrue(all(a.GetAtomicNum() == 6 for a in arom))
+
+    bonds = [b for _ in range(50) for b in mol().GetBonds()]
+    self.assertTrue(all(b.GetBondType() == Chem.BondType.AROMATIC for b in bonds))
+
+    atom_bonds = [b for _ in range(50) for b in mol().GetAtomWithIdx(0).GetBonds()]
+    self.assertTrue(all(b.GetBondType() == Chem.BondType.AROMATIC for b in atom_bonds))
+
+    confs = [c for _ in range(50) for c in mol().GetConformers()]
+    self.assertTrue(all(c.GetNumAtoms() == 6 for c in confs))
+
   def testSanitExceptionGetType(self):
     m = Chem.MolFromSmiles('C(C)(C)(C)(C)C', sanitize=False)
     with self.assertRaisesRegex(Chem.AtomValenceException,
@@ -8760,7 +8784,6 @@ M  END
       for name in names:
         self.assertTrue(hasattr(enumType, name))
         self.assertFalse(hasattr(Chem, name))
-
 
 if __name__ == '__main__':
   if "RDTESTCASE" in os.environ:

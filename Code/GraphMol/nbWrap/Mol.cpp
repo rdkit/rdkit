@@ -346,8 +346,8 @@ struct mol_wrapper {
         .def(
             "__iter__",
             [](AtomSeqHolder<> &a) {
-              return nb::make_iterator(nb::type<AtomSeqHolder<>>(), "iterator",
-                                       a.begin(), a.end());
+              return nb::make_iterator<nb::rv_policy::reference_internal>(
+                  nb::type<AtomSeqHolder<>>(), "iterator", a.begin(), a.end());
             },
             nb::keep_alive<0, 1>())
         .def("__getitem__", &AtomSeqHolder<>::operator[],
@@ -358,7 +358,7 @@ struct mol_wrapper {
         .def(
             "__iter__",
             [](AtomSeqHolder<AtomNeighborsIterator> &a) {
-              return nb::make_iterator(
+              return nb::make_iterator<nb::rv_policy::reference_internal>(
                   nb::type<AtomSeqHolder<AtomNeighborsIterator>>(), "iterator",
                   a.begin(), a.end());
             },
@@ -372,8 +372,8 @@ struct mol_wrapper {
         .def(
             "__iter__",
             [](BondSeqHolder<> &a) {
-              return nb::make_iterator(nb::type<BondSeqHolder<>>(), "iterator",
-                                       a.begin(), a.end());
+              return nb::make_iterator<nb::rv_policy::reference_internal>(
+                  nb::type<BondSeqHolder<>>(), "iterator", a.begin(), a.end());
             },
             nb::keep_alive<0, 1>())
         .def("__getitem__", &BondSeqHolder<>::operator[],
@@ -384,7 +384,7 @@ struct mol_wrapper {
         .def(
             "__iter__",
             [](BondSeqHolder<AtomBondsIterator> &a) {
-              return nb::make_iterator(
+              return nb::make_iterator<nb::rv_policy::reference_internal>(
                   nb::type<BondSeqHolder<AtomBondsIterator>>(), "iterator",
                   a.begin(), a.end());
             },
@@ -398,8 +398,8 @@ struct mol_wrapper {
         .def(
             "__iter__",
             [](ConformerIterSeq &c) {
-              return nb::make_iterator(nb::type<ConformerIterSeq>(), "iterator",
-                                       c.begin(), c.end());
+              return nb::make_iterator<nb::rv_policy::reference_internal>(
+                  nb::type<ConformerIterSeq>(), "iterator", c.begin(), c.end());
             },
             nb::keep_alive<0, 1>())
         .def("__getitem__", &ConformerIterSeq::operator[],
@@ -411,8 +411,8 @@ struct mol_wrapper {
         .def(
             "__iter__",
             [](QueryAtomIterSeq &q) {
-              return nb::make_iterator(nb::type<QueryAtomIterSeq>(), "iterator",
-                                       q.begin(), q.end());
+              return nb::make_iterator<nb::rv_policy::reference_internal>(
+                  nb::type<QueryAtomIterSeq>(), "iterator", q.begin(), q.end());
             },
             nb::keep_alive<0, 1>())
         .def("__getitem__", &QueryAtomIterSeq::operator[],
