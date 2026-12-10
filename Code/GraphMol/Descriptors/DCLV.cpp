@@ -385,17 +385,18 @@ double DoubleCubicLatticeVolume::getAtomSurfaceArea(unsigned int atomIdx) {
 
   // standard dots has fixed NUMDOTS entries
   // using precomputed dots in DCLV_dots.h
-  for (int i = 0; i < NUMDOTS; i++) {
+  for (unsigned int i = 0; i < DCLV320::numDots; i++) {
     const Point3D &dots =
-        Point3D(standardDots[i][0], standardDots[i][1], standardDots[i][2]);
+        Point3D(DCLV320::standardDots[i].x, DCLV320::standardDots[i].y,
+                DCLV320::standardDots[i].z);
     const auto vect = pos + dots * factor;
     if (testPoint(vect, probeRadius, nbr)) {
-      atomSurfaceArea += dotArea;
+      atomSurfaceArea += DCLV320::dotArea;
       // save the surface point
       surfacePoints[atomIdx].push_back(vect);
     }
   }
-  atomSurfaceArea *= ((4.0 * M_PI) * (factor * factor)) / standardArea;
+  atomSurfaceArea *= ((4.0 * M_PI) * (factor * factor)) / DCLV320::standardArea;
 
   return atomSurfaceArea;
 }
@@ -461,9 +462,10 @@ DoubleCubicLatticeVolume::getSurfacePoints(bool allPoints) {
 
         // standard dots has fixed NUMDOTS entries
         // using precomputed dots in DCLV_dots.h
-        for (int i = 0; i < NUMDOTS; i++) {
-          const Point3D &dots = Point3D(standardDots[i][0], standardDots[i][1],
-                                        standardDots[i][2]);
+        for (unsigned int i = 0; i < DCLV320::numDots; i++) {
+          const Point3D &dots =
+              Point3D(DCLV320::standardDots[i].x, DCLV320::standardDots[i].y,
+                      DCLV320::standardDots[i].z);
           const auto vect = pos + dots * factor;
           allSurfacePoints[atomIdx].push_back(vect);
         }
@@ -494,7 +496,7 @@ double DoubleCubicLatticeVolume::getAtomVolume(unsigned int atomIdx,
   RDGeom::Point3D p;
   unsigned int count = 0;
   // using precomputed dots in DCLV_dots.h
-  for (const auto &dot : standardDots) {
+  for (const auto &dot : DCLV320::standardDots) {
     auto vect = pos + dot * factor;
 
     if (testPoint(vect, solventRadius, nbr)) {
@@ -506,7 +508,7 @@ double DoubleCubicLatticeVolume::getAtomVolume(unsigned int atomIdx,
   /* Calculate Volume with Gauss-Ostrogradskii Theorem */
   auto atomvolume = (pos - centreOfGravity).dotProduct(p);
   atomvolume = factor * factor * (atomvolume + factor * count);
-  atomvolume *= ((4.0 / 3) * M_PI) / NUMDOTS;  // 320 standard dots
+  atomvolume *= ((4.0 / 3) * M_PI) / DCLV320::numDots;  // 320 standard dots
   return atomvolume;
 }
 

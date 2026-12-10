@@ -118,23 +118,26 @@ TEST_CASE("DCLV subdivided icosahedron dots", "[DCLV]") {
   faces = subdivide(subdivide(faces));
 
   SECTION("320 dots") {
-    REQUIRE(std::size(standardDots) == 320);
-    checkDots(standardDots, faces, 1e-6);
+    REQUIRE(std::size(RDKit::Descriptors::DCLV320::standardDots) == 320);
+    checkDots(RDKit::Descriptors::DCLV320::standardDots, faces, 1e-6);
     const auto surfaceArea = faceArea(faces);
-    CHECK_THAT(surfaceArea, Catch::Matchers::WithinAbs(standardArea, 5e-5));
-    CHECK_THAT(surfaceArea / std::size(standardDots),
-               Catch::Matchers::WithinAbs(dotArea, 1e-7));
+    CHECK_THAT(surfaceArea,
+               Catch::Matchers::WithinAbs(
+                   RDKit::Descriptors::DCLV320::standardArea, 5e-5));
+    CHECK_THAT(
+        surfaceArea / std::size(RDKit::Descriptors::DCLV320::standardDots),
+        Catch::Matchers::WithinAbs(RDKit::Descriptors::DCLV320::dotArea, 1e-7));
   }
 
   SECTION("5120 dots") {
     faces = subdivide(subdivide(faces));
-    REQUIRE(std::size(dense::dots) == 5120);
-    REQUIRE(dense::numDots == std::size(dense::dots));
-    checkDots(dense::dots, faces, 1e-10);
+    REQUIRE(std::size(dense::standardDots) == 5120);
+    REQUIRE(dense::numDots == std::size(dense::standardDots));
+    checkDots(dense::standardDots, faces, 1e-10);
     const auto surfaceArea = faceArea(faces);
     CHECK_THAT(surfaceArea,
                Catch::Matchers::WithinAbs(dense::standardArea, 1e-12));
-    CHECK_THAT(dense::dotArea * std::size(dense::dots),
+    CHECK_THAT(dense::dotArea * std::size(dense::standardDots),
                Catch::Matchers::WithinAbs(surfaceArea, 1e-12));
   }
 }

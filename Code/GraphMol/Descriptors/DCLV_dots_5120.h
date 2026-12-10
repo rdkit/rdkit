@@ -24,7 +24,7 @@ constexpr unsigned int numDots = 5120;
 constexpr double standardArea = 12.55135388009611;
 constexpr double dotArea = standardArea / numDots;
 
-static const RDGeom::Point3D dots[] = {
+static const RDGeom::Point3D standardDots[] = {
     {-0.021938914020, -0.865933213890, -0.499678249610},
     {-0.021958719282, -0.898452962187, -0.438520340902},
     {-0.087670455492, -0.873353312415, -0.479132427339},
