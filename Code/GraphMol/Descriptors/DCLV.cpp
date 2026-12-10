@@ -21,6 +21,7 @@
 #include <Geometry/point.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/FileParsers/FileParsers.h>
+#include <RDGeneral/Exceptions.h>
 
 #include "DCLV.h"
 #include "DCLV_dots.h"
@@ -244,7 +245,8 @@ DoubleCubicLatticeVolume::DoubleCubicLatticeVolume(
   /*!
 
     \param mol: input molecule or protein
-    \param radii: radii for atoms of input mol
+    \param radii: radii for atoms of input mol, indexed by atom, or empty for
+    default values
     \param isProtein: flag to calculate burried surface area of a protein ligand
     complex [default=false, free ligand]
     \param includeLigand: flag to trigger
@@ -257,6 +259,9 @@ DoubleCubicLatticeVolume::DoubleCubicLatticeVolume(
     object
   */
 
+  if (!mol.getNumAtoms()) {
+    throw ValueErrorException("Empty molecule");
+  }
   if (radii_.empty()) {
     const auto *tbl = PeriodicTable::getTable();
     radii_.reserve(mol.getNumAtoms());
@@ -264,9 +269,15 @@ DoubleCubicLatticeVolume::DoubleCubicLatticeVolume(
       radii_.push_back(tbl->getRvdw(atom->getAtomicNum()));
     }
   }
+  if (radii_.size() < mol.getNumAtoms()) {
+    throw ValueErrorException(
+        "radii must be empty or have at least one entry per atom");
+  }
 
   positions = mol.getConformer(confId).getPositions();
-  maxRadius = *std::max_element(radii_.begin(), radii_.end());
+  // entries past the last atom are not used
+  maxRadius =
+      *std::max_element(radii_.begin(), radii_.begin() + mol.getNumAtoms());
 
   // total x,y,z centres
   Point3D cXYZ;
