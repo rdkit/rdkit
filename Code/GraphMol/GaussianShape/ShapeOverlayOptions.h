@@ -46,22 +46,24 @@ enum class RDKIT_GAUSSIANSHAPE_EXPORT StartMode {
 
 //! \brief One starting point for the overlay optimisation.
 /*!
-  The fit is rotated about ITS OWN CENTROID by `rotation` and then moved by
-  `fitTranslation`, both expressed in the input coordinate frame.  A caller
-  never has to know about the canonical frame that `normalize` puts the shapes
-  into, nor how the shape's centroid is computed: the default-constructed
-  ShapeStart means "leave the fit exactly where it is", which is what
-  StartMode::ROTATE_0 does.
+  The fit is always rotated about he center by `rotation` and then moved by
+  `fitTranslation`, both expressed in the input coordinate frame.
+
+  This handles cases when the the shape is in the canonical(normalized) frame
+  and when it is not.
+
+  A default ShapeStart is the Identity transform. (ROTATE_0)
 
   To start the fit at a chosen point, set `fitTranslation` to
   (target - current centroid).  ShapeInput::getCentroid() gives the centroid
   the overlay itself uses, for callers that want the two to agree exactly.
 */
 struct RDKIT_GAUSSIANSHAPE_EXPORT ShapeStart {
-  //! How far to move the fit, in input coordinates, after rotating it.
-  RDGeom::Point3D fitTranslation{0.0, 0.0, 0.0};
+  //!  Operation is Rotate->Translate
   //! Rotation about the fit's own centroid, as a unit quaternion {w, x, y, z}.
   std::array<double, 4> rotation{1.0, 0.0, 0.0, 0.0};
+  //! Translation of centroid
+  RDGeom::Point3D fitTranslation{0.0, 0.0, 0.0};
 };
 
 enum class RDKIT_GAUSSIANSHAPE_EXPORT OptimMode {

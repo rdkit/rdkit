@@ -275,8 +275,7 @@ StartMode decideStartModeFromEigenValues(const ShapeInput &refShape,
 }
 
 namespace {
-//! Centroid of the atoms (not the color features) of a shape, in its current
-//! frame.
+//! Centroid of the atoms (not the color features) of a shape
 RDGeom::Point3D shapeCentroid(const ShapeInput &shape) {
   RDGeom::Point3D c;
   const auto &coords = shape.getCoords();
@@ -293,20 +292,14 @@ RDGeom::Point3D shapeCentroid(const ShapeInput &shape) {
 
 //! Convert a caller's ShapeStart into the internal start convention.
 /*!
-  Internally a start is {quat, t} where the FIT is rotated about the world
-  origin by quat and the REF is translated by +t.  The caller instead says
-  "rotate the fit about its own centroid C by R, then move it by d".  Relative
-  placement is all that is scored, so equating the two gives
+  Rotate around the center(centroid) of the molecule by fitShape.rotation
+  and then move by fitShape.translation
+  
+  Note: we always rotate around the center of mass/centroid otherwise
+        the rotations get VERY confusing.
 
-      fit' - ref' = R*fit - ref - t            (internal)
-                  = R*(fit - C) + C + d - ref  (what the caller asked for)
-      =>  t = R*C - C - d
-
-  With the default ShapeStart (R = identity, d = 0) this is exactly t = 0, i.e.
-  ROTATE_0, whatever the centroid is -- so the caller cannot get it subtly
-  wrong by computing a centroid differently from the shape.  d is a
-  displacement, so under normalization only its ROTATION applies, not the
-  translation.
+  A default shapestart has a rotation by identity and a translation
+  around 0
 */
 std::array<double, 7> shapeStartToQuatTrans(const ShapeStart &start,
                                             ShapeInput &refShape,
