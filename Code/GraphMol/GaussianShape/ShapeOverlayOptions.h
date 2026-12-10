@@ -55,8 +55,7 @@ enum class RDKIT_GAUSSIANSHAPE_EXPORT StartMode {
   A default ShapeStart is the Identity transform. (ROTATE_0)
 
   To start the fit at a chosen point, set `fitTranslation` to
-  (target - current centroid).  ShapeInput::getCentroid() gives the centroid
-  the overlay itself uses, for callers that want the two to agree exactly.
+  (target - current centroid). 
 */
 struct RDKIT_GAUSSIANSHAPE_EXPORT ShapeStart {
   //!  Operation is Rotate->Translate
