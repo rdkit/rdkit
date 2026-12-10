@@ -12,6 +12,7 @@
 #include <catch2/catch_all.hpp>
 
 #include "DCLV_dots.h"
+#include "DCLV_dots_1280.h"
 #include "DCLV_dots_5120.h"
 
 #include <array>
@@ -127,6 +128,19 @@ TEST_CASE("DCLV subdivided icosahedron dots", "[DCLV]") {
     CHECK_THAT(
         surfaceArea / std::size(RDKit::Descriptors::DCLV320::standardDots),
         Catch::Matchers::WithinAbs(RDKit::Descriptors::DCLV320::dotArea, 1e-7));
+  }
+
+  SECTION("1280 dots") {
+    namespace medium = RDKit::Descriptors::DCLV1280;
+    faces = subdivide(faces);
+    REQUIRE(std::size(medium::standardDots) == 1280);
+    REQUIRE(medium::numDots == std::size(medium::standardDots));
+    checkDots(medium::standardDots, faces, 1e-10);
+    const auto surfaceArea = faceArea(faces);
+    CHECK_THAT(surfaceArea,
+               Catch::Matchers::WithinAbs(medium::standardArea, 1e-12));
+    CHECK_THAT(medium::dotArea * std::size(medium::standardDots),
+               Catch::Matchers::WithinAbs(surfaceArea, 1e-12));
   }
 
   SECTION("5120 dots") {

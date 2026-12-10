@@ -767,15 +767,15 @@ TEST_CASE("DCLV dot density selection") {
       DCLV actual(*mol);
       CHECK(actual.dotDensity == DotDensity::Dots320);
       checkDensity(actual, DotDensity::Dots320);
-      actual.dotDensity = DotDensity::Dots5120;
-      DCLV reference(*mol);
-      reference.dotDensity = DotDensity::Dots5120;
-      CHECK((actual.*getter)() == Catch::Approx((reference.*getter)()));
-      checkDensity(actual, DotDensity::Dots5120);
-      actual.dotDensity = DotDensity::Dots320;
-      DCLV coarse(*mol);
-      CHECK((actual.*getter)() == Catch::Approx((coarse.*getter)()));
-      checkDensity(actual, DotDensity::Dots320);
+      for (const auto density :
+           {DotDensity::Dots1280, DotDensity::Dots5120, DotDensity::Dots1280,
+            DotDensity::Dots320}) {
+        actual.dotDensity = density;
+        DCLV reference(*mol);
+        reference.dotDensity = density;
+        CHECK((actual.*getter)() == Catch::Approx((reference.*getter)()));
+        checkDensity(actual, density);
+      }
     }
   }
 

@@ -13,7 +13,7 @@ rdkit_library(Descriptors
               AUTOCORR2D.cpp Data3Ddescriptors.cpp MolData3Ddescriptors.cpp
               USRDescriptor.cpp AtomFeat.cpp
               OxidationNumbers.cpp
-              DCLV.cpp DCLV_dots_5120.h
+              DCLV.cpp DCLV_dots_1280.h DCLV_dots_5120.h
               GraphDescriptors.cpp EState.cpp MiscDescriptors.cpp
               FragmentDescriptors.cpp QED.cpp SpacialScore.cpp
               SAScore.cpp

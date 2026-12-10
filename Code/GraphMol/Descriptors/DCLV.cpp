@@ -26,6 +26,7 @@
 
 #include "DCLV.h"
 #include "DCLV_dots.h"
+#include "DCLV_dots_1280.h"
 #include "DCLV_dots_5120.h"
 
 using RDGeom::Point3D;
@@ -45,6 +46,8 @@ struct DoubleCubicLatticeVolume::DotSet {
 const DoubleCubicLatticeVolume::DotSet &DoubleCubicLatticeVolume::getDotSet() {
   static const DotSet coarse{DCLV320::standardDots, DCLV320::standardArea,
                              DCLV320::dotArea};
+  static const DotSet medium{DCLV1280::standardDots, DCLV1280::standardArea,
+                             DCLV1280::dotArea};
   static const DotSet dense{DCLV5120::standardDots, DCLV5120::standardArea,
                             DCLV5120::dotArea};
   const DotSet *result;
@@ -52,11 +55,14 @@ const DoubleCubicLatticeVolume::DotSet &DoubleCubicLatticeVolume::getDotSet() {
     case DotDensity::Dots320:
       result = &coarse;
       break;
+    case DotDensity::Dots1280:
+      result = &medium;
+      break;
     case DotDensity::Dots5120:
       result = &dense;
       break;
     default:
-      CHECK_INVARIANT(false, "dotDensity must be Dots320 or Dots5120");
+      CHECK_INVARIANT(false, "dotDensity must be Dots320, Dots1280 or Dots5120");
   }
   if (dotDensity != cachedDotDensity) {
     surfaceArea = totalVolume = vdwVolume = 0.0;

@@ -988,12 +988,20 @@ class TestCase(unittest.TestCase):
     self.assertEqual(dclv.dotDensity, rdMD.DCLVDotDensity.Dots320)
     self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 320)
     coarse_area = dclv.GetSurfaceArea()
+    dclv.dotDensity = rdMD.DCLVDotDensity.Dots1280
+    self.assertEqual(dclv.dotDensity, rdMD.DCLVDotDensity.Dots1280)
+    self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 1280)
+    medium_area = dclv.GetSurfaceArea()
+    self.assertNotEqual(medium_area, coarse_area)
     dclv.dotDensity = rdMD.DCLVDotDensity.Dots5120
     self.assertEqual(dclv.dotDensity, rdMD.DCLVDotDensity.Dots5120)
     self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 5120)
     self.assertNotEqual(dclv.GetSurfaceArea(), coarse_area)
     with self.assertRaises((TypeError, ValueError)):
       dclv.dotDensity = "invalid"
+    dclv.dotDensity = rdMD.DCLVDotDensity.Dots1280
+    self.assertAlmostEqual(dclv.GetSurfaceArea(), medium_area)
+    self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 1280)
     dclv.dotDensity = rdMD.DCLVDotDensity.Dots320
     self.assertAlmostEqual(dclv.GetSurfaceArea(), coarse_area)
 

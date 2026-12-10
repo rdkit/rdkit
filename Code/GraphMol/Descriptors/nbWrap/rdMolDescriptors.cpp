@@ -1719,6 +1719,7 @@ query.Match( mol ))DOC",
   using DCLVDotDensity = RDKit::Descriptors::DoubleCubicLatticeVolume::DotDensity;
   nb::enum_<DCLVDotDensity>(m, "DCLVDotDensity", "DCLV surface dot density")
       .value("Dots320", DCLVDotDensity::Dots320)
+      .value("Dots1280", DCLVDotDensity::Dots1280)
       .value("Dots5120", DCLVDotDensity::Dots5120);
 
   nb::class_<RDKit::Descriptors::DoubleCubicLatticeVolume>(
@@ -1751,7 +1752,7 @@ query.Match( mol ))DOC",
    - confId: conformer ID to consider (default=-1))DOC")
       .def_rw(
           "dotDensity", &RDKit::Descriptors::DoubleCubicLatticeVolume::dotDensity,
-          "DCLVDotDensity.Dots320 (default) or DCLVDotDensity.Dots5120.")
+          "DCLVDotDensity.Dots320 (default), Dots1280 or Dots5120.")
       .def("GetSurfaceArea",
            &RDKit::Descriptors::DoubleCubicLatticeVolume::getSurfaceArea,
            "Get the Surface Area of the Molecule or Protein")
