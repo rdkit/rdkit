@@ -38,10 +38,11 @@ enum class RDKIT_GAUSSIANSHAPE_EXPORT StartMode {
   ROTATE_45_FRAGMENT,  //! Translate probe to each end of ref and then ROTATE_90
   A_LA_PUBCHEM,   //! Uses the eigenvalues of the principal vectors to decide
                   //! whether to do ROTATE_180_WIGGLE or ROTATE_45
-  CUSTOM_STARTS,  //! Use the starting points in
-                  //! ShapeOverlayOptions::customStarts and no others.  For
-                  //! callers that know something about the two shapes that
-                  //! the generic nets above cannot express.
+  CUSTOM_STARTS   //! Use the starting points in
+                  //! ShapeOverlayOptions::customStarts and no others.
+                  //!  NOTE: Even when not normalized, the target molecule's centroid is always
+                  //!     moved to the origin.  CUSTOM_STARTS must also be moved by this amount.
+                  //!   see ShapeInput::calcCanonicalTranslation
 };
 
 //! \brief One starting point for the overlay optimisation.
@@ -114,7 +115,7 @@ struct RDKIT_GAUSSIANSHAPE_EXPORT ShapeOverlayOptions {
   //! others.  Ignored by every other start mode.  Supplying CUSTOM_STARTS with
   //! an empty list is an error rather than a silent fall back to a default
   //! net: the caller asked for their starts, not ours.
-  std::vector<ShapeStart> customStarts;
+  std::vector<ShapeStart> customStarts{};
 };
 
 inline std::ostream &operator<<(std::ostream &os, const StartMode &sm) {

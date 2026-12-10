@@ -475,12 +475,14 @@ void wrap_rdGaussianShape() {
                     " of ((w, x, y, z), (dx, dy, dz)):  translation after rotation"
                     " by the unit quaternion"
                     " ((1,0,0,0), (0,0,0)) is the identity."
+		    " NOTE:  these transforms assume the target molecule is in it's canonical state."
+		    "  See 
     		    " Setting an empty list is an error")
       .def_readwrite(
           "normalize", &GaussianShape::ShapeOverlayOptions::normalize,
           "Whether to normalize the shapes before overlay by putting them into their"
           " canonical orientation (centred on the origin, aligned along its"
-          " principal axes.  Default=True.")
+          " principal axes.  If false, shapes are just moved to the origin.  Default=True.")
       .def_readwrite(
           "useDistCutoff", &GaussianShape::ShapeOverlayOptions::useDistCutoff,
           "Whether to use distance cutoff when calculating the shape volumes.  If used,"
