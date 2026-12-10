@@ -1716,6 +1716,11 @@ query = MakePropertyRangeQuery('exactmw', 0, 500)
 query.Match( mol ))DOC",
       nb::rv_policy::take_ownership);
 
+  using DCLVDotDensity = RDKit::Descriptors::DoubleCubicLatticeVolume::DotDensity;
+  nb::enum_<DCLVDotDensity>(m, "DCLVDotDensity", "DCLV surface dot density")
+      .value("Dots320", DCLVDotDensity::Dots320)
+      .value("Dots5120", DCLVDotDensity::Dots5120);
+
   nb::class_<RDKit::Descriptors::DoubleCubicLatticeVolume>(
       m, "DoubleCubicLatticeVolume",
       "Class for the Double Cubic Lattice Volume method")
@@ -1746,7 +1751,7 @@ query.Match( mol ))DOC",
    - confId: conformer ID to consider (default=-1))DOC")
       .def_rw(
           "dotDensity", &RDKit::Descriptors::DoubleCubicLatticeVolume::dotDensity,
-          "Number of dots per atom: 320 (default) or 5120. Unsupported values raise ValueError on calculation.")
+          "DCLVDotDensity.Dots320 (default) or DCLVDotDensity.Dots5120.")
       .def("GetSurfaceArea",
            &RDKit::Descriptors::DoubleCubicLatticeVolume::getSurfaceArea,
            "Get the Surface Area of the Molecule or Protein")

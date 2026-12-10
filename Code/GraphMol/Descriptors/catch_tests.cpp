@@ -717,14 +717,14 @@ TEST_CASE("DCLV") {
 }
 
 TEST_CASE("DCLV dot density selection") {
-  const std::string path =
-      std::string(getenv("RDBASE")) +
-      "/Code/GraphMol/Descriptors/test_data/ethane.sdf";
+  const std::string path = std::string(getenv("RDBASE")) +
+                           "/Code/GraphMol/Descriptors/test_data/ethane.sdf";
   auto mol = v2::FileParsers::MolFromMolFile(path);
   REQUIRE(mol);
   using DCLV = Descriptors::DoubleCubicLatticeVolume;
+  using DotDensity = DCLV::DotDensity;
 
-  auto checkDensity = [&](DCLV &actual, unsigned int density) {
+  auto checkDensity = [&](DCLV &actual, DotDensity density) {
     DCLV reference(*mol);
     reference.dotDensity = density;
     const auto &actualAll = actual.getSurfacePoints(true);
@@ -732,7 +732,7 @@ TEST_CASE("DCLV dot density selection") {
     REQUIRE(actualAll.size() == mol->getNumAtoms());
     for (const auto atom : mol->atoms()) {
       const auto idx = atom->getIdx();
-      CHECK(actualAll.at(idx).size() == density);
+      CHECK(actualAll.at(idx).size() == static_cast<unsigned int>(density));
       CHECK(actualAll.at(idx).size() == referenceAll.at(idx).size());
     }
     const auto &actualSurface = actual.getSurfacePoints();
@@ -765,47 +765,36 @@ TEST_CASE("DCLV dot density selection") {
         &DCLV::getCompactness, &DCLV::getPackingDensity};
     for (const auto getter : cachedGetters) {
       DCLV actual(*mol);
-      CHECK(actual.dotDensity == 320);
-      checkDensity(actual, 320);
-      actual.dotDensity = 5120;
+      CHECK(actual.dotDensity == DotDensity::Dots320);
+      checkDensity(actual, DotDensity::Dots320);
+      actual.dotDensity = DotDensity::Dots5120;
       DCLV reference(*mol);
-      reference.dotDensity = 5120;
+      reference.dotDensity = DotDensity::Dots5120;
       CHECK((actual.*getter)() == Catch::Approx((reference.*getter)()));
-      checkDensity(actual, 5120);
-      actual.dotDensity = 320;
+      checkDensity(actual, DotDensity::Dots5120);
+      actual.dotDensity = DotDensity::Dots320;
       DCLV coarse(*mol);
       CHECK((actual.*getter)() == Catch::Approx((coarse.*getter)()));
-      checkDensity(actual, 320);
+      checkDensity(actual, DotDensity::Dots320);
     }
   }
 
   SECTION("point and atom calculations use the selected density") {
     DCLV actual(*mol);
     DCLV dense(*mol);
-    dense.dotDensity = 5120;
+    dense.dotDensity = DotDensity::Dots5120;
     CHECK(actual.getSurfaceArea() != Catch::Approx(dense.getSurfaceArea()));
     CHECK(actual.getVolume() != Catch::Approx(dense.getVolume()));
     actual.getSurfacePoints(true);
-    actual.dotDensity = 5120;
+    actual.dotDensity = DotDensity::Dots5120;
     CHECK(actual.getSurfacePoints(true).at(0).size() == 5120);
     CHECK(actual.getAtomSurfaceArea(0) ==
           Catch::Approx(dense.getAtomSurfaceArea(0)));
     CHECK(actual.getSurfacePoints().size() == mol->getNumAtoms());
     CHECK(actual.getAtomVolume(0, 0.0) ==
           Catch::Approx(dense.getAtomVolume(0, 0.0)));
-    actual.dotDensity = 320;
+    actual.dotDensity = DotDensity::Dots320;
     CHECK(actual.getSurfacePoints(true).at(0).size() == 320);
-  }
-
-  SECTION("unsupported density is rejected") {
-    DCLV actual(*mol);
-    const auto area = actual.getSurfaceArea();
-    actual.dotDensity = 123;
-    CHECK_THROWS_AS(actual.getSurfaceArea(), ValueErrorException);
-    CHECK_THROWS_AS(actual.getSurfacePoints(true), ValueErrorException);
-    CHECK_THROWS_AS(actual.getVolume(), ValueErrorException);
-    actual.dotDensity = 320;
-    CHECK(actual.getSurfaceArea() == Catch::Approx(area));
   }
 }
 #ifdef RDK_HAS_EIGEN3

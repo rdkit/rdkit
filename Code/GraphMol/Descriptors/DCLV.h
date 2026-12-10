@@ -36,6 +36,8 @@ namespace Descriptors {
 //! Vol. 16, No. 3, pp. 273-284, 1995.
 class RDKIT_DESCRIPTORS_EXPORT DoubleCubicLatticeVolume {
  public:
+  enum class DotDensity : unsigned int { Dots320 = 320, Dots5120 = 5120 };
+
   // default params assume a small molecule and default conformer
   const ROMol &mol;
   std::vector<double> radii_;
@@ -45,10 +47,10 @@ class RDKIT_DESCRIPTORS_EXPORT DoubleCubicLatticeVolume {
   int confId = -1;
   double maxRadius = 1.7;  // treat default max radius as Carbon
 
-  //! Number of dots per atom: 320 (default) or 5120.
+  //! Dot density: Dots320 (default) or Dots5120.
   //! Cached results are recalculated after this is changed. Unsupported
   //! values raise ValueErrorException on the next calculation.
-  unsigned int dotDensity = 320;
+  DotDensity dotDensity = DotDensity::Dots320;
 
   /*!
 
@@ -117,7 +119,7 @@ class RDKIT_DESCRIPTORS_EXPORT DoubleCubicLatticeVolume {
  private:
   struct DotSet;
   const DotSet &getDotSet();
-  unsigned int cachedDotDensity = 320;
+  DotDensity cachedDotDensity = DotDensity::Dots320;
 
   // used by methods
   unsigned int numAtoms = 0;

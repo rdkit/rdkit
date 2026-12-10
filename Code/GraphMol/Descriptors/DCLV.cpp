@@ -42,22 +42,21 @@ struct DoubleCubicLatticeVolume::DotSet {
   double dotArea;
 };
 
-const DoubleCubicLatticeVolume::DotSet &
-DoubleCubicLatticeVolume::getDotSet() {
+const DoubleCubicLatticeVolume::DotSet &DoubleCubicLatticeVolume::getDotSet() {
   static const DotSet coarse{DCLV320::standardDots, DCLV320::standardArea,
                              DCLV320::dotArea};
   static const DotSet dense{DCLV5120::standardDots, DCLV5120::standardArea,
                             DCLV5120::dotArea};
   const DotSet *result;
   switch (dotDensity) {
-    case DCLV320::numDots:
+    case DotDensity::Dots320:
       result = &coarse;
       break;
-    case DCLV5120::numDots:
+    case DotDensity::Dots5120:
       result = &dense;
       break;
     default:
-      throw ValueErrorException("dotDensity must be 320 or 5120");
+      CHECK_INVARIANT(false, "dotDensity must be Dots320 or Dots5120");
   }
   if (dotDensity != cachedDotDensity) {
     surfaceArea = totalVolume = vdwVolume = 0.0;
