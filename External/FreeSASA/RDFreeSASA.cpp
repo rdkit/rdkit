@@ -142,8 +142,8 @@ double internalCalcSASA(const ROMol &mol, const std::vector<double> &radii,
                         int confIdx, const SASAOpts &opts) {
   PRECONDITION(mol.getNumConformers(), "No conformers in molecule");
   PRECONDITION(mol.getNumAtoms(), "Empty molecule");
-  PRECONDITION(radii.size() == mol.getNumAtoms(),
-               "radii must have exactly one entry per atom");
+  PRECONDITION(radii.size() >= mol.getNumAtoms(),
+               "radii must have at least one entry per atom");
 
   freesasa_parameters params = freesasa_default_parameters;
   params.n_threads = 1;
@@ -200,6 +200,9 @@ double internalCalcSASA(const ROMol &mol, const std::vector<double> &radii,
 double calcSASA(const RDKit::ROMol &mol, const std::vector<double> &radii,
                 int confIdx, const RDKit::QueryAtom *query,
                 const SASAOpts &opts) {
+  if (radii.size() < mol.getNumAtoms()) {
+    throw ValueErrorException("radii must have at least one entry per atom");
+  }
   double result = internalCalcSASA(mol, radii, confIdx, opts);
   if (query) {
     result = 0.0f;

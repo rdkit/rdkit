@@ -669,16 +669,23 @@ TEST_CASE("DCLV") {
     // an empty vector asks for the default radii
     CHECK(Descriptors::DoubleCubicLatticeVolume(*m, {}).getSurfaceArea() ==
           Descriptors::DoubleCubicLatticeVolume(*m).getSurfaceArea());
-    for (const std::vector<double> &radii :
-         {std::vector<double>{1.7}, std::vector<double>{1.7, 1.7, 1.7}}) {
-      CHECK_THROWS_AS(Descriptors::DoubleCubicLatticeVolume(*m, radii),
-                      Invar::Invariant);
-    }
+    CHECK_THROWS_AS(
+        Descriptors::DoubleCubicLatticeVolume(*m, std::vector<double>{1.7}),
+        ValueErrorException);
+    // entries past the last atom are ignored
+    CHECK(Descriptors::DoubleCubicLatticeVolume(
+              *m, std::vector<double>{1.7, 1.7, 10.0})
+              .getSurfaceArea() ==
+          Catch::Approx(
+              Descriptors::DoubleCubicLatticeVolume(
+                  *m, std::vector<double>{1.7, 1.7})
+                  .getSurfaceArea()));
   }
   SECTION("empty molecule") {
     RWMol m;
     m.addConformer(new Conformer(0), true);
-    CHECK_THROWS_AS(Descriptors::DoubleCubicLatticeVolume(m), Invar::Invariant);
+    CHECK_THROWS_AS(Descriptors::DoubleCubicLatticeVolume(m),
+                    ValueErrorException);
   }
   SECTION("Partial Test") {
     std::string sdfName =

@@ -293,10 +293,12 @@ class TestCase(unittest.TestCase):
     fname = os.path.join(os.environ["RDBASE"], "External", "FreeSASA", "test_data", "1d3z.pdb")
     mol = Chem.MolFromPDBFile(fname)
     radii = list(rdFreeSASA.classifyAtoms(mol))
-    for bad in (radii[:10], [], radii + [1.0]):
+    for bad in (radii[:10], []):
       with self.subTest(length=len(bad)):
-        with self.assertRaisesRegex(RuntimeError, 'radii must have exactly one entry per atom'):
+        with self.assertRaisesRegex(ValueError, 'radii must have at least one entry per atom'):
           rdFreeSASA.CalcSASA(mol, bad)
+    # entries past the last atom are ignored
+    self.assertEqual(rdFreeSASA.CalcSASA(mol, radii + [10.0]), rdFreeSASA.CalcSASA(mol, radii))
 
   def test_resolution(self):
     fname = os.path.join(os.environ["RDBASE"], "External", "FreeSASA", "test_data", "1d3z.pdb")

@@ -981,15 +981,17 @@ class TestCase(unittest.TestCase):
     expected = rdMD.DoubleCubicLatticeVolume(mol, [1.7, 1.7]).GetSurfaceArea()
     # an empty list asks for the default radii, as leaving the argument out does
     self.assertAlmostEqual(rdMD.DoubleCubicLatticeVolume(mol, []).GetSurfaceArea(), expected)
-    for bad in ([1.7], [1.7, 1.7, 1.7]):
-      with self.subTest(length=len(bad)):
-        with self.assertRaisesRegex(RuntimeError, 'radii must be empty or have one entry per atom'):
-          rdMD.DoubleCubicLatticeVolume(mol, bad)
+    with self.assertRaisesRegex(ValueError,
+                                'radii must be empty or have at least one entry per atom'):
+      rdMD.DoubleCubicLatticeVolume(mol, [1.7])
+    # entries past the last atom are ignored
+    self.assertAlmostEqual(
+      rdMD.DoubleCubicLatticeVolume(mol, [1.7, 1.7, 10.0]).GetSurfaceArea(), expected)
 
   def testDCLVEmptyMolecule(self):
     mol = Chem.RWMol()
     mol.AddConformer(Chem.Conformer(0), assignId=True)
-    with self.assertRaisesRegex(RuntimeError, 'Empty molecule'):
+    with self.assertRaisesRegex(ValueError, 'Empty molecule'):
       rdMD.DoubleCubicLatticeVolume(mol)
 
 
