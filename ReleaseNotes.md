@@ -21,6 +21,10 @@ Co5mos, İlker YILMAZ
   invalidated when the `RingInfo` is modified. `RingInfo::addRing()` now takes
   `std::span<const int>` arguments. The Python, Java, and C# APIs are unchanged.
 - `Flippers.h` has been removed from the installed headers.
+- The algorithm used to identify bridgehead atoms has changed slightly. The
+  function CalcNumBridgeheadAtoms() may now return different results for some
+  molecules. To reflect this, the version number of that descriptor has been
+  increased from 2.0 to 3.0.
 
 ## Code removed in this release:
 
@@ -28,7 +32,10 @@ Co5mos, İlker YILMAZ
 - The C++ functions `RingUtils::makeRingNeighborMap()` and
   `RingUtils::pickFusedRings()` have been deprecated, please use
   `RingUtils::findFusedRingSystems()` instead.
-
+- The pure-Python implementation for `EnumerateStereoisomers` has been
+  deprecated in favor of the Python wrappers for the C++ `StereoisomerEnumerator`
+  class. The replacement is almost a drop-in replacement, though the random
+  seed and the default max number of isomers to return are different.
 
 # Release_2026.09.1
 (Changes relative to Release_2026.03.1)

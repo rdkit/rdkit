@@ -36,6 +36,9 @@ SynthonSpaceSearcher::SynthonSpaceSearcher(
     const ROMol &query, const SynthonSpaceSearchParams &params,
     SynthonSpace *space)
     : d_query(query), d_params(params), d_space(space) {
+  if (d_params.maxHits < -1 || d_params.hitStart < 0) {
+    throw std::invalid_argument("Invalid maxHits or hitStart.");
+  }
   if (d_params.randomSample && d_params.maxHits == -1) {
     throw std::runtime_error(
         "Random sample is incompatible with maxHits of -1.");
@@ -66,7 +69,13 @@ SearchResults SynthonSpaceSearcher::search(const ThreadMode threadMode) {
   const TimePoint *endTime = nullptr;
   TimePoint endTimePt;
   if (d_params.timeOut > 0) {
-    endTimePt = Clock::now() + std::chrono::seconds(d_params.timeOut);
+    const auto now = Clock::now();
+    const auto remaining =
+        std::chrono::duration_cast<std::chrono::seconds>(TimePoint::max() - now)
+            .count();
+    endTimePt = d_params.timeOut > static_cast<std::uint64_t>(remaining)
+                    ? TimePoint::max()
+                    : now + std::chrono::seconds(d_params.timeOut);
     endTime = &endTimePt;
   }
   bool timedOut = false;
@@ -304,6 +313,69 @@ SearchResults SynthonSpaceSearcher::checkPossibleHits(
                        ControlCHandler::getGotSignal()};
 }
 
+SearchResults SynthonSpaceSearcher::checkPossibleHits(
+    std::uint64_t startLine, std::uint64_t finishLine,
+    const std::unordered_set<std::string> &excludedNames,
+    std::uint64_t maxNewHits) {
+  if (getParams().possibleHitsFile.empty() || !maxNewHits) {
+    return SearchResults();
+  }
+  const auto checkLines =
+      readPossHitsLines(getParams().possibleHitsFile, startLine, finishLine);
+  auto seen = excludedNames;
+  std::vector<std::unique_ptr<ROMol>> results;
+  const unsigned int numThreads = getNumThreadsToUse(getParams().numThreads);
+  std::unique_ptr<ProgressBar> pbar;
+  if (getParams().useProgressBar && !checkLines.empty()) {
+    std::cout << "\nBuilding and checking up to " << checkLines.size()
+              << " potential hits." << std::endl;
+    pbar.reset(new ProgressBar(true, checkLines.size()));
+  }
+  // Batches preserve input order and allow parallel verification. Grow batches
+  // for selective queries to avoid launching a new set of workers every 64
+  // rows, while bounding extra work after enough unique hits have been found.
+  size_t batchSize = 64;
+  for (size_t begin = 0; begin < checkLines.size() &&
+                         results.size() < maxNewHits &&
+                         !ControlCHandler::getGotSignal();) {
+    const auto end = begin + std::min(batchSize, checkLines.size() - begin);
+    std::vector<std::pair<std::string, std::string>> batch(
+        checkLines.begin() + begin, checkLines.begin() + end);
+    std::vector<std::unique_ptr<ROMol>> batchResults(batch.size());
+    std::atomic<std::int64_t> mostRecentLine = -1;
+    if (numThreads > 1) {
+      std::vector<std::future<void>> futures;
+      for (unsigned int i = 0; i < std::min<size_t>(numThreads, batch.size());
+           ++i) {
+        futures.emplace_back(
+            std::async(std::launch::async, checkPossibleHitsPart,
+                       std::ref(batch), std::ref(mostRecentLine), this,
+                       std::ref(batchResults), std::ref(pbar)));
+      }
+      for (auto &future : futures) {
+        future.get();
+      }
+    } else {
+      checkPossibleHitsPart(batch, mostRecentLine, this, batchResults, pbar);
+    }
+    for (auto &mol : batchResults) {
+      if (mol &&
+          seen.insert(mol->getProp<std::string>(common_properties::_Name))
+              .second) {
+        results.push_back(std::move(mol));
+        if (results.size() >= maxNewHits) {
+          break;
+        }
+      }
+    }
+    begin = end;
+    batchSize = std::min<size_t>(batchSize * 2, 8192);
+  }
+  return SearchResults{std::move(results), std::move(d_bestHitFound),
+                       checkLines.size(), false,
+                       ControlCHandler::getGotSignal()};
+}
+
 std::unique_ptr<ROMol> SynthonSpaceSearcher::buildHit(
     const SynthonSpaceHitSet *hitset, const std::vector<size_t> &synthNums,
     std::vector<const std::string *> &synthNames) const {
@@ -517,14 +589,13 @@ SynthonSpaceSearcher::doTheSearch(
 
   std::vector<std::unique_ptr<SynthonSpaceHitSet>> allHits;
   totHits = 0;
-  for (size_t i = 0; i < reactionHits.size(); ++i) {
-    totHits += std::accumulate(
-        reactionHits[i].begin(), reactionHits[i].end(), 0,
-        [](const size_t prevVal, const std::unique_ptr<SynthonSpaceHitSet> &hs)
-            -> size_t { return prevVal + hs->numHits; });
-    allHits.insert(allHits.end(),
-                   std::make_move_iterator(reactionHits[i].begin()),
-                   std::make_move_iterator(reactionHits[i].end()));
+  constexpr auto maxCount = std::numeric_limits<std::uint64_t>::max();
+  for (auto &hits : reactionHits) {
+    for (const auto &hit : hits) {
+      totHits += std::min(hit->numHits, maxCount - totHits);
+    }
+    allHits.insert(allHits.end(), std::make_move_iterator(hits.begin()),
+                   std::make_move_iterator(hits.end()));
   }
   timedOut = details::checkTimeOut(endTime);
   return allHits;
@@ -661,6 +732,10 @@ void SynthonSpaceSearcher::buildAllHits(
   std::atomic<std::int64_t> numHitsFound = 0;
   const std::int64_t maxHits = getParams().maxHits;
   const std::int64_t hitStart = getParams().hitStart;
+  const auto requestedHits = maxHits == -1
+                                 ? std::numeric_limits<std::uint64_t>::max()
+                                 : static_cast<std::uint64_t>(maxHits) +
+                                       static_cast<std::uint64_t>(hitStart);
   std::uint64_t numPossHitsWritten = 0;
   for (const auto &hitset : hitsets) {
     // Set up the stepper to move through the synthons.
@@ -682,8 +757,10 @@ void SynthonSpaceSearcher::buildAllHits(
                        std::make_move_iterator(partResults.begin()),
                        std::make_move_iterator(partResults.end()));
         partResults.clear();
-        enoughHits = (maxHits != -1 && numHitsFound >= maxHits + hitStart) ||
-                     wroteEnoughPossibleHits(d_params, numPossHitsWritten);
+        enoughHits =
+            (maxHits != -1 &&
+             std::cmp_greater_equal(numHitsFound.load(), requestedHits)) ||
+            wroteEnoughPossibleHits(d_params, numPossHitsWritten);
         timedOut = details::checkTimeOut(endTime);
         toTry.clear();
         if (enoughHits || timedOut || ControlCHandler::getGotSignal()) {
@@ -705,8 +782,8 @@ void SynthonSpaceSearcher::buildAllHits(
   sortHits(results);
   // The multi-threaded versions might produce more hits than requested.
   if (d_params.maxHits != -1 &&
-      std::cmp_greater(results.size(), d_params.maxHits + d_params.hitStart)) {
-    results.erase(results.begin() + d_params.maxHits + d_params.hitStart,
+      std::cmp_greater(results.size(), requestedHits)) {
+    results.erase(results.begin() + static_cast<size_t>(requestedHits),
                   results.end());
   }
 
@@ -740,6 +817,10 @@ void processPartHitsFromDetails(
   std::uint64_t numTries = 1;
   const std::int64_t maxHits = searcher->getParams().maxHits;
   const std::int64_t hitStart = searcher->getParams().hitStart;
+  const auto requestedHits = maxHits == -1
+                                 ? std::numeric_limits<std::uint64_t>::max()
+                                 : static_cast<std::uint64_t>(maxHits) +
+                                       static_cast<std::uint64_t>(hitStart);
   while (true) {
     const std::int64_t thisTry = ++mostRecentTry;
     if (thisTry > lastTry) {
@@ -749,7 +830,8 @@ void processPartHitsFromDetails(
                                                 toTry[thisTry].second)) {
       results[thisTry] = std::move(prod);
       ++numHitsFound;
-      if (maxHits != -1 && numHitsFound >= maxHits + hitStart) {
+      if (maxHits != -1 &&
+          std::cmp_greater_equal(numHitsFound.load(), requestedHits)) {
         break;
       }
     }

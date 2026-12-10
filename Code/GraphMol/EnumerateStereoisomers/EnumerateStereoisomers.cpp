@@ -27,9 +27,6 @@ namespace EnumerateStereoisomers {
 StereoisomerEnumerator::StereoisomerEnumerator(
     const ROMol &mol, const StereoEnumerationOptions &options, bool verbose)
     : d_mol(mol), d_options(options), d_verbose(verbose) {
-  if (d_mol.getNumConformers()) {
-    Chirality::wedgeMolBonds(d_mol, &d_mol.getConformer());
-  }
   buildFlippers();
   // Clear unhelpful stuff out
   for (auto atom : d_mol.atoms()) {
@@ -40,13 +37,16 @@ StereoisomerEnumerator::StereoisomerEnumerator(
         bond->getBondDir() == Bond::BondDir::UNKNOWN) {
       bond->setBondDir(Bond::BondDir::NONE);
     }
+    // wiggly bonds read from a mol file are recorded in this property, which
+    // the writers would otherwise restore them from
+    bond->clearProp(common_properties::_UnknownStereo);
   }
   if (d_flippers.empty()) {
     d_totalPoss = 1;
   } else {
     d_mol.setProp<std::string>("_MolFileChiralFlag", "1");
     try {
-      d_totalPoss = boost::numeric_cast<unsigned long>(std::pow(
+      d_totalPoss = boost::numeric_cast<uint64_t>(std::pow(
           std::uint64_t(2), static_cast<std::uint64_t>(d_flippers.size())));
     } catch (boost::numeric::positive_overflow &e) {
       d_totalPoss = std::numeric_limits<std::uint64_t>::max();

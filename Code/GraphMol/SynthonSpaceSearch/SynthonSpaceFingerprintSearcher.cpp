@@ -45,7 +45,14 @@ namespace {
 size_t findSynthonSearchStartF(unsigned int numFragSetBits,
                                double similarityCutoff, size_t synthonSetNum,
                                const SynthonSet &reaction) {
-  unsigned int minBits = similarityCutoff * numFragSetBits;
+  if (!(similarityCutoff > 0.0)) {
+    return 0;
+  }
+  if (similarityCutoff > 1.0) {
+    return reaction.getSynthons()[synthonSetNum].size();
+  }
+  const auto minBits =
+      static_cast<unsigned int>(similarityCutoff * numFragSetBits);
   auto s = reaction.getFingerprintOrderedSynthon(synthonSetNum, 0);
 
   size_t first = 0;
@@ -82,10 +89,12 @@ std::vector<std::vector<size_t>> getHitSynthons(
   }
   unsigned int maxBits = 0;
   for (size_t i = 0; i < synthonSetOrder.size(); i++) {
-    if (similarityCutoff <= 0.0) {
+    if (!(similarityCutoff > 0.0)) {
       maxBits = fragFPs[i]->getNumBits();
     } else {
-      maxBits = 1 + fragFPs[i]->getNumOnBits() / similarityCutoff;
+      maxBits = static_cast<unsigned int>(std::min<double>(
+          fragFPs[i]->getNumBits(),
+          1.0 + fragFPs[i]->getNumOnBits() / similarityCutoff));
     }
     auto start =
         findSynthonSearchStartF(fragFPs[i]->getNumOnBits(), similarityCutoff,

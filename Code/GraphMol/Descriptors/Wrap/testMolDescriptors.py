@@ -474,6 +474,15 @@ class TestCase(unittest.TestCase):
     self.assertEqual(len(sa), 2)
     self.assertEqual(sorted(sa), [6, 9])
 
+  def testSAScore(self):
+    aspirin = Chem.MolFromSmiles('CC(=O)Oc1ccccc1C(=O)O')
+    self.assertAlmostEqual(rdMD.CalcSAScore(aspirin), 1.580040, 4)
+    # the new stereo perception finds a third, dependent, stereocenter here
+    trimethylcyclohexane = Chem.MolFromSmiles('C1CC(C)C(C)C(C)C1')
+    self.assertAlmostEqual(rdMD.CalcSAScore(trimethylcyclohexane), 3.031471, 4)
+    with self.assertRaises(ValueError):
+      rdMD.CalcSAScore(Chem.Mol())
+
   def testNumRotatableBonds(self):
     for s in [
         "C1CC1CC",
@@ -964,7 +973,26 @@ class TestCase(unittest.TestCase):
         self.assertTrue(len(all_pts[i]) == 320)
         self.assertTrue(len(all_pts[i]) >= len(pts[i]))
 
-        
+  def testDCLVRadiiLength(self):
+    fname = str(Path(environ["RDBASE"]) / 'Code' / 'GraphMol' / 'Descriptors' / 'test_data' /
+                'ethane.sdf')
+    mol = Chem.MolFromMolFile(fname)
+    self.assertEqual(mol.GetNumAtoms(), 2)
+    expected = rdMD.DoubleCubicLatticeVolume(mol, [1.7, 1.7]).GetSurfaceArea()
+    # an empty list asks for the default radii, as leaving the argument out does
+    self.assertAlmostEqual(rdMD.DoubleCubicLatticeVolume(mol, []).GetSurfaceArea(), expected)
+    with self.assertRaisesRegex(ValueError,
+                                'radii must be empty or have at least one entry per atom'):
+      rdMD.DoubleCubicLatticeVolume(mol, [1.7])
+    # entries past the last atom are ignored
+    self.assertAlmostEqual(
+      rdMD.DoubleCubicLatticeVolume(mol, [1.7, 1.7, 10.0]).GetSurfaceArea(), expected)
+
+  def testDCLVEmptyMolecule(self):
+    mol = Chem.RWMol()
+    mol.AddConformer(Chem.Conformer(0), assignId=True)
+    with self.assertRaisesRegex(ValueError, 'Empty molecule'):
+      rdMD.DoubleCubicLatticeVolume(mol)
 
 
   def testPortedDescriptors(self):

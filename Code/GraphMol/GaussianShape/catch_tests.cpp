@@ -1137,3 +1137,65 @@ TEST_CASE("color gradients are mixed into the matching components") {
     CHECK_THAT(mixed[g], Catch::Matchers::WithinAbs(expected, 1.0e-10));
   }
 }
+
+TEST_CASE("Bad Best Tversky Similarity : Github 9918") {
+  auto mol1 =
+      "O=C(c1ccccc1)N1CCCC1 |(0.0443291,-1.81486,-1.76886;0.0506321,-0.858174,-0.921491;1.37975,-0.430412,-0.483603;2.18964,-1.35506,0.144714;3.47088,-1.00454,0.585539;3.93803,0.297573,0.388032;3.1267,1.22739,-0.242406;1.85597,0.849751,-0.670531;-1.14837,-0.261434,-0.446583;-1.26073,0.836916,0.520219;-2.73583,1.04666,0.696614;-3.34033,-0.283345,0.290893;-2.46516,-0.679843,-0.874401)|"_smiles;
+  REQUIRE(mol1);
+  auto mol2 =
+      "[1*]C(=O)c1ccccc1 |(-1.14159,-0.42315,-0.318877;0.0690236,-0.924388,-0.863491;-0.0413875,-1.82621,-1.76281;1.38775,-0.461198,-0.446858;1.73115,0.877788,-0.566431;2.97116,1.35849,-0.183641;3.89602,0.464283,0.335682;3.57521,-0.874049,0.463404;2.33185,-1.34845,0.078804)|"_smiles;
+  REQUIRE(mol2);
+  GaussianShape::ShapeInputOptions shapeOpts;
+  GaussianShape::ShapeInput shape1(*mol1, -1, shapeOpts);
+  GaussianShape::ShapeInput shape2(*mol2, -1, shapeOpts);
+  GaussianShape::ShapeOverlayOptions overlayOpts;
+  overlayOpts.simAlpha = 0.05;
+  overlayOpts.simBeta = 0.95;
+  overlayOpts.optimMode = GaussianShape::OptimMode::SHAPE_ONLY;
+  auto checkScores = GaussianShape::ScoreShape(shape1, shape2, overlayOpts);
+  CHECK(checkScores[0] > 0.95);
+  unsigned int bestThisShape, bestFitShape;
+  RDGeom::Transform3D bestXform;
+  auto bestScores = shape1.bestSimilarity(shape2, bestThisShape, bestFitShape,
+                                          bestXform, 0.7, overlayOpts);
+  MolTransforms::transformConformer(mol2->getConformer(), bestXform);
+  CHECK(bestScores[0] > -0.5);
+  // Because the optimiser works on shape only, it finds a slightly better shape
+  // score than the input, but the combo score is significantly worse (~0.8)
+  // because the color score goes down a lot.  Optimising with SHAPE_AND_COLOR
+  // gives a more intuitive result where the combo score is also better but
+  // it's a bit slower so not ideal for a test.
+  CHECK(bestScores[1] > checkScores[1]);
+}
+
+TEST_CASE("NaN returned for Color gradients : Github 9955") {
+  auto mol1 =
+      "[H]c1c([H])c([H])c(C([H])([H])C([H])([H])C([H])([H])C([H])([H])C([H])([H])C([H])([H])[H])c([H])c1[H] |(5.75478,-0.56336,-0.892571;4.71133,-0.460335,-0.561309;4.33866,0.665696,0.177335;5.03208,1.43575,0.434743;3.00733,0.776894,0.588473;2.68493,1.64742,1.16846;2.07399,-0.18365,0.285267;0.65624,-0.0735222,0.718374;0.210986,-1.09484,0.871064;0.598926,0.515369,1.65596;-0.0788073,0.663092,-0.39301;0.449353,1.60404,-0.645107;-0.0238792,0.0140992,-1.28089;-1.54116,0.845962,-0.0824759;-1.68259,1.48122,0.839619;-2.00664,1.33127,-0.973106;-2.26202,-0.47317,0.109214;-2.20631,-1.05689,-0.848685;-1.82954,-1.02598,0.952464;-3.7325,-0.281182,0.421248;-4.14991,-1.31686,0.570909;-3.82633,0.287539,1.37907;-4.39516,0.451248,-0.709905;-3.80423,0.463245,-1.6545;-5.39224,-0.0426288,-0.878951;-4.55206,1.49588,-0.36738;2.4586,-1.29213,-0.446505;1.69197,-2.04573,-0.675419;3.76772,-1.44447,-0.875266;4.0465,-2.32397,-1.44898),atomProp:0.isImplicit.1:3.isImplicit.1:5.isImplicit.1:8.isImplicit.1:9.isImplicit.1:11.isImplicit.1:12.isImplicit.1:14.isImplicit.1:15.isImplicit.1:17.isImplicit.1:18.isImplicit.1:20.isImplicit.1:21.isImplicit.1:23.isImplicit.1:24.isImplicit.1:25.isImplicit.1:27.isImplicit.1:29.isImplicit.1|"_smiles;
+  REQUIRE(mol1);
+  auto mol2 =
+      "[H]c1c([H])c([H])c(C([H])([H])C([H])([H])C([H])([H])C([H])([H])C([H])([H])C([H])([H])[H])c([H])c1[H] |(15.7548,-0.56336,-0.892571;14.7113,-0.460335,-0.561309;14.3387,0.665696,0.177335;15.0321,1.43575,0.434743;13.0073,0.776894,0.588473;12.6849,1.64742,1.16846;12.074,-0.18365,0.285267;10.6562,-0.0735222,0.718374;10.211,-1.09484,0.871064;10.5989,0.515369,1.65596;9.92119,0.663092,-0.39301;10.4494,1.60404,-0.645107;9.97612,0.0140992,-1.28089;8.45884,0.845962,-0.0824759;8.31741,1.48122,0.839619;7.99336,1.33127,-0.973106;7.73798,-0.47317,0.109214;7.79369,-1.05689,-0.848685;8.17046,-1.02598,0.952464;6.2675,-0.281182,0.421248;5.85009,-1.31686,0.570909;6.17367,0.287539,1.37907;5.60484,0.451248,-0.709905;6.19577,0.463245,-1.6545;4.60776,-0.0426288,-0.878951;5.44794,1.49588,-0.36738;12.4586,-1.29213,-0.446505;11.692,-2.04573,-0.675419;13.7677,-1.44447,-0.875266;14.0465,-2.32397,-1.44898),atomProp:0.isImplicit.1:3.isImplicit.1:5.isImplicit.1:8.isImplicit.1:9.isImplicit.1:11.isImplicit.1:12.isImplicit.1:14.isImplicit.1:15.isImplicit.1:17.isImplicit.1:18.isImplicit.1:20.isImplicit.1:21.isImplicit.1:23.isImplicit.1:24.isImplicit.1:25.isImplicit.1:27.isImplicit.1:29.isImplicit.1|"_smiles;
+  REQUIRE(mol2);
+  GaussianShape::ShapeOverlayOptions ovOpts{
+      .optimMode = GaussianShape::OptimMode::SHAPE_PLUS_COLOR,
+      .normalize = false};
+  GaussianShape::ShapeInputOptions inputOpts;
+  RDGeom::Transform3D xform;
+  auto scores = GaussianShape::AlignMolecule(*mol1, *mol2, inputOpts, inputOpts,
+                                             &xform, ovOpts);
+  CHECK(scores[0] > 0.1);
+}
+
+TEST_CASE("Shape extremes not initialized : Github 9963") {
+  const auto mol =
+      "FC1(F)C[C@H](C(O)=O)N(Cc2ocnc2)C1 |(-13.7799,-5.76066,4.42449;-13.5271,-6.62223,3.41219;-12.4707,-7.37583,3.76844;-13.2679,-5.8659,2.12715;-14.6435,-5.78022,1.46335;-15.139,-4.37081,1.41003;-14.7786,-3.78046,0.244433;-15.7838,-3.81972,2.28974;-15.5606,-6.52351,2.33643;-16.628,-7.19488,1.60806;-17.7234,-6.24049,1.21312;-18.3383,-5.54964,2.21298;-19.2578,-4.78996,1.55674;-19.2808,-4.93485,0.251035;-18.298,-5.86438,0.0244256;-14.7486,-7.4588,3.11797),wU:4.4|"_smiles;
+  REQUIRE(mol);
+  GaussianShape::ShapeInputOptions shapeOpts;
+  auto refShape = GaussianShape::ShapeInput(*mol, -1, shapeOpts);
+  const auto &extremes = refShape.calcExtremes();
+  CHECK(extremes[0] == 13);
+  CHECK(extremes[1] == 8);
+  CHECK(extremes[2] == 12);
+  CHECK(extremes[3] == 7);
+  CHECK(extremes[4] == 2);
+  CHECK(extremes[5] == 6);
+}

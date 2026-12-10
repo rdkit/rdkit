@@ -464,9 +464,14 @@ const std::vector<int> &SynthonSet::getNumConnectors() const {
 }
 
 std::uint64_t SynthonSet::getNumProducts() const {
-  uint64_t thisSize = 1;
+  std::uint64_t thisSize = 1;
+  constexpr auto maxCount = std::numeric_limits<std::uint64_t>::max();
   for (const auto &r : d_synthons) {
-    thisSize *= r.size();
+    if (r.empty()) {
+      return 0;
+    }
+    const auto count = static_cast<std::uint64_t>(r.size());
+    thisSize = thisSize > maxCount / count ? maxCount : thisSize * count;
   }
   return thisSize;
 }
@@ -508,9 +513,9 @@ void SynthonSet::buildAddAndSubtractFPs(
   d_subtractFP.reset();
   std::vector<std::vector<size_t>> synthonNums(d_synthons.size());
   std::vector<size_t> numSynthons(d_synthons.size());
-  std::vector<int> naddbitcounts(numBits, 0);
-  std::vector<int> nsubbitcounts(numBits, 0);
-  size_t totSamples = 1;
+  std::vector<std::uint64_t> naddbitcounts(numBits, 0);
+  std::vector<std::uint64_t> nsubbitcounts(numBits, 0);
+  std::uint64_t totSamples = 1;
   // Sample the synthons evenly across their size ranges.
   for (size_t i = 0; i < d_synthons.size(); ++i) {
     std::vector<std::pair<size_t, std::pair<std::string, Synthon *>>>
@@ -539,7 +544,14 @@ void SynthonSet::buildAddAndSubtractFPs(
       synthonNums[i].push_back(j);
     }
     numSynthons[i] = synthonNums[i].size();
-    totSamples *= numSynthons[i];
+    const auto count = static_cast<std::uint64_t>(numSynthons[i]);
+    if (!count) {
+      totSamples = 0;
+    } else if (totSamples > std::numeric_limits<std::uint64_t>::max() / count) {
+      totSamples = std::numeric_limits<std::uint64_t>::max();
+    } else {
+      totSamples *= count;
+    }
   }
   details::Stepper stepper(numSynthons);
   std::vector<size_t> theseSynthNums(synthonNums.size(), 0);
@@ -567,13 +579,17 @@ void SynthonSet::buildAddAndSubtractFPs(
       IntVect v;
       addFP->getOnBits(v);
       for (auto i : v) {
-        naddbitcounts[i]++;
+        if (naddbitcounts[i] != std::numeric_limits<std::uint64_t>::max()) {
+          ++naddbitcounts[i];
+        }
       }
       std::unique_ptr<ExplicitBitVect> subtractFP(
           new ExplicitBitVect(approxFP & ~(*prodFP)));
       subtractFP->getOnBits(v);
       for (auto i : v) {
-        nsubbitcounts[i]++;
+        if (nsubbitcounts[i] != std::numeric_limits<std::uint64_t>::max()) {
+          ++nsubbitcounts[i];
+        }
       }
     }
     stepper.step();
@@ -581,16 +597,16 @@ void SynthonSet::buildAddAndSubtractFPs(
 
   // This is the fraction of products that must set a bit for
   // it to be included.  Arrived at by empirical means.
-  double frac = 0.75;
+  const auto threshold = (totSamples / 4) * 3 + (totSamples % 4) * 3 / 4;
   d_addFP = std::make_unique<ExplicitBitVect>(numBits);
   for (size_t i = 0; i < naddbitcounts.size(); ++i) {
-    if (naddbitcounts[i] > int(totSamples * frac)) {
+    if (naddbitcounts[i] > threshold) {
       d_addFP->setBit(i);
     }
   }
   d_subtractFP = std::make_unique<ExplicitBitVect>(numBits);
   for (size_t i = 0; i < nsubbitcounts.size(); ++i) {
-    if (nsubbitcounts[i] > int(totSamples * frac)) {
+    if (nsubbitcounts[i] > threshold) {
       d_subtractFP->setBit(i);
     }
   }

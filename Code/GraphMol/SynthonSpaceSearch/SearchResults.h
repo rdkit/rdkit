@@ -46,7 +46,8 @@ class RDKIT_SYNTHONSPACESEARCH_EXPORT SearchResults {
    * Returns the upper bound on the number of results the search might return.
    * There may be fewer than this in practice for several reasons such as
    * duplicate reagent sets being removed or the final product not matching the
-   * query even though the synthons suggested it would.
+   * query even though the synthons suggested it would. Counts exceeding
+   * uint64_t are reported as the maximum uint64_t value.
    *
    * @return int
    */
@@ -91,6 +92,10 @@ class RDKIT_SYNTHONSPACESEARCH_EXPORT SearchResults {
   void mergeResults(SearchResults &other);
 
  private:
+  friend class SynthonSpace;
+  // Apply an offset and limit to the merged, deduplicated hits.
+  void limitHits(std::uint64_t start, std::int64_t maxHits);
+
   std::vector<std::unique_ptr<ROMol>> d_hitMolecules;
   // Only used when merging in another set, so will be
   // filled in then if needed, empty otherwise.

@@ -991,6 +991,76 @@ TEST_CASE("Github #4319 add CXSMARTS support") {
     }
   }
 
+  SECTION("parser, confirm joint ring atoms is working") {
+    auto mol = "CCCC |jr:0,1,2,3|"_smarts;
+    REQUIRE(mol);
+    REQUIRE(mol->getNumAtoms() == 4);
+    CHECK(MolToSmarts(*mol) == "[C&R][C&R][C&R][C&R]");
+    CHECK(MolToCXSmarts(*mol) == "[C&R][C&R][C&R][C&R] |jr:0,1,2,3|");
+
+    {
+      auto smol = "C1C2C1C2"_smiles;
+      REQUIRE(smol);
+      CHECK(SubstructMatch(*smol, *mol).empty());
+    }
+    {
+      auto smol = "C1CCC2C1CC2"_smiles;
+      REQUIRE(smol);
+      SubstructMatchParameters sssparams;
+      sssparams.useEnhancedStereo = true;
+      sssparams.useChirality = true;
+      CHECK(SubstructMatch(*smol, *mol, sssparams).size() == 6);
+    }
+  }
+
+  SECTION("multiple joint rings") {
+    auto smol = "C1CCC1C2CCC2"_smiles;
+    REQUIRE(smol);
+    {
+      auto mol = "CCCC |jr:0,1,jr:2,3|"_smarts;
+      REQUIRE(mol);
+      CHECK(MolToCXSmarts(*mol) == "[C&R][C&R][C&R][C&R] |jr:0,1,jr:2,3|");
+      CHECK(SubstructMatch(*smol, *mol).size() == 6);
+    }
+    {
+      auto mol = "CCCC |jr:0,1,-2,-3,jr:2,3|"_smarts;
+      REQUIRE(mol);
+      CHECK(MolToCXSmarts(*mol) ==
+            "[C&R][C&R][C&R][C&R] |jr:0,1,-2,-3,jr:2,3|");
+      CHECK(SubstructMatch(*smol, *mol).size() == 4);
+    }
+  }
+
+  SECTION("parser, write fragments") {
+    auto mol = "CCCC |jr:0,3|"_smarts;
+    REQUIRE(mol);
+    CHECK(MolFragmentToCXSmarts(*mol, {2, 3}) == "C[C&R] |jr:1|");
+  }
+
+  SECTION("parser, confirm joint ring atoms is working with exclustion") {
+    auto mol = "CCCC |jr:0,1,2,-3|"_smarts;
+    REQUIRE(mol);
+    REQUIRE(mol->getNumAtoms() == 4);
+    CHECK(MolToSmarts(*mol) == "[C&R][C&R][C&R][C&R]");
+    CHECK(MolToCXSmarts(*mol) == "[C&R][C&R][C&R][C&R] |jr:0,1,2,-3|");
+    {
+      auto smol = "C1CCC2C1CCC2"_smiles;
+      REQUIRE(smol);
+      SubstructMatchParameters sssparams;
+      sssparams.useEnhancedStereo = true;
+      sssparams.useChirality = true;
+      CHECK(SubstructMatch(*smol, *mol, sssparams).size() == 6);
+    }
+  }
+
+  SECTION("parser, confirm -0 works in joint ring atoms ") {
+    auto mol = "CCCC |jr:1,2,3,-0|"_smarts;
+    REQUIRE(mol);
+    REQUIRE(mol->getNumAtoms() == 4);
+    CHECK(MolToSmarts(*mol) == "[C&R][C&R][C&R][C&R]");
+    CHECK(MolToCXSmarts(*mol) == "[C&R][C&R][C&R][C&R] |jr:1,2,3,-0|");
+  }
+
   SECTION("CXSMARTS parsing bug") {
     {  // no cxsmarts
       auto mol = "C[C@H]([F,Cl,Br])[C@H](C)[C@@H](C)Br"_smarts;
@@ -1318,6 +1388,34 @@ TEST_CASE("Linknode writing") {
     auto mol = "C1OCCC1C |LN:0:1.5,1:1.3|"_smiles;
     REQUIRE(mol);
     CHECK(MolToCXSmiles(*mol) == "CC1CCOC1 |LN:5:1.5,4:1.3|");
+  }
+}
+
+TEST_CASE("Linknode writing: output atom order is not its own inverse") {
+  // in the other link node tests the output atom order is either the identity
+  // or its own inverse, so they cannot tell atomOrder from its inverse
+  SECTION("explicit outer atoms") {
+    auto mol = "OC(C)N |LN:1:1.2.0.2|"_smiles;
+    REQUIRE(mol);
+    auto cxsmi = MolToCXSmiles(*mol);
+    CHECK(cxsmi == "CC(N)O |LN:1:1.2.3.0|");
+    // the output still describes the same link node when it is read back
+    std::unique_ptr<RWMol> mol2{SmilesToMol(cxsmi)};
+    REQUIRE(mol2);
+    std::string lns;
+    CHECK(mol2->getPropIfPresent(common_properties::molFileLinkNodes, lns));
+    CHECK(lns == "1 2 2 2 4 2 1");
+  }
+  SECTION("two-coordinate") {
+    auto mol = "C(CO)N |LN:0:1.2|"_smiles;
+    REQUIRE(mol);
+    auto cxsmi = MolToCXSmiles(*mol);
+    CHECK(cxsmi == "NCCO |LN:1:1.2|");
+    std::unique_ptr<RWMol> mol2{SmilesToMol(cxsmi)};
+    REQUIRE(mol2);
+    std::string lns;
+    CHECK(mol2->getPropIfPresent(common_properties::molFileLinkNodes, lns));
+    CHECK(lns == "1 2 2 2 1 2 3");
   }
 }
 
@@ -2990,8 +3088,9 @@ TEST_CASE("Remove CX extension from SMILES", "[cxsmiles]") {
   }
 }
 
-TEST_CASE("Github #9701: SMILES round trip preserves pseudoasymmetric ring stereo",
-          "[SMILES][bug]") {
+TEST_CASE(
+    "Github #9701: SMILES round trip preserves pseudoasymmetric ring stereo",
+    "[SMILES][bug]") {
   UseLegacyStereoPerceptionFixture resetStereoPerception(false);
   SmilesWriteParams writeParams;
   writeParams.canonical = GENERATE(true, false);

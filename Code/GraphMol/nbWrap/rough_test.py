@@ -2226,6 +2226,12 @@ CAS<~>
     self.assertTrue(m1.GetNumAtoms() == 12)
     self.assertTrue(m1.GetNumConformers() == 2)
 
+  def testRingInfoKeepsMolAlive(self):
+    ri = Chem.MolFromSmiles('c1ccccc1').GetRingInfo()
+    others = [Chem.MolFromSmiles('CCCCCCCCCC') for _ in range(1000)]
+    self.assertEqual(ri.NumRings(), 1)
+    self.assertEqual(ri.AtomRings(), ((0, 1, 2, 3, 4, 5), ))
+
   def test45RingInfo(self):
     """ test the RingInfo class
 
@@ -7328,6 +7334,24 @@ CAS<~>
       pass
     self.assertEqual(rwmol.GetNumAtoms(), mol.GetNumAtoms())
 
+  def testRemoveHsInBatchEdit(self):
+    # Hs can't be removed while a batch edit is in progress
+    mol = Chem.AddHs(Chem.MolFromSmiles("C[C@H](N)O"))
+    rwmol = Chem.RWMol(mol)
+    rwmol.BeginBatchEdit()
+    rwmol.RemoveAtom(4)
+    with self.assertRaisesRegex(ValueError, "batch edit in progress"):
+      Chem.RemoveHs(rwmol)
+    with self.assertRaisesRegex(ValueError, "batch edit in progress"):
+      Chem.RemoveHs(rwmol, Chem.RemoveHsParameters())
+    with self.assertRaisesRegex(ValueError, "batch edit in progress"):
+      Chem.RemoveAllHs(rwmol)
+    with self.assertRaisesRegex(ValueError, "batch edit in progress"):
+      with Chem.RWMol(mol) as rwmol2:
+        Chem.RemoveHs(rwmol2)
+    rwmol.CommitBatchEdit()
+    self.assertEqual(Chem.MolToSmiles(Chem.RemoveHs(rwmol)), Chem.CanonSmiles("C[C@H](N)O"))
+
   def testGithub4138(self):
     m = Chem.MolFromSmiles('C1CCCO1')
     q = Chem.MolFromSmarts('')
@@ -7620,7 +7644,7 @@ CAS<~>
     smi = rdChemReactions.ReactionToSmiles(rxn)
     self.assertEqual(
       smi,
-      "C=C1C[C@](C)(C(C)(C)C)CC(=C)/C1=C/c1cc(C)c(C)c(CCC)c1>>C=C1CC(C)(C(C)(C)C)CC(=C)C1=Cc1cc(C)c(Cl)c(C[C@H](C)Cl)c1"
+      "C=C1C[C@@](C)(C(C)(C)C)CC(=C)/C1=C\\c1cc(C)c(C)c(CCC)c1>>C=C1CC(C)(C(C)(C)C)CC(=C)C1=Cc1cc(C)c(Cl)c(C[C@H](C)Cl)c1"
     )
 
     Chem.SetUseLegacyStereoPerception(True)
@@ -7638,7 +7662,7 @@ CAS<~>
     smi = rdChemReactions.ReactionToSmiles(rxn)
     self.assertEqual(
       smi,
-      "C=C1C[C@](C)(C(C)(C)C)CC(=C)/C1=C/c1cc(C)c(C)c(CCC)c1>>C=C1CC(C)(C(C)(C)C)CC(=C)C1=Cc1cc(C)c(Cl)c(C[C@H](C)Cl)c1"
+      "C=C1C[C@@](C)(C(C)(C)C)CC(=C)/C1=C\\c1cc(C)c(C)c(CCC)c1>>C=C1CC(C)(C(C)(C)C)CC(=C)C1=Cc1cc(C)c(Cl)c(C[C@H](C)Cl)c1"
     )
 
     rxn = rdChemReactions.ReactionFromRxnFile(fileN, True, True, False)
@@ -7646,7 +7670,7 @@ CAS<~>
     smi = rdChemReactions.ReactionToSmiles(rxn)
     self.assertEqual(
       smi,
-      "C=C1C[C@](C)(C(C)(C)C)CC(=C)/C1=C/c1cc(C)c(C)c(CCC)c1>>C=C1CC(C)(C(C)(C)C)CC(=C)C1=Cc1cc(C)c(Cl)c(C[C@H](C)Cl)c1"
+      "C=C1C[C@@](C)(C(C)(C)C)CC(=C)/C1=C\\c1cc(C)c(C)c(CCC)c1>>C=C1CC(C)(C(C)(C)C)CC(=C)C1=Cc1cc(C)c(Cl)c(C[C@H](C)Cl)c1"
     )
 
     Chem.SetUseLegacyStereoPerception(True)
@@ -8650,6 +8674,53 @@ M  END
     self.assertEqual(len(rings), 24)
     rings = Chem.GetSymmSSSR(m1, algorithm=Chem.SymmetrizeSSSRAlgorithm.RDL)
     self.assertEqual(len(rings), 70)
+
+  def testBridgeheads(self):
+    m = Chem.MolFromSmiles('C1CC2CCC1C2')
+    bridgehead_atoms = Chem.FindBridgeheadAtoms(m)
+    self.assertEqual(len(bridgehead_atoms), 2)
+    self.assertEqual(bridgehead_atoms, [2, 5])
+    bridgeheads = Chem.FindBridgeheads(m)
+    self.assertEqual(len(bridgeheads), 1)
+    self.assertEqual(bridgeheads[0].atom1, 2)
+    self.assertEqual(bridgeheads[0].atom2, 5)
+    self.assertEqual(bridgeheads[0].ring1, [0, 1, 2, 6, 5])
+    self.assertEqual(bridgeheads[0].ring2, [2, 3, 4, 5, 6])
+
+  def testRWMolFromPickleKeepsProperties(self):
+    m = Chem.MolFromSmiles('CC')
+    m.SetIntProp('molProp', 42)
+    m.GetAtomWithIdx(0).SetIntProp('atomProp', 7)
+    flags = Chem.PropertyPickleOptions.AllProps
+    pkl = m.ToBinary(flags)
+    for cls in (Chem.Mol, Chem.RWMol):
+      unpickled = cls(pkl, flags)
+      self.assertEqual(unpickled.GetIntProp('molProp'), 42)
+      self.assertEqual(unpickled.GetAtomWithIdx(0).GetIntProp('atomProp'), 7)
+
+  def testSeqHolderIteratorKeepsParentMolAlive(self):
+    def mol():
+      m = Chem.MolFromSmiles('c1ccccc1')
+      m.AddConformer(Chem.Conformer(m.GetNumAtoms()))
+      return m
+
+    atoms = [a for _ in range(50) for a in mol().GetAtoms()]
+    self.assertTrue(all(a.GetAtomicNum() == 6 for a in atoms))
+
+    neighbors = [a for _ in range(50) for a in mol().GetAtomWithIdx(0).GetNeighbors()]
+    self.assertTrue(all(a.GetAtomicNum() == 6 for a in neighbors))
+
+    arom = [a for _ in range(50) for a in mol().GetAromaticAtoms()]
+    self.assertTrue(all(a.GetAtomicNum() == 6 for a in arom))
+
+    bonds = [b for _ in range(50) for b in mol().GetBonds()]
+    self.assertTrue(all(b.GetBondType() == Chem.BondType.AROMATIC for b in bonds))
+
+    atom_bonds = [b for _ in range(50) for b in mol().GetAtomWithIdx(0).GetBonds()]
+    self.assertTrue(all(b.GetBondType() == Chem.BondType.AROMATIC for b in atom_bonds))
+
+    confs = [c for _ in range(50) for c in mol().GetConformers()]
+    self.assertTrue(all(c.GetNumAtoms() == 6 for c in confs))
 
 if __name__ == '__main__':
   if "RDTESTCASE" in os.environ:
