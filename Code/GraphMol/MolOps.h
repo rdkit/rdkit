@@ -562,8 +562,8 @@ BETTER_ENUM(SanitizeFlags, unsigned int,
    This functions calls the following in sequence
      -# MolOps::cleanUp()
      -# mol.updatePropertyCache()
-     -# MolOps::Kekulize()
      -# MolOps::symmetrizeSSSR()
+     -# MolOps::Kekulize()
      -# MolOps::assignRadicals()
      -# MolOps::setAromaticity()
      -# MolOps::setConjugation()
