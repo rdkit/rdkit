@@ -191,6 +191,19 @@ One easy way to speed things up, particularly for queries that return a large nu
 
 #### SMARTS-based queries
 
+Use `qmol_from_smarts()` or the `qmol` cast to parse a SMARTS query for
+`substruct_count()`. Some patterns, such as `[C]-[O]`, are also valid
+SMILES. Passing such a pattern to `mol_from_smiles()` creates a molecule
+using SMILES semantics and can return a count of zero even when the
+SMARTS query matches.
+
+```sql
+SELECT substruct_count('CCO'::mol, qmol_from_smarts('[C]-[O]')) AS smarts_matches,
+       substruct_count('CCO'::mol, mol_from_smiles('[C]-[O]')) AS smiles_matches;
+```
+
+This returns `smarts_matches = 1` and `smiles_matches = 0`.
+
 Oxadiazole or thiadiazole:
 
     chembl_25=# select * from rdk.mols where m@>'c1[o,s]ncn1'::qmol limit 500;
