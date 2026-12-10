@@ -1873,8 +1873,8 @@ Here are the steps involved, in order.
 
   10. ``setHybridization``: calculates the hybridization state of each atom
 
-  11. ``cleanupChirality``: removes chiral tags from atoms that are not sp3
-      hybridized.
+  11. ``cleanupChirality``: removes tetrahedral chiral tags from non-sp3 atoms, except
+      for eligible three-coordinate sp2 sulfur and selenium centers.
 
   12. ``adjustHs``: adds explicit Hs where necessary to preserve the chemistry.
       This is typically needed for heteroatoms in aromatic rings. The classic
