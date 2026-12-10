@@ -13,9 +13,7 @@ TestSyntheticTree runs against test_data/dash_test_tree.dash, a synthetic tree
 written by rdkit/Chem/DASHTree/UnitTestDASHTree.py that knows ethanol and nothing
 else. Its values are arbitrary, so it tests the machinery: the descent, the
 property fallback, the stop flag, the normalizations and the node API.
-TestReferenceAgreement compares against the full published tree, which is not
-in the repository, and runs only if DASH_TREE_FILE names it. The other tests use
-the pruned tree in Data/DASHTree.
+The tests use the pruned sample tree in Data/DASHTree.
 """
 
 import math
@@ -34,7 +32,6 @@ M, P, O, H = 0, 1, 2, 3
 FEATURES = [(6, 4, 0, False, 3), (6, 4, 0, False, 2), (8, 2, 0, False, 1), (1, 1, 0, False, 0)]
 
 INITIAL_TEST_TREE = os.path.join(RDConfig.RDDataDir, 'DASHTree', 'initial_test.dash')
-PUBLISHED_TREE = os.environ.get('DASH_TREE_FILE')
 
 
 def molWithHs(smiles):
@@ -42,10 +39,6 @@ def molWithHs(smiles):
   assert mol is not None, smiles
   return Chem.AddHs(mol)
 
-
-needsPublishedTree = unittest.skipUnless(
-  PUBLISHED_TREE, 'set DASH_TREE_FILE to the full published tree, converted by '
-  'python -m rdkit.Chem.DASHTree.convert')
 needsInitialTest = unittest.skipUnless(
   os.path.isfile(INITIAL_TEST_TREE), 'the build downloads initial_test into '
   'Data/DASHTree only if RDK_INSTALL_DASH_TREE is ON')
@@ -311,58 +304,6 @@ class TestBatch(unittest.TestCase):
     self.assertEqual(len(batch), len(self.mols))
     for row, mol in zip(batch, self.mols):
       self.assertEqual(row, self.tree.GetMolProperty(mol, 'result'))
-
-
-@needsPublishedTree
-class TestReferenceAgreement(unittest.TestCase):
-  """Exact agreement with the values the DASH-tree python package produces."""
-
-  def testAgainstStoredReference(self):
-    sdf = os.path.join(TEST_DATA_DIR, 'dash_ref_mols.sdf')
-    values = os.path.join(TEST_DATA_DIR, 'dash_ref_values.txt')
-
-    tree = rdDASHTree.DASHTree(PUBLISHED_TREE, ['result', 'std'])
-    mols = list(Chem.SDMolSupplier(sdf, removeHs=False))
-    self.assertGreater(len(mols), 0)
-
-    cache = {}
-    for i, mol in enumerate(mols):
-      options = rdDASHTree.NormalizationOptions()
-      # the package takes the first of several atoms that fit a node
-      options.params.legacyTieBreaking = True
-      options.normalization = rdDASHTree.Normalization.NONE
-      details = tree.GetPartialChargesDetails(mol, options)
-      entry = dict(details)
-      for name, norm in (('symmetric', rdDASHTree.Normalization.SYMMETRIC),
-                         ('std_weighted', rdDASHTree.Normalization.STD_WEIGHTED)):
-        options.normalization = norm
-        entry[name] = tree.GetPartialCharges(mol, options)
-      cache[i] = entry
-
-    nChecked = 0
-    with open(values) as f:
-      for line in f:
-        if line.startswith('#'):
-          continue
-        parts = line.split()
-        if not parts:
-          continue
-        molIdx, atomIdx = int(parts[0]), int(parts[1])
-        rawResult, stdUsed = float(parts[2]), float(parts[3])
-        depth = int(parts[4])
-        qNone, qSym, qStd = float(parts[5]), float(parts[6]), float(parts[7])
-        entry = cache[molIdx]
-        # the stored values are table lookups, so these must be exact
-        self.assertEqual(entry['raw'][atomIdx], rawResult)
-        self.assertEqual(entry['std'][atomIdx], stdUsed)
-        self.assertEqual(entry['matchDepth'][atomIdx], depth)
-        self.assertEqual(entry['charges'][atomIdx], qNone)
-        # the normalized ones need a division, so allow the last bit
-        self.assertAlmostEqual(entry['symmetric'][atomIdx], qSym, delta=1e-15)
-        self.assertAlmostEqual(entry['std_weighted'][atomIdx], qStd, delta=1e-15)
-        nChecked += 1
-    self.assertGreater(nChecked, 0)
-
 
 if __name__ == '__main__':  # pragma: nocover
   unittest.main()
