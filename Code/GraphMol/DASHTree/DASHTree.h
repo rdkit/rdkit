@@ -301,7 +301,7 @@ class RDKIT_DASHTREE_EXPORT DASHTree {
   class Impl;
 
  private:
-  std::unique_ptr<Impl> d_impl;
+  std::unique_ptr<Impl> dp_impl;
 };
 
 //! \brief one node of a mapped tree

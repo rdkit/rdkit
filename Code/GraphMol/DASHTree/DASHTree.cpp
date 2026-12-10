@@ -547,37 +547,39 @@ double MolMatcher::pathValue(const PropertyColumn &column) const {
 
 DASHTree::DASHTree(const std::string &filename,
                    const std::vector<std::string> &properties)
-    : d_impl(std::make_unique<Impl>(filename, properties)) {}
+    : dp_impl(std::make_unique<Impl>(filename, properties)) {}
 
 DASHTree::~DASHTree() = default;
 DASHTree::DASHTree(DASHTree &&) noexcept = default;
 DASHTree &DASHTree::operator=(DASHTree &&) noexcept = default;
 
 unsigned int DASHTree::getNumBranches() const {
-  return d_impl->d_header.numBranches;
+  return dp_impl->d_header.numBranches;
 }
 
 const AtomFeature &DASHTree::getAtomFeature(unsigned int index) const {
-  if (index >= d_impl->d_features.size()) {
+  if (index >= dp_impl->d_features.size()) {
     throw IndexErrorException(static_cast<int>(index));
   }
-  return d_impl->d_features.feature(index);
+  return dp_impl->d_features.feature(index);
 }
 
 int DASHTree::getAtomFeatureIndex(const Atom *atom) const {
-  return d_impl->d_features.index(atom);
+  return dp_impl->d_features.index(atom);
 }
 
-unsigned int DASHTree::getNumNodes() const { return d_impl->d_header.numNodes; }
+unsigned int DASHTree::getNumNodes() const {
+  return dp_impl->d_header.numNodes;
+}
 
-const std::string &DASHTree::getFilename() const { return d_impl->d_filename; }
+const std::string &DASHTree::getFilename() const { return dp_impl->d_filename; }
 
 const std::vector<std::string> &DASHTree::getPropertyNames() const {
-  return d_impl->d_propertyNames;
+  return dp_impl->d_propertyNames;
 }
 
 const std::vector<std::string> &DASHTree::getAvailablePropertyNames() const {
-  return d_impl->allPropertyNames();
+  return dp_impl->allPropertyNames();
 }
 
 std::vector<std::uint32_t> DASHTree::getAtomNodePath(
@@ -585,7 +587,7 @@ std::vector<std::uint32_t> DASHTree::getAtomNodePath(
   if (atomIdx >= mol.getNumAtoms()) {
     throw IndexErrorException(static_cast<int>(atomIdx));
   }
-  MolMatcher matcher(*d_impl);
+  MolMatcher matcher(*dp_impl);
   matcher.setMolecule(mol);
   const std::uint32_t branch = matcher.match(atomIdx, params);
 
@@ -593,7 +595,7 @@ std::vector<std::uint32_t> DASHTree::getAtomNodePath(
   // implementation reports. The node ids are counted from the branch root.
   std::vector<std::uint32_t> nodePath;
   nodePath.push_back(branch);
-  const std::uint32_t root = d_impl->d_branchRoot[branch];
+  const std::uint32_t root = dp_impl->d_branchRoot[branch];
   for (const auto node : matcher.path()) {
     nodePath.push_back(node - root);
   }
@@ -606,8 +608,8 @@ double DASHTree::getAtomProperty(const ROMol &mol, unsigned int atomIdx,
   if (atomIdx >= mol.getNumAtoms()) {
     throw IndexErrorException(static_cast<int>(atomIdx));
   }
-  const PropertyColumn &column = d_impl->property(property);
-  MolMatcher matcher(*d_impl);
+  const PropertyColumn &column = dp_impl->property(property);
+  MolMatcher matcher(*dp_impl);
   matcher.setMolecule(mol);
   matcher.match(atomIdx, params);
   return matcher.pathValue(column);
@@ -631,18 +633,18 @@ DASHTreeNode DASHTree::getRoot(unsigned int branch) const {
 
 DASHTreeNode DASHTree::getNode(unsigned int branch,
                                std::uint32_t nodeId) const {
-  const std::uint32_t nBranches = d_impl->d_header.numBranches;
+  const std::uint32_t nBranches = dp_impl->d_header.numBranches;
   if (branch >= nBranches) {
     throw IndexErrorException(static_cast<int>(branch));
   }
   // branches tile the node array in order, so one owns every id up to the
   // next root
-  const std::uint32_t root = d_impl->d_branchRoot[branch];
-  const std::uint32_t end = d_impl->branchEnd(branch);
+  const std::uint32_t root = dp_impl->d_branchRoot[branch];
+  const std::uint32_t end = dp_impl->branchEnd(branch);
   if (nodeId >= end - root) {
     throw IndexErrorException(static_cast<int>(nodeId));
   }
-  return DASHTreeNode(*d_impl, root + nodeId);
+  return DASHTreeNode(*dp_impl, root + nodeId);
 }
 
 std::vector<unsigned int> DASHTree::getMatchedSubstructure(
@@ -650,7 +652,7 @@ std::vector<unsigned int> DASHTree::getMatchedSubstructure(
   if (atomIdx >= mol.getNumAtoms()) {
     throw IndexErrorException(static_cast<int>(atomIdx));
   }
-  MolMatcher matcher(*d_impl);
+  MolMatcher matcher(*dp_impl);
   matcher.setMolecule(mol);
   matcher.match(atomIdx, params);
   const auto &subgraph = matcher.subgraph();

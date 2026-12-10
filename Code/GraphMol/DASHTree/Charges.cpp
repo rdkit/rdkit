@@ -214,9 +214,9 @@ DASHTree::getNormalizedMolPropertyDetails(const ROMol &mol, double target,
                                           const NormalizationOptions &options,
                                           bool throwOnFailure) const {
   checkOptions(options);
-  const PropertyColumn &valueColumn = d_impl->property(options.valueProperty);
-  const PropertyColumn *stdColumn = stdColumnFor(*d_impl, options);
-  MolMatcher matcher(*d_impl);
+  const PropertyColumn &valueColumn = dp_impl->property(options.valueProperty);
+  const PropertyColumn *stdColumn = stdColumnFor(*dp_impl, options);
+  MolMatcher matcher(*dp_impl);
   return assignNormalized(matcher, mol, target, valueColumn, stdColumn, options,
                           throwOnFailure);
 }
@@ -247,9 +247,9 @@ std::vector<double> getPartialCharges(const DASHTree &tree, const ROMol &mol,
 std::vector<std::vector<double>> DASHTree::getMolPropertyBatch(
     const std::vector<const ROMol *> &mols, const std::string &property,
     const DASHParams &params, int numThreads, bool throwOnFailure) const {
-  const PropertyColumn &column = d_impl->property(property);
+  const PropertyColumn &column = dp_impl->property(property);
   std::vector<std::vector<double>> res(mols.size());
-  forEachMol(*d_impl, mols, numThreads,
+  forEachMol(*dp_impl, mols, numThreads,
              [&](MolMatcher &matcher, const ROMol &mol, std::size_t i) {
                if (!matcher.setMolecule(mol, throwOnFailure)) {
                  res[i].resize(0);
@@ -274,10 +274,10 @@ std::vector<std::vector<double>> DASHTree::getNormalizedMolPropertyBatch(
         " targets for " + std::to_string(mols.size()) + " molecules");
   }
   checkOptions(options);
-  const PropertyColumn &valueColumn = d_impl->property(options.valueProperty);
-  const PropertyColumn *stdColumn = stdColumnFor(*d_impl, options);
+  const PropertyColumn &valueColumn = dp_impl->property(options.valueProperty);
+  const PropertyColumn *stdColumn = stdColumnFor(*dp_impl, options);
   std::vector<std::vector<double>> res(mols.size());
-  forEachMol(*d_impl, mols, numThreads,
+  forEachMol(*dp_impl, mols, numThreads,
              [&](MolMatcher &matcher, const ROMol &mol, std::size_t i) {
                res[i] = std::get<0>(assignNormalized(matcher, mol, targets[i],
                                                      valueColumn, stdColumn,
