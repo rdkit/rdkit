@@ -640,24 +640,15 @@ void sanitizeMol(RWMol &mol, unsigned int &operationThatFailed,
     includeAromaticAtoms(mol, atomsToAdjustHs);
   }
 
+  operationThatFailed = SANITIZE_SYMMRINGS;
+  if (sanitizeOps & operationThatFailed) {
+    MolOps::symmetrizeSSSR(mol);
+  }
+
   // kekulizations
   operationThatFailed = SANITIZE_KEKULIZE;
   if (sanitizeOps & operationThatFailed) {
     kekulizeForSanitize(mol);
-  }
-
-  operationThatFailed = SANITIZE_SYMMRINGS;
-  if (sanitizeOps & operationThatFailed) {
-    auto *ringInfo = mol.getRingInfo();
-    // Kekulization may already have found the SSSR. Its rings are relevant
-    // cycles, so if the counts match there are no additional rings to add.
-    if (ringInfo->getRingType() == FIND_RING_TYPE_SSSR &&
-        ringInfo->areRingFamiliesInitialized() && !getUseLegacyRingFinding() &&
-        RDL_getNofRC(ringInfo->dp_urfData.get()) == ringInfo->numRings()) {
-      ringInfo->initialize(FIND_RING_TYPE_SYMM_SSSR);
-    } else {
-      MolOps::symmetrizeSSSR(mol, SymmetrizeSSSRAlgorithm::DEFAULT, false);
-    }
   }
 
   // look for radicals:

@@ -205,13 +205,15 @@ TEST_CASE("bulk performance") {
 }
 #endif
 
-TEST_CASE("sanitization symmetrizes rings after kekulization") {
-  UseLegacyRingFindingFixture fix(false);
+TEST_CASE("sanitization symmetrizes rings with kekulization") {
+  const bool useLegacy = GENERATE(false, true);
+  UseLegacyRingFindingFixture fix(useLegacy);
   const auto [smi, numRings] = GENERATE(table<const char *, unsigned int>({
       {"c1ccccc1", 1},
       {"c1ccccc1.C12C3C4C1C5C2C3C45", 7},  // six cubane faces plus benzene
+      {"c1c*2ccc1*c2", 3},
   }));
-  CAPTURE(smi);
+  CAPTURE(useLegacy, smi);
   auto mol = v2::SmilesParse::MolFromSmiles(smi);
   REQUIRE(mol);
   CHECK(mol->getRingInfo()->isSymmSssr());
