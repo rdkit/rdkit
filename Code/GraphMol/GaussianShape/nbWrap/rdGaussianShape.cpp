@@ -213,6 +213,7 @@ NOTE: This functionality is experimental and the API and/or results may change i
       .value("ROTATE_45_FRAGMENT",
              RDKit::GaussianShape::StartMode::ROTATE_45_FRAGMENT)
       .value("A_LA_PUBCHEM", GaussianShape::StartMode::A_LA_PUBCHEM)
+      .value("CUSTOM_STARTS", GaussianShape::StartMode::CUSTOM_STARTS)    
       .export_values();
 
   nb::enum_<RDKit::GaussianShape::OptimMode>(m, "OptimMode")
