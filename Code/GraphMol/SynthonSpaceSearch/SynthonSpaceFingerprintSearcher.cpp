@@ -11,8 +11,13 @@
 #include <algorithm>
 #include <mutex>
 #include <ranges>
+#include <typeinfo>
+
+#include <boost/functional/hash.hpp>
+#include <boost/unordered/unordered_flat_set.hpp>
 
 #include <DataStructs/BitOps.h>
+#include <GraphMol/Fingerprints/MorganGenerator.h>
 #include <GraphMol/MolOps.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
@@ -39,6 +44,39 @@ SynthonSpaceFingerprintSearcher::SynthonSpaceFingerprintSearcher(
 }
 
 namespace {
+
+bool canPoolMorganFingerprints(
+    const FingerprintGenerator<std::uint64_t> &generator) {
+  using namespace MorganFingerprint;
+  const auto *args =
+      dynamic_cast<const MorganArguments *>(generator.getOptions());
+  if (!args || args->df_includeChirality || args->df_countSimulation ||
+      args->d_numBitsPerFeature != 1 || args->df_onlyNonzeroInvariants ||
+      args->df_includeRedundantEnvironments) {
+    return false;
+  }
+  const auto *atoms = generator.getAtomInvariantsGenerator();
+  const auto *bonds = generator.getBondInvariantsGenerator();
+  const auto &environment = generator.getAtomEnvironmentGenerator();
+  return typeid(environment) == typeid(MorganEnvGenerator<std::uint64_t>) &&
+         atoms && typeid(*atoms) == typeid(MorganAtomInvGenerator) && bonds &&
+         typeid(*bonds) == typeid(MorganBondInvGenerator) &&
+         bonds->infoString() ==
+             MorganBondInvGenerator(args->df_useBondTypes).infoString();
+}
+
+struct FingerprintHash {
+  size_t operator()(const ExplicitBitVect *fp) const {
+    return boost::hash<boost::dynamic_bitset<>>{}(*fp->dp_bits);
+  }
+};
+
+struct FingerprintEqual {
+  bool operator()(const ExplicitBitVect *lhs,
+                  const ExplicitBitVect *rhs) const {
+    return *lhs == *rhs;
+  }
+};
 
 // Find the first synthon in the set that has no less than the required
 // number of set bits, based on the threshold.
@@ -165,33 +203,56 @@ bool SynthonSpaceFingerprintSearcher::extraSearchSetup(
     return false;
   }
 
-  // Slightly convoluted way of doing it to prepare for multi-threading.
-  // Make a map of the unique SMILES strings for the fragments, keeping
-  // track of them in the vector.
-  bool cancelled = false;
-  auto fragSmiToFrag = details::mapFragsBySmiles(fragSets, cancelled);
-  if (cancelled) {
-    return false;
-  }
-
-  // Generate the fingerprints for the fragments.
-  d_fragFPPool.resize(fragSmiToFrag.size());
-  unsigned int fragNum = 0;
-  for (auto &[fragSmi, frags] : fragSmiToFrag) {
-    if (ControlCHandler::getGotSignal()) {
+  if (!getQuery().hasQuery() && canPoolMorganFingerprints(d_fpGen)) {
+    // Screening depends only on the bits. Intern fingerprints as they are
+    // generated so identical vectors share storage.
+    boost::unordered_flat_set<ExplicitBitVect *, FingerprintHash,
+                              FingerprintEqual>
+        pool;
+    for (const auto &set : fragSets) {
+      for (const auto &frag : set) {
+        if (ControlCHandler::getGotSignal() || details::checkTimeOut(endTime)) {
+          return false;
+        }
+        if (!frag->getRingInfo()->isInitialized()) {
+          VECT_INT_VECT rings;
+          MolOps::findSSSR(*frag, rings);
+        }
+        auto fp =
+            std::unique_ptr<ExplicitBitVect>(d_fpGen.getFingerprint(*frag));
+        const auto [entry, inserted] = pool.insert(fp.get());
+        if (inserted) {
+          d_fragFPPool.push_back(std::move(fp));
+        }
+        d_fragFPs.emplace_back(frag.get(), *entry);
+      }
+    }
+  } else {
+    bool cancelled = false;
+    auto fragSmiToFrag = details::mapFragsBySmiles(fragSets, cancelled);
+    if (cancelled) {
       return false;
     }
-    d_fragFPPool[fragNum++].reset(d_fpGen.getFingerprint(*frags.front()));
-  }
 
-  // Use the pooled fps to populate the vectors for each fragSet.
-  fragNum = 0;
-  d_fragFPs.reserve(fragSmiToFrag.size());
-  for (auto &[fragSmi, frags] : fragSmiToFrag) {
-    for (auto &frag : frags) {
-      d_fragFPs.emplace_back(frag, d_fragFPPool[fragNum].get());
+    // Generate the fingerprints for the fragments.
+    d_fragFPPool.resize(fragSmiToFrag.size());
+    unsigned int fragNum = 0;
+    for (auto &[fragSmi, frags] : fragSmiToFrag) {
+      if (ControlCHandler::getGotSignal()) {
+        return false;
+      }
+      d_fragFPPool[fragNum++].reset(d_fpGen.getFingerprint(*frags.front()));
     }
-    ++fragNum;
+
+    // Use the pooled fps to populate the vectors for each fragSet.
+    fragNum = 0;
+    d_fragFPs.reserve(fragSmiToFrag.size());
+    for (auto &[fragSmi, frags] : fragSmiToFrag) {
+      for (auto &frag : frags) {
+        d_fragFPs.emplace_back(frag, d_fragFPPool[fragNum].get());
+      }
+      ++fragNum;
+    }
   }
   std::ranges::sort(d_fragFPs, [](const auto &p1, const auto &p2) -> bool {
     return p1.first > p2.first;

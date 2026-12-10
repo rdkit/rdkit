@@ -229,6 +229,50 @@ TEST_CASE("FP Small tests") {
   }
 }
 
+TEST_CASE("Direct Morgan fragment pooling preserves search results") {
+  REQUIRE(rdbase);
+  const std::string file =
+      std::string(rdbase) +
+      "/Code/GraphMol/SynthonSpaceSearch/data/urea_space.txt";
+  SynthonSpace space;
+  bool cancelled = false;
+  space.readTextFile(file, cancelled);
+  REQUIRE_FALSE(cancelled);
+
+  // The custom generator computes the same invariants and takes the
+  // canonical-SMILES preparation path.
+  struct ReferenceInvariants : MorganFingerprint::MorganAtomInvGenerator {};
+  ReferenceInvariants invariants;
+  auto options = MorganFingerprint::MorganArguments{};
+  options.d_radius = 2;
+  std::unique_ptr<FingerprintGenerator<std::uint64_t>> reference(
+      MorganFingerprint::getMorganGenerator<std::uint64_t>(options,
+                                                           &invariants));
+  std::unique_ptr<FingerprintGenerator<std::uint64_t>> direct(
+      MorganFingerprint::getMorganGenerator<std::uint64_t>(options));
+  REQUIRE(reference->infoString() == direct->infoString());
+  space.buildSynthonFingerprints(*direct);
+
+  const auto query = "C[C@@H]1CC(NC(=O)NC2COC2)CN(C(=O)c2nccnc2F)C1"_smiles;
+  SynthonSpaceSearchParams params;
+  params.randomSeed = 1;
+  params.approxSimilarityAdjuster = 0.2;
+  params.numThreads = 1;
+  const auto expected = space.fingerprintSearch(*query, *reference, params);
+  const auto actual = space.fingerprintSearch(*query, *direct, params);
+  CHECK(actual.getMaxNumResults() == expected.getMaxNumResults());
+  const auto &expectedHits = expected.getHitMolecules();
+  const auto &actualHits = actual.getHitMolecules();
+  REQUIRE(expectedHits.size() == 4);
+  REQUIRE(actualHits.size() == expectedHits.size());
+  for (size_t i = 0; i < actualHits.size(); ++i) {
+    CHECK(actualHits[i]->getProp<std::string>(common_properties::_Name) ==
+          expectedHits[i]->getProp<std::string>(common_properties::_Name));
+    CHECK(actualHits[i]->getProp<double>("Similarity") ==
+          expectedHits[i]->getProp<double>("Similarity"));
+  }
+}
+
 TEST_CASE("FP Binary File") {
   REQUIRE(rdbase);
   std::string fName(rdbase);

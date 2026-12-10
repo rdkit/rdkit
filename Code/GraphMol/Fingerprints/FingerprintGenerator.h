@@ -345,6 +345,17 @@ class RDKIT_FINGERPRINTS_EXPORT FingerprintGenerator
     return dp_fingerprintArguments;
   };
 
+  const AtomEnvironmentGenerator<OutputType> &getAtomEnvironmentGenerator()
+      const {
+    return *dp_atomEnvironmentGenerator;
+  }
+  const AtomInvariantsGenerator *getAtomInvariantsGenerator() const {
+    return dp_atomInvariantsGenerator;
+  }
+  const BondInvariantsGenerator *getBondInvariantsGenerator() const {
+    return dp_bondInvariantsGenerator;
+  }
+
   std::unique_ptr<SparseIntVect<OutputType>> getSparseCountFingerprint(
       const ROMol &mol, FingerprintFuncArguments &args) const;
 
