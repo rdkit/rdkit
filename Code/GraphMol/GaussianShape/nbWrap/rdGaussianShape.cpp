@@ -167,14 +167,15 @@ void setCustomStartsHelper(RDKit::GaussianShape::ShapeOverlayOptions &self,
   for (unsigned int i = 0; i < n; ++i) {
     python::object entry = starts[i];
     RDKit::GaussianShape::ShapeStart ss;
-    python::object trans = entry[0];
-    ss.fitTranslation = RDGeom::Point3D(python::extract<double>(trans[0]),
-                                        python::extract<double>(trans[1]),
-                                        python::extract<double>(trans[2]));
-    python::object rot = entry[1];
+    python::object rot = entry[0];
     for (unsigned int j = 0; j < 4; ++j) {
       ss.rotation[j] = nb::cast<double>(rot[j]);
     }
+
+    python::object trans = entry[1];
+    ss.fitTranslation = RDGeom::Point3D(python::extract<double>(trans[0]),
+                                        python::extract<double>(trans[1]),
+                                        python::extract<double>(trans[2]));
     res.push_back(ss);
   }
   self.customStarts = std::move(res);
@@ -333,12 +334,13 @@ as a fraction of 1.  Default=0.5.)DOC")
       .def_rw(
           "nSteps", &GaussianShape::ShapeOverlayOptions::nSteps,
           "Maximum number of steps for the shape overlay process. Default=100.")
-      .def_prop_rw(&getCustomStartsHelper,
+      .def_prop_rw("customStarts",
+		   &getCustomStartsHelper,
                     &setCustomStartsHelper,
                     "Starting points for StartMode.CUSTOM_STARTS, as a sequence"
-                    " of ((dx, dy, dz), (w, x, y, z)):  translation after rotation
+                    " of ((w, x, y, z), (dx, dy, dz)):  translation after rotation
                     " by the unit quaternion"
-                    " ((0,0,0), (1,0,0,0)) is the identity."
+                    " ((1,0,0,0), (1,0,0)) is the identity."
     		    "Setting an empty list is an error")
 
       .def_rw(

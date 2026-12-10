@@ -326,15 +326,16 @@ void setCustomStartsHelper(RDKit::GaussianShape::ShapeOverlayOptions &self,
   for (unsigned int i = 0; i < n; ++i) {
     python::object entry = starts[i];
     RDKit::GaussianShape::ShapeStart ss;
-    python::object trans = entry[0];
-    ss.fitTranslation = RDGeom::Point3D(python::extract<double>(trans[0]),
-                                        python::extract<double>(trans[1]),
-                                        python::extract<double>(trans[2]));
-    python::object rot = entry[1];
+    python::object rot = entry[0];
     for (unsigned int j = 0; j < 4; ++j) {
       ss.rotation[j] = python::extract<double>(rot[j]);
     }
-    res.push_back(ss);
+
+    python::object trans = entry[1];
+    ss.fitTranslation = RDGeom::Point3D(python::extract<double>(trans[0]),
+                                        python::extract<double>(trans[1]),
+                                        python::extract<double>(trans[2]));
+    res.push_back(ss);    
   }
   self.customStarts = std::move(res);
 }
@@ -470,9 +471,9 @@ void wrap_rdGaussianShape() {
       .add_property("customStarts", &getCustomStartsHelper,
                     &setCustomStartsHelper,
                    "Starting points for StartMode.CUSTOM_STARTS, as a sequence"
-                    " of ((dx, dy, dz), (w, x, y, z)):  translation after rotation"
+                    " of ((w, x, y, z), (dx, dy, dz)):  translation after rotation"
                     " by the unit quaternion"
-                    " ((0,0,0), (1,0,0,0)) is the identity."
+                    " ((1,0,0,0), (0,0,0)) is the identity."
     		    " Setting an empty list is an error")
       .def_readwrite(
           "normalize", &GaussianShape::ShapeOverlayOptions::normalize,
