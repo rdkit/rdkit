@@ -680,16 +680,16 @@ static const yytype_int16 yyrline[] =
      220,   225,   228,   236,   237,   238,   239,   247,   256,   270,
      291,   297,   321,   342,   359,   382,   396,   397,   398,   402,
      425,   429,   434,   440,   449,   456,   465,   474,   488,   495,
-     503,   510,   515,   520,   523,   529,   530,   534,   554,   581,
-     582,   587,   588,   593,   594,   599,   600,   601,   602,   603,
-     604,   605,   606,   610,   614,   618,   622,   626,   630,   634,
-     641,   648,   657,   666,   675,   685,   695,   705,   714,   722,
-     729,   735,   741,   748,   762,   763,   770,   771,   775,   779,
-     783,   787,   791,   796,   804,   816,   821,   826,   831,   836,
-     841,   844,   845,   853,   854,   860,   866,   872,   877,   882,
-     888,   894,   900,   907,   908,   909,   910,   911,   912,   916,
-     917,   918,   919,   920,   921,   922,   927,   928,   932,   933,
-     942,   943,   947
+     503,   510,   515,   520,   523,   529,   530,   534,   552,   577,
+     578,   583,   584,   589,   590,   595,   596,   597,   598,   599,
+     600,   601,   602,   606,   610,   614,   618,   622,   626,   630,
+     637,   644,   653,   662,   671,   681,   691,   701,   710,   718,
+     725,   731,   737,   744,   758,   759,   766,   767,   771,   775,
+     779,   783,   787,   792,   800,   812,   817,   822,   827,   832,
+     837,   840,   841,   849,   850,   856,   862,   868,   873,   878,
+     884,   890,   896,   903,   904,   905,   906,   907,   908,   912,
+     913,   914,   915,   916,   917,   918,   923,   924,   928,   929,
+     938,   939,   943
 };
 #endif
 
@@ -1990,14 +1990,12 @@ yyreduce:
   case 47: /* recursive_query: BEGIN_RECURSE mol END_RECURSE  */
                                                {
   // this is a recursive SMARTS expression
+  RWMol *molP = (*molList)[(yyvsp[-1].moli)];
+  // close rings, normalize chirality and bond types, clear bookmarks:
+  // (do this before allocating qA: FinishMol can throw)
+  SmilesParseOps::FinishMol(molP);
   QueryAtom *qA = new QueryAtom();
   //  FIX: there's maybe a leak here
-  RWMol *molP = (*molList)[(yyvsp[-1].moli)];
-  // close any rings in the molecule:
-  SmilesParseOps::CloseMolRings(molP,0);
-  SmilesParseOps::CheckChiralitySpecifications(molP,true);
-  SmilesParseOps::SetUnspecifiedBondTypes(molP);
-  SmilesParseOps::AdjustAtomChiralityFlags(molP);
 
   //molP->debugMol(std::cout);
   qA->setQuery(new RecursiveStructureQuery(molP));
@@ -2017,14 +2015,12 @@ yyreduce:
   // please don't write your own SMARTS that include this extension:
   // the RDKit smarts parsing code will automatically insert serial
   // numbers for recursive smarts patterns.
+  RWMol *molP = (*molList)[(yyvsp[-3].moli)];
+  // close rings, normalize chirality and bond types, clear bookmarks:
+  // (do this before allocating qA: FinishMol can throw)
+  SmilesParseOps::FinishMol(molP);
   QueryAtom *qA = new QueryAtom();
   //  FIX: there's maybe a leak here
-  RWMol *molP = (*molList)[(yyvsp[-3].moli)];
-  // close any rings in the molecule:
-  SmilesParseOps::CloseMolRings(molP,0);
-  SmilesParseOps::CheckChiralitySpecifications(molP,true);
-  SmilesParseOps::SetUnspecifiedBondTypes(molP);
-  SmilesParseOps::AdjustAtomChiralityFlags(molP);
 
   //molP->debugMol(std::cout);
   qA->setQuery(new RecursiveStructureQuery(molP,(yyvsp[0].ival)));

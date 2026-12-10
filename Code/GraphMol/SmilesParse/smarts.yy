@@ -533,14 +533,12 @@ point_query: NOT_TOKEN point_query {
 /* --------------------------------------------------------------- */
 recursive_query: BEGIN_RECURSE mol END_RECURSE {
   // this is a recursive SMARTS expression
+  RWMol *molP = (*molList)[$2];
+  // close rings, normalize chirality and bond types, clear bookmarks:
+  // (do this before allocating qA: FinishMol can throw)
+  SmilesParseOps::FinishMol(molP);
   QueryAtom *qA = new QueryAtom();
   //  FIX: there's maybe a leak here
-  RWMol *molP = (*molList)[$2];
-  // close any rings in the molecule:
-  SmilesParseOps::CloseMolRings(molP,0);
-  SmilesParseOps::CheckChiralitySpecifications(molP,true);
-  SmilesParseOps::SetUnspecifiedBondTypes(molP);
-  SmilesParseOps::AdjustAtomChiralityFlags(molP);
 
   //molP->debugMol(std::cout);
   qA->setQuery(new RecursiveStructureQuery(molP));
@@ -557,14 +555,12 @@ recursive_query: BEGIN_RECURSE mol END_RECURSE {
   // please don't write your own SMARTS that include this extension:
   // the RDKit smarts parsing code will automatically insert serial
   // numbers for recursive smarts patterns.
+  RWMol *molP = (*molList)[$2];
+  // close rings, normalize chirality and bond types, clear bookmarks:
+  // (do this before allocating qA: FinishMol can throw)
+  SmilesParseOps::FinishMol(molP);
   QueryAtom *qA = new QueryAtom();
   //  FIX: there's maybe a leak here
-  RWMol *molP = (*molList)[$2];
-  // close any rings in the molecule:
-  SmilesParseOps::CloseMolRings(molP,0);
-  SmilesParseOps::CheckChiralitySpecifications(molP,true);
-  SmilesParseOps::SetUnspecifiedBondTypes(molP);
-  SmilesParseOps::AdjustAtomChiralityFlags(molP);
 
   //molP->debugMol(std::cout);
   qA->setQuery(new RecursiveStructureQuery(molP,$5));
