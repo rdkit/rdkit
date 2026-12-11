@@ -662,6 +662,33 @@ TEST_CASE("DCLV") {
     CHECK(dclv.getPolarVolume(false, false) ==
           Catch::Approx(21.35).epsilon(0.05));  // N & O, no Hs
   }
+  SECTION("radii cover every atom") {
+    std::string sdfName =
+        pathName + "/Code/GraphMol/Descriptors/test_data/ethane.sdf";
+    auto m = v2::FileParsers::MolFromMolFile(sdfName);
+    REQUIRE(m);
+    REQUIRE(m->getNumAtoms() == 2);
+    // an empty vector asks for the default radii
+    CHECK(Descriptors::DoubleCubicLatticeVolume(*m, {}).getSurfaceArea() ==
+          Descriptors::DoubleCubicLatticeVolume(*m).getSurfaceArea());
+    CHECK_THROWS_AS(
+        Descriptors::DoubleCubicLatticeVolume(*m, std::vector<double>{1.7}),
+        ValueErrorException);
+    // entries past the last atom are ignored
+    CHECK(Descriptors::DoubleCubicLatticeVolume(
+              *m, std::vector<double>{1.7, 1.7, 10.0})
+              .getSurfaceArea() ==
+          Catch::Approx(
+              Descriptors::DoubleCubicLatticeVolume(
+                  *m, std::vector<double>{1.7, 1.7})
+                  .getSurfaceArea()));
+  }
+  SECTION("empty molecule") {
+    RWMol m;
+    m.addConformer(new Conformer(0), true);
+    CHECK_THROWS_AS(Descriptors::DoubleCubicLatticeVolume(m),
+                    ValueErrorException);
+  }
   SECTION("Partial Test") {
     std::string sdfName =
         pathName + "/Code/GraphMol/Descriptors/test_data/ethane.sdf";

@@ -184,6 +184,8 @@ namespace detail {
 RDKIT_GRAPHMOL_EXPORT bool isAtomPotentialNontetrahedralCenter(
     const Atom *atom);
 RDKIT_GRAPHMOL_EXPORT bool isAtomPotentialTetrahedralCenter(const Atom *atom);
+RDKIT_GRAPHMOL_EXPORT bool isAtomPotentialTetrahedralChalcogenCenter(
+    const Atom *atom);
 RDKIT_GRAPHMOL_EXPORT bool isAtomPotentialStereoAtom(const Atom *atom);
 RDKIT_GRAPHMOL_EXPORT bool isBondPotentialStereoBond(const Bond *bond);
 RDKIT_GRAPHMOL_EXPORT StereoInfo getStereoInfo(const Bond *bond);
