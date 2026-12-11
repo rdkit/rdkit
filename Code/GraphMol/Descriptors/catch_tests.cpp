@@ -678,10 +678,9 @@ TEST_CASE("DCLV") {
     CHECK(Descriptors::DoubleCubicLatticeVolume(
               *m, std::vector<double>{1.7, 1.7, 10.0})
               .getSurfaceArea() ==
-          Catch::Approx(
-              Descriptors::DoubleCubicLatticeVolume(
-                  *m, std::vector<double>{1.7, 1.7})
-                  .getSurfaceArea()));
+          Catch::Approx(Descriptors::DoubleCubicLatticeVolume(
+                            *m, std::vector<double>{1.7, 1.7})
+                            .getSurfaceArea()));
   }
   SECTION("empty molecule") {
     RWMol m;
@@ -785,7 +784,6 @@ TEST_CASE("DCLV dot density selection") {
     CHECK(actual.getAtomVolume(0, 0.0) ==
           Catch::Approx(reference.getAtomVolume(0, 0.0)));
   };
-
   SECTION("changing density invalidates cached results") {
     const std::array<double (DCLV::*)(), 5> cachedGetters = {
         &DCLV::getSurfaceArea, &DCLV::getVolume, &DCLV::getVDWVolume,
@@ -794,9 +792,8 @@ TEST_CASE("DCLV dot density selection") {
       DCLV actual(*mol);
       CHECK(actual.dotDensity == DotDensity::Dots320);
       checkDensity(actual, DotDensity::Dots320);
-      for (const auto density :
-           {DotDensity::Dots1280, DotDensity::Dots5120, DotDensity::Dots1280,
-            DotDensity::Dots320}) {
+      for (const auto density : {DotDensity::Dots1280, DotDensity::Dots5120,
+                                 DotDensity::Dots1280, DotDensity::Dots320}) {
         actual.dotDensity = density;
         DCLV reference(*mol);
         reference.dotDensity = density;
@@ -822,6 +819,16 @@ TEST_CASE("DCLV dot density selection") {
           Catch::Approx(dense.getAtomVolume(0, 0.0)));
     actual.dotDensity = DotDensity::Dots320;
     CHECK(actual.getSurfacePoints(true).at(0).size() == 320);
+  }
+  SECTION("changing dot density affects surface area") {
+    auto mol = "[Xe][Xe] |(0.0,0.0,0.0;2.0,0.0,0.0)|"_smiles;
+    REQUIRE(mol);
+    DCLV actual(*mol, {2.16, 2.16});
+    CHECK(actual.getSurfaceArea() == Catch::Approx(197.08693).margin(1e-4));
+    actual.dotDensity = DotDensity::Dots1280;
+    CHECK(actual.getSurfaceArea() == Catch::Approx(202.0625899).margin(1e-4));
+    actual.dotDensity = DotDensity::Dots5120;
+    CHECK(actual.getSurfaceArea() == Catch::Approx(203.8045088).margin(1e-4));
   }
 }
 #ifdef RDK_HAS_EIGEN3
