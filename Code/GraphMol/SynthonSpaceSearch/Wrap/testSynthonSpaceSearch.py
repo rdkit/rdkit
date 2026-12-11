@@ -260,6 +260,11 @@ class TestCase(unittest.TestCase):
 
     results = synthonspace.SubstructureSearch(xqry, smParams, params, 0, 10)
     self.assertEqual(10, len(results.GetHitMolecules()))
+    expectedNames = [mol.GetProp('_Name') for mol in results.GetHitMolecules()]
+    params.maxHits = 1
+    params.hitStart = 1
+    page = synthonspace.SubstructureSearch(xqry, smParams, params, 0, 10)
+    self.assertEqual([mol.GetProp('_Name') for mol in page.GetHitMolecules()], expectedNames[1:2])
     Path(params.possibleHitsFile).unlink()
 
   def testHeavyAtomCutoffs(self):

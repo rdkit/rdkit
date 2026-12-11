@@ -20,6 +20,7 @@
 #include <functional>
 #include <mutex>
 #include <random>
+#include <unordered_set>
 
 #include <RDGeneral/export.h>
 #include <GraphMol/ROMol.h>
@@ -55,6 +56,11 @@ class SynthonSpaceSearcher {
   // any that match.
   SearchResults checkPossibleHits(std::uint64_t startLine,
                                   std::uint64_t finishLine);
+  // Check until maxNewHits distinct names outside excludedNames are found.
+  SearchResults checkPossibleHits(
+      std::uint64_t startLine, std::uint64_t finishLine,
+      const std::unordered_set<std::string> &excludedNames,
+      std::uint64_t maxNewHits);
 
   SynthonSpace *getSpace() const { return d_space; }
   const ROMol &getQuery() const { return d_query; }
