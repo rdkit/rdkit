@@ -290,21 +290,43 @@ RDGeom::Point3D shapeCentroid(const ShapeInput &shape) {
   return c;
 }
 
+//! ShapeInput's transform
+  RDGeom::Transform3D transform(const std::array<double, 9> &r,
+				const std::array<double, 3> &t ) {
+  RDGeom::Transform3D rot;
+  for (unsigned int i = 0, k = 0; i < 3; ++i) {
+    for (unsigned int j = 0; j < 3; ++j, ++k) {
+      rot.setValUnchecked(i, j, r[k]);
+    }
+  }
+  RDGeom::Transform3D trans;
+  trans.SetTranslation(RDGeom::Point3D{t[0], t[1], t[2]});
+  return rot * trans;
+}
+
 //! Convert a caller's ShapeStart into the internal start convention.
 /*!
-  Rotate around the center(centroid) of the molecule by fitShape.rotation
-  and then move by fitShape.translation
-  
-  Note: we always rotate around the center of mass/centroid otherwise
-        the rotations get VERY confusing.
+  The start is always defined in the input/fit frame, i.e. not the query
+  or probe's frame.
 
-  A default shapestart has a rotation by identity and a translation
-  around 0
+  So if an atom in the target is at x,y,z setting a custom start of
+    {{1,0,0,0}, {x,y,x}}
+  will move the centroid of the reference to that point.
+  if you want to overlay probe atoms to target atoms, use normalize=False
+  and make sure to subtract the probe's atom offset from it's centroid.
+  
+  IMPLEMENTATION NOTE: alignShape() works on shapes that have already been moved into working
+  frames by AlignShape() which is why we need to do extra work here to back it out.
+  Either the fit is normalized or centroid shifted to the origin.
+  So to move to a position M we need to:
+
+      X = refToWork * M * fitFromWork
+
+  and the aligner's X is T(-t) * R(q), giving q and t below.
 */
-std::array<double, 7> shapeStartToQuatTrans(const ShapeStart &start,
-                                            ShapeInput &refShape,
-                                            const ShapeInput &fitShape,
-                                            bool normalized) {
+std::array<double, 7> shapeStartToQuatTrans(
+    const ShapeStart &start, const RDGeom::Transform3D &refToWork,
+    const RDGeom::Transform3D &fitFromWork, const RDGeom::Point3D &fitCentre) {
   const double *q = start.rotation.data();
   const double qlen =
       std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
@@ -312,26 +334,33 @@ std::array<double, 7> shapeStartToQuatTrans(const ShapeStart &start,
     throw ValueErrorException(
         "ShapeStart::rotation must be a unit quaternion {w, x, y, z}.");
   }
-  RDGeom::Point3D disp(start.fitTranslation);
-  if (normalized) {
-    // A displacement rotates with the frame but does not translate with it.
-    auto norm = refShape.getNormalizationTransform();
-    norm.SetTranslation(RDGeom::Point3D(0.0, 0.0, 0.0));
-    norm.TransformPoint(disp);
-  }
-  const RDGeom::Point3D centroid = shapeCentroid(fitShape);
-  RDGeom::Point3D rotCentroid(centroid);
-  RDGeom::Transform3D rot;
+
+  RDGeom::Transform3D toCentre, rot, fromCentre;
+  toCentre.SetTranslation(-fitCentre);
   rot.SetRotationFromQuaternion(q);
-  rot.TransformPoint(rotCentroid);
-  const RDGeom::Point3D t = rotCentroid - centroid - disp;
-  return {q[0], q[1], q[2], q[3], t.x, t.y, t.z};
+  fromCentre.SetTranslation(fitCentre + start.fitTranslation);
+  const RDGeom::Transform3D M = fromCentre * rot * toCentre;
+
+  const RDGeom::Transform3D X = refToWork * M * fitFromWork;
+  double xq[4];
+  X.GetRotationAsQuaternion(xq);
+  return {xq[0],
+          xq[1],
+          xq[2],
+          xq[3],
+          -X.getValUnchecked(0, 3),
+          -X.getValUnchecked(1, 3),
+          -X.getValUnchecked(2, 3)};
 }
 }  // namespace
 
-std::array<double, 3> alignShape(ShapeInput &refShape, ShapeInput &fitShape,
-                                 RDGeom::Transform3D &bestXform,
-                                 const ShapeOverlayOptions &overlayOpts) {
+//! customQuatTrans holds the StartMode::CUSTOM_STARTS starts, already in the
+//! internal convention (see shapeStartToQuatTrans()); empty for every other
+//! start mode.
+std::array<double, 3> alignShape(
+    ShapeInput &refShape, ShapeInput &fitShape, RDGeom::Transform3D &bestXform,
+    const ShapeOverlayOptions &overlayOpts,
+    const std::vector<std::array<double, 7>> &customQuatTrans) {
   unsigned int finalRotIndex = 1;
   auto startMode = overlayOpts.startMode;
   if (startMode == StartMode::A_LA_PUBCHEM) {
@@ -362,19 +391,7 @@ std::array<double, 3> alignShape(ShapeInput &refShape, ShapeInput &fitShape,
   }
   // CUSTOM_STARTS replaces the rotation x translation net entirely: one start
   // per entry, in the order given.
-  std::vector<std::array<double, 7>> customQuatTrans;
   if (startMode == StartMode::CUSTOM_STARTS) {
-    if (overlayOpts.customStarts.empty()) {
-      throw ValueErrorException(
-          "StartMode::CUSTOM_STARTS needs at least one entry in "
-          "ShapeOverlayOptions::customStarts.");
-    }
-    const bool normalized = fitShape.getIsNormalized();
-    customQuatTrans.reserve(overlayOpts.customStarts.size());
-    for (const auto &start : overlayOpts.customStarts) {
-      customQuatTrans.push_back(
-          shapeStartToQuatTrans(start, refShape, fitShape, normalized));
-    }
     finalTransIndex = static_cast<unsigned int>(customQuatTrans.size());
     finalRotIndex = 1;
   }
@@ -387,11 +404,11 @@ std::array<double, 3> alignShape(ShapeInput &refShape, ShapeInput &fitShape,
   std::vector<std::pair<double, unsigned int>> bestScoreForStart;
   bestScoreForStart.reserve(finalTransIndex * finalRotIndex);
   unsigned int k = 0;
+  const bool custom = startMode == StartMode::CUSTOM_STARTS;
   for (unsigned int j = 0; j < finalTransIndex; j++) {
-    const bool custom = startMode == StartMode::CUSTOM_STARTS;
     auto refDisp = custom ? RDGeom::Point3D(customQuatTrans[j][4],
-                                            customQuatTrans[j][5],
-                                            customQuatTrans[j][6])
+					    customQuatTrans[j][5],
+					    customQuatTrans[j][6])
                           : getInitialTranslation(j, refShape, fitShape);
     std::array<double, 4> quat;
     for (unsigned int i = 0; i < finalRotIndex; i++, k++) {
@@ -463,6 +480,12 @@ std::array<double, 3> AlignShape(const ShapeInput &refShape,
                                  ShapeInput &fitShape,
                                  RDGeom::Transform3D *xform,
                                  const ShapeOverlayOptions &overlayOpts) {
+  const bool custom = overlayOpts.startMode == StartMode::CUSTOM_STARTS;
+  if (custom && overlayOpts.customStarts.empty()) {
+    throw ValueErrorException(
+        "StartMode::CUSTOM_STARTS needs at least one entry in "
+        "ShapeOverlayOptions::customStarts.");
+  }
   // The shapes aren't necessarily normalized (it's not done on creation, for
   // example) but they might need to be.
   auto workingRefShape = std::make_unique<ShapeInput>(refShape);
@@ -492,9 +515,31 @@ std::array<double, 3> AlignShape(const ShapeInput &refShape,
     workingRefShape->transformCoords(moveToOrigin);
   }
 
+  // CUSTOM_STARTS are given in the input frame, so convert them to the
+  // working frame here, where the input <-> working frame transforms are
+  // known.  Only done for CUSTOM_STARTS, to keep the common case cheap.
+  std::vector<std::array<double, 7>> customQuatTrans;
+  if (custom) {
+    // These must agree with how bestXform is mapped back to the input frame
+    // below.
+    RDGeom::Transform3D refToWork = moveToOrigin;
+    RDGeom::Transform3D fitFromWork = moveFromOrigin;
+    if (overlayOpts.normalize) {
+      refToWork = transform(inRefRot, inRefTrans);
+      fitFromWork = transform(inFitRot, inFitTrans).GetInverse();
+    }
+    const RDGeom::Point3D fitCentre{-inFitTrans[0], -inFitTrans[1],
+                                    -inFitTrans[2]};
+    customQuatTrans.reserve(overlayOpts.customStarts.size());
+    for (const auto &start : overlayOpts.customStarts) {
+      customQuatTrans.push_back(
+          shapeStartToQuatTrans(start, refToWork, fitFromWork, fitCentre));
+    }
+  }
+
   RDGeom::Transform3D bestXform;
-  const auto scores =
-      alignShape(*workingRefShape, *workingFitShape, bestXform, overlayOpts);
+  const auto scores = alignShape(*workingRefShape, *workingFitShape, bestXform,
+                                 overlayOpts, customQuatTrans);
   if (!overlayOpts.normalize) {
     // Shove it back again.
     bestXform = moveFromOrigin * bestXform * moveToOrigin;

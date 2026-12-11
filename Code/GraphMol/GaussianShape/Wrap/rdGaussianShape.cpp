@@ -474,9 +474,9 @@ void wrap_rdGaussianShape() {
                    "Starting points for StartMode.CUSTOM_STARTS, as a sequence"
                     " of ((w, x, y, z), (dx, dy, dz)):  translation after rotation"
                     " by the unit quaternion"
-                    " ((1,0,0,0), (0,0,0)) is the identity."
-		    " NOTE:  these transforms assume the target molecule is in it's canonical state."
-		    "  See 
+                    " ((1,0,0,0), (0,0,0)) is the identity.\n"
+		    " Custom starts are in the reference frame of the fit/target and"
+		    " specify where the centroid of the probe is placed\n"
     		    " Setting an empty list is an error")
       .def_readwrite(
           "normalize", &GaussianShape::ShapeOverlayOptions::normalize,

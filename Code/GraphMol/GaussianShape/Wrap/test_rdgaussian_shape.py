@@ -251,22 +251,15 @@ class TestCase(unittest.TestCase):
       self.assertGreater(tpl[0], 0.98)
 
   def test12_customStarts(self):
-    probe = Chem.AddHs(Chem.MolFromSmiles("c1ccccc1"))
-    rdDistGeom.EmbedMolecule(probe, randomSeed=42)
-    mol = Chem.Mol(probe)
-    
-    conf = mol.GetConformer(0)
-    positions = conf.GetPositions()
-    positions += [1000,1000,1000]
-    conf.SetPositions(positions)
-    mol = Chem.CombineMols(mol, probe)
-    
+    probe = Chem.MolFromSmiles("C |(0.0000,0.0000,0.0000)|")
+    mol = Chem.MolFromSmiles("CC |(-1000.0000,-1000.0000,-1000.0000;1000.0000,1000.0000,1000.0000)|")
+
     scores = rdGaussianShape.AlignMol(mol, probe)
     self.assertEqual(scores, (0.0, 0.0, 0.0))
 
     opts = rdGaussianShape.ShapeOverlayOptions()
     opts.startMode = rdGaussianShape.StartMode.CUSTOM_STARTS
-    opts.normalize=False
+
     print(opts.customStarts)
     try:
       tpl = rdGaussianShape.AlignMol(probe, mol, overlayOpts=opts)
@@ -276,14 +269,19 @@ class TestCase(unittest.TestCase):
     # even without normalization, the molecule is moved so that the centroid is the origin
     #  we need to do that here.
     custom_starts = [
-      [(1,0,0,0),(500,500,500)],
+      [(1,0,0,0),(1000,1000,1000)],
     ]
 
-                     
-    opts.customStarts = custom_starts
-    tpl = rdGaussianShape.AlignMol(mol, probe, overlayOpts=opts)
-    for s1, s2 in zip(tpl, (0.5,0.5,0.5)):
-      self.assertAlmostEqual(s1, s2, places=2)
+    for normalize in [True,False]:
+      probe = Chem.MolFromSmiles("C |(0.0000,0.0000,0.0000)|")
+      mol = Chem.MolFromSmiles("CC |(-1000.0000,-1000.0000,-1000.0000;1000.0000,1000.0000,1000.0000)|")
+
+      opts.normalize = normalize
+      opts.customStarts = custom_starts
+      tpl = rdGaussianShape.AlignMol(mol, probe, overlayOpts=opts)
+    
+      for s1, s2 in zip(tpl, (0.5,0.5,0.0)):
+        self.assertAlmostEqual(s1, s2, places=2)
     
     
 

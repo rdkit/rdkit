@@ -15,7 +15,9 @@
 #include "Transform2D.h"
 #include "Transform3D.h"
 #include "point.h"
+#include <array>
 #include <cstdlib>
+#include <vector>
 #include <ctime>
 
 using namespace RDGeom;
@@ -344,5 +346,93 @@ TEST_CASE("testFromQuaternion") {
     for (unsigned int j = 0; j < 4; j++) {
       REQUIRE(RDKit::feq(trans.getVal(i, j), ntrans.getVal(i, j)));
     }
+  }
+}
+
+TEST_CASE("testToQuaternion") {
+  SECTION("round trip, covering each branch of the conversion") {
+    const double h = sqrt(0.5);
+    const std::vector<std::array<double, 4>> quats{
+        {1.0, 0.0, 0.0, 0.0},             // identity
+        {cos(M_PI / 6), -sin(M_PI / 6), 0.0, 0.0},
+        {0.0, 1.0, 0.0, 0.0},             // 180 about x
+        {0.0, 0.0, 1.0, 0.0},             // 180 about y
+        {0.0, 0.0, 0.0, 1.0},             // 180 about z
+        {h, 0.0, 0.0, h},
+        {0.1, 0.7, -0.5, 0.3},            // not normalized
+        {-0.2, 0.4, 0.8, -0.1},           // w < 0
+    };
+    for (const auto &q : quats) {
+      Transform3D trans;
+      trans.SetRotationFromQuaternion(q.data());
+      double res[4];
+      trans.GetRotationAsQuaternion(res);
+      double norm = sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+      // q and -q are the same rotation; the result has w >= 0
+      if (q[0] < 0.0) {
+        norm = -norm;
+      }
+      for (unsigned int i = 0; i < 4; ++i) {
+        CHECK_THAT(res[i], Catch::Matchers::WithinAbs(q[i] / norm, 1e-10));
+      }
+    }
+  }
+  SECTION("test Get/SetRotation") {
+    Transform3D trans;
+    trans.SetRotation(M_PI / 3, Point3D(1.0, 0.0, 0.0));
+    double res[4];
+    trans.GetRotationAsQuaternion(res);
+    CHECK_THAT(res[0], Catch::Matchers::WithinAbs(cos(M_PI / 6), 1e-10));
+    CHECK_THAT(res[1], Catch::Matchers::WithinAbs(-sin(M_PI / 6), 1e-10));
+    CHECK_THAT(res[2], Catch::Matchers::WithinAbs(0.0, 1e-10));
+    CHECK_THAT(res[3], Catch::Matchers::WithinAbs(0.0, 1e-10));
+  }
+  SECTION("Test that reflections are rejected, not a rotation") {
+    Transform3D trans;
+    trans.SetRotation(M_PI / 3, Point3D(0.0, 0.0, 1.0));
+    trans.Reflect();
+    double res[4];
+    CHECK_THROWS_AS(trans.GetRotationAsQuaternion(res), Invar::Invariant);
+  }
+}
+
+TEST_CASE("testInverse") {
+  auto checkIdentity = [](const Transform3D &t) {
+    for (unsigned int i = 0; i < 4; ++i) {
+      for (unsigned int j = 0; j < 4; ++j) {
+        CHECK_THAT(t.getVal(i, j),
+                   Catch::Matchers::WithinAbs(i == j ? 1.0 : 0.0, 1e-10));
+      }
+    }
+  };
+  SECTION("Test inverse of rotation and translation") {
+    Transform3D rot, trans;
+    Point3D axis(1.0, 2.0, -0.5);
+    axis.normalize();
+    rot.SetRotation(1.1, axis);
+    trans.SetTranslation(Point3D(3.0, -7.0, 12.5));
+    const Transform3D t = trans * rot;
+    const auto inv = t.GetInverse();
+    checkIdentity(inv * t);
+    checkIdentity(t * inv);
+    Point3D pt(1.5, -2.0, 4.0);
+    Point3D tpt = t * pt;
+    CHECK(ptEq(inv * tpt, pt));
+  }
+  SECTION("Test scaling and reflection inverses") {
+    Transform3D t;
+    t.SetRotation(0.7, Point3D(0.0, 1.0, 1.0));  // not unit, so it scales
+    t.Reflect(); // not a reflection rotation so it's OK
+    t.SetTranslation(Point3D(-1.0, 2.0, 3.0));
+    const auto inv = t.GetInverse();
+    checkIdentity(inv * t);
+    checkIdentity(t * inv);
+  }
+  SECTION("identity") { checkIdentity(Transform3D().GetInverse()); }
+  SECTION("non-invertible (zero determinant) transforms are rejected") {
+    // projects every point onto the z = 0 plane, so it can't be undone
+    Transform3D t;
+    t.setValUnchecked(2, 2, 0.0);
+    CHECK_THROWS_AS(t.GetInverse(), Invar::Invariant);
   }
 }

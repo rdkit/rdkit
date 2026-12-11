@@ -165,17 +165,17 @@ void setCustomStartsHelper(RDKit::GaussianShape::ShapeOverlayOptions &self,
   const unsigned int n = nb::cast<unsigned int>(starts.attr("__len__")());
   res.reserve(n);
   for (unsigned int i = 0; i < n; ++i) {
-    python::object entry = starts[i];
+    nb::object entry = starts[i];
     RDKit::GaussianShape::ShapeStart ss;
-    python::object rot = entry[0];
+    nb::object rot = entry[0];
     for (unsigned int j = 0; j < 4; ++j) {
       ss.rotation[j] = nb::cast<double>(rot[j]);
     }
 
-    python::object trans = entry[1];
-    ss.fitTranslation = RDGeom::Point3D(python::extract<double>(trans[0]),
-                                        python::extract<double>(trans[1]),
-                                        python::extract<double>(trans[2]));
+    nb::object trans = entry[1];
+    ss.fitTranslation = RDGeom::Point3D(nb::cast<double>(trans[0]),
+                                        nb::cast<double>(trans[1]),
+                                        nb::cast<double>(trans[2]));
     res.push_back(ss);
   }
   self.customStarts = std::move(res);
@@ -183,9 +183,9 @@ void setCustomStartsHelper(RDKit::GaussianShape::ShapeOverlayOptions &self,
 
 nb::list getCustomStartsHelper(
     const RDKit::GaussianShape::ShapeOverlayOptions &self) {
-  python::list res;
+  nb::list res;
   for (const auto &ss : self.customStarts) {
-    res.append(python::make_tuple(
+    res.append(nb::make_tuple(
         nb::make_tuple(ss.rotation[0], ss.rotation[1], ss.rotation[2],
 		       ss.rotation[3]),
         nb::make_tuple(ss.fitTranslation.x, ss.fitTranslation.y,
@@ -339,11 +339,12 @@ as a fraction of 1.  Default=0.5.)DOC")
 		   &getCustomStartsHelper,
                     &setCustomStartsHelper,
                     "Starting points for StartMode.CUSTOM_STARTS, as a sequence"
-                    " of ((w, x, y, z), (dx, dy, dz)):  translation after rotation
+                    " of ((w, x, y, z), (dx, dy, dz)):  translation after rotation"
                     " by the unit quaternion"
-                    " ((1,0,0,0), (0,0,0)) is the identity."
+                    " ((1,0,0,0), (0,0,0)) is the identity.\n"
+		   " Custom starts are in the reference frame of the fit/target and"
+		    " specify where the centroid of the probe is placed\n"
     		    "Setting an empty list is an error")
-
       .def_rw(
           "normalize", &GaussianShape::ShapeOverlayOptions::normalize,
           R"DOC(Whether to normalize the shapes before overlay by putting them into their

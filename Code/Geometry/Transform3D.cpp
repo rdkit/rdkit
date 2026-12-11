@@ -137,6 +137,89 @@ void Transform3D::SetRotationFromQuaternion(const double quaternion[4]) {
   data[10] = (q00 - q11 - q22 + q33) / sumSq;
 }
 
+void Transform3D::GetRotationAsQuaternion(double quaternion[4]) const {
+  const double *data = d_data.get();
+  auto R = [data](unsigned int i, unsigned int j) {
+    return data[j * DIM_3D + i];
+  };
+  const double det = R(0, 0) * (R(1, 1) * R(2, 2) - R(1, 2) * R(2, 1)) -
+                     R(0, 1) * (R(1, 0) * R(2, 2) - R(1, 2) * R(2, 0)) +
+                     R(0, 2) * (R(1, 0) * R(2, 1) - R(1, 1) * R(2, 0));
+  PRECONDITION(det > 0.0,
+               "GetRotationAsQuaternion requires a proper rotation, not a "
+               "reflection");
+  // Use shepperd's method
+  //  https://www.iri.upc.edu/files/scidoc/2068-Accurate-Computation-of-Quaternions-from-Rotation-Matrices.pdf
+  double w, x, y, z;
+  const double trace = R(0, 0) + R(1, 1) + R(2, 2);
+  if (trace > 0.0) {
+    const double s = 2.0 * std::sqrt(trace + 1.0);
+    w = 0.25 * s;
+    x = (R(2, 1) - R(1, 2)) / s;
+    y = (R(0, 2) - R(2, 0)) / s;
+    z = (R(1, 0) - R(0, 1)) / s;
+  } else if (R(0, 0) > R(1, 1) && R(0, 0) > R(2, 2)) {
+    const double s = 2.0 * std::sqrt(1.0 + R(0, 0) - R(1, 1) - R(2, 2));
+    w = (R(2, 1) - R(1, 2)) / s;
+    x = 0.25 * s;
+    y = (R(0, 1) + R(1, 0)) / s;
+    z = (R(0, 2) + R(2, 0)) / s;
+  } else if (R(1, 1) > R(2, 2)) {
+    const double s = 2.0 * std::sqrt(1.0 + R(1, 1) - R(0, 0) - R(2, 2));
+    w = (R(0, 2) - R(2, 0)) / s;
+    x = (R(0, 1) + R(1, 0)) / s;
+    y = 0.25 * s;
+    z = (R(1, 2) + R(2, 1)) / s;
+  } else {
+    const double s = 2.0 * std::sqrt(1.0 + R(2, 2) - R(0, 0) - R(1, 1));
+    w = (R(1, 0) - R(0, 1)) / s;
+    x = (R(0, 2) + R(2, 0)) / s;
+    y = (R(1, 2) + R(2, 1)) / s;
+    z = 0.25 * s;
+  }
+  double norm = std::sqrt(w * w + x * x + y * y + z * z);
+  if (w < 0.0) {
+    norm = -norm;
+  }
+  quaternion[0] = w / norm;
+  quaternion[1] = x / norm;
+  quaternion[2] = y / norm;
+  quaternion[3] = z / norm;
+}
+
+Transform3D Transform3D::GetInverse() const {
+  const double *a = d_data.get();
+  PRECONDITION(a[12] == 0.0 && a[13] == 0.0 && a[14] == 0.0 && a[15] == 1.0,
+               "GetInverse requires an affine transform");
+  // inverse of the 3x3 block from its adjugate
+  const double c00 = a[5] * a[10] - a[6] * a[9];
+  const double c01 = a[6] * a[8] - a[4] * a[10];
+  const double c02 = a[4] * a[9] - a[5] * a[8];
+  const double det = a[0] * c00 + a[1] * c01 + a[2] * c02;
+  PRECONDITION(std::fabs(det) > 1.0e-12,
+               "GetInverse requires an invertible transform");
+  const double invDet = 1.0 / det;
+
+  Transform3D res;
+  double *r = res.getData();
+  r[0] = c00 * invDet;
+  r[1] = (a[2] * a[9] - a[1] * a[10]) * invDet;
+  r[2] = (a[1] * a[6] - a[2] * a[5]) * invDet;
+  r[4] = c01 * invDet;
+  r[5] = (a[0] * a[10] - a[2] * a[8]) * invDet;
+  r[6] = (a[2] * a[4] - a[0] * a[6]) * invDet;
+  r[8] = c02 * invDet;
+  r[9] = (a[1] * a[8] - a[0] * a[9]) * invDet;
+  r[10] = (a[0] * a[5] - a[1] * a[4]) * invDet;
+  // translation: -A^-1 * t
+  for (unsigned int i = 0; i < 3; ++i) {
+    const unsigned int row = i * DIM_3D;
+    r[row + 3] =
+        -(r[row] * a[3] + r[row + 1] * a[7] + r[row + 2] * a[11]);
+  }
+  return res;
+}
+
 void Transform3D::Reflect() {
   double *data = d_data.get();
   for (unsigned int i = 0; i < DIM_3D - 1; i++) {

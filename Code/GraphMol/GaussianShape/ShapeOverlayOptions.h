@@ -38,11 +38,8 @@ enum class RDKIT_GAUSSIANSHAPE_EXPORT StartMode {
   ROTATE_45_FRAGMENT,  //! Translate probe to each end of ref and then ROTATE_90
   A_LA_PUBCHEM,   //! Uses the eigenvalues of the principal vectors to decide
                   //! whether to do ROTATE_180_WIGGLE or ROTATE_45
-  CUSTOM_STARTS   //! Use the starting points in
-                  //! ShapeOverlayOptions::customStarts and no others.
-                  //!  NOTE: Even when not normalized, the target molecule's centroid is always
-                  //!     moved to the origin.  CUSTOM_STARTS must also be moved by this amount.
-                  //!   see ShapeInput::calcCanonicalTranslation
+  CUSTOM_STARTS   //! Use thes supplied customStarts = quat+trans in the fit/target frame
+                  //!  that indicate where the centroid of the probe is placed
 };
 
 //! \brief One starting point for the overlay optimisation.
