@@ -8161,6 +8161,36 @@ M  END)CTAB";
   }
 }
 
+TEST_CASE("TPL lines with too few tokens", "[tpl]") {
+  std::string good =
+      R"TPL(BioCAD format
+comment
+2 1
+1 C    0  0.0000 -50.0 -94.0 86.0   1   2
+2 C    0  0.0000 -188.0 -74.0 82.0   1   1
+1 1.0 1 2 0
+)TPL";
+  SECTION("baseline") {
+    std::stringstream ins(good);
+    unsigned int line = 0;
+    auto mol = v2::FileParsers::MolFromTPLDataStream(ins, line);
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 2);
+  }
+  SECTION("counts line without a bond count") {
+    std::stringstream ins("BioCAD format\ncomment\n2\n");
+    unsigned int line = 0;
+    CHECK_THROWS_AS(v2::FileParsers::MolFromTPLDataStream(ins, line),
+                    FileParseException);
+  }
+  SECTION("CONFS line without a count") {
+    std::stringstream ins(good + "CONFS\n");
+    unsigned int line = 0;
+    CHECK_THROWS_AS(v2::FileParsers::MolFromTPLDataStream(ins, line),
+                    FileParseException);
+  }
+}
+
 TEST_CASE(
     "CMLWriter handles chiral centers with implicit hydrogens correctly") {
   auto mol = v2::SmilesParse::MolFromSmiles("F[C@H](Br)Cl");
