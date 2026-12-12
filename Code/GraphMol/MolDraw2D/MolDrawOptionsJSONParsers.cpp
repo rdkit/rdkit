@@ -201,6 +201,7 @@ void updateMolDrawOptionsFromJSON(MolDrawOptions &opts,
   PT_OPT_GET(stereoGroupOrLabel);
   PT_OPT_GET(stereoGroupAbsLabel);
   PT_OPT_GET(addStereoGroupAnnotation);
+  PT_OPT_GET(useStereoGroupWriteIds);
   PT_OPT_GET(unspecifiedStereoIsUnknown);
   PT_OPT_GET(singleColourWedgeBonds);
   PT_OPT_GET(singleColourBonds);

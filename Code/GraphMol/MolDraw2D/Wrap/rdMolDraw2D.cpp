@@ -1073,6 +1073,12 @@ BOOST_PYTHON_MODULE(rdMolDraw2D) {
           "addStereoGroupAnnotation",
           &RDKit::MolDrawOptions::addStereoGroupAnnotation,
           "Whether to add the enhanced stereo labels.  Default is True.")
+      .def_readwrite(
+          "useStereoGroupWriteIds",
+          &RDKit::MolDrawOptions::useStereoGroupWriteIds,
+          "Use each StereoGroup's write id as its drawing label instead of "
+          "numbering the groups locally. Call ForwardStereoGroupIds() first to "
+          "copy ids read from a file to the write ids. Default is False.")
       .def_readwrite("unspecifiedStereoIsUnknown",
                      &RDKit::MolDrawOptions::unspecifiedStereoIsUnknown,
                      "if true, double bonds with unspecified stereo are drawn"

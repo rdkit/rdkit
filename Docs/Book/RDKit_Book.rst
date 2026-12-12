@@ -2291,6 +2291,11 @@ Representation
 Stored as a vector of :py:class:`rdkit.Chem.rdchem.StereoGroup` objects on a molecule. Each ``StereoGroup`` keeps track of its type
 and the set of atoms that make it up.
 
+By default the drawing code numbers the enhanced stereo labels locally.  The
+``useStereoGroupWriteIds`` drawing option makes it use each group's write id
+instead, so that the labels match the numbering read from a file after calling
+:py:func:`rdkit.Chem.ForwardStereoGroupIds`.
+
 
 Use cases
 =========
