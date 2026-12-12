@@ -17,7 +17,7 @@ if(needDownload)
   if(NOT EXISTS "${FREESASA_SRC_DIR}/src")
     downloadAndCheckMD5("https://github.com/mittinatten/freesasa/releases/download/${FREESASA_VERSION}/freesasa-${FREESASA_VERSION}.tar.gz"
           "${CMAKE_CURRENT_SOURCE_DIR}/master.tar.gz"
-          "")
+          "3826d0864536935d2037dfcba90b2a1b")
     execute_process(COMMAND ${CMAKE_COMMAND} -E tar zxf
       ${CMAKE_CURRENT_SOURCE_DIR}/master.tar.gz
       WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
