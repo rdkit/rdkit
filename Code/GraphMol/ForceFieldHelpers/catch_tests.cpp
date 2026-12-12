@@ -130,17 +130,10 @@ TEST_CASE("github #9998: MMFF aromaticity only in 5- and 6-membered rings") {
     MolOps::addHs(*mol);
     MMFF::MMFFMolProperties props(*mol);
     REQUIRE(props.isValid());
-    const auto ringInfo = mol->getRingInfo();
-    unsigned int nMesoBonds = 0;
-    for (const auto bond : mol->bonds()) {
-      // the C-C bonds of the 16-membered ring that are in no 5-membered ring
-      if (bond->getBeginAtom()->getAtomicNum() != 6 ||
-          bond->getEndAtom()->getAtomicNum() != 6 ||
-          !ringInfo->numBondRings(bond->getIdx()) ||
-          ringInfo->isBondInRingOfSize(bond->getIdx(), 5)) {
-        continue;
-      }
-      ++nMesoBonds;
+    // the bonds to the meso carbons, which are in no 5-membered ring
+    for (const auto bondIdx : {2u, 3u, 7u, 8u, 12u, 13u, 17u, 18u}) {
+      INFO(bondIdx);
+      const auto bond = mol->getBondWithIdx(bondIdx);
       CHECK(!bond->getIsAromatic());
       CHECK(bond->getBondType() != Bond::AROMATIC);
       if (bond->getBondType() == Bond::SINGLE) {
@@ -152,7 +145,6 @@ TEST_CASE("github #9998: MMFF aromaticity only in 5- and 6-membered rings") {
         CHECK(bondType == 1);
       }
     }
-    CHECK(nMesoBonds == 8);
   }
   SECTION("tropone") {
     auto mol = "O=c1cccccc1"_smiles;
@@ -191,12 +183,10 @@ TEST_CASE("github #9998: MMFF aromaticity only in 5- and 6-membered rings") {
     REQUIRE(mol);
     MolOps::Kekulize(*mol, true);
     MolOps::setAromaticity(*mol, MolOps::AROMATICITY_MMFF94);
-    const auto ringInfo = mol->getRingInfo();
-    for (const auto atom : mol->atoms()) {
-      // the four meso carbons
-      if (!ringInfo->isAtomInRingOfSize(atom->getIdx(), 5)) {
-        CHECK(!atom->getIsAromatic());
-      }
+    // the four meso carbons
+    for (const auto atomIdx : {3u, 8u, 13u, 18u}) {
+      INFO(atomIdx);
+      CHECK(!mol->getAtomWithIdx(atomIdx)->getIsAromatic());
     }
   }
 }
