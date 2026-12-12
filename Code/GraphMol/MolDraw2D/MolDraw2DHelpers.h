@@ -317,6 +317,10 @@ struct RDKIT_MOLDRAW2D_EXPORT MolDrawOptions {
   std::string stereoGroupOrLabel  = "or";  // String to use for enhanced stereo 'OR' groups
   std::string stereoGroupAbsLabel = "abs"; // String to use for enhanced stereo 'ABS' groups
   bool addStereoGroupAnnotation = true; // Whether to add the enhanced stereo labels.
+  bool useStereoGroupWriteIds = true;  // if true, label enhanced stereo groups
+                                        // using their write ids (see
+                                        // forwardStereoGroupIds()) instead of
+                                        // numbering them locally
   bool unspecifiedStereoIsUnknown = false;  // if true, double bonds with
                                             // unspecified stereo are drawn
                                             // crossed, potential stereocenters

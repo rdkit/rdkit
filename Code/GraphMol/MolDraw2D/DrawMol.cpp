@@ -534,7 +534,15 @@ void DrawMol::extractCIPCodes(bool showAllCIPCodes) {
 // ****************************************************************************
 void DrawMol::extractStereoGroups() {
   int orCount(0), andCount(0);
-  for (const StereoGroup &group : drawMol_->getStereoGroups()) {
+  auto groups = drawMol_->getStereoGroups();
+  if (drawOptions_.useStereoGroupWriteIds) {
+    // Prefer the write ids of the groups (these can be set from the ids read
+    // from a file with forwardStereoGroupIds()). Groups without a write id
+    // get the lowest unused id, which keeps the numbering stable for
+    // molecules that have no ids assigned.
+    assignStereoGroupIds(groups);
+  }
+  for (const StereoGroup &group : groups) {
     std::string stereoGroupType;
 
     switch (group.getGroupType()) {
@@ -542,12 +550,22 @@ void DrawMol::extractStereoGroups() {
         stereoGroupType = drawOptions_.stereoGroupAbsLabel;
         break;
       case RDKit::StereoGroupType::STEREO_OR:
-        stereoGroupType =
-            drawOptions_.stereoGroupOrLabel + std::to_string(++orCount);
+        if (drawOptions_.useStereoGroupWriteIds) {
+          stereoGroupType = drawOptions_.stereoGroupOrLabel +
+                            std::to_string(group.getWriteId());
+        } else {
+          stereoGroupType =
+              drawOptions_.stereoGroupOrLabel + std::to_string(++orCount);
+        }
         break;
       case RDKit::StereoGroupType::STEREO_AND:
-        stereoGroupType =
-            drawOptions_.stereoGroupAndLabel + std::to_string(++andCount);
+        if (drawOptions_.useStereoGroupWriteIds) {
+          stereoGroupType = drawOptions_.stereoGroupAndLabel +
+                            std::to_string(group.getWriteId());
+        } else {
+          stereoGroupType =
+              drawOptions_.stereoGroupAndLabel + std::to_string(++andCount);
+        }
         break;
       default:
         throw ValueErrorException("Unrecognized stereo group type");

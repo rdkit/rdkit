@@ -1079,6 +1079,9 @@ DrawElement items.  Default=DrawElement.ALL)DOC")
       .def_rw("stereoGroupAbsLabel",
               &RDKit::MolDrawOptions::stereoGroupAbsLabel,
               "String to use for enhanced stereo 'ABS' groups.  Default='abs'.")
+      .def_rw("useStereoGroupWriteIds",
+              &RDKit::MolDrawOptions::useStereoGroupWriteIds,
+              "Use StereoGroup write ids for enhanced stereo labels when set.  Default=False.")
       .def_rw("addStereoGroupAnnotation",
               &RDKit::MolDrawOptions::addStereoGroupAnnotation,
               "Whether to add the enhanced stereo labels.  Default is True.")
