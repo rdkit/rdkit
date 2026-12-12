@@ -11,7 +11,6 @@ if(NOT DEFINED FREESASA_DIR)
 endif()
 
 if(needDownload)
-  # don't actually use the md5 here
   set(FREESASA_VERSION "2.1.4")
   set(FREESASA_SRC_DIR "${CMAKE_CURRENT_SOURCE_DIR}/freesasa-${FREESASA_VERSION}")
   if(NOT EXISTS "${FREESASA_SRC_DIR}/src")
