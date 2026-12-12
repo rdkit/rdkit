@@ -43,6 +43,8 @@ void assignCIPLabelsHelper(RDKit::ROMol &mol, nb::object atomsToLabel,
     bonds.set();
   }
 
+  // keeps the interrupted flag set until it's checked below
+  RDKit::ControlCHandler hdlr;
   assignCIPLabels(mol, atoms, bonds, maxRecursiveIterations);
   if (RDKit::ControlCHandler::getGotSignal()) {
     PyErr_SetString(PyExc_KeyboardInterrupt, "Assign CIP labels cancelled");
