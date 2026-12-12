@@ -154,7 +154,7 @@ RDKIT_MOLSTANDARDIZE_EXPORT RWMol *canonicalTautomer(
 RDKIT_MOLSTANDARDIZE_EXPORT void canonicalTautomerInPlace(
     RWMol &mol, const CleanupParameters &params = defaultCleanupParameters);
 
-//! Returns the tautomer parent of a given molecule. The fragment parent is the
+//! Returns the tautomer parent of a given molecule. The tautomer parent is the
 /// standardized canonical tautomer of the molecule
 RDKIT_MOLSTANDARDIZE_EXPORT RWMol *tautomerParent(
     const RWMol &mol,
