@@ -434,6 +434,28 @@ std::array<double, 3> ShapeInput::calcMomentsOfInertia(
   return eVals;
 }
 
+RDGeom::Transform3D ShapeInput::getNormalizationTransform() {
+  // Mirrors the transform built in normalizeCoords().
+  RDGeom::Transform3D canonRot;
+  if (!d_normalizationOKs[d_activeShape]) {
+    calcNormalization();
+  }
+  if (!d_normalizationOKs[d_activeShape]) {
+    return canonRot;  // identity: nothing sensible to return
+  }
+  for (unsigned int i = 0, k = 0; i < 3; ++i) {
+    for (unsigned int j = 0; j < 3; ++j, ++k) {
+      canonRot.setValUnchecked(i, j, d_canonRots[d_activeShape][k]);
+    }
+  }
+  RDGeom::Point3D trans{d_canonTranss[d_activeShape][0],
+                        d_canonTranss[d_activeShape][1],
+                        d_canonTranss[d_activeShape][2]};
+  canonRot.TransformPoint(trans);
+  canonRot.SetTranslation(trans);
+  return canonRot;
+}
+
 void ShapeInput::normalizeCoords() {
   if (d_normalizeds[d_activeShape]) {
     return;

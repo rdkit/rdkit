@@ -81,6 +81,21 @@ class RDKIT_RDGEOMETRYLIB_EXPORT Transform3D
   //! Set the rotation matrix from a quaternion
   void SetRotationFromQuaternion(const double quaternion[4]);
 
+  //! Get the rotation part of the transform as a unit quaternion {w, x, y, z}
+  /*!
+    This is the inverse of SetRotationFromQuaternion(), so
+    SetRotationFromQuaternion(q) followed by GetRotationAsQuaternion() gives
+    back q_normalized.
+  */
+  void GetRotationAsQuaternion(double quaternion[4]) const;
+
+  //! Returns the inverse of this transform, such that
+  //!   t.GetInverse() * t == t * t.GetInverse() == identity
+  /*!
+    NOTE: The transform must be affine and invertible
+  */
+  Transform3D GetInverse() const;
+
   //! Reflect the rotation
   void Reflect();
 

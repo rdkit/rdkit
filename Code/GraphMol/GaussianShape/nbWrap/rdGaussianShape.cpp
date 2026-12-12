@@ -158,6 +158,43 @@ nb::tuple scoreMolAllConfs_helper(
 
 }  // namespace helpers
 
+namespace {
+void setCustomStartsHelper(RDKit::GaussianShape::ShapeOverlayOptions &self,
+                           const nb::object &starts) {
+  std::vector<RDKit::GaussianShape::ShapeStart> res;
+  const unsigned int n = nb::cast<unsigned int>(starts.attr("__len__")());
+  res.reserve(n);
+  for (unsigned int i = 0; i < n; ++i) {
+    nb::object entry = starts[i];
+    RDKit::GaussianShape::ShapeStart ss;
+    nb::object rot = entry[0];
+    for (unsigned int j = 0; j < 4; ++j) {
+      ss.rotation[j] = nb::cast<double>(rot[j]);
+    }
+
+    nb::object trans = entry[1];
+    ss.fitTranslation = RDGeom::Point3D(nb::cast<double>(trans[0]),
+                                        nb::cast<double>(trans[1]),
+                                        nb::cast<double>(trans[2]));
+    res.push_back(ss);
+  }
+  self.customStarts = std::move(res);
+}
+
+nb::list getCustomStartsHelper(
+    const RDKit::GaussianShape::ShapeOverlayOptions &self) {
+  nb::list res;
+  for (const auto &ss : self.customStarts) {
+    res.append(nb::make_tuple(
+        nb::make_tuple(ss.rotation[0], ss.rotation[1], ss.rotation[2],
+		       ss.rotation[3]),
+        nb::make_tuple(ss.fitTranslation.x, ss.fitTranslation.y,
+		       ss.fitTranslation.z)));
+  }
+  return res;
+}
+}  // namespace
+  
 NB_MODULE(rdGaussianShape, m) {
   m.doc() =
       R"DOC(Module containing implementation of Gaussian-based shape overlay and scoring.
@@ -176,6 +213,7 @@ NOTE: This functionality is experimental and the API and/or results may change i
       .value("ROTATE_45_FRAGMENT",
              RDKit::GaussianShape::StartMode::ROTATE_45_FRAGMENT)
       .value("A_LA_PUBCHEM", GaussianShape::StartMode::A_LA_PUBCHEM)
+      .value("CUSTOM_STARTS", GaussianShape::StartMode::CUSTOM_STARTS)    
       .export_values();
 
   nb::enum_<RDKit::GaussianShape::OptimMode>(m, "OptimMode")
@@ -297,6 +335,16 @@ as a fraction of 1.  Default=0.5.)DOC")
       .def_rw(
           "nSteps", &GaussianShape::ShapeOverlayOptions::nSteps,
           "Maximum number of steps for the shape overlay process. Default=100.")
+      .def_prop_rw("customStarts",
+		   &getCustomStartsHelper,
+                    &setCustomStartsHelper,
+                    "Starting points for StartMode.CUSTOM_STARTS, as a sequence"
+                    " of ((w, x, y, z), (dx, dy, dz)):  translation after rotation"
+                    " by the unit quaternion"
+                    " ((1,0,0,0), (0,0,0)) is the identity.\n"
+		   " Custom starts are in the reference frame of the fit/target and"
+		    " specify where the centroid of the probe is placed\n"
+    		    "Setting an empty list is an error")
       .def_rw(
           "normalize", &GaussianShape::ShapeOverlayOptions::normalize,
           R"DOC(Whether to normalize the shapes before overlay by putting them into their
