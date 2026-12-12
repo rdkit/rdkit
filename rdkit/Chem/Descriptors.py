@@ -233,7 +233,8 @@ _setupDescriptors(locals())
 if hasattr(rdMolDescriptors, 'CalcAUTOCORR2D'):
   names = ["AUTOCORR2D_%s" % str(i + 1) for i in range(192)]
   autocorr = _du.VectorDescriptorWrapper(rdMolDescriptors.CalcAUTOCORR2D, names=names,
-                                         version="1.0.0", namespace=locals())
+                                         version=rdMolDescriptors._CalcAUTOCORR2D_version,
+                                         namespace=locals())
 
   def setupAUTOCorrDescriptors():
     """Adds AUTOCORR descriptors to the default descriptor lists"""
