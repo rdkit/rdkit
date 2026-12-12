@@ -1000,6 +1000,18 @@ void setMMFFAromaticity(RWMol &mol) {
   while ((!aromRingsAllSet) && atomRings.size() && (nAromSet > old_nAromSet)) {
     // loop over all rings
     for (i = 0; i < atomRings.size(); ++i) {
+      // MMFF only perceives 5- and 6-membered rings as aromatic. Atoms
+      // that are in no such ring are perceived here as not aromatic, so
+      // that rings with exocyclic double bonds to them are not deferred
+      if ((atomRings[i].size() != 5) && (atomRings[i].size() != 6)) {
+        for (const auto idx : atomRings[i]) {
+          if (!ringInfo->isAtomInRingOfSize(idx, 5) &&
+              !ringInfo->isAtomInRingOfSize(idx, 6)) {
+            aromBitVect[idx] = 1;
+          }
+        }
+        continue;
+      }
       // add 2 pi electrons for each double bond in the ring
       for (j = 0, pi_e = 0, moveToNextRing = false, isNOSinRing = false,
           exoDoubleBond = false;

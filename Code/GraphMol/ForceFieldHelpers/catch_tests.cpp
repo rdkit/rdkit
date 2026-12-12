@@ -15,6 +15,8 @@
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/FileParsers/FileParsers.h>
 #include <GraphMol/ForceFieldHelpers/UFF/UFF.h>
+#include <GraphMol/MolOps.h>
+#include <GraphMol/ForceFieldHelpers/MMFF/AtomTyper.h>
 #include <ForceField/MMFF/Params.h>
 #include <ForceField/MMFF/BondStretch.h>
 #include <GraphMol/MolTransforms/MolTransforms.h>
@@ -119,4 +121,72 @@ M  END)CTAB";
   CHECK(MolTransforms::getAngleDeg(conf, 1, 3, 8) > 110);
   CHECK(MolTransforms::getAngleDeg(conf, 1, 3, 7) > 110);
   CHECK(MolTransforms::getAngleDeg(conf, 7, 3, 8) > 110);
+}
+
+TEST_CASE("github #9998: MMFF aromaticity only in 5- and 6-membered rings") {
+  SECTION("porphine macrocycle") {
+    auto mol = "c1cc2cc3ccc(cc4ccc(cc5ccc(cc1n2)[nH]5)n4)[nH]3"_smiles;
+    REQUIRE(mol);
+    MolOps::addHs(*mol);
+    MMFF::MMFFMolProperties props(*mol);
+    REQUIRE(props.isValid());
+    // the bonds to the meso carbons, which are in no 5-membered ring
+    for (const auto bondIdx : {2u, 3u, 7u, 8u, 12u, 13u, 17u, 18u}) {
+      INFO(bondIdx);
+      const auto bond = mol->getBondWithIdx(bondIdx);
+      CHECK(!bond->getIsAromatic());
+      CHECK(bond->getBondType() != Bond::AROMATIC);
+      if (bond->getBondType() == Bond::SINGLE) {
+        unsigned int bondType = 0;
+        ForceFields::MMFF::MMFFBond params;
+        REQUIRE(props.getMMFFBondStretchParams(*mol, bond->getBeginAtomIdx(),
+                                               bond->getEndAtomIdx(), bondType,
+                                               params));
+        CHECK(bondType == 1);
+      }
+    }
+  }
+  SECTION("tropone") {
+    auto mol = "O=c1cccccc1"_smiles;
+    REQUIRE(mol);
+    MolOps::addHs(*mol);
+    MMFF::MMFFMolProperties props(*mol);
+    REQUIRE(props.isValid());
+    for (const auto bond : mol->bonds()) {
+      CHECK(!bond->getIsAromatic());
+    }
+    for (const auto nbrIdx : {2u, 7u}) {
+      unsigned int bondType = 0;
+      ForceFields::MMFF::MMFFBond params;
+      REQUIRE(
+          props.getMMFFBondStretchParams(*mol, 1, nbrIdx, bondType, params));
+      CHECK(bondType == 1);
+    }
+  }
+  SECTION("5- and 6-membered rings are still aromatic") {
+    for (const auto smiles : {"c1ccccc1", "c1cc[nH]c1", "c1ccc2ccccc2c1"}) {
+      INFO(smiles);
+      std::unique_ptr<RWMol> mol{SmilesToMol(smiles)};
+      REQUIRE(mol);
+      MolOps::addHs(*mol);
+      MMFF::MMFFMolProperties props(*mol);
+      REQUIRE(props.isValid());
+      for (const auto bond : mol->bonds()) {
+        if (mol->getRingInfo()->numBondRings(bond->getIdx())) {
+          CHECK(bond->getIsAromatic());
+        }
+      }
+    }
+  }
+  SECTION("AROMATICITY_MMFF94 on a Kekule porphine") {
+    auto mol = "c1cc2cc3ccc(cc4ccc(cc5ccc(cc1n2)[nH]5)n4)[nH]3"_smiles;
+    REQUIRE(mol);
+    MolOps::Kekulize(*mol, true);
+    MolOps::setAromaticity(*mol, MolOps::AROMATICITY_MMFF94);
+    // the four meso carbons
+    for (const auto atomIdx : {3u, 8u, 13u, 18u}) {
+      INFO(atomIdx);
+      CHECK(!mol->getAtomWithIdx(atomIdx)->getIsAromatic());
+    }
+  }
 }
