@@ -633,6 +633,18 @@ void CloseMolRings(RWMol *mol, bool toleratePartials) {
   }
 };
 
+void FinishMol(RWMol *mol) {
+  PRECONDITION(mol, "no molecule");
+  CloseMolRings(mol, false);
+  CheckChiralitySpecifications(mol, true);
+  SetUnspecifiedBondTypes(mol);
+  AdjustAtomChiralityFlags(mol);
+  // No sense leaving this bookmark intact:
+  if (mol->hasAtomBookmark(ci_RIGHTMOST_ATOM)) {
+    mol->clearAtomBookmark(ci_RIGHTMOST_ATOM);
+  }
+}
+
 void CleanupAfterParsing(RWMol *mol) {
   PRECONDITION(mol, "no molecule");
   for (auto atom : mol->atoms()) {

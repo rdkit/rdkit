@@ -251,14 +251,7 @@ std::unique_ptr<RWMol> toMol(const std::string &inp,
     func(inp, molVect);
     if (!molVect.empty()) {
       res.reset(molVect[0]);
-      SmilesParseOps::CloseMolRings(res.get(), false);
-      SmilesParseOps::CheckChiralitySpecifications(res.get(), true);
-      SmilesParseOps::SetUnspecifiedBondTypes(res.get());
-      SmilesParseOps::AdjustAtomChiralityFlags(res.get());
-      // No sense leaving this bookmark intact:
-      if (res->hasAtomBookmark(ci_RIGHTMOST_ATOM)) {
-        res->clearAtomBookmark(ci_RIGHTMOST_ATOM);
-      }
+      SmilesParseOps::FinishMol(res.get());
       molVect[0] = nullptr;  // NOTE: to avoid leaks on failures, this should
                              // occur last in this if.
     }
