@@ -178,6 +178,7 @@ SearchResults SynthonSpace::substructureSearch(
   PRECONDITION(query.getNumAtoms() != 0, "Search query must contain atoms.");
   PRECONDITION(startLine < finishLine,
                "Search startLine must be less than finishLine.");
+  ControlCHandler hdlr;
   SynthonSpaceSubstructureSearcher ssss(query, matchParams, params, nullptr);
   return ssss.checkPossibleHits(startLine, finishLine);
 }
@@ -249,6 +250,7 @@ SearchResults SynthonSpace::fingerprintSearch(
   PRECONDITION(query.getNumAtoms() != 0, "Search query must contain atoms.");
   PRECONDITION(startLine < finishLine,
                "Search startLine must be less than finishLine.");
+  ControlCHandler hdlr;
   SynthonSpaceFingerprintSearcher ssss(query, fpGen, params, nullptr);
   return ssss.checkPossibleHits(startLine, finishLine);
 }
@@ -257,6 +259,7 @@ SearchResults SynthonSpace::rascalSearch(
     const ROMol &query, const RascalMCES::RascalOptions &rascalOptions,
     const SynthonSpaceSearchParams &params) {
   PRECONDITION(query.getNumAtoms() != 0, "Search query must contain atoms.");
+  ControlCHandler hdlr;
   SynthonSpaceRascalSearcher ssrs(query, rascalOptions, params, this);
   return ssrs.search(ThreadMode::ThreadFragments);
 }
@@ -266,6 +269,7 @@ void SynthonSpace::rascalSearch(const ROMol &query,
                                 const SearchResultCallback &cb,
                                 const SynthonSpaceSearchParams &params) {
   PRECONDITION(query.getNumAtoms() != 0, "Search query must contain atoms.");
+  ControlCHandler hdlr;
   SynthonSpaceRascalSearcher ssss(query, rascalOptions, params, this);
   ssss.search(cb, ThreadMode::ThreadFragments);
 }
@@ -275,6 +279,7 @@ SearchResults SynthonSpace::rascalSearch(
     const SynthonSpaceSearchParams &params, std::uint64_t startLine,
     std::uint64_t finishLine) {
   PRECONDITION(query.getNumAtoms() != 0, "Search query must contain atoms.");
+  ControlCHandler hdlr;
   SynthonSpaceRascalSearcher ssrs(query, rascalOptions, params, this);
   return ssrs.checkPossibleHits(startLine, finishLine);
 }
@@ -327,6 +332,7 @@ SearchResults SynthonSpace::shapeSearch(
   } else {
     queryCp.reset(new RWMol(query));
   }
+  ControlCHandler hdlr;
   SynthonSpaceShapeSearcher ssss(*queryCp, params, this);
   return ssss.search(ThreadMode::ThreadFragments);
 }
@@ -350,6 +356,7 @@ void SynthonSpace::shapeSearch(const ROMol &query,
     queryCp.reset(new RWMol(query));
   }
 
+  ControlCHandler hdlr;
   SynthonSpaceShapeSearcher ssss(*queryCp, params, this);
   ssss.search(cb, ThreadMode::ThreadFragments);
 }
@@ -361,6 +368,7 @@ SearchResults SynthonSpace::shapeSearch(const ROMol &query,
   PRECONDITION(query.getNumAtoms() != 0, "Search query must contain atoms.");
   PRECONDITION(startLine < finishLine,
                "Search startLine must be less than finishLine.");
+  ControlCHandler hdlr;
   SynthonSpaceShapeSearcher ssss(query, params, nullptr);
   return ssss.checkPossibleHits(startLine, finishLine);
 }
