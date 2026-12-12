@@ -6,6 +6,9 @@
 //  of the RDKit source tree.
 //
 //  Contribution from Roger Sayle
+#include <algorithm>
+#include <array>
+#include <numeric>
 #include <vector>
 #include "MACCS.h"
 #include <DataStructs/ExplicitBitVect.h>
@@ -20,6 +23,30 @@
 #include <RDGeneral/BoostEndInclude.h>
 
 namespace {
+using Alternatives = std::vector<std::unique_ptr<RDKit::ROMol>>;
+
+// A key defined as [$(A),$(B),...] is set when A, B or ... has a match. As a
+// recursive SMARTS, every match of every alternative is found before the key
+// is tested, so these keys match the alternatives one at a time instead and
+// stop at the first match.
+Alternatives makeAlternatives(std::initializer_list<const char *> smarts) {
+  Alternatives res;
+  for (const auto sma : smarts) {
+    res.emplace_back(RDKit::SmartsToMol(sma));
+  }
+  return res;
+}
+
+bool matchesAny(const RDKit::ROMol &mol, const Alternatives &alternatives,
+                RDKit::MatchVectType &match) {
+  for (const auto &query : alternatives) {
+    if (RDKit::SubstructMatch(mol, *query, match, true)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 struct Patterns {
   std::unique_ptr<RDKit::ROMol> bit_8 =
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("[!#6!#1]1~*~*~*~1"));
@@ -166,13 +193,12 @@ struct Patterns {
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("[F,Cl,Br,I]!@*@*"));
   std::unique_ptr<RDKit::ROMol> bit_89 =
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("[#8]~*~*~*~[#8]"));
-  std::unique_ptr<RDKit::ROMol> bit_90 = std::unique_ptr<RDKit::ROMol>(
-      RDKit::SmartsToMol("[$([!#6!#1!H0]~*~*~[CH2]~*),$([!#6!#1!H0R]1@[R]@[R]@["
-                         "CH2R]1),$([!#6!#1!H0]~[R]1@[R]@[CH2R]1)]"));
-  std::unique_ptr<RDKit::ROMol> bit_91 = std::unique_ptr<
-      RDKit::ROMol>(RDKit::SmartsToMol(
-      "[$([!#6!#1!H0]~*~*~*~[CH2]~*),$([!#6!#1!H0R]1@[R]@[R]@[R]@[CH2R]1),$([!#"
-      "6!#1!H0]~[R]1@[R]@[R]@[CH2R]1),$([!#6!#1!H0]~*~[R]1@[R]@[CH2R]1)]"));
+  Alternatives bit_90 = makeAlternatives({"[!#6!#1!H0]~*~*~[CH2]~*",
+                                          "[!#6!#1!H0R]1@[R]@[R]@[CH2R]1",
+                                          "[!#6!#1!H0]~[R]1@[R]@[CH2R]1"});
+  Alternatives bit_91 = makeAlternatives(
+      {"[!#6!#1!H0]~*~*~*~[CH2]~*", "[!#6!#1!H0R]1@[R]@[R]@[R]@[CH2R]1",
+       "[!#6!#1!H0]~[R]1@[R]@[R]@[CH2R]1", "[!#6!#1!H0]~*~[R]1@[R]@[CH2R]1"});
   std::unique_ptr<RDKit::ROMol> bit_92 = std::unique_ptr<RDKit::ROMol>(
       RDKit::SmartsToMol("[#8]~[#6](~[#7])~[#6]"));
   std::unique_ptr<RDKit::ROMol> bit_93 =
@@ -191,13 +217,14 @@ struct Patterns {
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("[#6]=[#6]"));
   std::unique_ptr<RDKit::ROMol> bit_100 =
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("*~[CH2]~[#7]"));
-  std::unique_ptr<RDKit::ROMol> bit_101 = std::unique_ptr<
-      RDKit::ROMol>(RDKit::SmartsToMol(
-      "[$([R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1),$([R]1@[R]@[R]@[R]@[R]@[R]@[R]@["
-      "R]@[R]@1),$([R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1),$([R]1@[R]@[R]@["
-      "R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1),$([R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]"
-      "@[R]@[R]@[R]@1),$([R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@"
-      "1),$([R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1)]"));
+  Alternatives bit_101 = makeAlternatives(
+      {"[R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1",
+       "[R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1",
+       "[R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1",
+       "[R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1",
+       "[R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1",
+       "[R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1",
+       "[R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1"});
   std::unique_ptr<RDKit::ROMol> bit_102 =
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("[!#6!#1]~[#8]"));
   std::unique_ptr<RDKit::ROMol> bit_104 = std::unique_ptr<RDKit::ROMol>(
@@ -224,8 +251,8 @@ struct Patterns {
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("[CH3]~[CH2]~*"));
   std::unique_ptr<RDKit::ROMol> bit_115 =
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("[CH3]~*~[CH2]~*"));
-  std::unique_ptr<RDKit::ROMol> bit_116 = std::unique_ptr<RDKit::ROMol>(
-      RDKit::SmartsToMol("[$([CH3]~*~*~[CH2]~*),$([CH3]~*1~*~[CH2]1)]"));
+  Alternatives bit_116 =
+      makeAlternatives({"[CH3]~*~*~[CH2]~*", "[CH3]~*1~*~[CH2]1"});
   std::unique_ptr<RDKit::ROMol> bit_117 =
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("[#7]~*~[#8]"));
   std::unique_ptr<RDKit::ROMol> bit_118 = std::unique_ptr<RDKit::ROMol>(
@@ -246,13 +273,12 @@ struct Patterns {
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("*!@[#8]!@*"));
   std::unique_ptr<RDKit::ROMol> bit_127 =
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("*@*!@[#8]"));
-  std::unique_ptr<RDKit::ROMol> bit_128 =
-      std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol(
-          "[$(*~[CH2]~*~*~*~[CH2]~*),$([R]1@[CH2R]@[R]@[R]@[R]@[CH2R]1),$(*~["
-          "CH2]~[R]1@[R]@[R]@[CH2R]1),$(*~[CH2]~*~[R]1@[R]@[CH2R]1)]"));
-  std::unique_ptr<RDKit::ROMol> bit_129 = std::unique_ptr<RDKit::ROMol>(
-      RDKit::SmartsToMol("[$(*~[CH2]~*~*~[CH2]~*),$([R]1@[CH2]@[R]@[R]@[CH2R]1)"
-                         ",$(*~[CH2]~[R]1@[R]@[CH2R]1)]"));
+  Alternatives bit_128 = makeAlternatives(
+      {"*~[CH2]~*~*~*~[CH2]~*", "[R]1@[CH2R]@[R]@[R]@[R]@[CH2R]1",
+       "*~[CH2]~[R]1@[R]@[R]@[CH2R]1", "*~[CH2]~*~[R]1@[R]@[CH2R]1"});
+  Alternatives bit_129 =
+      makeAlternatives({"*~[CH2]~*~*~[CH2]~*", "[R]1@[CH2]@[R]@[R]@[CH2R]1",
+                        "*~[CH2]~[R]1@[R]@[CH2R]1"});
   std::unique_ptr<RDKit::ROMol> bit_131 =
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("[!#6!#1!H0]"));
   std::unique_ptr<RDKit::ROMol> bit_132 =
@@ -279,8 +305,8 @@ struct Patterns {
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("*!:*:*!:*"));
   std::unique_ptr<RDKit::ROMol> bit_145 =
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("*1~*~*~*~*~*~1"));
-  std::unique_ptr<RDKit::ROMol> bit_147 = std::unique_ptr<RDKit::ROMol>(
-      RDKit::SmartsToMol("[$(*~[CH2]~[CH2]~*),$([R]1@[CH2R]@[CH2R]1)]"));
+  Alternatives bit_147 =
+      makeAlternatives({"*~[CH2]~[CH2]~*", "[R]1@[CH2R]@[CH2R]1"});
   std::unique_ptr<RDKit::ROMol> bit_148 =
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("*~[!#6!#1](~*)~*"));
   std::unique_ptr<RDKit::ROMol> bit_149 =
@@ -307,6 +333,98 @@ struct Patterns {
       std::unique_ptr<RDKit::ROMol>(RDKit::SmartsToMol("[R]"));
 };
 
+// Summary of the ring systems (atoms connected by ring bonds) used to answer
+// the ring-size keys without a substructure search where the answer is known.
+// A ring system whose atoms all have two ring bonds is one cycle of that size.
+// When the cycle spaces of the ring bonds and of the whole molecule have the
+// same dimension, every cycle of the molecule lies in a ring system.
+struct RingSystems {
+  static constexpr unsigned int maxSize = 14;
+  // number of single-cycle ring systems of each size up to maxSize
+  std::array<unsigned int, maxSize + 1> nCycles{};
+  // atoms in the largest ring system that is not a single cycle
+  unsigned int maxOtherSize = 0;
+  bool coversAllCycles = false;
+
+  RingSystems(const RDKit::ROMol &mol, unsigned int nFrags) {
+    const auto nAtoms = mol.getNumAtoms();
+    const auto ringInfo = mol.getRingInfo();
+    std::vector<unsigned int> parent(nAtoms);
+    std::iota(parent.begin(), parent.end(), 0u);
+    auto root = [&parent](unsigned int i) {
+      while (parent[i] != i) {
+        i = parent[i] = parent[parent[i]];
+      }
+      return i;
+    };
+    std::vector<unsigned int> nRingBonds(nAtoms, 0);
+    unsigned int nRingBondsTotal = 0;
+    for (const auto bond : mol.bonds()) {
+      if (!ringInfo->numBondRings(bond->getIdx())) {
+        continue;
+      }
+      const auto begin = bond->getBeginAtomIdx();
+      const auto end = bond->getEndAtomIdx();
+      ++nRingBondsTotal;
+      ++nRingBonds[begin];
+      ++nRingBonds[end];
+      parent[root(begin)] = root(end);
+    }
+    std::vector<unsigned int> size(nAtoms, 0);
+    std::vector<bool> isCycle(nAtoms, true);
+    unsigned int nRingAtoms = 0;
+    for (unsigned int i = 0; i < nAtoms; ++i) {
+      if (nRingBonds[i]) {
+        const auto r = root(i);
+        ++size[r];
+        isCycle[r] = isCycle[r] && nRingBonds[i] == 2;
+        ++nRingAtoms;
+      }
+    }
+    unsigned int nSystems = 0;
+    for (unsigned int i = 0; i < nAtoms; ++i) {
+      if (!size[i]) {
+        continue;
+      }
+      ++nSystems;
+      if (!isCycle[i]) {
+        maxOtherSize = std::max(maxOtherSize, size[i]);
+      } else if (size[i] <= maxSize) {
+        ++nCycles[size[i]];
+      }
+    }
+    coversAllCycles = nRingBondsTotal + nSystems - nRingAtoms ==
+                      mol.getNumBonds() + nFrags - nAtoms;
+  }
+
+  // false only when the molecule has no cycle of this size
+  bool mayHaveCycle(unsigned int ringSize) const {
+    return nCycles[ringSize] || !coversAllCycles || maxOtherSize >= ringSize;
+  }
+  bool hasCycle(unsigned int ringSize, const RDKit::ROMol &mol,
+                const RDKit::ROMol &query, RDKit::MatchVectType &match) const {
+    if (nCycles[ringSize]) {
+      return true;
+    }
+    return mayHaveCycle(ringSize) &&
+           RDKit::SubstructMatch(mol, query, match, true);
+  }
+};
+
+// Key 101 asks for a cycle of 8 to 14 ring atoms joined by ring bonds. Such a
+// cycle lies in one ring system: a single-cycle system answers it from its
+// size, and only the other systems with at least 8 atoms need the search.
+bool hasLargeRing(const RDKit::ROMol &mol, const RingSystems &rings,
+                  const Alternatives &queries, RDKit::MatchVectType &match) {
+  for (unsigned int ringSize = 8; ringSize <= RingSystems::maxSize;
+       ++ringSize) {
+    if (rings.nCycles[ringSize]) {
+      return true;
+    }
+  }
+  return rings.maxOtherSize >= 8 && matchesAny(mol, queries, match);
+}
+
 boost::flyweight<std::unique_ptr<Patterns>, boost::flyweights::no_tracking>
     gpats;
 void GenerateFP(const RDKit::ROMol &mol, ExplicitBitVect &fp) {
@@ -320,6 +438,10 @@ void GenerateFP(const RDKit::ROMol &mol, ExplicitBitVect &fp) {
   if (!mol.getNumAtoms()) {
     return;
   }
+
+  std::vector<int> mapping;
+  const auto nFrags = RDKit::MolOps::getMolFrags(mol, mapping);
+  const RingSystems rings(mol, nFrags);
 
   std::vector<RDKit::MatchVectType> matches;
   RDKit::RWMol::ConstAtomIterator atom;
@@ -461,10 +583,11 @@ void GenerateFP(const RDKit::ROMol &mol, ExplicitBitVect &fp) {
     }
   }
 
-  if (RDKit::SubstructMatch(mol, *pats.bit_8, match, true)) {
+  if (rings.mayHaveCycle(4) &&
+      RDKit::SubstructMatch(mol, *pats.bit_8, match, true)) {
     fp.setBit(8);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_11, match, true)) {
+  if (rings.hasCycle(4, mol, *pats.bit_11, match)) {
     fp.setBit(11);
   }
   if (RDKit::SubstructMatch(mol, *pats.bit_13, match, true)) {
@@ -476,13 +599,14 @@ void GenerateFP(const RDKit::ROMol &mol, ExplicitBitVect &fp) {
   if (RDKit::SubstructMatch(mol, *pats.bit_15, match, true)) {
     fp.setBit(15);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_16, match, true)) {
+  if (rings.mayHaveCycle(3) &&
+      RDKit::SubstructMatch(mol, *pats.bit_16, match, true)) {
     fp.setBit(16);
   }
   if (RDKit::SubstructMatch(mol, *pats.bit_17, match, true)) {
     fp.setBit(17);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_19, match, true)) {
+  if (rings.hasCycle(7, mol, *pats.bit_19, match)) {
     fp.setBit(19);
   }
   if (RDKit::SubstructMatch(mol, *pats.bit_20, match, true)) {
@@ -491,7 +615,7 @@ void GenerateFP(const RDKit::ROMol &mol, ExplicitBitVect &fp) {
   if (RDKit::SubstructMatch(mol, *pats.bit_21, match, true)) {
     fp.setBit(21);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_22, match, true)) {
+  if (rings.hasCycle(3, mol, *pats.bit_22, match)) {
     fp.setBit(22);
   }
   if (RDKit::SubstructMatch(mol, *pats.bit_23, match, true)) {
@@ -659,7 +783,8 @@ void GenerateFP(const RDKit::ROMol &mol, ExplicitBitVect &fp) {
   if (RDKit::SubstructMatch(mol, *pats.bit_82, match, true)) {
     fp.setBit(82);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_83, match, true)) {
+  if (rings.mayHaveCycle(5) &&
+      RDKit::SubstructMatch(mol, *pats.bit_83, match, true)) {
     fp.setBit(83);
   }
   if (RDKit::SubstructMatch(mol, *pats.bit_84, match, true)) {
@@ -677,10 +802,10 @@ void GenerateFP(const RDKit::ROMol &mol, ExplicitBitVect &fp) {
   if (RDKit::SubstructMatch(mol, *pats.bit_89, match, true)) {
     fp.setBit(89);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_90, match, true)) {
+  if (matchesAny(mol, pats.bit_90, match)) {
     fp.setBit(90);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_91, match, true)) {
+  if (matchesAny(mol, pats.bit_91, match)) {
     fp.setBit(91);
   }
   if (RDKit::SubstructMatch(mol, *pats.bit_92, match, true)) {
@@ -695,13 +820,14 @@ void GenerateFP(const RDKit::ROMol &mol, ExplicitBitVect &fp) {
   if (RDKit::SubstructMatch(mol, *pats.bit_95, match, true)) {
     fp.setBit(95);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_96, match, true)) {
+  if (rings.hasCycle(5, mol, *pats.bit_96, match)) {
     fp.setBit(96);
   }
   if (RDKit::SubstructMatch(mol, *pats.bit_97, match, true)) {
     fp.setBit(97);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_98, match, true)) {
+  if (rings.mayHaveCycle(6) &&
+      RDKit::SubstructMatch(mol, *pats.bit_98, match, true)) {
     fp.setBit(98);
   }
   if (RDKit::SubstructMatch(mol, *pats.bit_99, match, true)) {
@@ -710,7 +836,7 @@ void GenerateFP(const RDKit::ROMol &mol, ExplicitBitVect &fp) {
   if (RDKit::SubstructMatch(mol, *pats.bit_100, match, true)) {
     fp.setBit(100);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_101, match, true)) {
+  if (hasLargeRing(mol, rings, pats.bit_101, match)) {
     fp.setBit(101);
   }
   if (RDKit::SubstructMatch(mol, *pats.bit_102, match, true)) {
@@ -752,7 +878,7 @@ void GenerateFP(const RDKit::ROMol &mol, ExplicitBitVect &fp) {
   if (RDKit::SubstructMatch(mol, *pats.bit_115, match, true)) {
     fp.setBit(115);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_116, match, true)) {
+  if (matchesAny(mol, pats.bit_116, match)) {
     fp.setBit(116);
   }
   if (RDKit::SubstructMatch(mol, *pats.bit_117, match, true)) {
@@ -793,10 +919,10 @@ void GenerateFP(const RDKit::ROMol &mol, ExplicitBitVect &fp) {
   if (count > 0) {
     fp.setBit(143);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_128, match, true)) {
+  if (matchesAny(mol, pats.bit_128, match)) {
     fp.setBit(128);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_129, match, true)) {
+  if (matchesAny(mol, pats.bit_129, match)) {
     fp.setBit(129);
   }
   if (RDKit::SubstructMatch(mol, *pats.bit_131, matches, true, true) > 1) {
@@ -853,14 +979,20 @@ void GenerateFP(const RDKit::ROMol &mol, ExplicitBitVect &fp) {
   if (RDKit::SubstructMatch(mol, *pats.bit_144, match, true)) {
     fp.setBit(144);
   }
-  count = RDKit::SubstructMatch(mol, *pats.bit_145, matches, true, true);
+  // the count of distinct atom sets of six-membered cycles is at least the
+  // number of single six-membered ring systems, and equal to it when no other
+  // ring system can contain such a cycle
+  count = rings.nCycles[6];
+  if (count < 2 && (!rings.coversAllCycles || rings.maxOtherSize >= 6)) {
+    count = RDKit::SubstructMatch(mol, *pats.bit_145, matches, true, true);
+  }
   if (count > 1) {
     fp.setBit(145);
   }
   if (count > 0) {
     fp.setBit(163);
   }
-  if (RDKit::SubstructMatch(mol, *pats.bit_147, match, true)) {
+  if (matchesAny(mol, pats.bit_147, match)) {
     fp.setBit(147);
   }
   if (RDKit::SubstructMatch(mol, *pats.bit_148, match, true)) {
@@ -928,8 +1060,7 @@ void GenerateFP(const RDKit::ROMol &mol, ExplicitBitVect &fp) {
   }
 
   /* BIT 166 */
-  std::vector<int> mapping;
-  if (RDKit::MolOps::getMolFrags(mol, mapping) > 1) {
+  if (nFrags > 1) {
     fp.setBit(166);
   }
 }
