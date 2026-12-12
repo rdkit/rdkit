@@ -14,7 +14,9 @@
 #include <string>
 #include <list>
 #include <cmath>
+#include <span>
 
+#include <RDGeneral/Exceptions.h>
 #include <GraphMol/GraphMol.h>
 #include <GraphMol/MolOps.h>
 #include <GraphMol/MonomerInfo.h>
@@ -25,6 +27,8 @@
 
 #include "DCLV.h"
 #include "DCLV_dots.h"
+#include "DCLV_dots_1280.h"
+#include "DCLV_dots_5120.h"
 
 using RDGeom::Point3D;
 
@@ -33,6 +37,43 @@ namespace Descriptors {
 
 constexpr int VOXORDER = 16;
 int recordCache = -1;
+
+struct DoubleCubicLatticeVolume::DotSet {
+  std::span<const Point3D> dots;
+  double standardArea;
+  double dotArea;
+};
+
+const DoubleCubicLatticeVolume::DotSet &DoubleCubicLatticeVolume::getDotSet() {
+  static const DotSet coarse{DCLV320::standardDots, DCLV320::standardArea,
+                             DCLV320::dotArea};
+  static const DotSet medium{DCLV1280::standardDots, DCLV1280::standardArea,
+                             DCLV1280::dotArea};
+  static const DotSet dense{DCLV5120::standardDots, DCLV5120::standardArea,
+                            DCLV5120::dotArea};
+  const DotSet *result;
+  switch (dotDensity) {
+    case DotDensity::Dots320:
+      result = &coarse;
+      break;
+    case DotDensity::Dots1280:
+      result = &medium;
+      break;
+    case DotDensity::Dots5120:
+      result = &dense;
+      break;
+    default:
+      CHECK_INVARIANT(false, "dotDensity must be Dots320, Dots1280 or Dots5120");
+  }
+  if (dotDensity != cachedDotDensity) {
+    surfaceArea = totalVolume = vdwVolume = 0.0;
+    surfacePoints.clear();
+    allSurfacePoints.clear();
+    surfacePointsComplete = false;
+    cachedDotDensity = dotDensity;
+  }
+  return *result;
+}
 
 static bool checkExcludedAtoms(const Atom *atm, bool includeLigand) {
   // helper to check whether atom should be included
@@ -375,6 +416,7 @@ bool DoubleCubicLatticeVolume::testPoint(
 }
 
 double DoubleCubicLatticeVolume::getAtomSurfaceArea(unsigned int atomIdx) {
+  const auto &dotSet = getDotSet();
   // surface area for single atom
 
   // clear our current surface points, if there are any
@@ -394,24 +436,21 @@ double DoubleCubicLatticeVolume::getAtomSurfaceArea(unsigned int atomIdx) {
 
   recordCache = -1;
 
-  // standard dots has fixed NUMDOTS entries
-  // using precomputed dots in DCLV_dots.h
-  for (int i = 0; i < NUMDOTS; i++) {
-    const Point3D &dots =
-        Point3D(standardDots[i][0], standardDots[i][1], standardDots[i][2]);
-    const auto vect = pos + dots * factor;
+  for (const auto &dot : dotSet.dots) {
+    const auto vect = pos + dot * factor;
     if (testPoint(vect, probeRadius, nbr)) {
-      atomSurfaceArea += dotArea;
+      atomSurfaceArea += dotSet.dotArea;
       // save the surface point
       surfacePoints[atomIdx].push_back(vect);
     }
   }
-  atomSurfaceArea *= ((4.0 * M_PI) * (factor * factor)) / standardArea;
+  atomSurfaceArea *= ((4.0 * M_PI) * (factor * factor)) / dotSet.standardArea;
 
   return atomSurfaceArea;
 }
 
 double DoubleCubicLatticeVolume::getSurfaceArea() {
+  getDotSet();
   // check if already calculated in compactness calc
   if (surfaceArea != 0.0) {
     return surfaceArea;
@@ -423,11 +462,13 @@ double DoubleCubicLatticeVolume::getSurfaceArea() {
       surfaceArea += getAtomSurfaceArea(atomIdx);
     }
   }
+  surfacePointsComplete = true;
   return surfaceArea;
 }
 
 double DoubleCubicLatticeVolume::getPartialSurfaceArea(
     const boost::dynamic_bitset<> &incAtoms) {
+  getDotSet();
   // function to get the surface area of a set of atoms
   // input is a set of indexes to include
 
@@ -455,7 +496,8 @@ double DoubleCubicLatticeVolume::getPolarSurfaceArea(bool includeSandP,
 
 std::map<unsigned int, std::vector<RDGeom::Point3D>> &
 DoubleCubicLatticeVolume::getSurfacePoints(bool allPoints) {
-  if (!allPoints && !surfacePoints.empty()) {
+  const auto &dotSet = getDotSet();
+  if (!allPoints && surfacePointsComplete) {
     return surfacePoints;
   }
   if (allPoints && !allSurfacePoints.empty()) {
@@ -470,12 +512,8 @@ DoubleCubicLatticeVolume::getSurfacePoints(bool allPoints) {
         const Point3D &pos = positions[atomIdx];
         const double factor = radii_[atomIdx] + probeRadius;
 
-        // standard dots has fixed NUMDOTS entries
-        // using precomputed dots in DCLV_dots.h
-        for (int i = 0; i < NUMDOTS; i++) {
-          const Point3D &dots = Point3D(standardDots[i][0], standardDots[i][1],
-                                        standardDots[i][2]);
-          const auto vect = pos + dots * factor;
+        for (const auto &dot : dotSet.dots) {
+          const auto vect = pos + dot * factor;
           allSurfacePoints[atomIdx].push_back(vect);
         }
       }
@@ -483,11 +521,15 @@ DoubleCubicLatticeVolume::getSurfacePoints(bool allPoints) {
       getAtomSurfaceArea(atomIdx);
     }
   }
+  if (!allPoints) {
+    surfacePointsComplete = true;
+  }
   return allPoints ? allSurfacePoints : surfacePoints;
 }
 
 double DoubleCubicLatticeVolume::getAtomVolume(unsigned int atomIdx,
                                                double solventRadius) {
+  const auto &dotSet = getDotSet();
   // get volume for single atom
 
   const double rad = radii_[atomIdx];
@@ -504,8 +546,7 @@ double DoubleCubicLatticeVolume::getAtomVolume(unsigned int atomIdx,
 
   RDGeom::Point3D p;
   unsigned int count = 0;
-  // using precomputed dots in DCLV_dots.h
-  for (const auto &dot : standardDots) {
+  for (const auto &dot : dotSet.dots) {
     auto vect = pos + dot * factor;
 
     if (testPoint(vect, solventRadius, nbr)) {
@@ -517,11 +558,12 @@ double DoubleCubicLatticeVolume::getAtomVolume(unsigned int atomIdx,
   /* Calculate Volume with Gauss-Ostrogradskii Theorem */
   auto atomvolume = (pos - centreOfGravity).dotProduct(p);
   atomvolume = factor * factor * (atomvolume + factor * count);
-  atomvolume *= ((4.0 / 3) * M_PI) / NUMDOTS;  // 320 standard dots
+  atomvolume *= ((4.0 / 3) * M_PI) / dotSet.dots.size();
   return atomvolume;
 }
 
 double DoubleCubicLatticeVolume::getVolume() {
+  getDotSet();
   // function to return volume enclosed by probe sphere
 
   // check if already calculated in compactness or packing density
@@ -540,6 +582,7 @@ double DoubleCubicLatticeVolume::getVolume() {
 }
 
 double DoubleCubicLatticeVolume::getVDWVolume() {
+  getDotSet();
   // check if already calculated in packing density
   if (vdwVolume != 0.0) {
     return vdwVolume;
@@ -558,6 +601,7 @@ double DoubleCubicLatticeVolume::getVDWVolume() {
 
 double DoubleCubicLatticeVolume::getPartialVolume(
     const boost::dynamic_bitset<> &incAtoms) {
+  getDotSet();
   // function to get the surface area of a set of atoms
   // input is a set of indexes to include
 
@@ -584,6 +628,7 @@ double DoubleCubicLatticeVolume::getPolarVolume(bool includeSandP,
 }
 
 double DoubleCubicLatticeVolume::getCompactness() {
+  getDotSet();
   // check both surface area and volume already computed
   if (surfaceArea == 0.0) {
     getSurfaceArea();
@@ -597,6 +642,7 @@ double DoubleCubicLatticeVolume::getCompactness() {
 }
 
 double DoubleCubicLatticeVolume::getPackingDensity() {
+  getDotSet();
   if (vdwVolume == 0.0) {
     getVDWVolume();
   }
