@@ -25,12 +25,10 @@ nb::tuple getFingerprintsHelper(
     const std::string &fileName, nb::object pyGenerator,
     const GeneralMolSupplier::SupplierOptions &options) {
   FingerprintGenerator<OutputType> *generator = nullptr;
-  if (!pyGenerator.is_none()) {
-    try {
-      generator = nb::cast<FingerprintGenerator<OutputType> *>(pyGenerator);
-    } catch (const nb::cast_error &) {
-      throw nb::next_overload();
-    }
+  if (!pyGenerator.is_none() &&
+      !nb::try_cast<FingerprintGenerator<OutputType> *>(pyGenerator,
+                                                        generator)) {
+    throw nb::next_overload();
   }
 
   std::vector<std::unique_ptr<ExplicitBitVect>> fps;
@@ -39,12 +37,12 @@ nb::tuple getFingerprintsHelper(
     fps = MolProcessing::getFingerprintsForMolsInFile(fileName, options,
                                                       generator);
   }
-  nb::list pyFingerprints;
+  nb::tuple_builder pyFingerprints(fps.size());
   for (auto &fp : fps) {
-    pyFingerprints.append(
+    pyFingerprints.put(
         nb::cast(fp.release(), nb::rv_policy::take_ownership));
   }
-  return nb::tuple(pyFingerprints);
+  return pyFingerprints.commit();
 }
 }  // namespace
 

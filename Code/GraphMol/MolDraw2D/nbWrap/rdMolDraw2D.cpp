@@ -601,11 +601,11 @@ void setColoursHelper(RDKit::MolDraw2DUtils::ContourParams &params,
 }
 
 nb::tuple getColoursHelper(const RDKit::MolDraw2DUtils::ContourParams &params) {
-  nb::list res;
+  nb::tuple_builder res(params.colourMap.size());
   for (const auto &clr : params.colourMap) {
-    res.append(colourToPyTuple(clr));
+    res.put(colourToPyTuple(clr));
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 void setContourColour(RDKit::MolDraw2DUtils::ContourParams &params,

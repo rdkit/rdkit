@@ -21,11 +21,12 @@ using namespace RDKit;
 
 namespace {
 nb::tuple getFeatAtomIds(const MolChemicalFeature &feat) {
-  nb::list res;
-  for (const auto *atom : feat.getAtoms()) {
-    res.append(atom->getIdx());
+  const auto &atoms = feat.getAtoms();
+  nb::tuple_builder res(atoms.size());
+  for (const auto *atom : atoms) {
+    res.put(atom->getIdx());
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 }  // namespace
 

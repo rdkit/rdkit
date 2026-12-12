@@ -87,27 +87,29 @@ void addBracketHelper(SubstanceGroup &self, const nb::object &pts) {
 }
 
 nb::tuple getCStatesHelper(const SubstanceGroup &self) {
-  nb::list res;
-  for (const auto &cs : self.getCStates()) {
-    res.append(cs);
+  const auto &cstates = self.getCStates();
+  nb::tuple_builder res(cstates.size());
+  for (const auto &cs : cstates) {
+    res.put(cs);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple getBracketsHelper(const SubstanceGroup &self) {
-  nb::list res;
+  nb::tuple_builder res(self.getBrackets().size());
   for (const auto &brk : self.getBrackets()) {
-    res.append(nb::make_tuple(brk[0], brk[1], brk[2]));
+    res.put(nb::make_tuple(brk[0], brk[1], brk[2]));
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple getAttachPointsHelper(const SubstanceGroup &self) {
-  nb::list res;
-  for (const auto &ap : self.getAttachPoints()) {
-    res.append(ap);
+  const auto &attachPoints = self.getAttachPoints();
+  nb::tuple_builder res(attachPoints.size());
+  for (const auto &ap : attachPoints) {
+    res.put(ap);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 void SetAtomsHelper(SubstanceGroup &self, const nb::object &iterable) {

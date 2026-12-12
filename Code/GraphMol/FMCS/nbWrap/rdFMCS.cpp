@@ -8,6 +8,8 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
+#include <stdexcept>
+
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/shared_ptr.h>
 #include <nanobind/stl/string.h>
@@ -29,12 +31,12 @@ static nb::tuple buildAtomIdxMatchTuple(const std::uint32_t c1[],
                                         const FMCS::Graph &query,
                                         const FMCS::Graph &target) {
   auto numMcsAtoms = boost::num_vertices(query);
-  nb::list atomList;
+  nb::tuple_builder atomList(numMcsAtoms);
   for (unsigned int i = 0; i < numMcsAtoms; ++i) {
-    atomList.append(nb::make_tuple((long)query[c1[boost::vertex(i, query)]],
-                                   (long)target[c2[boost::vertex(i, query)]]));
+    atomList.put(nb::make_tuple((long)query[c1[boost::vertex(i, query)]],
+                                (long)target[c2[boost::vertex(i, query)]]));
   }
-  return nb::tuple(atomList);
+  return atomList.commit();
 }
 
 // Helper: build bond index match tuple from FinalMatchCheck c-arrays
@@ -43,7 +45,7 @@ static nb::tuple buildBondIdxMatchTuple(
     const FMCS::Graph &query, const ROMol &mol2, const FMCS::Graph &target) {
   auto numMcsBonds = boost::num_edges(query);
   auto queryBondIt = boost::edges(query).first;
-  nb::list bondList;
+  nb::tuple_builder bondList(numMcsBonds);
   for (unsigned int i = 0; i < numMcsBonds; ++i, ++queryBondIt) {
     const auto queryBond =
         mol1.getBondBetweenAtoms(query[c1[boost::source(*queryBondIt, query)]],
@@ -53,20 +55,20 @@ static nb::tuple buildBondIdxMatchTuple(
         target[c2[boost::source(*queryBondIt, query)]],
         target[c2[boost::target(*queryBondIt, query)]]);
     CHECK_INVARIANT(targetBond, "");
-    bondList.append(
+    bondList.put(
         nb::make_tuple((long)queryBond->getIdx(), (long)targetBond->getIdx()));
   }
-  return nb::tuple(bondList);
+  return bondList.commit();
 }
 
 // Helper: convert a vector of (int,int) pairs to a Python tuple of 2-tuples
 static nb::tuple convertMatchesToTupleOfPairs(
     const std::vector<std::pair<int, int>> &matches) {
-  nb::list res;
+  nb::tuple_builder res(matches.size());
   for (const auto &pair : matches) {
-    res.append(nb::make_tuple(pair.first, pair.second));
+    res.put(nb::make_tuple(pair.first, pair.second));
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 // -------------------------------------------------------------------
@@ -79,12 +81,7 @@ struct PyMCSAtomCompare {
 
   // Returns true if the object is a predefined AtomComparator enum value.
   bool extractAtomComparator(AtomComparator &ac) const {
-    try {
-      ac = nb::cast<AtomComparator>(d_pyObject);
-      return true;
-    } catch (const nb::cast_error &) {
-      return false;
-    }
+    return nb::try_cast<AtomComparator>(d_pyObject, ac);
   }
 
   const nb::object &pyObject() const { return d_pyObject; }
@@ -117,12 +114,7 @@ struct PyMCSBondCompare {
   explicit PyMCSBondCompare(nb::object obj) : d_pyObject(std::move(obj)) {}
 
   bool extractBondComparator(BondComparator &bc) const {
-    try {
-      bc = nb::cast<BondComparator>(d_pyObject);
-      return true;
-    } catch (const nb::cast_error &) {
-      return false;
-    }
+    return nb::try_cast<BondComparator>(d_pyObject, bc);
   }
 
   const nb::object &pyObject() const { return d_pyObject; }
@@ -399,7 +391,11 @@ class PyMCSParameters {
     CHECK_INVARIANT(cfud, "");
     bool res = false;
     {
-      PyGILStateHolder h;
+      nb::gil_scoped_acquire gil;
+      if (!gil.is_valid()) {
+        throw std::runtime_error(
+            "Cannot call MCS atom comparator: Python is shutting down");
+      }
       res = nb::cast<bool>(cfud->pyAtomBondCompData.pyAtomComp.attr(
           COMPARE_FUNC_NAME)(nb::cast(&p, nb::rv_policy::reference),
                              nb::cast(&mol1, nb::rv_policy::reference), atom1,
@@ -416,7 +412,11 @@ class PyMCSParameters {
     CHECK_INVARIANT(cfud, "");
     bool res = false;
     {
-      PyGILStateHolder h;
+      nb::gil_scoped_acquire gil;
+      if (!gil.is_valid()) {
+        throw std::runtime_error(
+            "Cannot call MCS bond comparator: Python is shutting down");
+      }
       res = nb::cast<bool>(cfud->pyAtomBondCompData.pyBondComp.attr(
           COMPARE_FUNC_NAME)(nb::cast(&p, nb::rv_policy::reference),
                              nb::cast(&mol1, nb::rv_policy::reference), bond1,
@@ -436,7 +436,10 @@ class PyMCSParameters {
       paramsCopy.BondTyper = pcud->pyAtomBondCompData.standardBondTyperFunc;
     }
     {
-      PyGILStateHolder h;
+      nb::gil_scoped_acquire gil;
+      if (!gil.is_valid()) {
+        return false;  // Cancel the search when Python cannot report progress.
+      }
       PyMCSParameters ps(paramsCopy, *pcud);
       PyMCSProgressData pd(stat);
       // Use rv_policy::reference because ps and pd are stack-allocated and
@@ -458,7 +461,11 @@ class PyMCSParameters {
     CHECK_INVARIANT(fmud, "");
     bool res = false;
     {
-      PyGILStateHolder h;
+      nb::gil_scoped_acquire gil;
+      if (!gil.is_valid()) {
+        throw std::runtime_error(
+            "Cannot call MCS final match check: Python is shutting down");
+      }
       PyMCSParameters ps(*params, *fmud);
       auto pyAtomIdxMatch = buildAtomIdxMatchTuple(c1, c2, query, target);
       auto pyBondIdxMatch =
@@ -481,7 +488,11 @@ class PyMCSParameters {
     CHECK_INVARIANT(afud, "");
     bool res = false;
     {
-      PyGILStateHolder h;
+      nb::gil_scoped_acquire gil;
+      if (!gil.is_valid()) {
+        throw std::runtime_error(
+            "Cannot call MCS acceptance callback: Python is shutting down");
+      }
       PyMCSParameters ps(*params, *afud);
       auto pyAtomIdxMatch = convertMatchesToTupleOfPairs(atomIdxMatch);
       auto pyBondIdxMatch = convertMatchesToTupleOfPairs(bondIdxMatch);

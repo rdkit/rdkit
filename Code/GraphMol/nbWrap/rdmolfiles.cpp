@@ -541,11 +541,11 @@ nb::list MolToRandomSmilesHelper(const ROMol &mol, unsigned int numSmiles,
                                  bool allHsExplicit) {
   auto res = MolToRandomSmilesVect(mol, numSmiles, randomSeed, doIsomericSmiles,
                                    doKekule, allBondsExplicit, allHsExplicit);
-  nb::list pyres;
-  for (auto smi : res) {
-    pyres.append(smi);
+  nb::list_builder pyres(res.size());
+  for (const auto &smi : res) {
+    pyres.put(smi);
   }
-  return pyres;
+  return pyres.commit();
 }
 
 ROMol *MolFromPNGFile(const std::string &filename,
@@ -668,13 +668,13 @@ nb::object MolsFromPNGFile(const std::string &filename, const std::string &tag,
     BOOST_LOG(rdWarningLog) << e.what() << std::endl;
   } catch (...) {
   }
-  nb::list res;
+  nb::tuple_builder res(mols.size());
   for (auto &mol : mols) {
     // take ownership of the data from the unique_ptr
     std::shared_ptr<ROMol> sptr(mol.release());
-    res.append(sptr);
+    res.put(sptr);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple MolsFromPNGString(nb::bytes png, const std::string &tag,
@@ -682,13 +682,13 @@ nb::tuple MolsFromPNGString(nb::bytes png, const std::string &tag,
   std::string pngStr(static_cast<const char *>(png.data()), png.size());
   auto mols =
       PNGStringToMols(pngStr, tag, params ? *params : SmilesParserParams());
-  nb::list res;
+  nb::tuple_builder res(mols.size());
   for (auto &mol : mols) {
     // take ownership of the data from the unique_ptr
     std::shared_ptr<ROMol> sptr(mol.release());
-    res.append(sptr);
+    res.put(sptr);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::object MolsFromCDXMLFile(const std::string &filename, bool sanitize,
@@ -703,13 +703,13 @@ nb::object MolsFromCDXMLFile(const std::string &filename, bool sanitize,
     BOOST_LOG(rdWarningLog) << e.what() << std::endl;
   } catch (...) {
   }
-  nb::list res;
+  nb::tuple_builder res(mols.size());
   for (auto &mol : mols) {
     // take ownership of the data from the unique_ptr
     std::shared_ptr<ROMol> sptr(static_cast<ROMol *>(mol.release()));
-    res.append(sptr);
+    res.put(sptr);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple MolsFromCDXMLHelper(
@@ -720,13 +720,13 @@ nb::tuple MolsFromCDXMLHelper(
   }
   auto mols =
       RDKit::v2::CDXMLParser::MolsFromCDXML(pyObjectToString(cdxml), params);
-  nb::list res;
+  nb::tuple_builder res(mols.size());
   for (auto &mol : mols) {
     // take ownership of the data from the unique_ptr
     std::shared_ptr<ROMol> sptr(static_cast<ROMol *>(mol.release()));
-    res.append(sptr);
+    res.put(sptr);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::object MolsFromCDXMLFileHelper(
@@ -747,24 +747,24 @@ nb::object MolsFromCDXMLFileHelper(
     BOOST_LOG(rdWarningLog) << e.what() << std::endl;
   } catch (...) {
   }
-  nb::list res;
+  nb::tuple_builder res(mols.size());
   for (auto &mol : mols) {
     // take ownership of the data from the unique_ptr
     std::shared_ptr<ROMol> sptr(static_cast<ROMol *>(mol.release()));
-    res.append(sptr);
+    res.put(sptr);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple MolsFromCDXML(nb::object cdxml, bool sanitize, bool removeHs) {
   auto mols = CDXMLToMols(pyObjectToString(cdxml), sanitize, removeHs);
-  nb::list res;
+  nb::tuple_builder res(mols.size());
   for (auto &mol : mols) {
     // take ownership of the data from the unique_ptr
     std::shared_ptr<ROMol> sptr(static_cast<ROMol *>(mol.release()));
-    res.append(sptr);
+    res.put(sptr);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::object MolToCDXMLBlockHelper(const RDKit::ROMol &mol,
@@ -783,15 +783,14 @@ nb::object MolToCDXMLBlockHelper(const RDKit::ROMol &mol,
 namespace {
 nb::object translateMetadataToList(
     const std::vector<std::pair<std::string, std::string>> &metadata) {
-  nb::list resAsList;
+  nb::list_builder resAsList(metadata.size());
   for (const auto &[key, value] : metadata) {
     // keys are safe to extract:
     // but values may include binary, so we convert them directly to bytes:
-    nb::object val = nb::object(nb::steal<nb::object>(
-        PyBytes_FromStringAndSize(value.c_str(), value.length())));
-    resAsList.append(nb::make_tuple(key, val));
+    nb::bytes val(value.c_str(), value.length());
+    resAsList.put(nb::make_tuple(key, val));
   }
-  return resAsList;
+  return resAsList.commit();
 }
 nb::object translateMetadataToDict(
     const std::vector<std::pair<std::string, std::string>> &metadata) {

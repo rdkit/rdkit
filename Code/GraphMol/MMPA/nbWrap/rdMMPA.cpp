@@ -23,27 +23,21 @@ namespace {
 nb::tuple buildFragmentResults(
     const std::vector<std::pair<RDKit::ROMOL_SPTR, RDKit::ROMOL_SPTR>> &tres,
     bool resultsAsMols) {
-  nb::list pyres;
+  nb::tuple_builder pyres(tres.size());
   for (const auto &pr : tres) {
-    nb::list lres;
     if (resultsAsMols) {
       if (pr.first) {
-        lres.append(pr.first);
+        pyres.put(nb::make_tuple(pr.first, pr.second));
       } else {
-        lres.append(nb::none());
+        pyres.put(nb::make_tuple(nb::none(), pr.second));
       }
-      lres.append(pr.second);
     } else {
-      if (pr.first) {
-        lres.append(RDKit::MolToSmiles(*(pr.first), true));
-      } else {
-        lres.append(std::string(""));
-      }
-      lres.append(RDKit::MolToSmiles(*(pr.second), true));
+      pyres.put(nb::make_tuple(
+          pr.first ? RDKit::MolToSmiles(*(pr.first), true) : std::string(""),
+          RDKit::MolToSmiles(*(pr.second), true)));
     }
-    pyres.append(nb::tuple(lres));
   }
-  return nb::tuple(pyres);
+  return pyres.commit();
 }
 
 nb::tuple fragmentMolHelper(const RDKit::ROMol &mol, unsigned int maxCuts,

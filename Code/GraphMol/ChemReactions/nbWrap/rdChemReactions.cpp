@@ -89,15 +89,15 @@ nb::tuple RunReactants(ChemicalReaction *self, nb::object reactants,
     NOGIL gil;
     mols = self->runReactants(reacts, maxProducts);
   }
-  nb::list res;
+  nb::tuple_builder res(mols.size());
   for (const auto &mol_vec : mols) {
-    nb::list inner;
+    nb::tuple_builder inner(mol_vec.size());
     for (const auto &mol : mol_vec) {
-      inner.append(toStd(mol));
+      inner.put(toStd(mol));
     }
-    res.append(nb::tuple(inner));
+    res.put(inner.commit());
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple RunReactant(ChemicalReaction *self, ROMol &reactant,
@@ -111,15 +111,15 @@ nb::tuple RunReactant(ChemicalReaction *self, ROMol &reactant,
     }
     mols = self->runReactant(react, reactionIdx);
   }
-  nb::list res;
+  nb::tuple_builder res(mols.size());
   for (const auto &mol_vec : mols) {
-    nb::list inner;
+    nb::tuple_builder inner(mol_vec.size());
     for (const auto &mol : mol_vec) {
-      inner.append(toStd(mol));
+      inner.put(toStd(mol));
     }
-    res.append(nb::tuple(inner));
+    res.put(inner.commit());
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 bool RunReactantInPlace(ChemicalReaction *self, ROMol &reactant,
@@ -309,11 +309,11 @@ nb::tuple ReactionsFromCDXMLFile(const char *filename, bool sanitize,
     BOOST_LOG(rdWarningLog) << e.what() << std::endl;
   } catch (...) {
   }
-  nb::list res;
+  nb::tuple_builder res(rxns.size());
   for (auto &rxn : rxns) {
-    res.append(nb::cast(rxn.release(), nb::rv_policy::take_ownership));
+    res.put(nb::cast(rxn.release(), nb::rv_policy::take_ownership));
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple ReactionsFromCDXMLBlock(nb::object imolBlock, bool sanitize,
@@ -326,24 +326,24 @@ nb::tuple ReactionsFromCDXMLBlock(nb::object imolBlock, bool sanitize,
     BOOST_LOG(rdWarningLog) << e.what() << std::endl;
   } catch (...) {
   }
-  nb::list res;
+  nb::tuple_builder res(rxns.size());
   for (auto &rxn : rxns) {
-    res.append(nb::cast(rxn.release(), nb::rv_policy::take_ownership));
+    res.put(nb::cast(rxn.release(), nb::rv_policy::take_ownership));
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple GetReactingAtoms(const ChemicalReaction &self, bool mappedAtomsOnly) {
-  nb::list res;
   VECT_INT_VECT rAs = getReactingAtoms(self, mappedAtomsOnly);
-  for (auto &rA : rAs) {
-    nb::list inner;
+  nb::tuple_builder res(rAs.size());
+  for (const auto &rA : rAs) {
+    nb::tuple_builder inner(rA.size());
     for (int atom : rA) {
-      inner.append(atom);
+      inner.put(atom);
     }
-    res.append(nb::tuple(inner));
+    res.put(inner.commit());
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::object AddRecursiveQueriesToReaction(ChemicalReaction &self,
@@ -360,18 +360,15 @@ nb::object AddRecursiveQueriesToReaction(ChemicalReaction &self,
     std::vector<std::vector<std::pair<unsigned int, std::string>>> labels;
     addRecursiveQueriesToReaction(self, queries, propName, &labels);
 
-    nb::list reactantLabels;
-    for (auto &label : labels) {
-      nb::list tmpLabels;
-      for (auto &j : label) {
-        nb::list tmpPair;
-        tmpPair.append(j.first);
-        tmpPair.append(j.second);
-        tmpLabels.append(nb::tuple(tmpPair));
+    nb::tuple_builder reactantLabels(labels.size());
+    for (const auto &label : labels) {
+      nb::tuple_builder tmpLabels(label.size());
+      for (const auto &j : label) {
+        tmpLabels.put(nb::make_tuple(j.first, j.second));
       }
-      reactantLabels.append(nb::tuple(tmpLabels));
+      reactantLabels.put(tmpLabels.commit());
     }
-    return nb::tuple(reactantLabels);
+    return reactantLabels.commit();
   } else {
     addRecursiveQueriesToReaction(self, queries, propName);
     return nb::none();
@@ -403,19 +400,16 @@ nb::object PreprocessReaction(ChemicalReaction &reaction, nb::dict queryDict,
     preprocessReaction(reaction, nWarn, nError, labels, queries, propName);
   }
 
-  nb::list reactantLabels;
-  for (auto &label : labels) {
-    nb::list tmpLabels;
-    for (auto &j : label) {
-      nb::list tmpPair;
-      tmpPair.append(j.first);
-      tmpPair.append(j.second);
-      tmpLabels.append(nb::tuple(tmpPair));
+  nb::tuple_builder reactantLabels(labels.size());
+  for (const auto &label : labels) {
+    nb::tuple_builder tmpLabels(label.size());
+    for (const auto &j : label) {
+      tmpLabels.put(nb::make_tuple(j.first, j.second));
     }
-    reactantLabels.append(nb::tuple(tmpLabels));
+    reactantLabels.put(tmpLabels.commit());
   }
   return nb::make_tuple(nWarn, nError, nReactants, nProducts,
-                        nb::tuple(reactantLabels));
+                        reactantLabels.commit());
 }
 
 RxnOps::SanitizeRxnFlags sanitizeReaction(
@@ -645,31 +639,34 @@ single product reactions.)DOC")
       .def(
           "GetReactants",
           [](const RDKit::ChemicalReaction &rxn) {
-            nb::list res;
-            for (const auto &mol : rxn.getReactants()) {
-              res.append(toStd(mol));
+            const auto &reactants = rxn.getReactants();
+            nb::list_builder res(reactants.size());
+            for (const auto &mol : reactants) {
+              res.put(toStd(mol));
             }
-            return res;
+            return res.commit();
           },
           "get the reactant templates")
       .def(
           "GetProducts",
           [](const RDKit::ChemicalReaction &rxn) {
-            nb::list res;
-            for (const auto &mol : rxn.getProducts()) {
-              res.append(toStd(mol));
+            const auto &products = rxn.getProducts();
+            nb::list_builder res(products.size());
+            for (const auto &mol : products) {
+              res.put(toStd(mol));
             }
-            return res;
+            return res.commit();
           },
           "get the product templates")
       .def(
           "GetAgents",
           [](const RDKit::ChemicalReaction &rxn) {
-            nb::list res;
-            for (const auto &mol : rxn.getAgents()) {
-              res.append(toStd(mol));
+            const auto &agents = rxn.getAgents();
+            nb::list_builder res(agents.size());
+            for (const auto &mol : agents) {
+              res.put(toStd(mol));
             }
-            return res;
+            return res.commit();
           },
           "get the agent templates")
       .def(

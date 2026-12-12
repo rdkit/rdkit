@@ -44,7 +44,8 @@ struct chirality_wrapper {
         .value("Bond_Trans", Chirality::StereoDescriptor::Bond_Trans)
         .export_values();
     nb::class_<Chirality::StereoInfo>(
-        m, "StereoInfo", R"DOC(Class describing stereochemistry)DOC")
+        m, "StereoInfo", nb::pooled(),
+        R"DOC(Class describing stereochemistry)DOC")
         .def_ro_static("NOATOM", &Atom::NOATOM,
                        R"DOC(marker for unspecified int values)DOC")
         .def_rw("type", &Chirality::StereoInfo::type,

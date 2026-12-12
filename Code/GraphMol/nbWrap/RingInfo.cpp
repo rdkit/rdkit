@@ -22,25 +22,27 @@ using namespace nb::literals;
 namespace {
 using namespace RDKit;
 nb::tuple spanToTuple(std::span<const int> values) {
-  nb::list result;
+  nb::tuple_builder result(values.size());
   for (const auto value : values) {
-    result.append(value);
+    result.put(value);
   }
-  return nb::tuple(result);
+  return result.commit();
 }
 nb::tuple atomRings(const RingInfo *self) {
-  nb::list res;
-  for (const auto ring : self->atomRings()) {
-    res.append(spanToTuple(ring));
+  const auto rings = self->atomRings();
+  nb::tuple_builder res(rings.size());
+  for (const auto ring : rings) {
+    res.put(spanToTuple(ring));
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 nb::tuple bondRings(const RingInfo *self) {
-  nb::list res;
-  for (const auto ring : self->bondRings()) {
-    res.append(spanToTuple(ring));
+  const auto rings = self->bondRings();
+  nb::tuple_builder res(rings.size());
+  for (const auto ring : rings) {
+    res.put(spanToTuple(ring));
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 nb::tuple atomMembers(const RingInfo *self, unsigned int idx) {
   return spanToTuple(self->atomMembers(idx));
@@ -49,41 +51,45 @@ nb::tuple bondMembers(const RingInfo *self, unsigned int idx) {
   return spanToTuple(self->bondMembers(idx));
 }
 nb::tuple atomRingSizes(const RingInfo *self, unsigned int idx) {
-  nb::list res;
-  for (const auto v : self->atomRingSizes(idx)) {
-    res.append(v);
+  const auto sizes = self->atomRingSizes(idx);
+  nb::tuple_builder res(sizes.size());
+  for (const auto v : sizes) {
+    res.put(v);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 nb::tuple bondRingSizes(const RingInfo *self, unsigned int idx) {
-  nb::list res;
-  for (const auto v : self->bondRingSizes(idx)) {
-    res.append(v);
+  const auto sizes = self->bondRingSizes(idx);
+  nb::tuple_builder res(sizes.size());
+  for (const auto v : sizes) {
+    res.put(v);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple atomRingFamilies(const RingInfo *self) {
-  nb::list res;
-  for (const auto &ring : self->atomRingFamilies()) {
-    nb::list ringAsList;
+  const auto &families = self->atomRingFamilies();
+  nb::tuple_builder res(families.size());
+  for (const auto &ring : families) {
+    nb::tuple_builder ringTuple(ring.size());
     for (const auto idx : ring) {
-      ringAsList.append(idx);
+      ringTuple.put(idx);
     }
-    res.append(nb::tuple(ringAsList));
+    res.put(ringTuple.commit());
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 nb::tuple bondRingFamilies(const RingInfo *self) {
-  nb::list res;
-  for (const auto &ring : self->bondRingFamilies()) {
-    nb::list ringAsList;
+  const auto &families = self->bondRingFamilies();
+  nb::tuple_builder res(families.size());
+  for (const auto &ring : families) {
+    nb::tuple_builder ringTuple(ring.size());
     for (const auto idx : ring) {
-      ringAsList.append(idx);
+      ringTuple.put(idx);
     }
-    res.append(nb::tuple(ringAsList));
+    res.put(ringTuple.commit());
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 void addRing(RingInfo *self, const nb::object &atomRing,

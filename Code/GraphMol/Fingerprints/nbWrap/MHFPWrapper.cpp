@@ -103,11 +103,11 @@ NB_MODULE(rdMHFPFingerprint, m) {
             auto vec = ListToVector<std::string>(smiles);
             auto resVect =
                 enc->Encode(vec, radius, rings, isomeric, kekulize, min_radius);
-            nb::list resList;
+            nb::tuple_builder res(resVect.size());
             for (const auto &item : resVect) {
-              resList.append(item);
+              res.put(item);
             }
-            return nb::tuple(resList);
+            return res.commit();
           },
           "smiles"_a, "radius"_a = 3, "rings"_a = true, "isomeric"_a = false,
           "kekulize"_a = false, "min_radius"_a = 1,
@@ -125,11 +125,11 @@ NB_MODULE(rdMHFPFingerprint, m) {
             }
             auto resVect =
                 enc->Encode(vec, radius, rings, isomeric, kekulize, min_radius);
-            nb::list resList;
+            nb::tuple_builder res(resVect.size());
             for (const auto &item : resVect) {
-              resList.append(item);
+              res.put(item);
             }
-            return nb::tuple(resList);
+            return res.commit();
           },
           "mols"_a, "radius"_a = 3, "rings"_a = true, "isomeric"_a = false,
           "kekulize"_a = false, "min_radius"_a = 1,
@@ -165,11 +165,11 @@ NB_MODULE(rdMHFPFingerprint, m) {
             auto vec = ListToVector<std::string>(smiles);
             auto resVect = enc->EncodeSECFP(vec, radius, rings, isomeric,
                                             kekulize, min_radius, length);
-            nb::list resList;
+            nb::tuple_builder res(resVect.size());
             for (const auto &item : resVect) {
-              resList.append(item);
+              res.put(item);
             }
-            return nb::tuple(resList);
+            return res.commit();
           },
           "smiles"_a, "radius"_a = 3, "rings"_a = true, "isomeric"_a = false,
           "kekulize"_a = false, "min_radius"_a = 1, "length"_a = 2048,
@@ -185,11 +185,11 @@ NB_MODULE(rdMHFPFingerprint, m) {
             }
             auto resVect = enc->EncodeSECFP(vec, radius, rings, isomeric,
                                             kekulize, min_radius, length);
-            nb::list resList;
+            nb::tuple_builder res(resVect.size());
             for (const auto &item : resVect) {
-              resList.append(item);
+              res.put(item);
             }
-            return nb::tuple(resList);
+            return res.commit();
           },
           "mols"_a, "radius"_a = 3, "rings"_a = true, "isomeric"_a = false,
           "kekulize"_a = false, "min_radius"_a = 1, "length"_a = 2048,

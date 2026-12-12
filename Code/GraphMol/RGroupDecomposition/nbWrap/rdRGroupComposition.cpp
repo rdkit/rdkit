@@ -56,10 +56,10 @@ class RGroupDecompositionHelper {
   RGroupDecompositionHelper(nb::object cores,
                             const RGroupDecompositionParameters &params =
                                 RGroupDecompositionParameters()) {
-    try {
-      const ROMol &mol = nb::cast<const ROMol &>(cores);
-      decomp.reset(new RGroupDecomposition(mol, params));
-    } catch (const nb::cast_error &) {
+    const ROMol *mol = nullptr;
+    if (nb::try_cast(cores, mol) && mol) {
+      decomp.reset(new RGroupDecomposition(*mol, params));
+    } else {
       MOL_SPTR_VECT coreMols;
       for (nb::handle h : nb::iter(cores)) {
         auto *mol_ptr = nb::cast<ROMol *>(h);
@@ -87,11 +87,11 @@ class RGroupDecompositionHelper {
     }
     if (!matches.is_none() && nb::isinstance<nb::list>(matches)) {
       for (const auto &match : matchVect) {
-        nb::list atomMap;
+        nb::tuple_builder atomMap(match.size());
         for (const auto &pair : match) {
-          atomMap.append(nb::make_tuple(pair.first, pair.second));
+          atomMap.put(nb::make_tuple(pair.first, pair.second));
         }
-        matches.attr("append")(nb::tuple(atomMap));
+        matches.attr("append")(atomMap.commit());
       }
     }
     return coreIdx;

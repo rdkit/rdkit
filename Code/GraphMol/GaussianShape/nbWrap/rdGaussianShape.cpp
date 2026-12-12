@@ -60,20 +60,16 @@ void set_customFeatures(GaussianShape::ShapeInputOptions &shp, nb::object s) {
 }
 
 nb::tuple get_customFeatures(const GaussianShape::ShapeInputOptions &shp) {
-  nb::list allFeatLists;
+  nb::tuple_builder allFeatLists(shp.customFeatures.size());
   for (const auto &feats : shp.customFeatures) {
-    nb::list featList;
+    nb::tuple_builder featList(feats.size());
     for (const auto &val : feats) {
-      nb::list elem;
-      elem.append(static_cast<int>(val.type));
-      elem.append(val.pos);
-      elem.append(val.rad);
-      elem.append(val.atoms);
-      featList.append(nb::tuple(elem));
+      featList.put(nb::make_tuple(static_cast<int>(val.type), val.pos, val.rad,
+                                  val.atoms));
     }
-    allFeatLists.append(nb::tuple(featList));
+    allFeatLists.put(featList.commit());
   }
-  return nb::tuple(allFeatLists);
+  return allFeatLists.commit();
 }
 
 double getShapeVolumeHelper(const GaussianShape::ShapeInput &shape) {
@@ -93,18 +89,14 @@ nb::tuple bestSimilarity_helper(
   auto bestSim = refShape.bestSimilarity(
       fitShape, bestThisShape, bestFitShape, bestXform, threshold,
       py_overlayOpts.value_or(GaussianShape::ShapeOverlayOptions()));
-  nb::list results;
-  results.append(std::make_tuple(bestSim[0], bestSim[1], bestSim[2]));
-  results.append(bestThisShape);
-  results.append(bestFitShape);
-  nb::list pyMatrix;
+  nb::list_builder pyMatrix(16);
   for (int i = 0; i < 4; ++i) {
     for (int j = 0; j < 4; ++j) {
-      pyMatrix.append(bestXform.getValUnchecked(i, j));
+      pyMatrix.put(bestXform.getValUnchecked(i, j));
     }
   }
-  results.append(pyMatrix);
-  return nb::tuple(results);
+  return nb::make_tuple(nb::make_tuple(bestSim[0], bestSim[1], bestSim[2]),
+                        bestThisShape, bestFitShape, pyMatrix.commit());
 }
 
 double maxPossibleSimilarity_helper(
@@ -125,7 +117,6 @@ nb::tuple scoreMolAllConfs_helper(
     std::optional<GaussianShape::ShapeInputOptions> py_refOpts,
     std::optional<GaussianShape::ShapeInputOptions> py_fitOpts,
     std::optional<GaussianShape::ShapeOverlayOptions> py_overlayOpts) {
-  nb::list results;
   std::vector<std::vector<double>> combScores;
   int bestRefConf, bestFitConf;
   RDGeom::Transform3D bestXform;
@@ -135,25 +126,22 @@ nb::tuple scoreMolAllConfs_helper(
       py_fitOpts.value_or(GaussianShape::ShapeInputOptions()),
       py_overlayOpts.value_or(GaussianShape::ShapeOverlayOptions()),
       &bestXform);
-  nb::list pyScores;
+  nb::list_builder pyScores(combScores.size());
   for (const auto &scores : combScores) {
-    nb::list s;
+    nb::list_builder s(scores.size());
     for (const auto &score : scores) {
-      s.append(score);
+      s.put(score);
     }
-    pyScores.append(s);
+    pyScores.put(s.commit());
   }
-  results.append(pyScores);
-  results.append(bestRefConf);
-  results.append(bestFitConf);
-  nb::list pyMatrix;
+  nb::list_builder pyMatrix(16);
   for (int i = 0; i < 4; ++i) {
     for (int j = 0; j < 4; ++j) {
-      pyMatrix.append(bestXform.getValUnchecked(i, j));
+      pyMatrix.put(bestXform.getValUnchecked(i, j));
     }
   }
-  results.append(pyMatrix);
-  return nb::tuple(results);
+  return nb::make_tuple(pyScores.commit(), bestRefConf, bestFitConf,
+                        pyMatrix.commit());
 }
 
 }  // namespace helpers
@@ -199,11 +187,11 @@ slight accuracy penalty but significant speed gain if used.  Default=True.)DOC")
       .def_prop_rw(
           "atomSubset",
           [](const GaussianShape::ShapeInputOptions &opts) {
-            nb::list py_list;
+            nb::tuple_builder py_list(opts.atomSubset.size());
             for (const auto &val : opts.atomSubset) {
-              py_list.append(val);
+              py_list.put(val);
             }
-            return nb::tuple(py_list);
+            return py_list.commit();
           },
           [](GaussianShape::ShapeInputOptions &opts, nb::object as) {
             pythonObjectToVect<unsigned int>(as, opts.atomSubset);
@@ -218,12 +206,12 @@ and optionally a list of indices of the atoms that the feature was derived from.
       .def_prop_rw(
           "atomRadii",
           [](const GaussianShape::ShapeInputOptions &opts) {
-            nb::list py_list;
+            nb::tuple_builder radii(opts.atomRadii.size());
             for (const auto &val : opts.atomRadii) {
-              py_list.append(
+              radii.put(
                   nb::make_tuple(static_cast<int>(val.first), val.second));
             }
-            return nb::tuple(py_list);
+            return radii.commit();
           },
           [](GaussianShape::ShapeInputOptions &opts, nb::object ar) {
             int len = nb::len(ar);
@@ -473,13 +461,14 @@ Returns
         auto results = GaussianShape::AlignShape(
             refShape, fitShape, &xform,
             py_overlayOpts.value_or(GaussianShape::ShapeOverlayOptions()));
-        nb::list pyMatrix;
+        nb::list_builder pyMatrix(16);
         for (int i = 0; i < 4; ++i) {
           for (int j = 0; j < 4; ++j) {
-            pyMatrix.append(xform.getValUnchecked(i, j));
+            pyMatrix.put(xform.getValUnchecked(i, j));
           }
         }
-        return nb::make_tuple(results[0], results[1], results[2], pyMatrix);
+        return nb::make_tuple(results[0], results[1], results[2],
+                              pyMatrix.commit());
       },
       "refShape"_a, "fitShape"_a, "overlayOpts"_a = nb::none(),
       R"DOC(Aligns a fit shape to a reference shape. The fit is modified.

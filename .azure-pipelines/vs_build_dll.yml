@@ -8,7 +8,7 @@ steps:
     conda config --set solver libmamba
     conda create --name rdkit_build -c conda-forge --override-channels  $(python) ^
         vs2022_win-64 ^
-        nanobind=2 ^
+        "nanobind>=3,<4" ^
         libboost=$(boost_version) ^
         libboost-devel=$(boost_version) ^
         freetype cairo eigen ^

@@ -103,7 +103,7 @@ std::string confClassDoc =
 
 struct conformer_wrapper {
   static void wrap(nb::module_ &m) {
-    nb::class_<Conformer>(m, "Conformer")
+    nb::class_<Conformer>(m, "Conformer", nb::pooled())
         .def(nb::init<>(), "Constructor with the number of atoms specified")
         .def(nb::init<unsigned int>(), "numAtoms"_a,
              "Constructor with the number of atoms specified")
