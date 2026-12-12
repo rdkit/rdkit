@@ -81,18 +81,24 @@ void markDbondCands(RWMol &mol, const INT_VECT &allAtms,
   if (!hasAromaticOrDummyAtom) {
     return;
   }
-  // mark rings which are not candidates for double bonds
-  // i.e. that have at least one atom which is in a single ring
-  // and is not aromatic
-  boost::dynamic_bitset<> isRingNotCand(mol.getRingInfo()->numRings());
+  // mark rings which are not candidates for double bonds: a ring is a
+  // candidate if it has an aromatic atom with only 2 ring bonds
+  const auto *ringInfo = mol.getRingInfo();
+  auto isRingBond = [ringInfo](const Bond *b) {
+    return ringInfo->numBondRings(b->getIdx()) > 0;
+  };
+  boost::dynamic_bitset<> isRingNotCand(ringInfo->numRings());
   unsigned int ri = 0;
-  for (const auto &aring : mol.getRingInfo()->atomRings()) {
+  for (const auto &aring : ringInfo->atomRings()) {
     isRingNotCand.set(ri);
     for (auto ai : aring) {
       const auto at = mol.getAtomWithIdx(ai);
-      if (isAromaticAtom(*at) && mol.getRingInfo()->numAtomRings(ai) == 1) {
-        isRingNotCand.reset(ri);
-        break;
+      if (isAromaticAtom(*at)) {
+        auto bonds = mol.atomBonds(at);
+        if (std::count_if(bonds.begin(), bonds.end(), isRingBond) == 2) {
+          isRingNotCand.reset(ri);
+          break;
+        }
       }
     }
     ++ri;
@@ -138,8 +144,8 @@ void markDbondCands(RWMol &mol, const INT_VECT &allAtms,
       }
     }
 
-    auto numAtomRings = mol.getRingInfo()->numAtomRings(at->getIdx());
-    const auto &riVect = mol.getRingInfo()->atomMembers(at->getIdx());
+    auto numAtomRings = ringInfo->numAtomRings(at->getIdx());
+    const auto &riVect = ringInfo->atomMembers(at->getIdx());
     size_t numNonCandRings = std::count_if(
         riVect.begin(), riVect.end(),
         [&isRingNotCand](int ri) { return isRingNotCand.test(ri); });

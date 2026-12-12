@@ -640,18 +640,15 @@ void sanitizeMol(RWMol &mol, unsigned int &operationThatFailed,
     includeAromaticAtoms(mol, atomsToAdjustHs);
   }
 
+  operationThatFailed = SANITIZE_SYMMRINGS;
+  if (sanitizeOps & operationThatFailed) {
+    MolOps::symmetrizeSSSR(mol);
+  }
+
   // kekulizations
   operationThatFailed = SANITIZE_KEKULIZE;
   if (sanitizeOps & operationThatFailed) {
     kekulizeForSanitize(mol);
-  }
-
-  operationThatFailed = SANITIZE_SYMMRINGS;
-  if (sanitizeOps & operationThatFailed) {
-    VECT_INT_VECT arings;
-    bool recalcSSSR = false;
-    MolOps::symmetrizeSSSR(mol, arings, SymmetrizeSSSRAlgorithm::DEFAULT,
-                           recalcSSSR);
   }
 
   // look for radicals:
