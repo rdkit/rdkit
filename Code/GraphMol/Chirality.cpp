@@ -2312,12 +2312,25 @@ void legacyStereoPerception(ROMol &mol, bool cleanIt,
                             bool flagPossibleStereoCenters) {
   mol.clearProp("_needsDetectBondStereo");
 
-  // later we're going to need ring information, get it now if we don't
-  // have it already:
-  // NOTE, if called from the SMART code, the ring info will be DUMMY, and
-  // contains no information
-  if (!mol.getRingInfo()->isFindFastOrBetter()) {
-    MolOps::fastFindRings(mol);
+  // Clean stereo perception needs symmetrized ring information. For
+  // non-clean perception, FAST ring membership is sufficient unless a
+  // double bond in a ring requires a minimum ring-size check.
+  if (!mol.getRingInfo()->isSymmSssr()) {
+    if (!cleanIt && !mol.getRingInfo()->isFindFastOrBetter()) {
+      MolOps::fastFindRings(mol);
+    }
+    const auto needsRingSizes = [&mol]() {
+      for (const auto bond : mol.bonds()) {
+        if (bond->getBondType() == Bond::DOUBLE &&
+            mol.getRingInfo()->numBondRings(bond->getIdx())) {
+          return true;
+        }
+      }
+      return false;
+    };
+    if (cleanIt || needsRingSizes()) {
+      MolOps::symmetrizeSSSR(mol);
+    }
   }
 
   // as part of the preparation, we'll loop over the atoms and
