@@ -215,8 +215,7 @@ std::unique_ptr<RWMol> MolFromTPLDataStream(std::istream &inStream,
                boost::token_compress_on);
   if (splitText.size() < 2) {
     std::ostringstream errout;
-    errout << "Counts line " << line << " only has " << splitText.size()
-           << " tokens. 2 are required." << std::endl;
+    errout << "Counts line too small at line: " << line << std::endl;
     throw FileParseException(errout.str());
   }
   unsigned int nAtoms, nBonds;
@@ -256,8 +255,7 @@ std::unique_ptr<RWMol> MolFromTPLDataStream(std::istream &inStream,
                  boost::token_compress_on);
     if (splitText.size() < 2) {
       std::ostringstream errout;
-      errout << "CONFS line " << line << " does not include a conformer count."
-             << std::endl;
+      errout << "CONFS line too small at line: " << line << std::endl;
       throw FileParseException(errout.str());
     }
     nConfs = FileParserUtils::stripSpacesAndCast<unsigned int>(splitText[1]);
