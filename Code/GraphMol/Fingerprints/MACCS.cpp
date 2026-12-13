@@ -39,12 +39,9 @@ Alternatives makeAlternatives(std::initializer_list<const char *> smarts) {
 
 bool matchesAny(const RDKit::ROMol &mol, const Alternatives &alternatives,
                 RDKit::MatchVectType &match) {
-  for (const auto &query : alternatives) {
-    if (RDKit::SubstructMatch(mol, *query, match, true)) {
-      return true;
-    }
-  }
-  return false;
+  return std::ranges::any_of(alternatives, [&](const auto &query) {
+    return RDKit::SubstructMatch(mol, *query, match, true);
+  });
 }
 
 struct Patterns {
