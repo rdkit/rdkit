@@ -63,7 +63,8 @@ const DoubleCubicLatticeVolume::DotSet &DoubleCubicLatticeVolume::getDotSet() {
       result = &dense;
       break;
     default:
-      CHECK_INVARIANT(false, "dotDensity must be Dots320, Dots1280 or Dots5120");
+      CHECK_INVARIANT(false,
+                      "dotDensity must be Dots320, Dots1280 or Dots5120");
   }
   if (dotDensity != cachedDotDensity) {
     surfaceArea = totalVolume = vdwVolume = 0.0;
@@ -309,8 +310,7 @@ DoubleCubicLatticeVolume::DoubleCubicLatticeVolume(
     for (const auto atom : mol.atoms()) {
       radii_.push_back(tbl->getRvdw(atom->getAtomicNum()));
     }
-  }
-  if (radii_.size() < mol.getNumAtoms()) {
+  } else if (radii_.size() < mol.getNumAtoms()) {
     throw ValueErrorException(
         "radii must be empty or have at least one entry per atom");
   }

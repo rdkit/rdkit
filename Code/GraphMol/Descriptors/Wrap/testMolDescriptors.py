@@ -1065,6 +1065,7 @@ class TestCase(unittest.TestCase):
       self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 1280)
       dclv.dotDensity = rdMD.DCLVDotDensity.Dots320
       self.assertAlmostEqual(dclv.GetSurfaceArea(), coarse_area)
+  
   def testDCLVRadiiLength(self):
     fname = str(Path(environ["RDBASE"]) / 'Code' / 'GraphMol' / 'Descriptors' / 'test_data' /
                 'ethane.sdf')

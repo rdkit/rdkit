@@ -832,7 +832,7 @@ TEST_CASE("DCLV dot density selection") {
   }
 }
 #ifdef RDK_HAS_EIGEN3
-TEST_CASE("Github #7364: BCUT descriptors failing for moleucles with Hs") {
+TEST_CASE("Github #7364: BCUT descriptors failing for molecules with Hs") {
   SECTION("as reported") {
     auto m = "CCOC#CCC(C(=O)c1ccc(C)cc1)N1CCCC1"_smiles;
     REQUIRE(m);
