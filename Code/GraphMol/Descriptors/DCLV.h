@@ -36,6 +36,12 @@ namespace Descriptors {
 //! Vol. 16, No. 3, pp. 273-284, 1995.
 class RDKIT_DESCRIPTORS_EXPORT DoubleCubicLatticeVolume {
  public:
+  enum class DotDensity : unsigned int {
+    Dots320 = 320,
+    Dots1280 = 1280,
+    Dots5120 = 5120
+  };
+
   // default params assume a small molecule and default conformer
   const ROMol &mol;
   std::vector<double> radii_;
@@ -44,6 +50,10 @@ class RDKIT_DESCRIPTORS_EXPORT DoubleCubicLatticeVolume {
   double probeRadius = 1.4;
   int confId = -1;
   double maxRadius = 1.7;  // treat default max radius as Carbon
+
+  //! Dot density: Dots320 (default), Dots1280, or Dots5120.
+  //! Cached results are recalculated after this is changed.
+  DotDensity dotDensity = DotDensity::Dots320;
 
   /*!
 
@@ -111,6 +121,10 @@ class RDKIT_DESCRIPTORS_EXPORT DoubleCubicLatticeVolume {
   double getPackingDensity();
 
  private:
+  struct DotSet;
+  const DotSet &getDotSet();
+  DotDensity cachedDotDensity = DotDensity::Dots320;
+
   // used by methods
   unsigned int numAtoms = 0;
   std::vector<RDGeom::Point3D> positions;
@@ -123,6 +137,7 @@ class RDKIT_DESCRIPTORS_EXPORT DoubleCubicLatticeVolume {
   double vdwVolume = 0.0;
   std::map<unsigned int, std::vector<RDGeom::Point3D>> surfacePoints;
   std::map<unsigned int, std::vector<RDGeom::Point3D>> allSurfacePoints;
+  bool surfacePointsComplete = false;
 
   // helpers
   bool testPoint(const RDGeom::Point3D &vect, double solvrad,
