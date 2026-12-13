@@ -25,6 +25,10 @@ Co5mos, İlker YILMAZ
   function CalcNumBridgeheadAtoms() may now return different results for some
   molecules. To reflect this, the version number of that descriptor has been
   increased from 2.0 to 3.0.
+- The AUTOCORR2D descriptors no longer depend on the order of the atoms. Values
+  which are exactly halfway between two multiples of 0.001 may now differ by
+  0.001 from the ones calculated by earlier releases. To reflect this, the
+  version number of that descriptor has been increased from 1.0.0 to 1.0.1.
 
 ## Code removed in this release:
 

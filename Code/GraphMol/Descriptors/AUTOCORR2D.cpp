@@ -35,7 +35,9 @@
 
 #include "AUTOCORR2D.h"
 #include "MolData3Ddescriptors.h"
+#include <algorithm>
 #include <cmath>
+#include <numeric>
 
 namespace RDKit {
 namespace Descriptors {
@@ -65,14 +67,39 @@ void get2DautocorrelationDesc(const double *dist, unsigned int numAtoms,
     w[5 * numAtoms + i] = ws[i];
   }
 
-  for (unsigned int i = 0; i < numAtoms; i++) {
+  // Floating-point sums depend on the order of their terms. So that the
+  // results do not depend on the atom numbering, the atoms and the atom pairs
+  // are visited in an order which is defined by their property values. Atoms
+  // with the same values are interchangeable and share a rank.
+  std::vector<unsigned int> atomOrder(numAtoms);
+  std::iota(atomOrder.begin(), atomOrder.end(), 0);
+  auto lessByProps = [&w, numAtoms](unsigned int a, unsigned int b) {
+    for (unsigned int t = 0; t < 6; ++t) {
+      if (w[t * numAtoms + a] != w[t * numAtoms + b]) {
+        return w[t * numAtoms + a] < w[t * numAtoms + b];
+      }
+    }
+    return false;
+  };
+  std::sort(atomOrder.begin(), atomOrder.end(), lessByProps);
+  std::vector<unsigned int> rank(numAtoms, 0);
+  // an atom with each rank
+  std::vector<unsigned int> rankAtom;
+  for (unsigned int i = 0; i < numAtoms; ++i) {
+    if (i == 0 || lessByProps(atomOrder[i - 1], atomOrder[i])) {
+      rankAtom.push_back(atomOrder[i]);
+    }
+    rank[atomOrder[i]] = rankAtom.size() - 1;
+  }
+
+  for (auto i : atomOrder) {
     for (unsigned int t = 0; t < 6; ++t) {
       wmean[t] += w[t * numAtoms + i] / (double)numAtoms;
     }
   }
 
   std::vector<double> squaresumdiff(6, 0.0);
-  for (unsigned int i = 0; i < numAtoms; i++) {
+  for (auto i : atomOrder) {
     for (unsigned int t = 0; t < 6; ++t) {
       squaresumdiff[t] +=
           (w[t * numAtoms + i] - wmean[t]) * (w[t * numAtoms + i] - wmean[t]);
@@ -84,23 +111,39 @@ void get2DautocorrelationDesc(const double *dist, unsigned int numAtoms,
   std::vector<double> TDBmatM(48, 0.0);
   std::vector<double> TDBmatG(48, 0.0);
 
+  const unsigned int numRanks = rankAtom.size();
+  std::vector<unsigned int> numRankPairs(numRanks * numRanks);
   for (unsigned int k = 0; k < 8; k++) {
     int maxkVertexPairs = 0;
+    std::fill(numRankPairs.begin(), numRankPairs.end(), 0);
     for (unsigned int i = 0; i < numAtoms; ++i) {
       for (unsigned int j = i + 1; j < numAtoms; ++j) {
         if (dist[j * numAtoms + i] == k + 1) {
-          for (unsigned int t = 0; t < 6; ++t) {
-            TDBmatM[t * 8 + k] += (w[t * numAtoms + i] - wmean[t]) *
-                                  (w[t * numAtoms + j] - wmean[t]);  // ATSC
-
-            TDBmatG[t * 8 + k] += (w[t * numAtoms + i] - w[t * numAtoms + j]) *
-                                  (w[t * numAtoms + i] - w[t * numAtoms + j]);
-
-            TDBmat[t * 8 + k] += w[t * numAtoms + i] * w[t * numAtoms + j];
-            TDBmatC[t * 8 + k] += fabs(w[t * numAtoms + i] - wmean[t]) *
-                                  fabs(w[t * numAtoms + j] - wmean[t]);
-          }
+          const auto [ri, rj] = std::minmax(rank[i], rank[j]);
+          numRankPairs[ri * numRanks + rj] += 1;
           maxkVertexPairs += 1;
+        }
+      }
+    }
+    for (unsigned int ri = 0; ri < numRanks; ++ri) {
+      for (unsigned int rj = ri; rj < numRanks; ++rj) {
+        const auto n = numRankPairs[ri * numRanks + rj];
+        if (!n) {
+          continue;
+        }
+        const auto i = rankAtom[ri];
+        const auto j = rankAtom[rj];
+        for (unsigned int t = 0; t < 6; ++t) {
+          TDBmatM[t * 8 + k] += n * (w[t * numAtoms + i] - wmean[t]) *
+                                (w[t * numAtoms + j] - wmean[t]);  // ATSC
+
+          TDBmatG[t * 8 + k] += n *
+                                (w[t * numAtoms + i] - w[t * numAtoms + j]) *
+                                (w[t * numAtoms + i] - w[t * numAtoms + j]);
+
+          TDBmat[t * 8 + k] += n * w[t * numAtoms + i] * w[t * numAtoms + j];
+          TDBmatC[t * 8 + k] += n * fabs(w[t * numAtoms + i] - wmean[t]) *
+                                fabs(w[t * numAtoms + j] - wmean[t]);
         }
       }
     }
