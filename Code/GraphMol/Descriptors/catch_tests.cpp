@@ -23,6 +23,8 @@
 #include <GraphMol/Descriptors/BCUT.h>
 #include <GraphMol/Descriptors/Property.h>
 #include <GraphMol/Descriptors/SAScore.h>
+#include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -933,6 +935,17 @@ class PropertiesFromFunctors : public Descriptors::Properties {
   }
 };
 
+// takes 200 ms on molecules with more than one atom
+struct SlowProperty : public Descriptors::PropertyFunctor {
+  SlowProperty() : PropertyFunctor("SlowOnBigMols", "1.0.0") {}
+  double operator()(const ROMol &mol) const override {
+    if (mol.getNumAtoms() > 1) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
+    return mol.getNumAtoms();
+  }
+};
+
 struct FailingProperty : public Descriptors::PropertyFunctor {
   FailingProperty() : PropertyFunctor("FailOnSingleAtom", "1.0.0") {}
   double operator()(const ROMol &mol) const override {
@@ -1176,6 +1189,50 @@ TEST_CASE("Properties::computePropertiesForMols", "[2D][Properties]") {
   }
 }
 
+TEST_CASE("Properties timeout", "[2D][Properties]") {
+  PropertiesFromFunctors props(
+      {boost::shared_ptr<Descriptors::PropertyFunctor>(new SlowProperty),
+       Descriptors::Properties::getProperty("NumHeavyAtoms")});
+  auto fast = "C"_smiles;
+  auto slow = "CC"_smiles;
+  REQUIRE(fast);
+  REQUIRE(slow);
+  auto allNaN = [](const std::vector<double> &row) {
+    return std::all_of(row.begin(), row.end(),
+                       [](double v) { return std::isnan(v); });
+  };
+
+  SECTION("no time limit by default") {
+    CHECK(!props.hasTimeout());
+    CHECK(props.getTimeout() < 0);
+    CHECK(props.computeProperties(*slow) == std::vector<double>{2, 2});
+  }
+  SECTION("a molecule over the limit gives a row of NaN") {
+    props.setTimeout(0.1);
+    CHECK(props.hasTimeout());
+    CHECK(props.getTimeout() == 0.1);
+    CHECK(props.computeProperties(*fast) == std::vector<double>{1, 1});
+    CHECK(allNaN(props.computeProperties(*slow)));
+    for (int numThreads : {1, 2}) {
+      auto res =
+          props.computePropertiesForMols({slow.get(), fast.get()}, numThreads);
+      REQUIRE(res.size() == 2);
+      CHECK(allNaN(res[0]));
+      CHECK(res[1] == std::vector<double>{1, 1});
+    }
+    props.clearTimeout();
+    CHECK(!props.hasTimeout());
+    CHECK(props.computeProperties(*slow) == std::vector<double>{2, 2});
+  }
+  SECTION("zero times out every molecule") {
+    props.setTimeout(0);
+    CHECK(allNaN(props.computeProperties(*fast)));
+  }
+  SECTION("negative timeouts are rejected") {
+    CHECK_THROWS_AS(props.setTimeout(-1), Invar::Invariant);
+  }
+}
+
 TEST_CASE("computePropertiesForMols failure modes", "[2D][Properties]") {
   // constructing a Properties registers the built-in descriptors
   Descriptors::Properties warm;
@@ -1213,6 +1270,22 @@ TEST_CASE("computePropertiesForMols failure modes", "[2D][Properties]") {
       CHECK(res[1][1] == 2);
       CHECK(res[1][2] == 2);
     }
+    // computeProperties() follows the same rules, and DEFAULT_NAN gives the
+    // failure value
+    auto single = p.computeProperties(*m1);
+    CHECK(single[0] == 0.0);
+    CHECK(std::isnan(single[1]));
+  }
+
+  SECTION("computeProperties rethrows for THROW and bad_alloc") {
+    auto m = "CC"_smiles;
+    REQUIRE(m);
+    PropertiesFromFunctors throwing({boost::shared_ptr<
+        Descriptors::PropertyFunctor>(new ThrowModeProperty)});
+    CHECK_THROWS_AS(throwing.computeProperties(*m), ValueErrorException);
+    PropertiesFromFunctors badAlloc({boost::shared_ptr<
+        Descriptors::PropertyFunctor>(new BadAllocProperty)});
+    CHECK_THROWS_AS(badAlloc.computeProperties(*m), std::bad_alloc);
   }
 
   SECTION("bad_alloc ignores the failure mode") {
@@ -1359,6 +1432,47 @@ TEST_CASE("computePropertiesForMols parallel vs serial", "[2D][Properties]") {
   }
 }
 #endif
+
+TEST_CASE("Property registry") {
+  using namespace RDKit::Descriptors;
+  auto mol = "c1ccccc1C(=O)NCCCl"_smiles;
+  REQUIRE(mol);
+  SECTION("chi2 properties use the chi2 functions") {
+    Properties props({"chi2v", "chi2n"});
+    auto res = props.computeProperties(*mol);
+    CHECK(res[0] == calcChi2v(*mol));
+    CHECK(res[1] == calcChi2n(*mol));
+  }
+  SECTION("vector descriptors are registered element by element") {
+    Properties props(
+        {"PEOE_VSA1", "PEOE_VSA14", "SlogP_VSA2", "fr_amide", "BalabanJ"});
+    auto res = props.computeProperties(*mol);
+    auto peoe = calcPEOE_VSA(*mol);
+    CHECK(res[0] == peoe[0]);
+    CHECK(res[1] == peoe[13]);
+    CHECK(res[2] == calcSlogP_VSA(*mol)[1]);
+    CHECK(res[3] == calcFragmentDescriptor(*mol, "fr_amide"));
+    CHECK(res[4] == calcBalabanJ(*mol));
+    // on their own too
+    CHECK((*Properties::getProperty("PEOE_VSA14"))(*mol) == peoe[13]);
+    std::unique_ptr<PROP_RANGE_QUERY> query(
+        makePropertyRangeQuery("fr_amide", 0.5, 1.5));
+    CHECK(query->Match(*mol));
+  }
+  SECTION("failures give the failure value") {
+    struct Failing : public PropertyFunctor {
+      Failing() : PropertyFunctor("_testAlwaysFails", "1.0.0") {}
+      double operator()(const RDKit::ROMol &) const override {
+        throw ValueErrorException("failed");
+      }
+    };
+    Properties::registerProperty(new Failing());
+    Properties props({"_testAlwaysFails", "NumHeavyAtoms"});
+    auto res = props.computeProperties(*mol);
+    CHECK(std::isnan(res[0]));
+    CHECK(res[1] == 12.0);
+  }
+}
 
 TEST_CASE("SA score") {
   const auto tablePath =

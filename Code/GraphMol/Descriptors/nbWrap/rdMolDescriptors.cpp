@@ -47,6 +47,10 @@
 #include <GraphMol/Descriptors/MolDescriptors3D.h>
 #endif
 
+#ifdef RDK_BUILD_OSMORDRED_SUPPORT
+#include <GraphMol/Descriptors/Osmordred.h>
+#endif
+
 #include <RDGeneral/Exceptions.h>
 
 #include <boost/dynamic_bitset.hpp>
@@ -507,26 +511,35 @@ MorganFingerprintHelper(const RDKit::ROMol &mol, unsigned int radius, int nBits,
 }
 
 #ifdef RDK_HAS_EIGEN3
-std::vector<double> BCUT(const RDKit::ROMol &mol) {
-  return RDKit::Descriptors::BCUT2D(mol);
+std::vector<double> BCUT(const RDKit::ROMol &mol,
+			 const RDKit::Descriptors::BCUTOptions &opts) {
+  return RDKit::Descriptors::BCUT2D(mol, opts);
+}
+
+std::pair<double, double> BCUT_atomprops(const RDKit::ROMol &mol,
+				    const std::string &atomprops,
+				    const RDKit::Descriptors::BCUTOptions &opts) {
+    return RDKit::Descriptors::BCUT2D(mol, atomprops, opts);
 }
 
 std::pair<double, double> BCUT2D_list(const RDKit::ROMol &m,
-                                      nb::list atomprops) {
+                                      nb::list atomprops,
+				      const RDKit::Descriptors::BCUTOptions &opts) {
   std::vector<double> dvec;
   for (size_t i = 0; i < nb::len(atomprops); ++i) {
     dvec.push_back(nb::cast<double>(atomprops[i]));
   }
-  return RDKit::Descriptors::BCUT2D(m, dvec);
+  return RDKit::Descriptors::BCUT2D(m, dvec, opts);
 }
 
 std::pair<double, double> BCUT2D_tuple(const RDKit::ROMol &m,
-                                       nb::tuple atomprops) {
+                                       nb::tuple atomprops,
+				       const RDKit::Descriptors::BCUTOptions &opts) {
   std::vector<double> dvec;
   for (size_t i = 0; i < nb::len(atomprops); ++i) {
     dvec.push_back(nb::cast<double>(atomprops[i]));
   }
-  return RDKit::Descriptors::BCUT2D(m, dvec);
+  return RDKit::Descriptors::BCUT2D(m, dvec, opts);
 }
 #endif
 
@@ -906,9 +919,28 @@ bool hasPythonProperties(const RDKit::Descriptors::Properties &props) {
   });
 }
 
+const char *computePropertiesForMolsDoc =
+    R"DOC(Compute the properties for a sequence of molecules.
+
+  ARGUMENTS:
+    - mols: an iterable of molecules. None entries are allowed and produce
+      a row of NaNs.
+    - numThreads: the number of threads to use, only has an effect if the
+      RDKit was built with multi-thread support. If this is zero, the max
+      supported by the system will be used. If it is negative, that number
+      is subtracted from the max supported by the system.
+      Python-defined properties are always computed on the calling thread.
+
+  RETURNS:
+    a numpy array of floats with shape (len(mols), len(GetPropertyNames())).
+    Row i contains the values ComputeProperties(mols[i]) returns. Values that
+    cannot be computed are NaN; exceptions raised by Python-defined
+    properties are propagated.
+)DOC";
+
+template <typename PropsT = RDKit::Descriptors::Properties>
 nb::ndarray<nb::numpy, double, nb::ndim<2>> computePropertiesForMolsHelper(
-    const RDKit::Descriptors::Properties &self, nb::object pymols,
-    int numThreads) {
+    const PropsT &self, nb::object pymols, int numThreads) {
   // keep the Python objects alive while the C++ work runs without the GIL
   std::vector<nb::object> keepAlive;
   std::vector<const RDKit::ROMol *> mols;
@@ -973,6 +1005,54 @@ int registerPropertyHelper(
   auto res = RDKit::Descriptors::Properties::registerProperty(ppf);
   return res;
 }
+
+#ifdef RDK_BUILD_OSMORDRED_SUPPORT
+// CalcOsmordred(list) accepts either all SMILES strings or all molecules
+std::vector<std::vector<double>> calcOsmordredBatchHelper(
+    nb::object items, int nJobs,
+    const RDKit::Descriptors::Osmordred::OsmordredOptions &opts) {
+  namespace osm = RDKit::Descriptors::Osmordred;
+  std::vector<nb::object> keepAlive;
+  for (nb::handle item : items) {
+    keepAlive.push_back(nb::borrow<nb::object>(item));
+  }
+  if (keepAlive.empty()) {
+    return {};
+  }
+  if (nb::isinstance<nb::str>(keepAlive.front())) {
+    std::vector<std::string> smiles;
+    smiles.reserve(keepAlive.size());
+    for (const auto &item : keepAlive) {
+      if (!nb::isinstance<nb::str>(item)) {
+        throw nb::type_error(
+            "CalcOsmordred batch input must contain all strings or all "
+            "molecules");
+      }
+      smiles.push_back(nb::cast<std::string>(item));
+    }
+    nb::gil_scoped_release release;
+    return osm::calcOsmordred(smiles, nJobs, opts);
+  }
+  std::vector<const RDKit::ROMol *> mols;
+  mols.reserve(keepAlive.size());
+  for (const auto &item : keepAlive) {
+    const RDKit::ROMol *mol = nullptr;
+    if (item.is_none() || !nb::try_cast(item, mol) || mol == nullptr) {
+      if (mols.empty()) {
+        throw nb::type_error(
+            "CalcOsmordred batch input must be a list of strings or RDKit "
+            "molecules");
+      }
+      throw nb::type_error(
+          "CalcOsmordred batch input must contain all strings or all "
+          "molecules");
+    }
+    mols.push_back(mol);
+  }
+  nb::gil_scoped_release release;
+  return osm::calcOsmordred(mols, nJobs, opts);
+}
+#endif
 
 // Convert nb::object of atom indices to boost::dynamic_bitset
 boost::dynamic_bitset<> objectToDynBitset(
@@ -1649,30 +1729,26 @@ values = properties.ComputeProperties(mols, numThreads=4))DOC")
       .def("GetPropertyNames",
            &RDKit::Descriptors::Properties::getPropertyNames,
            "Return the property names computed by this instance")
+      .def(
+          "SetTimeout", &RDKit::Descriptors::Properties::setTimeout,
+          "seconds"_a,
+          "Set a time limit, in seconds, for computing one molecule's properties. The time is checked after each property; a molecule over the limit gives a row of NaN.")
+      .def("ClearTimeout", &RDKit::Descriptors::Properties::clearTimeout,
+           "Remove the time limit")
+      .def("HasTimeout", &RDKit::Descriptors::Properties::hasTimeout,
+           "Return whether a time limit is set")
+      .def("GetTimeout", &RDKit::Descriptors::Properties::getTimeout,
+           "Return the time limit in seconds, or a negative value if there "
+           "is none")
       .def("ComputeProperties",
            &RDKit::Descriptors::Properties::computeProperties, "mol"_a,
            "annotateMol"_a = false,
            "Return a list of computed properties, if annotateMol==True, "
            "annotate the molecule with the computed properties.")
-      .def("ComputeProperties", &computePropertiesForMolsHelper, "mols"_a,
-           "numThreads"_a = 1,
-           R"DOC(Compute the properties for a sequence of molecules.
-
-  ARGUMENTS:
-    - mols: an iterable of molecules. None entries are allowed and produce
-      a row of NaNs.
-    - numThreads: the number of threads to use, only has an effect if the
-      RDKit was built with multi-thread support. If this is zero, the max
-      supported by the system will be used. If it is negative, that number
-      is subtracted from the max supported by the system.
-      Python-defined properties are always computed on the calling thread.
-
-  RETURNS:
-    a numpy array of floats with shape (len(mols), len(GetPropertyNames())).
-    Row i contains the values ComputeProperties(mols[i]) returns. Values that
-    cannot be computed are NaN; exceptions raised by Python-defined
-    properties are propagated.
-)DOC")
+      .def("ComputeProperties", &computePropertiesForMolsHelper<>, "mols"_a,
+           "numThreads"_a = 1, computePropertiesForMolsDoc)
+      .def("ComputePropertiesForMols", &computePropertiesForMolsHelper<>,
+           "mols"_a, "numThreads"_a = 1, computePropertiesForMolsDoc)
       .def("AnnotateProperties",
            &RDKit::Descriptors::Properties::annotateProperties, "mol"_a,
            "Annotate the molecule with the computed properties.  These "
@@ -1938,6 +2014,12 @@ query.Match( mol ))DOC",
       "(1982)). dMat is an optional (nAtoms, nAtoms) distance matrix to use "
       "instead of the bond-order weighted one");
   m.attr("_CalcBalabanJ_version") = RDKit::Descriptors::balabanJVersion;
+  m.def("CalcBalabanJUnweighted", RDKit::Descriptors::calcBalabanJUnweighted,
+        "mol"_a,
+        "Returns Balaban's J value (Chem. Phys. Lett. vol 89, 399-404, "
+        "(1982)). using an unweighted bond matrix");
+  m.attr("_CalcBalabanJUnweighted_version") =
+      RDKit::Descriptors::balabanJUnweightedVersion;
   m.def(
       "CalcBertzCT",
       [](const RDKit::ROMol &mol, unsigned int cutoff,
@@ -2096,12 +2178,16 @@ query.Match( mol ))DOC",
 
 #ifdef RDK_HAS_EIGEN3
   m.attr("_BCUT2D_version") = RDKit::Descriptors::BCUT2DVersion;
-
-  std::pair<double, double> (*BCUT_atomprops)(
-      const RDKit::ROMol &, const std::string &) = &RDKit::Descriptors::BCUT2D;
+  // exposes NumRotatableBondsOptions enum
+  nb::enum_<RDKit::Descriptors::BCUTOptions>(
+      m, "BCUTOptions",
+      R"DOC(Options for generating BCUT descriptors.
+BURDEN_MATRIX is the original, PERLMAN_MATRIX is from the Perlman paper)DOC")
+      .value("PERLMAN_MATRIX", RDKit::Descriptors::BCUTOptions::PERLMAN_MATRIX)
+      .value("BURDEN_MATRIX", RDKit::Descriptors::BCUTOptions::BURDEN_MATRIX);
 
   m.def(
-      "BCUT2D", BCUT, "mol"_a,
+      "BCUT2D", BCUT, "mol"_a, "opts"_a=RDKit::Descriptors::BCUTOptions(),
       R"DOC(Implements BCUT descriptors From J. Chem. Inf. Comput. Sci., Vol. 39, No. 1, 1999
 Diagonal elements are (currently) atomic mass, gasteiger charge,
 crippen logP and crippen MRReturns the 2D BCUT2D descriptors vector as described in
@@ -2112,6 +2198,7 @@ returns [mass eigen value high, mass eigen value low,
 
   m.def(
       "BCUT2D", BCUT2D_list, "mol"_a, "atom_props"_a,
+      "opts"_a=RDKit::Descriptors::BCUTOptions(),
       R"DOC(Returns a 2D BCUT (eigen value hi, eigenvalue low) given the molecule
 and the specified atom props
  atom_props must be a list or tuple of floats equal in
@@ -2119,12 +2206,14 @@ size to the number of atoms in mol)DOC");
 
   m.def(
       "BCUT2D", BCUT2D_tuple, "mol"_a, "atom_props"_a,
+      "opts"_a=RDKit::Descriptors::BCUTOptions(),
       R"DOC(Returns a 2D BCUT (eigen value hi, eigenvalue low) given the molecule
 and the specified atom props
  atom_props must be a list or tuple of floats equal in
 size to the number of atoms in mol)DOC");
 
   m.def("BCUT2D", BCUT_atomprops, "mol"_a, "atom_propname"_a,
+	"opts"_a=RDKit::Descriptors::BCUTOptions(),
         R"DOC(Returns a 2D BCUT (eigen value high, eigen value low) given the
 molecule and the specified atom prop name
 atom_propname must exist on each atom and be convertible to a float)DOC");
@@ -2136,4 +2225,328 @@ atom_propname must exist on each atom and be convertible to a float)DOC");
         " property OxidationNumber on each atom.  Use Pauling"
         " electronegativities."
         "  This is experimental code, still under development.");
+
+  m.def("HasOsmordredSupport", []() {
+#ifdef RDK_BUILD_OSMORDRED_SUPPORT
+    return true;
+#else
+    return false;
+#endif
+  },
+        "Returns True if the RDKit is compiled with osmordred support, False "
+        "otherwise.\nIf False, none of the osmordred functions are available.");
+
+#ifdef RDK_BUILD_OSMORDRED_SUPPORT
+  // Osmordred descriptors
+  m.def("CalcABCIndex", RDKit::Descriptors::Osmordred::calcABCIndex, "mol"_a,
+        "CalcABCIndex function\n");
+  m.def("CalcAcidBase", RDKit::Descriptors::Osmordred::calcAcidBase, "mol"_a,
+        "CalcAcidBase function\n");
+  m.def("CalcAromatic", RDKit::Descriptors::Osmordred::calcAromatic, "mol"_a,
+        "CalcAromatic function\n");
+  m.def("CalcAtomCount", RDKit::Descriptors::Osmordred::calcAtomCounts, "mol"_a,
+        "CalcAtomCounts function\n");
+  m.def("CalcBondCount", RDKit::Descriptors::Osmordred::calcBondCounts, "mol"_a,
+        "CalcBondCounts function\n");
+  m.def("CalcVertexAdjacencyInformation", RDKit::Descriptors::Osmordred::calcVertexAdjacencyInformation, "mol"_a,
+        "CalcVertexAdjacencyInformation function\n");
+  m.def("CalcWeight", RDKit::Descriptors::Osmordred::calcWeight, "mol"_a,
+        "CalcWeight function\n");
+  m.def("CalcWienerIndex", RDKit::Descriptors::Osmordred::calcWienerIndex, "mol"_a,
+        "CalcWienerIndex function\n");
+  m.def("CalcVdwVolumeABC", RDKit::Descriptors::Osmordred::calcVdwVolumeABC, "mol"_a,
+        "CalcVdwVolumeABC function\n");
+  m.def("CalcTopoPSA", RDKit::Descriptors::Osmordred::calcTopoPSA, "mol"_a,
+        "CalcTopoPSA function\n");
+  m.def("CalcSLogP", RDKit::Descriptors::Osmordred::calcSLogP, "mol"_a,
+        "CalcSLogP function\n");
+  m.def("CalcHydrogenBond", RDKit::Descriptors::Osmordred::calcHydrogenBond, "mol"_a,
+        "CalcHydrogenBond function\n");
+  m.def("CalcLogS", RDKit::Descriptors::Osmordred::calcLogS, "mol"_a,
+        "CalcLogS function\n");
+  m.def("CalcLipinski", RDKit::Descriptors::Osmordred::calcLipinskiGhose, "mol"_a,
+        "CalcLipinskiGhose function\n");
+  m.def("CalcMcGowanVolume", RDKit::Descriptors::Osmordred::calcMcGowanVolume, "mol"_a,
+        "CalcMcGowanVolume function\n");
+  m.def("CalcPolarizability", RDKit::Descriptors::Osmordred::calcPolarizability, "mol"_a,
+        "CalcPolarizability function\n");
+  m.def("CalcRotatableBond", RDKit::Descriptors::Osmordred::calcRotatableBond, "mol"_a,
+        "CalcRotatableBond function\n");
+  m.def("CalcFragmentComplexity", RDKit::Descriptors::Osmordred::calcFragmentComplexity, "mol"_a,
+        "CalcFragmentComplexity function\n");
+  m.def("CalcConstitutional", RDKit::Descriptors::Osmordred::calcConstitutional, "mol"_a,
+        "CalcConstitutional function\n");
+  m.def("CalcTopologicalIndex", RDKit::Descriptors::Osmordred::calcTopologicalIndex, "mol"_a,
+        "CalcTopologicalIndex function\n");
+  m.def("CalcDetourMatrixEigen", RDKit::Descriptors::Osmordred::calcDetourMatrixDescs, "mol"_a,
+        "CalcDetourMatrixDescs function\n");
+  m.def("CalcDetourMatrix", RDKit::Descriptors::Osmordred::calcDetourMatrixDescsL, "mol"_a,
+        "CalcDetourMatrixDescsL function\n");
+  m.def("CalcDistanceMatrixEigen", RDKit::Descriptors::Osmordred::calcDistMatrixDescs, "mol"_a,
+        "CalcDistMatrixDescs function\n");
+  m.def("CalcDistanceMatrix", RDKit::Descriptors::Osmordred::calcDistMatrixDescsL, "mol"_a,
+        "CalcDistMatrixDescsL function\n");
+  m.def("CalcAdjacencyMatrixEigen", RDKit::Descriptors::Osmordred::calcAdjMatrixDescs, "mol"_a,
+        "CalcAdjMatrixDescs function\n");
+  m.def("CalcAdjacencyMatrix", RDKit::Descriptors::Osmordred::calcAdjMatrixDescsL, "mol"_a,
+        "CalcAdjMatrixDescsL function\n");
+  m.def("CalcCarbonTypes", RDKit::Descriptors::Osmordred::calcCarbonTypes, "mol"_a,
+        "CalcCarbonTypes function\n");
+  m.def("CalcEccentricConnectivityIndex", RDKit::Descriptors::Osmordred::calcEccentricConnectivityIndex, "mol"_a,
+        "CalcEccentricConnectivityIndex function\n");
+  m.def("CalcBaryszMatrix", RDKit::Descriptors::Osmordred::calcBaryszMatrixDescsL, "mol"_a,
+        "CalcBaryszMatrixDescsL function\n");
+  m.def("CalcBaryszMatrixEigen", RDKit::Descriptors::Osmordred::calcBaryszMatrixDescs, "mol"_a,
+        "CalcBaryszMatrixDescs function\n");
+  m.def("CalcZagrebIndex", RDKit::Descriptors::Osmordred::calcZagrebIndex, "mol"_a,
+        "CalcZagrebIndex function\n");
+  m.def("CalcMoeType", RDKit::Descriptors::Osmordred::calcMoeType, "mol"_a,
+        "CalcMoeType function\n");
+  m.def("CalcMolecularDistanceEdge", RDKit::Descriptors::Osmordred::calcMolecularDistanceEdgeDescs, "mol"_a,
+        "CalcMolecularDistanceEdgeDescs function\n");
+  m.def("CalcEState", RDKit::Descriptors::Osmordred::calcEStateDescs, "mol"_a,
+        "extended"_a = false, "CalcEStateDescs function\n");
+  m.def("CalcWalkCount", RDKit::Descriptors::Osmordred::calcWalkCounts, "mol"_a,
+        "CalcWalkCounts function\n");
+  m.def("CalcTopologicalCharge", RDKit::Descriptors::Osmordred::calcTopologicalChargeDescs, "mol"_a,
+        "CalcTopologicalChargeDescs function\n");
+  m.def("CalcChi", RDKit::Descriptors::Osmordred::calcAllChiDescriptors, "mol"_a,
+        "CalcAllChiDescriptors function\n");
+  m.def("CalcPathCount", RDKit::Descriptors::Osmordred::calcPathCount, "mol"_a,
+        "CalcPathCount function\n");
+  m.def("CalcKappaShapeIndex", RDKit::Descriptors::Osmordred::calcKappaShapeIndex, "mol"_a,
+        "CalcKappaShapeIndex function\n");
+  m.def("CalcRingDescriptors", RDKit::Descriptors::Osmordred::calcRingDescriptors, "mol"_a,
+        "CalcRingCount function\n");
+  m.def("CalcMolecularId", RDKit::Descriptors::Osmordred::calcMolecularId, "mol"_a,
+        "CalcMolecularId function\n");
+  m.def("CalcBCUT", RDKit::Descriptors::Osmordred::calcBCUTs, "mol"_a,
+        "CalcBCUTs function\n");
+  m.def("CalcAutocorrelation", RDKit::Descriptors::Osmordred::calcAutoCorrelation, "mol"_a,
+        "CalcAutoCorrelation function\n");
+  m.def("CalcFramework", RDKit::Descriptors::Osmordred::calcFramework, "mol"_a,
+        "CalcFramework function\n");
+  m.def("CalcExtendedTopochemicalAtom", RDKit::Descriptors::Osmordred::calcExtendedTopochemicalAtom, "mol"_a,
+        "CalcExtendedTopochemicalAtom function\n");
+  m.def("CalcChipath", RDKit::Descriptors::Osmordred::calcChipath, "mol"_a,
+        "CalcChipath function\n");
+  m.def("CalcChichain", RDKit::Descriptors::Osmordred::calcChichain, "mol"_a,
+        "CalcChichain function\n");
+  m.def("CalcChicluster", RDKit::Descriptors::Osmordred::calcChicluster, "mol"_a,
+        "CalcChicluster function\n");
+  m.def("CalcChipathcluster", RDKit::Descriptors::Osmordred::calcChipathcluster, "mol"_a,
+        "CalcChipathcluster function\n");
+  m.def("CalcAcidicGroupCount", RDKit::Descriptors::Osmordred::calcAcidicGroupCount, "mol"_a,
+        "CalcAcidicGroupCount function\n");
+  m.def("CalcBasicGroupCount", RDKit::Descriptors::Osmordred::calcBasicGroupCount, "mol"_a,
+        "CalcBasicGroupCount function\n");
+  m.def("CalcCountAromaticAtoms", RDKit::Descriptors::Osmordred::countAromaticAtoms, "mol"_a,
+        "CalcCountAromaticAtoms function");
+  m.def("CalcCountAromaticBonds", RDKit::Descriptors::Osmordred::countAromaticBonds, "mol"_a,
+        "CalcCountAromaticBonds function");
+  m.def("CalcBEState", RDKit::Descriptors::Osmordred::calcBEStateDescs, "mol"_a,
+        "CalcBEStateDescs function\n");
+  m.def("CalcHEState", RDKit::Descriptors::Osmordred::calcHEStateDescs, "mol"_a,
+        "CalcHEStateDescs function\n");
+  m.def("CalcAlphaKappaShapeIndex", RDKit::Descriptors::Osmordred::calcAlphaKappaShapeIndex, "mol"_a,
+        "CalcAlphaKappaShapeIndex function\n");
+  m.def("CalcAbrahams", RDKit::Descriptors::Osmordred::calcAbrahams, "mol"_a,
+        "CalcAbrahams function\n");
+  m.def("CalcPol", RDKit::Descriptors::Osmordred::calcPol, "mol"_a,
+        "CalcPol function\n");
+  m.def("CalcMR", RDKit::Descriptors::Osmordred::calcMR, "mol"_a,
+        "CalcMR function\n");
+  m.def("CalcFlexibility", RDKit::Descriptors::Osmordred::calcFlexibility, "mol"_a,
+        "CalcFlexibility function\n");
+  m.def("CalcSchultz", RDKit::Descriptors::Osmordred::calcSchultz, "mol"_a,
+        "CalcSchultz function\n");
+  m.def("CalcRNCGRPCG", RDKit::Descriptors::Osmordred::calcRNCG_RPCG, "mol"_a,
+        "CalcRNCG_RPCG function\n");
+  m.def("CalcAZV", RDKit::Descriptors::Osmordred::calcAZV, "mol"_a,
+        "CalcAZV function\n");
+  m.def("CalcASV", RDKit::Descriptors::Osmordred::calcASV, "mol"_a,
+        "CalcASV function\n");
+  m.def("CalcDSV", RDKit::Descriptors::Osmordred::calcDSV, "mol"_a,
+        "CalcDSV function\n");
+  m.def("CalcAZS", RDKit::Descriptors::Osmordred::calcAZS, "mol"_a,
+        "CalcAZS function\n");
+  m.def("CalcASZ", RDKit::Descriptors::Osmordred::calcASZ, "mol"_a,
+        "CalcASZ function\n");
+  m.def("CalcDN2S", RDKit::Descriptors::Osmordred::calcDN2S, "mol"_a,
+        "CalcDN2S function\n");
+  m.def("CalcDN2I", RDKit::Descriptors::Osmordred::calcDN2I, "mol"_a,
+        "CalcDN2I function\n");
+  m.def("CalcASI", RDKit::Descriptors::Osmordred::calcASI, "mol"_a,
+        "CalcASI function\n");
+  m.def("CalcDSI", RDKit::Descriptors::Osmordred::calcDSI, "mol"_a,
+        "CalcDSI function\n");
+  m.def("CalcASN", RDKit::Descriptors::Osmordred::calcASN, "mol"_a,
+        "CalcASN function\n");
+  m.def("CalcDSN", RDKit::Descriptors::Osmordred::calcDSN, "mol"_a,
+        "CalcDSN function\n");
+  m.def("CalcDN2N", RDKit::Descriptors::Osmordred::calcDN2N, "mol"_a,
+        "CalcDN2N function\n");
+  m.def("CalcANS", RDKit::Descriptors::Osmordred::calcANS, "mol"_a,
+        "CalcANS function\n");
+  m.def("CalcANV", RDKit::Descriptors::Osmordred::calcANV, "mol"_a,
+        "CalcANV function\n");
+  m.def("CalcAZN", RDKit::Descriptors::Osmordred::calcAZN, "mol"_a,
+        "CalcAZN function\n");
+  m.def("CalcANZ", RDKit::Descriptors::Osmordred::calcANZ, "mol"_a,
+        "CalcANZ function\n");
+  m.def("CalcANI", RDKit::Descriptors::Osmordred::calcANI, "mol"_a,
+        "CalcANI function\n");
+  m.def("CalcDSZ", RDKit::Descriptors::Osmordred::calcDSZ, "mol"_a,
+        "CalcDSZ function\n");
+  m.def("CalcANN", RDKit::Descriptors::Osmordred::calcANN, "mol"_a,
+        "CalcANN function\n");
+  m.def("CalcDN2Z", RDKit::Descriptors::Osmordred::calcDN2Z, "mol"_a,
+        "CalcDN2Z function\n");
+  m.def("CalcANMat", RDKit::Descriptors::Osmordred::calcANMat, "mol"_a,
+        "CalcANMat function\n");
+  m.def("CalcAZMat", RDKit::Descriptors::Osmordred::calcAZMat, "mol"_a,
+        "CalcAZMat function\n");
+  m.def("CalcASMat", RDKit::Descriptors::Osmordred::calcASMat, "mol"_a,
+        "CalcASMat function\n");
+  m.def("CalcDSMat", RDKit::Descriptors::Osmordred::calcDSMat, "mol"_a,
+        "CalcDSMat function\n");
+  m.def("CalcDN2Mat", RDKit::Descriptors::Osmordred::calcDN2Mat, "mol"_a,
+        "CalcDN2Mat function\n");
+  m.def("CalcFrags", RDKit::Descriptors::Osmordred::calcFrags, "mol"_a,
+        "CalcFrags function\n");
+  m.def("CalcAddFeatures", RDKit::Descriptors::Osmordred::calcAddFeatures, "mol"_a,
+        "CalcAddFeatures function\n");
+
+  nb::enum_<RDKit::Descriptors::Osmordred::ICKeyFlavor>(
+      m, "ICKeyFlavor",
+      "Which equivalence key the InformationContent descriptors use.\n"
+      "  BASAK    - the NATIVE criterion: what Basak defined and what his own "
+      "software POLLY computes (88.0% of 2466 reference values). Default.\n"
+      "  EXTENDED - the native key plus neighbour degree, added for mordred "
+      "parity. Native in neither direction: 66.1%, worse than BASAK, and "
+      "still not mordred. Kept for reproducing older osmordred numbers.\n"
+      "  MORDRED  - the ENFORCED criterion: mordred's later reinterpretation, "
+      "a stricter atom-identity rule Basak did not specify and POLLY does not "
+      "produce (49.8%).\n"
+      "v2's key was markedly closer to Basak than mordred is. MORDRED is a "
+      "different algorithm, not a key tweak: it kekulizes and compares "
+      "root-to-leaf path codes, so it is the slow path. Use it to reproduce "
+      "mordred, not for speed.")
+      .value("BASAK", RDKit::Descriptors::Osmordred::ICKeyFlavor::BASAK)
+      .value("EXTENDED", RDKit::Descriptors::Osmordred::ICKeyFlavor::EXTENDED)
+      .value("MORDRED", RDKit::Descriptors::Osmordred::ICKeyFlavor::MORDRED);
+
+  nb::enum_<RDKit::Descriptors::Osmordred::ICAromaticHandling>(
+      m, "ICAromaticHandling",
+      "How aromatic bonds are encoded in the equivalence key.\n"
+      "  DISTINCT  - aromatic bonds get their own code (88.0%, default)\n"
+      "  KEKULIZED - kekulize first, integer bond orders (82.9%)")
+      .value("DISTINCT",
+             RDKit::Descriptors::Osmordred::ICAromaticHandling::DISTINCT)
+      .value("KEKULIZED",
+             RDKit::Descriptors::Osmordred::ICAromaticHandling::KEKULIZED);
+
+  nb::enum_<RDKit::Descriptors::Osmordred::ICVertexLabel>(
+      m, "ICVertexLabel",
+      "Which per-atom label the equivalence key is built from.\n"
+      "  DEGREE  - graph degree in the hydrogen-filled graph (88.0%, "
+      "default)\n"
+      "  VALENCY - Basak's (element, valency) as written in the 1983 paper "
+      "(87.8%).\n"
+      "With this key the two are near-equivalent; DEGREE is the default "
+      "because it is marginally ahead and is the existing behaviour.")
+      .value("DEGREE", RDKit::Descriptors::Osmordred::ICVertexLabel::DEGREE)
+      .value("VALENCY", RDKit::Descriptors::Osmordred::ICVertexLabel::VALENCY);
+
+  nb::class_<RDKit::Descriptors::Osmordred::InformationContentOptions>(
+      m, "InformationContentOptions",
+      "Options for CalcInformationContent. Default-constructed, this "
+      "reproduces Basak/POLLY as closely as osmordred currently can.\n\n"
+      "Residual disagreement is concentrated where RDKit's graph breaks a "
+      "symmetry the molecule has: plain molecules 92.3%, tautomer-ambiguous "
+      "88.2%, resonance-asymmetric (nitro/carboxylate/sulfonate) 33.3%. "
+      "RDKit writes nitro as [N+](=O)[O-], so its two equivalent oxygens get "
+      "different keys. equalizeDelocalizedBonds is a partial mitigation "
+      "(33.3% -> 40.3%); it is off by default because it does not close the "
+      "gap and it changes the descriptor's meaning.")
+      .def(nb::init<>())
+      .def_rw("keyFlavor", &RDKit::Descriptors::Osmordred::
+                               InformationContentOptions::keyFlavor)
+      .def_rw("aromaticHandling", &RDKit::Descriptors::Osmordred::
+                                      InformationContentOptions::aromaticHandling)
+      .def_rw("vertexLabel", &RDKit::Descriptors::Osmordred::
+                                 InformationContentOptions::vertexLabel)
+      .def_rw("equalizeDelocalizedBonds",
+              &RDKit::Descriptors::Osmordred::InformationContentOptions::
+                  equalizeDelocalizedBonds)
+      .def_rw("maxradius", &RDKit::Descriptors::Osmordred::
+                               InformationContentOptions::maxradius);
+
+  m.def("CalcInformationContent",
+        RDKit::Descriptors::Osmordred::calcInformationContent, "mol"_a,
+        "opts"_a = RDKit::Descriptors::Osmordred::InformationContentOptions(),
+        "Basak neighbourhood-complexity indices. Returns 7*(opts.maxradius+1) "
+        "values: IC, TIC, SIC, BIC, CIC, MIC, ZMIC, each r=0..opts.maxradius.\n");
+
+  nb::class_<RDKit::Descriptors::Osmordred::OsmordredOptions>(
+      m, "OsmordredOptions", "Osmordred calculation options.")
+      .def(nb::init<>())
+      .def_rw("icOptions",
+              &RDKit::Descriptors::Osmordred::OsmordredOptions::icOptions,
+              "Options for calculating information content.")
+      .def_rw("timeout",
+              &RDKit::Descriptors::Osmordred::OsmordredOptions::timeout,
+              "Per molecule limit for calculation. Note, if a single "
+              "descriptor takes longer than timeout, that individual "
+              "calculation will not be halted.")
+      .def("IsValid", &RDKit::Descriptors::Osmordred::OsmordredOptions::isValid,
+           "Return whether the options can be used to calculate the full "
+           "osmordred descriptor set (icOptions.maxradius must be 5).");
+
+  nb::class_<RDKit::Descriptors::Osmordred::OsmordredProperties,
+             RDKit::Descriptors::Properties>(
+      m, "OsmordredProperties",
+      R"DOC(Computes the full osmordred descriptor set as a Properties object.
+
+Property names are in GetOsmordredDescriptorNames() order. A molecule that
+fails, or that takes longer than the time limit, gives a row of NaN.
+The time limit starts at opts.timeout and can be changed with SetTimeout().
+
+props = rdMolDescriptors.OsmordredProperties()
+values = props.ComputeProperties(mol)
+matrix = props.ComputeProperties(mols, numThreads=4))DOC")
+      .def(nb::init<const RDKit::Descriptors::Osmordred::OsmordredOptions &>(),
+           "opts"_a = RDKit::Descriptors::Osmordred::OsmordredOptions())
+      .def("GetOptions",
+           &RDKit::Descriptors::Osmordred::OsmordredProperties::getOptions,
+           nb::rv_policy::copy,
+           "Return a copy of the osmordred options used for computation");
+
+  m.attr("_OsmordredVersion") = RDKit::Descriptors::Osmordred::osmordredVersion;
+
+  m.def("CalcOsmordred",
+        nb::overload_cast<const RDKit::ROMol &,
+                          const RDKit::Descriptors::Osmordred::OsmordredOptions
+                              &>(RDKit::Descriptors::Osmordred::calcOsmordred),
+        "mol"_a, "opts"_a = RDKit::Descriptors::Osmordred::OsmordredOptions(),
+        nb::call_guard<nb::gil_scoped_release>(),
+        "Compute Osmordred descriptors with timeout protection (default 60 "
+        "seconds).\n"
+        "Returns a vector of NaN if computation exceeds the timeout.\n");
+
+  m.def("CalcOsmordred", &calcOsmordredBatchHelper, "mols"_a, "n_jobs"_a = 0,
+        "opts"_a = RDKit::Descriptors::Osmordred::OsmordredOptions(),
+        "BATCH: Compute all Osmordred descriptors for multiple molecules (or "
+        "smiles) in parallel.\n"
+        "Each molecule is subject to opts.timeout - returns NaN if exceeded.\n"
+        "Returns a list of descriptor lists (one per molecule).\n");
+
+  m.def("GetOsmordredDescriptorNames",
+        RDKit::Descriptors::Osmordred::getOsmordredDescriptorNames,
+        "Get descriptor names in the same order as CalcOsmordred returns "
+        "values.\n");
+  m.def("GetNumOsmordredDescriptors",
+        RDKit::Descriptors::Osmordred::getNumOsmordredDescriptors,
+        "Return the number of values CalcOsmordred returns.\n");
+#endif  // RDK_BUILD_OSMORDRED_SUPPORT
 }

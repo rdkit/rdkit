@@ -32,18 +32,27 @@
 #include "Property.h"
 #include <RDGeneral/types.h>
 #include <RDGeneral/Invariant.h>
+#include <RDGeneral/RDLog.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/Atom.h>
 #include <GraphMol/Descriptors/MolDescriptors.h>
 #include <GraphMol/Descriptors/Crippen.h>
 #include <GraphMol/Descriptors/MolSurf.h>
+#include <GraphMol/Descriptors/BCUT.h>
+#ifdef RDK_BUILD_OSMORDRED_SUPPORT
+#include <GraphMol/Descriptors/Osmordred.h>
+#endif
 #include <RDGeneral/RDThreads.h>
 
 #include <algorithm>
+#include <exception>
 #include <atomic>
+#include <chrono>
 #include <limits>
+#include <map>
 #include <new>
 #include <unordered_map>
+#include <utility>
 
 #ifdef RDK_BUILD_THREADSAFE_SSS
 #include <future>
@@ -54,6 +63,48 @@ namespace RDKit {
 namespace Descriptors {
 
 namespace {
+void registerFunc(const char *name, const std::string &version,
+                  double (*func)(const ROMol &)) {
+  Properties::registerProperty(new PropertyFunctor(name, version, func));
+}
+
+std::vector<std::string> numberedNames(const std::string &prefix,
+                                       unsigned int count) {
+  std::vector<std::string> res;
+  for (unsigned int i = 1; i <= count; ++i) {
+    res.push_back(prefix + std::to_string(i));
+  }
+  return res;
+}
+
+#ifdef RDK_HAS_EIGEN3
+std::vector<double> bcut2D(const ROMol &m) { return BCUT2D(m); }
+#endif
+std::vector<double> peoeVSA(const ROMol &m) { return calcPEOE_VSA(m); }
+std::vector<double> smrVSA(const ROMol &m) { return calcSMR_VSA(m); }
+std::vector<double> slogpVSA(const ROMol &m) { return calcSlogP_VSA(m); }
+std::vector<double> estateVSA(const ROMol &m) { return calcEState_VSA(m); }
+std::vector<double> vsaEState(const ROMol &m) { return calcVSA_EState(m); }
+std::vector<double> fragments(const ROMol &m) {
+  auto counts = calcFragmentDescriptors(m);
+  return std::vector<double>(counts.begin(), counts.end());
+}
+constexpr size_t numFragments = 85;
+
+template <VectorElementPropertyFunctor::VectorFunc F, size_t I>
+double vectorElement(const ROMol &m) {
+  return F(m).at(I);
+}
+
+// registers element I of F as names[I], for each I
+template <VectorElementPropertyFunctor::VectorFunc F, size_t... I>
+void registerVector(const std::vector<std::string> &names,
+                    const std::string &version, std::index_sequence<I...>) {
+  (Properties::registerProperty(new VectorElementPropertyFunctor(
+       names[I], version, F, I, &vectorElement<F, I>)),
+   ...);
+}
+
 void _registerDescriptors() {
   REGISTER_DESCRIPTOR(exactmw, calcExactMW);
   REGISTER_DESCRIPTOR(amw, calcAMW);
@@ -99,7 +150,80 @@ void _registerDescriptors() {
   REGISTER_DESCRIPTOR(kappa2, calcKappa2);
   REGISTER_DESCRIPTOR(kappa3, calcKappa3);
   REGISTER_DESCRIPTOR(Phi, calcPhi);
-};
+
+  // the rest of the descriptors in rdkit.Chem.Descriptors._descList, under
+  // the names used there
+  registerFunc("MaxAbsEStateIndex", MaxAbsEStateIndexVersion,
+               calcMaxAbsEStateIndex);
+  registerFunc("MaxEStateIndex", MaxEStateIndexVersion, calcMaxEStateIndex);
+  registerFunc("MinAbsEStateIndex", MinAbsEStateIndexVersion,
+               calcMinAbsEStateIndex);
+  registerFunc("MinEStateIndex", MinEStateIndexVersion, calcMinEStateIndex);
+  registerFunc("qed", QEDVersion, [](const ROMol &m) { return calcQED(m); });
+  registerFunc("SPS", SPSVersion, [](const ROMol &m) { return calcSPS(m); });
+  registerFunc("HeavyAtomMolWt", HeavyAtomMolWtVersion, calcHeavyAtomMolWt);
+  registerFunc("NumValenceElectrons", NumValenceElectronsVersion,
+               [](const ROMol &m) {
+                 return static_cast<double>(calcNumValenceElectrons(m));
+               });
+  registerFunc("NumRadicalElectrons", NumRadicalElectronsVersion,
+               [](const ROMol &m) {
+                 return static_cast<double>(calcNumRadicalElectrons(m));
+               });
+  registerFunc("MaxPartialCharge", MaxPartialChargeVersion,
+               calcMaxPartialCharge);
+  registerFunc("MinPartialCharge", MinPartialChargeVersion,
+               calcMinPartialCharge);
+  registerFunc("MaxAbsPartialCharge", MaxAbsPartialChargeVersion,
+               calcMaxAbsPartialCharge);
+  registerFunc("MinAbsPartialCharge", MinAbsPartialChargeVersion,
+               calcMinAbsPartialCharge);
+  registerFunc("FpDensityMorgan1", FpDensityMorganVersion,
+               [](const ROMol &m) { return calcFpDensityMorgan(m, 1); });
+  registerFunc("FpDensityMorgan2", FpDensityMorganVersion,
+               [](const ROMol &m) { return calcFpDensityMorgan(m, 2); });
+  registerFunc("FpDensityMorgan3", FpDensityMorganVersion,
+               [](const ROMol &m) { return calcFpDensityMorgan(m, 3); });
+#ifdef RDK_HAS_EIGEN3
+  registerVector<bcut2D>(
+      {"BCUT2D_MWHI", "BCUT2D_MWLOW", "BCUT2D_CHGHI", "BCUT2D_CHGLO",
+       "BCUT2D_LOGPHI", "BCUT2D_LOGPLOW", "BCUT2D_MRHI", "BCUT2D_MRLOW"},
+      BCUT2DVersion, std::make_index_sequence<8>());
+#endif
+#ifdef RDK_HAS_EIGEN3
+  registerFunc("AvgIpc", avgIpcVersion,
+               [](const ROMol &m) { return calcAvgIpc(m); });
+#endif
+  registerFunc("BalabanJ", balabanJVersion,
+               [](const ROMol &m) { return calcBalabanJ(m); });
+  registerFunc("BalabanJUnweighted", balabanJUnweightedVersion,
+               [](const ROMol &m) { return calcBalabanJUnweighted(m); });
+  registerFunc("BertzCT", bertzCTVersion,
+               [](const ROMol &m) { return calcBertzCT(m); });
+  registerFunc("Chi0", chi0Version, calcChi0);
+  registerFunc("Chi1", chi1Version, calcChi1);
+#ifdef RDK_HAS_EIGEN3
+  registerFunc("Ipc", ipcVersion, [](const ROMol &m) { return calcIpc(m); });
+#endif
+  registerVector<peoeVSA>(numberedNames("PEOE_VSA", 14), PEOE_VSAVersion,
+                          std::make_index_sequence<14>());
+  registerVector<smrVSA>(numberedNames("SMR_VSA", 10), SMR_VSAVersion,
+                         std::make_index_sequence<10>());
+  registerVector<slogpVSA>(numberedNames("SlogP_VSA", 12), SlogP_VSAVersion,
+                           std::make_index_sequence<12>());
+  registerVector<estateVSA>(numberedNames("EState_VSA", 11), EState_VSAVersion,
+                            std::make_index_sequence<11>());
+  registerVector<vsaEState>(numberedNames("VSA_EState", 10), VSA_EStateVersion,
+                            std::make_index_sequence<10>());
+  REGISTER_DESCRIPTOR(NumAliphaticCarbocycles, calcNumAliphaticCarbocycles);
+  REGISTER_DESCRIPTOR(NumAromaticCarbocycles, calcNumAromaticCarbocycles);
+  REGISTER_DESCRIPTOR(NumSaturatedCarbocycles, calcNumSaturatedCarbocycles);
+  CHECK_INVARIANT(getFragmentDescriptorNames().size() == numFragments,
+                  "unexpected number of fragment descriptors");
+  registerVector<fragments>(getFragmentDescriptorNames(),
+                            FragmentDescriptorsVersion,
+                            std::make_index_sequence<numFragments>());
+}
 }  // namespace
 
 void registerDescriptors() {
@@ -149,6 +273,12 @@ boost::shared_ptr<PropertyFunctor> Properties::getProperty(
       return prop;
     }
   }
+#ifdef RDK_BUILD_OSMORDRED_SUPPORT
+  // the osmordred functors are built on first lookup
+  if (auto prop = Osmordred::getOsmordredProperty(name)) {
+    return prop;
+  }
+#endif
   throw KeyErrorException(name);
 }
 
@@ -174,51 +304,122 @@ std::vector<std::string> Properties::getPropertyNames() const {
   return names;
 }
 
-std::vector<double> Properties::computeProperties(const RDKit::ROMol &mol,
-                                                  bool annotate) const {
+namespace {
+// what a property gives when its calculation throws, per its failureMode()
+double failedValue(const PropertyFunctor &prop) {
+  switch (prop.failureMode()) {
+    case PropertyFailureMode::THROW:
+      throw;
+    case PropertyFailureMode::DEFAULT_ZERO:
+      return 0.0;
+    case PropertyFailureMode::DEFAULT_NAN:
+    default:
+      return std::numeric_limits<double>::quiet_NaN();
+  }
+}
+
+// computes properties, sharing each descriptor vector between the properties
+// that are elements of it
+class PropertyCalculator {
+ public:
+  PropertyCalculator(const ROMol &mol) : d_mol(mol) {}
+
+  double operator()(const PropertyFunctor &prop) {
+    auto vecProp = dynamic_cast<const VectorElementPropertyFunctor *>(&prop);
+    if (!vecProp) {
+      try {
+        return prop(d_mol);
+      } catch (const std::bad_alloc &) {
+        throw;
+      } catch (const std::exception &) {
+        return failedValue(prop);
+      }
+    }
+    auto it = d_vectors.find(vecProp->d_vectorFunc);
+    if (it == d_vectors.end()) {
+      VectorResult vr;
+      try {
+        vr.vals = vecProp->d_vectorFunc(d_mol);
+      } catch (const std::bad_alloc &) {
+        throw;
+      } catch (const std::exception &) {
+        vr.error = std::current_exception();
+      }
+      it = d_vectors.emplace(vecProp->d_vectorFunc, std::move(vr)).first;
+    }
+    const auto &vr = it->second;
+    if (vr.error) {
+      try {
+        std::rethrow_exception(vr.error);
+      } catch (const std::exception &) {
+        return failedValue(prop);
+      }
+    }
+    if (vecProp->d_index >= vr.vals.size()) {
+      try {
+        throw ValueErrorException("vector property index out of range");
+      } catch (const std::exception &) {
+        return failedValue(prop);
+      }
+    }
+    return vr.vals[vecProp->d_index];
+  }
+
+ private:
+  struct VectorResult {
+    std::vector<double> vals;
+    std::exception_ptr error;
+  };
+  const ROMol &d_mol;
+  std::map<VectorElementPropertyFunctor::VectorFunc, VectorResult> d_vectors;
+};
+}  // namespace
+
+void Properties::setTimeout(double seconds) {
+  PRECONDITION(seconds >= 0.0, "the timeout must not be negative");
+  d_timeout = seconds;
+}
+
+std::vector<double> Properties::computeValues(const RDKit::ROMol &mol) const {
+  using Clock = std::chrono::steady_clock;
+  const bool timed = hasTimeout();
+  const auto endTime =
+      timed ? Clock::now() + std::chrono::duration_cast<Clock::duration>(
+                                 std::chrono::duration<double>(d_timeout))
+            : Clock::time_point();
+  PropertyCalculator calc(mol);
   std::vector<double> res;
   res.reserve(m_properties.size());
-  for (auto prop : m_properties) {
-    res.push_back((*prop)(mol));
-    if (annotate) {
-      mol.setProp<double>(prop->getName(), (*prop)(mol));
+  for (const auto &prop : m_properties) {
+    res.push_back(calc(*prop));
+    if (timed && Clock::now() >= endTime) {
+      BOOST_LOG(rdWarningLog) << "Property calculation timed out" << std::endl;
+      return std::vector<double>(m_properties.size(),
+                                 std::numeric_limits<double>::quiet_NaN());
     }
   }
   return res;
 }
 
-namespace {
-void computePropertyRow(
-    const std::vector<boost::shared_ptr<PropertyFunctor>> &props,
-    const ROMol &mol, std::vector<double> &row) {
-  row.resize(props.size());
-  for (size_t j = 0; j < props.size(); ++j) {
-    try {
-      row[j] = (*props[j])(mol);
-    } catch (const std::bad_alloc &) {
-      throw;
-    } catch (const std::exception &) {
-      // what happens next is up to the property
-      switch (props[j]->failureMode()) {
-        case PropertyFailureMode::THROW:
-          throw;
-        case PropertyFailureMode::DEFAULT_ZERO:
-          row[j] = 0.0;
-          break;
-        case PropertyFailureMode::DEFAULT_NAN:
-          row[j] = std::numeric_limits<double>::quiet_NaN();
-          break;
-      }
+std::vector<double> Properties::computeProperties(const RDKit::ROMol &mol,
+                                                  bool annotate) const {
+  auto res = computeValues(mol);
+  const auto &names = getPropertyNames();
+  if (annotate) {
+    for (size_t i = 0; i < names.size(); ++i) {
+      mol.setProp<double>(names[i], res[i]);
     }
   }
+  return res;
 }
-}  // namespace
 
 std::vector<std::vector<double>> Properties::computePropertiesForMols(
     const std::vector<const RDKit::ROMol *> &mols, int numThreads) const {
   const auto nan = std::numeric_limits<double>::quiet_NaN();
+  // getPropertyNames(), not m_properties: subclasses may override
+  // computeProperties() without holding PropertyFunctors
   std::vector<std::vector<double>> res(
-      mols.size(), std::vector<double>(m_properties.size(), nan));
+      mols.size(), std::vector<double>(getPropertyNames().size(), nan));
 
   // Each distinct molecule is computed exactly once: property calculators
   // may cache results on the molecule (or initialize its ring info), so the
@@ -247,7 +448,8 @@ std::vector<std::vector<double>> Properties::computePropertiesForMols(
   auto worker = [&]() {
     for (size_t t = nextIdx.fetch_add(1); t < todo.size();
          t = nextIdx.fetch_add(1)) {
-      computePropertyRow(m_properties, *mols[todo[t]], res[todo[t]]);
+      // virtual, so that subclasses (e.g. normalizers) apply here too
+      res[todo[t]] = computeProperties(*mols[todo[t]]);
     }
   };
 
@@ -280,15 +482,18 @@ std::vector<std::vector<double>> Properties::computePropertiesForMols(
 }
 
 void Properties::annotateProperties(RDKit::ROMol &mol) const {
-  for (auto prop : m_properties) {
-    mol.setProp<double>(prop->getName(), (*prop)(mol));
-  }
+  computeProperties(mol, true);
 }
 
 PROP_RANGE_QUERY *makePropertyRangeQuery(const std::string &name, double min,
                                          double max) {
+  auto func = Properties::getProperty(name)->d_dataFunc;
+  if (func == nullptr) {
+    throw ValueErrorException("property " + name +
+                              " cannot be used in a property query");
+  }
   auto *filter = new PROP_RANGE_QUERY(min, max);
-  filter->setDataFunc(Properties::getProperty(name)->d_dataFunc);
+  filter->setDataFunc(func);
   return filter;
 }
 }  // namespace Descriptors
