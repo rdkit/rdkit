@@ -262,18 +262,19 @@ TEST_CASE("octahedral", "[nontetrahedral]") {
 TEST_CASE("use ring system templates") {
   SECTION("in compute2DCoords") {
     auto mol = "C1CCC2C(C1)C1CCN2NN1"_smiles;
+    REQUIRE(mol);
     RDDepict::Compute2DCoordParameters params;
     RDDepict::compute2DCoords(*mol, params);
     auto diff =
         mol->getConformer().getAtomPos(10) - mol->getConformer().getAtomPos(11);
     // when templates are not used, bond from 10-11 is very short
-    TEST_ASSERT(RDKit::feq(diff.length(), 0.116, .1));
+    CHECK(diff.length() == Catch::Approx(0.116).epsilon(0).margin(.1));
 
     params.useRingTemplates = true;
     RDDepict::compute2DCoords(*mol, params);
     diff =
         mol->getConformer().getAtomPos(10) - mol->getConformer().getAtomPos(11);
-    TEST_ASSERT(RDKit::feq(diff.length(), 1.0, .1))
+    CHECK(diff.length() == Catch::Approx(1.0).epsilon(0).margin(.1));
   }
   SECTION("in generateDepictionMatching2DStructure") {
     auto align_ref_mol = R"CTAB(
@@ -319,7 +320,7 @@ $$$$
           [&coords, &ref_coords](const auto &match_pair) {
             auto diff =
                 ref_coords[match_pair.first] - coords[match_pair.second];
-            return RDKit::feq(diff.length(), 0.);
+            return diff.length() == Catch::Approx(0.).epsilon(0).margin(1e-4);
           }
 
       );
@@ -2621,7 +2622,8 @@ TEST_CASE("macrocycle templating") {
     delete mol;
 
     // Return true if coordinates differ (templates were used)
-    return !RDKit::feq(withoutTemplates.length(), withTemplates.length(), 0.01);
+    return withoutTemplates.length() !=
+           Catch::Approx(withTemplates.length()).epsilon(0).margin(0.01);
   };
 
   SECTION("template usage threshold at ring size 8") {
