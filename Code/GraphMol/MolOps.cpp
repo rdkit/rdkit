@@ -416,6 +416,8 @@ void adjustHs(RWMol &mol,
   }
 }
 
+// With atomsToAdjust initially clear, returns true if Kekulization may be
+// needed. A bond of type Bond::AROMATIC counts even if its aromatic flag is off.
 bool includeAromaticAtoms(const RWMol &mol,
                           boost::dynamic_bitset<> &atomsToAdjust) {
   bool hasAromaticType = false;

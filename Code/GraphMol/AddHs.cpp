@@ -1220,6 +1220,23 @@ void filter_sgroup_emptying_hydrogens(const ROMol &mol,
   }
 }
 
+bool canSkipHydrogenRemoval(const ROMol &mol, const RemoveHsParameters &ps,
+                            bool sanitizeAfterRemoval) {
+  // Without sanitization, removeHs() must refresh the property cache itself.
+  if (!sanitizeAfterRemoval || mol.getNumAtoms() == 0) {
+    return false;
+  }
+  // Isotope tracking clears stored _isotopicHs even when no H atoms remain.
+  if (ps.removeAndTrackIsotopes) {
+    return false;
+  }
+  if (!getSubstanceGroups(mol).empty()) {
+    return false;
+  }
+  return std::ranges::none_of(
+      mol.atoms(), [](const Atom *atom) { return atom->getAtomicNum() == 1; });
+}
+
 // This correction also applies when no hydrogen vertex was removed.
 void correctChiralHydrogens(RWMol &mol) {
   for (auto atom : mol.atoms()) {
@@ -1248,12 +1265,8 @@ void checkNotInBatchEdit(const ROMol &mol) {
 
 void removeHs(RWMol &mol, const RemoveHsParameters &ps, bool sanitize) {
   checkNotInBatchEdit(mol);
-  // sanitizeMol clears computed properties and updates the valence cache.
-  if (sanitize && ps.removeNonimplicit && !ps.removeAndTrackIsotopes &&
-      mol.getNumAtoms() && getSubstanceGroups(mol).empty() &&
-      std::ranges::none_of(mol.atoms(), [](const Atom *atom) {
-        return atom->getAtomicNum() == 1;
-      })) {
+  const bool sanitizeAfterRemoval = sanitize && ps.removeNonimplicit;
+  if (canSkipHydrogenRemoval(mol, ps, sanitizeAfterRemoval)) {
     sanitizeMol(mol);
     correctChiralHydrogens(mol);
     return;
@@ -1335,7 +1348,7 @@ void removeHs(RWMol &mol, const RemoveHsParameters &ps, bool sanitize) {
   //  even when there are no Hs to remove (for example, SmilesToMol() calls
   //  removeHs() instead of sanitizeMol()).
   //
-  if (!atomsToRemove.empty() && ps.removeNonimplicit && sanitize) {
+  if (!atomsToRemove.empty() && sanitizeAfterRemoval) {
     sanitizeMol(mol);
   }
 
