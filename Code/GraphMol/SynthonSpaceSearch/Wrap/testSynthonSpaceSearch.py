@@ -41,7 +41,7 @@ import sys
 
 from pathlib import Path
 
-from rdkit import Chem
+from rdkit import Chem, rdBase
 from rdkit.Chem import (rdSynthonSpaceSearch, rdFingerprintGenerator,
                         rdRascalMCES, rdGeneralizedSubstruct, rdMolDescriptors,
                         rdDistGeom, rdGaussianShape)
@@ -370,11 +370,23 @@ class TestCase(unittest.TestCase):
 
     params = rdSynthonSpaceSearch.SynthonSpaceSearchParams()
     params.excludedVolume = saved_volume
-    previous = weakref.ref(saved_volume)
-    del saved_volume
+    self.assertIsNotNone(params.excludedVolume)
+    params.excludedVolume = None
+    self.assertIsNone(params.excludedVolume)
+
+  @unittest.skipUnless(rdBase._wrapperType == 'boost', 'Boost.Python volume ownership')
+  def testReleaseExcludedVolume(self):
+    def makeVolume():
+      return rdGaussianShape.ShapeInput(mol, -1, rdGaussianShape.ShapeInputOptions(),
+                                        rdGaussianShape.ShapeOverlayOptions())
+
+    mol = Chem.MolFromSmiles("CCO")
+    mol.AddConformer(Chem.Conformer(mol.GetNumAtoms()))
+    params = rdSynthonSpaceSearch.SynthonSpaceSearchParams()
+    params.excludedVolume = makeVolume()
+    previous = weakref.ref(params.excludedVolume)
     self.assertIsNotNone(previous())
-    params.excludedVolume = rdGaussianShape.ShapeInput(
-      mol, -1, rdGaussianShape.ShapeInputOptions(), rdGaussianShape.ShapeOverlayOptions())
+    params.excludedVolume = makeVolume()
     self.assertIsNone(previous())
     current = weakref.ref(params.excludedVolume)
     self.assertIsNotNone(current())
