@@ -408,6 +408,8 @@ constexpr std::array excludedFromMH = {0,  2,  5,  6,  7,  8,  9,  10,
                                        36, 52, 53, 54, 85, 86};
 
 constexpr auto makeMetalTable() {
+  // Atom stores the atomic number as std::uint8_t, so even values above
+  // the highest known atomic number are valid indices into this table.
   std::array<bool, 256> metals{};
   metals.fill(true);
   metals[1] = false;
