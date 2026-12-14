@@ -39,22 +39,36 @@ boost::shared_ptr<ROMol> bestHitMolecule_helper(
   return boost::shared_ptr<ROMol>();
 }
 
-GaussianShape::ShapeInput *get_excludedVolume(
-    const SynthonSpaceSearch::SynthonSpaceSearchParams &params) {
-  return params.excludedVolume;
+python::object get_excludedVolume(const python::object &params) {
+  return python::getattr(params, "_excludedVolume", python::object());
 }
 
-// The params borrow the Python-owned ShapeInput, which the property setter
-// keeps alive for the lifetime of the params (as the nanobind wrapper does).
-void set_excludedVolume(SynthonSpaceSearch::SynthonSpaceSearchParams &params,
-                        const python::object &pyExcVol) {
-  if (pyExcVol.is_none()) {
-    params.excludedVolume = nullptr;
-    return;
+void set_excludedVolume(python::object params, const python::object &volume) {
+  if (!volume.is_none()) {
+    // Validate before replacing the previous owner.
+    (void)python::extract<GaussianShape::ShapeInput &>(volume)();
   }
-  params.excludedVolume =
-      &python::extract<GaussianShape::ShapeInput &>(pyExcVol)();
+  params.attr("__dict__")["_excludedVolume"] = volume;
 }
+
+// Keep the selected volume alive while the GIL is released, even if another
+// thread replaces or clears it on the Python parameters object.
+struct ShapeSearchParams {
+  explicit ShapeSearchParams(const python::object &params) {
+    if (!params.is_none()) {
+      searchParams =
+          python::extract<SynthonSpaceSearch::SynthonSpaceSearchParams>(params);
+      volume = get_excludedVolume(params);
+      if (!volume.is_none()) {
+        searchParams.excludedVolume =
+            &python::extract<GaussianShape::ShapeInput &>(volume)();
+      }
+    }
+  }
+
+  SynthonSpaceSearch::SynthonSpaceSearchParams searchParams;
+  python::object volume;
+};
 
 struct SearchResults_wrapper {
   static void wrap() {
@@ -347,15 +361,11 @@ SynthonSpaceSearch::SearchResults rascalSearch_helper_3(
 SynthonSpaceSearch::SearchResults shapeSearch_helper(
     SynthonSpaceSearch::SynthonSpace &self, const ROMol &query,
     const python::object &py_params) {
-  SynthonSpaceSearch::SynthonSpaceSearchParams params;
-  if (!py_params.is_none()) {
-    params = python::extract<SynthonSpaceSearch::SynthonSpaceSearchParams>(
-        py_params);
-  }
+  ShapeSearchParams params(py_params);
   SynthonSpaceSearch::SearchResults results;
   {
     NOGIL gil;
-    results = self.shapeSearch(query, params);
+    results = self.shapeSearch(query, params.searchParams);
   }
   if (results.getCancelled()) {
     PyErr_SetString(PyExc_KeyboardInterrupt, "ShapeSearch cancelled");
@@ -367,15 +377,11 @@ SynthonSpaceSearch::SearchResults shapeSearch_helper(
 SynthonSpaceSearch::SearchResults shapeSearch_helper_3(
     SynthonSpaceSearch::SynthonSpace &self, const ROMol &query,
     const python::object &py_params, int startLine, int finishLine) {
-  SynthonSpaceSearch::SynthonSpaceSearchParams params;
-  if (!py_params.is_none()) {
-    params = python::extract<SynthonSpaceSearch::SynthonSpaceSearchParams>(
-        py_params);
-  }
+  ShapeSearchParams params(py_params);
   SynthonSpaceSearch::SearchResults results;
   {
     NOGIL gil;
-    results = self.shapeSearch(query, params, startLine, finishLine);
+    results = self.shapeSearch(query, params.searchParams, startLine, finishLine);
   }
   if (results.getCancelled()) {
     PyErr_SetString(PyExc_KeyboardInterrupt, "ShapeSearch cancelled");
@@ -622,11 +628,8 @@ BOOST_PYTHON_MODULE(rdSynthonSpaceSearch) {
           " be about another 35 characters or so depending on the size of the"
           " job.  Default=0 means no bar.")
       .add_property(
-          "excludedVolume",
-          python::make_function(&helpers::get_excludedVolume,
-                                python::return_internal_reference<1>()),
-          python::make_function(&helpers::set_excludedVolume,
-                                python::with_custodian_and_ward<1, 2>()),
+          "excludedVolume", &helpers::get_excludedVolume,
+          &helpers::set_excludedVolume,
           "  Add an excluded volume to use in the shape search.  The volume"
           " overlap and mean overlap over clashing atoms will be reported.")
       .def_readwrite(

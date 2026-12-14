@@ -36,6 +36,7 @@ import os
 import tempfile
 import time
 import unittest
+import weakref
 import sys
 
 from pathlib import Path
@@ -369,8 +370,16 @@ class TestCase(unittest.TestCase):
 
     params = rdSynthonSpaceSearch.SynthonSpaceSearchParams()
     params.excludedVolume = saved_volume
-    self.assertIsNotNone(params.excludedVolume)
+    previous = weakref.ref(saved_volume)
+    del saved_volume
+    self.assertIsNotNone(previous())
+    params.excludedVolume = rdGaussianShape.ShapeInput(
+      mol, -1, rdGaussianShape.ShapeInputOptions(), rdGaussianShape.ShapeOverlayOptions())
+    self.assertIsNone(previous())
+    current = weakref.ref(params.excludedVolume)
+    self.assertIsNotNone(current())
     params.excludedVolume = None
+    self.assertIsNone(current())
     self.assertIsNone(params.excludedVolume)
 
   # this test seems to have particular problems with differences between platforms,
