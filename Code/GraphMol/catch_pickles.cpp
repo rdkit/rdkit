@@ -808,3 +808,24 @@ TEST_CASE("github #9974: concurrent AllProps pickling of distinct molecules") {
   }
 }
 #endif
+
+TEST_CASE("Computed flags survive separate atom and bond property blocks") {
+  auto mol = "CC"_smiles;
+  REQUIRE(mol);
+  mol->setProp("cache", 1, true);
+  mol->getAtomWithIdx(0)->setProp(common_properties::_ChiralityPossible, 1,
+                                  true);
+  mol->getBondWithIdx(0)->setProp(common_properties::_MolFileBondType, 1, true);
+  std::string pkl;
+  MolPickler::pickleMol(*mol, pkl, PicklerOps::AllProps);
+  RWMol restored(pkl);
+  auto atom = restored.getAtomWithIdx(0);
+  auto bond = restored.getBondWithIdx(0);
+  REQUIRE(restored.hasProp("cache"));
+  REQUIRE(atom->hasProp(common_properties::_ChiralityPossible));
+  REQUIRE(bond->hasProp(common_properties::_MolFileBondType));
+  restored.clearComputedProps();
+  CHECK(!restored.hasProp("cache"));
+  CHECK(!atom->hasProp(common_properties::_ChiralityPossible));
+  CHECK(!bond->hasProp(common_properties::_MolFileBondType));
+}

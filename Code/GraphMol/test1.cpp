@@ -163,11 +163,7 @@ void testMolProps() {
   // check for computed properties
   m2.setProp("cprop1", 1, true);
   m2.setProp("cprop2", 2, true);
-  STR_VECT cplst;
-  m2.getProp(RDKit::detail::computedPropName, cplst);
-  CHECK_INVARIANT(cplst.size() == 2, "");
-  CHECK_INVARIANT(cplst[0] == "cprop1", "");
-  CHECK_INVARIANT(cplst[1] == "cprop2", "");
+  TEST_ASSERT(!m2.hasProp(RDKit::detail::computedPropName));
 
   propNames = m2.getPropList(false, false);
   TEST_ASSERT(propNames.size() == 1);
@@ -176,19 +172,17 @@ void testMolProps() {
   propNames = m2.getPropList(false, true);
   TEST_ASSERT(propNames.size() == 3);
   propNames = m2.getPropList(true, true);
-  TEST_ASSERT(propNames.size() == 5);
+  TEST_ASSERT(propNames.size() == 4);
   propNames = m2.getPropList();
-  TEST_ASSERT(propNames.size() == 5);
+  TEST_ASSERT(propNames.size() == 4);
 
   m2.clearProp("cprop1");
   CHECK_INVARIANT(!m2.hasProp("cprop1"), "");
-  m2.getProp(RDKit::detail::computedPropName, cplst);
-  CHECK_INVARIANT(cplst.size() == 1, "");
+  TEST_ASSERT(m2.hasProp("cprop2"));
 
   m2.clearComputedProps();
   CHECK_INVARIANT(!m2.hasProp("cprop2"), "");
-  m2.getProp(RDKit::detail::computedPropName, cplst);
-  CHECK_INVARIANT(cplst.size() == 0, "");
+  TEST_ASSERT(m2.getPropList() == m2.getPropList(true, false));
 
   BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
 }
@@ -213,7 +207,7 @@ void testClearMol() {
   m2.getProp("prop1", tmpI);
   TEST_ASSERT(tmpI == 2);
 
-  TEST_ASSERT(m2.hasProp(RDKit::detail::computedPropName));
+  TEST_ASSERT(m2.getPropList(true, false).empty());
 
   m2.clear();
   TEST_ASSERT(!m2.hasProp("prop1"));
@@ -294,21 +288,15 @@ void testAtomProps() {
   // check for computed properties
   a1->setProp("cprop1", 1, true);
   a1->setProp("cprop2", 2, true);
-  STR_VECT cplst;
-  a1->getProp(RDKit::detail::computedPropName, cplst);
-  CHECK_INVARIANT(cplst.size() == 2, "");
-  CHECK_INVARIANT(cplst[0] == "cprop1", "");
-  CHECK_INVARIANT(cplst[1] == "cprop2", "");
+  TEST_ASSERT(!a1->hasProp(RDKit::detail::computedPropName));
 
   a1->clearProp("cprop1");
   CHECK_INVARIANT(!a1->hasProp("cprop1"), "");
-  a1->getProp(RDKit::detail::computedPropName, cplst);
-  CHECK_INVARIANT(cplst.size() == 1, "");
+  TEST_ASSERT(a1->hasProp("cprop2"));
 
   a1->clearComputedProps();
   CHECK_INVARIANT(!a1->hasProp("cprop2"), "");
-  a1->getProp(RDKit::detail::computedPropName, cplst);
-  CHECK_INVARIANT(cplst.size() == 0, "");
+  TEST_ASSERT(a1->getPropList() == a1->getPropList(true, false));
 
   BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
 }
@@ -349,21 +337,15 @@ void testBondProps() {
   // check for computed properties
   b1->setProp("cprop1", 1, true);
   b1->setProp("cprop2", 2, true);
-  STR_VECT cplst;
-  b1->getProp(RDKit::detail::computedPropName, cplst);
-  CHECK_INVARIANT(cplst.size() == 2, "");
-  CHECK_INVARIANT(cplst[0] == "cprop1", "");
-  CHECK_INVARIANT(cplst[1] == "cprop2", "");
+  TEST_ASSERT(!b1->hasProp(RDKit::detail::computedPropName));
 
   b1->clearProp("cprop1");
   CHECK_INVARIANT(!b1->hasProp("cprop1"), "");
-  b1->getProp(RDKit::detail::computedPropName, cplst);
-  CHECK_INVARIANT(cplst.size() == 1, "");
+  TEST_ASSERT(b1->hasProp("cprop2"));
 
   b1->clearComputedProps();
   CHECK_INVARIANT(!b1->hasProp("cprop2"), "");
-  b1->getProp(RDKit::detail::computedPropName, cplst);
-  CHECK_INVARIANT(cplst.size() == 0, "");
+  TEST_ASSERT(b1->getPropList() == b1->getPropList(true, false));
 
   BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
 }

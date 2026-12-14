@@ -216,7 +216,7 @@ inline std::vector<std::string> *valuePtrCast<std::vector<std::string>>(
 struct RDValue {
   RDTypeTag::detail::Value value;
   short type;
-  short reserved_tag = 0;  // 16 bit alignment
+  short reserved_tag = 0;  // property flags, see Dict.h
 
   inline RDValue() : value(0.0), type(RDTypeTag::EmptyTag) {}
   // Pod Style (Direct storage)
@@ -323,6 +323,7 @@ inline void copy_rdvalue(RDValue &dest, const RDValue &src) {
   }
   dest.destroy();
   dest.type = src.type;
+  dest.reserved_tag = src.reserved_tag;
   switch (src.type) {
     case RDTypeTag::StringTag:
       dest.value.s = new std::string(*src.value.s);
