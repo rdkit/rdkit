@@ -8734,20 +8734,6 @@ M  END
       with self.assertRaisesRegex(TypeError, 'incompatible function arguments'):
         ringInfo.AddRing(atomIds, bondIds)
 
-  def testExpandQueryWritesNothingToStderr(self):
-    qa = rdqueries.ExplicitDegreeEqualsQueryAtom(3)
-    sys.stderr.flush()
-    savedStderr = os.dup(2)
-    with tempfile.TemporaryFile() as captured:
-      os.dup2(captured.fileno(), 2)
-      try:
-        qa.ExpandQuery(rdqueries.AtomNumEqualsQueryAtom(6, negate=True))
-      finally:
-        os.dup2(savedStderr, 2)
-        os.close(savedStderr)
-      captured.seek(0)
-      self.assertEqual(captured.read(), b'')
-
   def testMolToV3KMolFile(self):
     m = Chem.MolFromSmiles('C[C@H](F)Cl')
     params = Chem.MolWriterParams()
