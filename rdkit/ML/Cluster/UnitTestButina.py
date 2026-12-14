@@ -3,10 +3,18 @@
 #
 import unittest
 
+import numpy as np
+
 from rdkit.ML.Cluster import Butina
 
 
 class TestCase(unittest.TestCase):
+
+  def testIntegerDistances(self):
+    points = np.array([[0], [16]], dtype=np.uint8)
+    self.assertEqual(Butina.EuclideanDist(points[0], points[1]), 16)
+    self.assertEqual(Butina.EuclideanDist(points[1], points[0]), 16)
+    self.assertEqual(len(Butina.ClusterData(points, 2, 1)), 2)
 
   def test1(self):
     dists = [1, 2, 1, 4, 3, 2, 6, 5, 4, 2, 7, 6, 5, 3, 1]
