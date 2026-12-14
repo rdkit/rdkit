@@ -7334,6 +7334,24 @@ CAS<~>
       pass
     self.assertEqual(rwmol.GetNumAtoms(), mol.GetNumAtoms())
 
+  def testRemoveHsInBatchEdit(self):
+    # Hs can't be removed while a batch edit is in progress
+    mol = Chem.AddHs(Chem.MolFromSmiles("C[C@H](N)O"))
+    rwmol = Chem.RWMol(mol)
+    rwmol.BeginBatchEdit()
+    rwmol.RemoveAtom(4)
+    with self.assertRaisesRegex(ValueError, "batch edit in progress"):
+      Chem.RemoveHs(rwmol)
+    with self.assertRaisesRegex(ValueError, "batch edit in progress"):
+      Chem.RemoveHs(rwmol, Chem.RemoveHsParameters())
+    with self.assertRaisesRegex(ValueError, "batch edit in progress"):
+      Chem.RemoveAllHs(rwmol)
+    with self.assertRaisesRegex(ValueError, "batch edit in progress"):
+      with Chem.RWMol(mol) as rwmol2:
+        Chem.RemoveHs(rwmol2)
+    rwmol.CommitBatchEdit()
+    self.assertEqual(Chem.MolToSmiles(Chem.RemoveHs(rwmol)), Chem.CanonSmiles("C[C@H](N)O"))
+
   def testGithub4138(self):
     m = Chem.MolFromSmiles('C1CCCO1')
     q = Chem.MolFromSmarts('')
@@ -8680,6 +8698,29 @@ M  END
       self.assertEqual(unpickled.GetIntProp('molProp'), 42)
       self.assertEqual(unpickled.GetAtomWithIdx(0).GetIntProp('atomProp'), 7)
 
+  def testSeqHolderIteratorKeepsParentMolAlive(self):
+    def mol():
+      m = Chem.MolFromSmiles('c1ccccc1')
+      m.AddConformer(Chem.Conformer(m.GetNumAtoms()))
+      return m
+
+    atoms = [a for _ in range(50) for a in mol().GetAtoms()]
+    self.assertTrue(all(a.GetAtomicNum() == 6 for a in atoms))
+
+    neighbors = [a for _ in range(50) for a in mol().GetAtomWithIdx(0).GetNeighbors()]
+    self.assertTrue(all(a.GetAtomicNum() == 6 for a in neighbors))
+
+    arom = [a for _ in range(50) for a in mol().GetAromaticAtoms()]
+    self.assertTrue(all(a.GetAtomicNum() == 6 for a in arom))
+
+    bonds = [b for _ in range(50) for b in mol().GetBonds()]
+    self.assertTrue(all(b.GetBondType() == Chem.BondType.AROMATIC for b in bonds))
+
+    atom_bonds = [b for _ in range(50) for b in mol().GetAtomWithIdx(0).GetBonds()]
+    self.assertTrue(all(b.GetBondType() == Chem.BondType.AROMATIC for b in atom_bonds))
+
+    confs = [c for _ in range(50) for c in mol().GetConformers()]
+    self.assertTrue(all(c.GetNumAtoms() == 6 for c in confs))
 
 if __name__ == '__main__':
   if "RDTESTCASE" in os.environ:

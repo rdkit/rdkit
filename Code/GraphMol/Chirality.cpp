@@ -15,6 +15,7 @@
 #include <RDGeneral/Ranking.h>
 #include <GraphMol/new_canon.h>
 #include <GraphMol/Atropisomers.h>
+#include <RDGeneral/Exceptions.h>
 #include <RDGeneral/Invariant.h>
 #include <RDGeneral/RDLog.h>
 #include <RDGeneral/types.h>
@@ -2929,6 +2930,37 @@ void addStereoAnnotations(ROMol &mol, std::string absLabel, std::string orLabel,
   }
 }
 
+void restoreTetrahedralParity(
+    const Atom &srcAtom, Atom &newAtom,
+    const std::function<unsigned int(unsigned int)> &mapIdx) {
+  const auto chiralTag = newAtom.getChiralTag();
+  if (chiralTag != Atom::CHI_TETRAHEDRAL_CW &&
+      chiralTag != Atom::CHI_TETRAHEDRAL_CCW) {
+    return;
+  }
+  const auto &srcMol = srcAtom.getOwningMol();
+  const auto &newMol = newAtom.getOwningMol();
+  if (srcAtom.getDegree() != newAtom.getDegree()) {
+    throw ValueErrorException(
+        "restoreTetrahedralParity: atoms have different degrees");
+  }
+  INT_LIST bondOrder;
+  for (const auto bond : srcMol.atomBonds(&srcAtom)) {
+    const auto newNbrIdx = mapIdx(bond->getOtherAtomIdx(srcAtom.getIdx()));
+    const auto newBond =
+        newMol.getBondBetweenAtoms(newAtom.getIdx(), newNbrIdx);
+    if (!newBond) {
+      throw ValueErrorException(
+          "restoreTetrahedralParity: mapped neighbor is not bonded to the "
+          "new atom");
+    }
+    bondOrder.push_back(newBond->getIdx());
+  }
+  if (newAtom.getPerturbationOrder(bondOrder) % 2) {
+    newAtom.invertChirality();
+  }
+}
+
 }  // namespace Chirality
 
 namespace MolOps {
@@ -3076,22 +3108,29 @@ void findPotentialStereoBonds(ROMol &mol, bool cleanIt) {
   }
 }
 
-// removes chirality markers from sp and sp2 hybridized centers:
+// Removes invalid chirality markers based on atom geometry
+// and tetrahedral stereo eligibility.
 void cleanupChirality(RWMol &mol) {
+  const auto canRetainTetrahedralTag = [](const Atom *atom) {
+    return atom->getHybridization() == Atom::SP3 ||
+           (atom->getHybridization() == Atom::SP2 &&
+            Chirality::detail::isAtomPotentialTetrahedralChalcogenCenter(atom));
+  };
+
   unsigned int degree, perm;
   bool needCleanupStereoGroups = false;
   for (auto atom : mol.atoms()) {
     switch (atom->getChiralTag()) {
       case Atom::CHI_TETRAHEDRAL_CW:
       case Atom::CHI_TETRAHEDRAL_CCW:
-        if (atom->getHybridization() != Atom::SP3) {
+        if (!canRetainTetrahedralTag(atom)) {
           atom->setChiralTag(Atom::CHI_UNSPECIFIED);
           needCleanupStereoGroups = true;
         }
         break;
 
       case Atom::CHI_TETRAHEDRAL:
-        if (atom->getHybridization() != Atom::SP3) {
+        if (!canRetainTetrahedralTag(atom)) {
           atom->setChiralTag(Atom::CHI_UNSPECIFIED);
           needCleanupStereoGroups = true;
         } else {
