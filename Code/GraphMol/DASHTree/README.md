@@ -224,9 +224,9 @@ Three things to know about the input:
 #include <GraphMol/DASHTree/DASHTree.h>
 
 RDKit::DASH::DASHTree tree("charges.dash", {"result", "std"});
-auto charges = rdDASHTree.GetPartialCharges(tree, (*mol);
+auto charges = RDKit::DASH::getPartialCharges(tree, *mol);
 auto values = tree.getNormalizedMolProperty(*mol, target, options);
-auto batch = DASH::getPartialChargesBatch(tree, mols, RDKit::DASH::NormalizationOptions(), 0);
+auto batch = RDKit::DASH::getPartialChargesBatch(tree, mols, RDKit::DASH::NormalizationOptions(), 0);
 ```
 
 The library target is `DASHTree`. It needs `RDK_USE_BOOST_IOSTREAMS` for the

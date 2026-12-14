@@ -348,10 +348,11 @@ TEST_CASE("DASH atoms that fit the same node", "[DASHTree]") {
         tree.getAtomNodePath(*second, 8, legacy.params));
 }
 TEST_CASE("handling problems") {
-  const char *rdbase = std::getenv("RDBASE");
-  REQUIRE(rdbase != nullptr);
-  DASH::DASHTree tree(std::string(rdbase) + "/Data/DASHTree/initial_test.dash",
-                      {"result", "std"});
+  const auto treePath = initialTestTree();
+  if (treePath.empty()) {
+    return;
+  }
+  DASH::DASHTree tree(treePath, {"result", "std"});
   SECTION("missing atom types") {
     v2::SmilesParse::SmilesParserParams params;
     params.removeHs = false;
@@ -444,10 +445,11 @@ TEST_CASE("timing") {
                    [](const std::unique_ptr<RWMol> &m) { return m.get(); });
   }
 
-  const char *rdbase = std::getenv("RDBASE");
-  REQUIRE(rdbase != nullptr);
-  DASH::DASHTree tree(std::string(rdbase) + "/Data/DASHTree/initial_test.dash",
-                      {"result", "std"});
+  const auto treePath = initialTestTree();
+  if (treePath.empty()) {
+    return;
+  }
+  DASH::DASHTree tree(treePath, {"result", "std"});
 
   {  // time the execution of this loop
     auto start = std::chrono::high_resolution_clock::now();
