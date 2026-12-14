@@ -1220,6 +1220,18 @@ void filter_sgroup_emptying_hydrogens(const ROMol &mol,
   }
 }
 
+// This correction also applies when no hydrogen vertex was removed.
+void correctChiralHydrogens(RWMol &mol) {
+  for (auto atom : mol.atoms()) {
+    if (!atom->getNoImplicit() &&
+        atom->getChiralTag() != Atom::CHI_UNSPECIFIED &&
+        atom->getNumExplicitHs() > 1) {
+      atom->setNumExplicitHs(0);
+      atom->updatePropertyCache(false);
+    }
+  }
+}
+
 // Removing Hs while a batch edit is in progress isn't supported: the Hs
 // wouldn't be removed until the batch edit is committed, but the heavy atoms
 // they are bound to would be modified immediately (and a copy of the molecule
@@ -1236,6 +1248,16 @@ void checkNotInBatchEdit(const ROMol &mol) {
 
 void removeHs(RWMol &mol, const RemoveHsParameters &ps, bool sanitize) {
   checkNotInBatchEdit(mol);
+  // sanitizeMol clears computed properties and updates the valence cache.
+  if (sanitize && ps.removeNonimplicit && !ps.removeAndTrackIsotopes &&
+      mol.getNumAtoms() && getSubstanceGroups(mol).empty() &&
+      std::ranges::none_of(mol.atoms(), [](const Atom *atom) {
+        return atom->getAtomicNum() == 1;
+      })) {
+    sanitizeMol(mol);
+    correctChiralHydrogens(mol);
+    return;
+  }
   if (ps.removeAndTrackIsotopes) {
     // if there are any non-isotopic Hs remove them first
     // to make sure chirality is preserved
@@ -1317,19 +1339,8 @@ void removeHs(RWMol &mol, const RemoveHsParameters &ps, bool sanitize) {
     sanitizeMol(mol);
   }
 
-  // if we removed Hs and any chiral atoms now have more than 1 explict H,
-  // remove those (this is done for any non-empty molecule; see above)
   if (!atomsToRemove.empty()) {
-    for (auto atom : mol.atoms()) {
-      if (!atom->getNoImplicit() &&
-          atom->getChiralTag() != Atom::CHI_UNSPECIFIED) {
-        unsigned int numExplicitHs = atom->getNumExplicitHs();
-        if (numExplicitHs > 1) {
-          atom->setNumExplicitHs(0);
-          atom->updatePropertyCache(false);
-        }
-      }
-    }
+    correctChiralHydrogens(mol);
   }
 }
 ROMol *removeHs(const ROMol &mol, const RemoveHsParameters &ps, bool sanitize) {
