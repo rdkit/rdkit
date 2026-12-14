@@ -13,6 +13,7 @@
 #include <GraphMol/Rings.h>
 #include <GraphMol/SanitException.h>
 #include <RDGeneral/RDLog.h>
+#include <boost/container/small_vector.hpp>
 #include <boost/dynamic_bitset.hpp>
 #include <numeric>
 #include <utility>
@@ -21,8 +22,8 @@ namespace RDKit {
 // Local utility namespace
 namespace {
 
-void backTrack(RWMol &mol, INT_INT_DEQ_MAP &, int lastOpt, INT_VECT &done,
-               INT_DEQUE &aqueue, boost::dynamic_bitset<> &dBndCands,
+void backTrack(RWMol &mol, int lastOpt, INT_VECT &done, INT_DEQUE &aqueue,
+               boost::dynamic_bitset<> &dBndCands,
                boost::dynamic_bitset<> &dBndAdds) {
   // so we made a wrong turn at the lastOpt
   // remove on done list that comes after the lastOpt including itself
@@ -225,7 +226,8 @@ bool kekulizeWorker(RWMol &mol, const INT_VECT &allAtms,
                     boost::dynamic_bitset<> dBndAdds, INT_VECT done,
                     const UINT_VECT &atomRanks, unsigned int maxBackTracks) {
   INT_DEQUE astack;
-  INT_INT_DEQ_MAP options;
+  using NeighborList = boost::container::small_vector<int, 4>;
+  std::map<int, NeighborList> options;
   int lastOpt = -1;
   boost::dynamic_bitset<> localBondsAdded(mol.getNumBonds());
   boost::dynamic_bitset<> inAllAtms(mol.getNumAtoms());
@@ -306,7 +308,7 @@ bool kekulizeWorker(RWMol &mol, const INT_VECT &allAtms,
 
     // loop over the neighbors if we can add double bonds or
     // simply push them onto the stack
-    INT_DEQUE opts;
+    NeighborList opts;
     bool cCand = false;
     if (dBndCands[curr]) {
       cCand = true;
@@ -317,10 +319,10 @@ bool kekulizeWorker(RWMol &mol, const INT_VECT &allAtms,
       opts = options[curr];
       CHECK_INVARIANT(opts.size() > 0, "");
     } else {
-      INT_DEQUE lstack;
-      std::vector<int> optsV;
-      std::vector<int> wedgedOptsV;
-      std::vector<int> nbrs;
+      NeighborList lstack;
+      NeighborList optsV;
+      NeighborList wedgedOptsV;
+      NeighborList nbrs;
       for (auto nbrAtom : mol.atomNeighbors(mol.getAtomWithIdx(curr))) {
         const auto nbrIdx = static_cast<int>(nbrAtom->getIdx());
         // ignore if the neighbor is not part of the fused system
@@ -383,7 +385,7 @@ bool kekulizeWorker(RWMol &mol, const INT_VECT &allAtms,
     if (cCand) {
       if (!opts.empty()) {
         ncnd = opts.front();
-        opts.pop_front();
+        opts.erase(opts.begin());
         auto bnd = mol.getBondBetweenAtoms(curr, ncnd);
         bnd->setBondType(Bond::DOUBLE);
         if (bnd->getBondDir() != Bond::BondDir::NONE) {
@@ -433,7 +435,7 @@ bool kekulizeWorker(RWMol &mol, const INT_VECT &allAtms,
         if ((lastOpt >= 0) && (numBT < maxBackTracks)) {
           // std::cerr << "PRE BACKTRACK" << std::endl;
           // mol.debugMol(std::cerr);
-          backTrack(mol, options, lastOpt, done, astack, dBndCands, dBndAdds);
+          backTrack(mol, lastOpt, done, astack, dBndCands, dBndAdds);
           // std::cerr << "POST BACKTRACK" << std::endl;
           // mol.debugMol(std::cerr);
           ++numBT;
