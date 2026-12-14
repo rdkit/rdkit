@@ -403,8 +403,9 @@ ATOM_OR_QUERY *makeMAtomQuery() {
   return res;
 }
 namespace {
-constexpr int excludedFromMH[] = {0,  2,  5,  6,  7,  8,  9,  10, 14, 15, 16,
-                                  17, 18, 33, 34, 35, 36, 52, 53, 54, 85, 86};
+constexpr std::array excludedFromMH = {0,  2,  5,  6,  7,  8,  9,  10,
+                                       14, 15, 16, 17, 18, 33, 34, 35,
+                                       36, 52, 53, 54, 85, 86};
 
 constexpr auto makeMetalTable() {
   std::array<bool, 256> metals{};
