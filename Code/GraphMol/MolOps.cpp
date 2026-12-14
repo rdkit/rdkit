@@ -416,8 +416,9 @@ void adjustHs(RWMol &mol,
   }
 }
 
-void includeAromaticAtoms(const RWMol &mol,
+bool includeAromaticAtoms(const RWMol &mol,
                           boost::dynamic_bitset<> &atomsToAdjust) {
+  bool hasAromaticType = false;
   for (const auto atom : mol.atoms()) {
     if (atom->getIsAromatic()) {
       atomsToAdjust[atom->getIdx()] = 1;
@@ -427,8 +428,11 @@ void includeAromaticAtoms(const RWMol &mol,
     if (bond->getIsAromatic()) {
       atomsToAdjust[bond->getBeginAtomIdx()] = 1;
       atomsToAdjust[bond->getEndAtomIdx()] = 1;
+    } else if (bond->getBondType() == Bond::AROMATIC) {
+      hasAromaticType = true;
     }
   }
+  return hasAromaticType || atomsToAdjust.any();
 }
 }  // namespace
 
@@ -644,13 +648,13 @@ void sanitizeMol(RWMol &mol, unsigned int &operationThatFailed,
       (sanitizeOps & (SANITIZE_KEKULIZE | SANITIZE_SETAROMATICITY));
   boost::dynamic_bitset<> atomsToAdjustHs(
       trackAromaticAtomsForAdjustHs ? mol.getNumAtoms() : 0);
-  if (trackAromaticAtomsForAdjustHs) {
-    includeAromaticAtoms(mol, atomsToAdjustHs);
-  }
+  const bool needsKekulization =
+      !trackAromaticAtomsForAdjustHs ||
+      includeAromaticAtoms(mol, atomsToAdjustHs);
 
   // kekulizations
   operationThatFailed = SANITIZE_KEKULIZE;
-  if (sanitizeOps & operationThatFailed) {
+  if ((sanitizeOps & operationThatFailed) && needsKekulization) {
     kekulizeForSanitize(mol);
   }
 
