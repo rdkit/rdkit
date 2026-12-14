@@ -624,7 +624,8 @@ void sanitizeMol(RWMol &mol, unsigned int &operationThatFailed,
   // fix things like non-metal to metal bonds that should be dative.
   operationThatFailed = SANITIZE_CLEANUP_ORGANOMETALLICS;
   if (sanitizeOps & operationThatFailed) {
-    // The property pass below refreshes the cache even if no metal is present.
+    // Screen for metals before running the more expensive
+    // organometallic cleanup.
     const int maxElement = PeriodicTable::getTable()->getMaxAtomicNumber();
     for (const auto atom : mol.atoms()) {
       if (QueryOps::isMetal(*atom) ||
