@@ -225,9 +225,9 @@ bool kekulizeWorker(RWMol &mol, const INT_VECT &allAtms,
                     boost::dynamic_bitset<> dBndCands,
                     boost::dynamic_bitset<> dBndAdds, INT_VECT done,
                     const UINT_VECT &atomRanks, unsigned int maxBackTracks) {
+  using boost::container::small_vector;
   INT_DEQUE astack;
-  using NeighborList = boost::container::small_vector<int, 4>;
-  std::map<int, NeighborList> options;
+  std::map<int, small_vector<int, 4>> options;
   int lastOpt = -1;
   boost::dynamic_bitset<> localBondsAdded(mol.getNumBonds());
   boost::dynamic_bitset<> inAllAtms(mol.getNumAtoms());
@@ -308,7 +308,7 @@ bool kekulizeWorker(RWMol &mol, const INT_VECT &allAtms,
 
     // loop over the neighbors if we can add double bonds or
     // simply push them onto the stack
-    NeighborList opts;
+    small_vector<int, 4> opts;
     bool cCand = false;
     if (dBndCands[curr]) {
       cCand = true;
@@ -319,10 +319,10 @@ bool kekulizeWorker(RWMol &mol, const INT_VECT &allAtms,
       opts = options[curr];
       CHECK_INVARIANT(opts.size() > 0, "");
     } else {
-      NeighborList lstack;
-      NeighborList optsV;
-      NeighborList wedgedOptsV;
-      NeighborList nbrs;
+      small_vector<int, 4> lstack;
+      small_vector<int, 4> optsV;
+      small_vector<int, 4> wedgedOptsV;
+      small_vector<int, 4> nbrs;
       for (auto nbrAtom : mol.atomNeighbors(mol.getAtomWithIdx(curr))) {
         const auto nbrIdx = static_cast<int>(nbrAtom->getIdx());
         // ignore if the neighbor is not part of the fused system

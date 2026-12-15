@@ -947,11 +947,7 @@ bool isWigglyBond(const Bond *bond, const Atom *atom) {
 }
 }  // namespace detail
 
-using NeighborPairs = boost::container::small_vector<std::pair<int, int>, 4>;
-using TiedRanges = boost::container::small_vector<std::pair<int, int>, 8>;
-
-using CIP_ENTRY = boost::container::small_vector<int, 16>;
-typedef std::vector<CIP_ENTRY> CIP_ENTRY_VECT;
+using boost::container::small_vector;
 
 template <typename T>
 void debugVect(const T &arg) {
@@ -1028,7 +1024,7 @@ void buildCIPInvariants(const ROMol &mol, DOUBLE_VECT &res) {
 //! Lightweight sortable wrapper that references a CIP entry and keeps track of
 //! the current rank.
 struct SortableCIPReference {
-  SortableCIPReference(CIP_ENTRY *cipRef, const int atomIdx)
+  SortableCIPReference(small_vector<int, 16> *cipRef, const int atomIdx)
       : cip(cipRef), atomIdx(atomIdx) {
     CHECK_INVARIANT(cip != nullptr, "null CIP entry");
   }
@@ -1061,7 +1057,7 @@ struct SortableCIPReference {
     return *cip < *rhs.cip;
   }
 
-  CIP_ENTRY *cip = nullptr;
+  small_vector<int, 16> *cip = nullptr;
   int atomIdx = -1;
   int currRank = -1;
 };
@@ -1071,7 +1067,7 @@ struct SortableCIPReference {
 //! \param res Pairs of start, end index of tied atoms
 //! \param numIndependentEntries The number of unique ranks.
 void findSegmentsToResort(std::vector<SortableCIPReference> &sortedEntries,
-                          TiedRanges &res,
+                          small_vector<std::pair<int, int>, 8> &res,
                           unsigned int &numIndependentEntries) {
   res.clear();
   numIndependentEntries = rdcast<unsigned int>(sortedEntries.size());
@@ -1188,7 +1184,7 @@ void iterateCIPRanks(const ROMol &mol, const DOUBLE_VECT &invars,
   PRECONDITION(ranks.size() >= mol.getNumAtoms(), "bad ranks size");
 
   unsigned int numAtoms = mol.getNumAtoms();
-  CIP_ENTRY_VECT cipEntries(numAtoms);
+  std::vector<small_vector<int, 16>> cipEntries(numAtoms);
 
   std::vector<SortableCIPReference> sortableEntries;
   sortableEntries.reserve(numAtoms);
@@ -1207,7 +1203,7 @@ void iterateCIPRanks(const ROMol &mol, const DOUBLE_VECT &invars,
   }
   unsigned int numRanks;
   std::sort(sortableEntries.begin(), sortableEntries.end());
-  TiedRanges needsSorting;
+  small_vector<std::pair<int, int>, 8> needsSorting;
   findSegmentsToResort(sortableEntries, needsSorting, numRanks);
   recomputeRanks(sortableEntries, ranks);
 
@@ -1344,7 +1340,7 @@ void assignAtomCIPRanks(const ROMol &mol, UINT_VECT &ranks) {
 // set.
 void findAtomNeighborDirHelper(const ROMol &mol, const Atom *atom,
                                const Bond *refBond, UINT_VECT &ranks,
-                               NeighborPairs &neighbors,
+                               small_vector<std::pair<int, int>, 4> &neighbors,
                                bool &hasExplicitUnknownStereo) {
   PRECONDITION(atom, "bad atom");
   PRECONDITION(refBond, "bad bond");
@@ -1659,7 +1655,7 @@ void findChiralAtomSpecialCases(ROMol &mol,
 
 std::pair<bool, bool> isAtomPotentialChiralCenter(
     const Atom *atom, const ROMol &mol, const UINT_VECT &ranks,
-    Chirality::NeighborPairs &nbrs) {
+    small_vector<std::pair<int, int>, 4> &nbrs) {
   // loop over all neighbors and form a decorated list of their
   // ranks:
   bool legalCenter = true;
@@ -1772,7 +1768,7 @@ std::pair<bool, bool> assignAtomChiralCodes(ROMol &mol, UINT_VECT &ranks,
         //  if we need to, get the "CIP" ranking of each atom:
         assignAtomCIPRanks(mol, ranks);
       }
-      Chirality::NeighborPairs nbrs;
+      small_vector<std::pair<int, int>, 4> nbrs;
       // note that hasDupes is only evaluated if legalCenter==true
       auto [legalCenter, hasDupes] =
           isAtomPotentialChiralCenter(atom, mol, ranks, nbrs);
@@ -1862,7 +1858,8 @@ std::pair<bool, bool> assignBondStereoCodes(ROMol &mol, UINT_VECT &ranks) {
           // direction marked:
 
           // the pairs here are: atomIdx,bonddir
-          Chirality::NeighborPairs begAtomNeighbors, endAtomNeighbors;
+          small_vector<std::pair<int, int>, 4> begAtomNeighbors;
+          small_vector<std::pair<int, int>, 4> endAtomNeighbors;
           bool hasExplicitUnknownStereo = false;
           int bgn_stereo = false, end_stereo = false;
           if ((dblBond->getBeginAtom()->getPropIfPresent(
@@ -2337,7 +2334,7 @@ void legacyStereoPerception(ROMol &mol, bool cleanIt,
       hasStereoAtoms = true;
     } else if (!hasPotentialStereoAtoms) {
       UINT_VECT ranks;
-      Chirality::NeighborPairs nbrs;
+      small_vector<std::pair<int, int>, 4> nbrs;
       hasPotentialStereoAtoms =
           isAtomPotentialChiralCenter(atom, mol, ranks, nbrs).first;
     }
