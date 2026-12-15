@@ -261,6 +261,7 @@ def _toHTML(mol):
         '<tr><td colspan="2" style="text-align: center">Property list truncated.<br />Increase IPythonConsole.ipython_maxProperties (or set it to -1) to see more properties.</td></tr>'
       )
       break
+    pn = html.escape(str(pn))
     pv = html.escape(str(pv))
     res.append(
       f'<tr><th style="text-align: right">{pn}</th><td style="text-align: left">{pv}</td></tr>')
