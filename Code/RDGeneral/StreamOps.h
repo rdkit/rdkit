@@ -15,6 +15,7 @@
 #include "types.h"
 #include "Invariant.h"
 #include "RDProps.h"
+#include <algorithm>
 #include <string>
 #include <sstream>
 #include <unordered_set>
@@ -617,12 +618,13 @@ namespace detail {
 // Atom and bond pickles may name properties stored after the dictionary.
 // Restore the flags only once all of the values are present.
 inline void restoreComputedProps(Dict &dict) {
-  for (const auto &item : dict) {
+  for (auto &item : dict._data) {
     if (item.key == computedPropName &&
         item.val.getTag() == RDTypeTag::VecStringTag) {
-      const auto &names = rdvalue_cast<STR_VECT &>(item.val);
+      auto &names = rdvalue_cast<STR_VECT &>(item.val);
+      std::ranges::sort(names);
       for (auto &entry : dict._data) {
-        if (std::find(names.begin(), names.end(), entry.key) != names.end()) {
+        if (std::ranges::binary_search(names, entry.key)) {
           entry.val.reserved_tag |= computedFlag;
         }
       }

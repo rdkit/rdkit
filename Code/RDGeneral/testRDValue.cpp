@@ -289,10 +289,10 @@ TEST_CASE("testStringToDouble") {
 
 TEST_CASE("Computed property metadata is confined to the stream") {
   std::stringstream ss;
-  SECTION("Read a legacy list preceding its values") {
+  SECTION("Read an unsorted legacy list preceding its values") {
     streamWrite(ss, 3u);
     RDProps legacy;
-    legacy.setProp(detail::computedPropName, STR_VECT{"rank", "stale"});
+    legacy.setProp(detail::computedPropName, STR_VECT{"stale", "rank"});
     legacy.setProp("rank", 1);
     legacy.setProp("name", "keep");
     for (const auto &entry : legacy.getDict()) {
