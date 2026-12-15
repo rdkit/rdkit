@@ -25,6 +25,8 @@ Co5mos, İlker YILMAZ
   function CalcNumBridgeheadAtoms() may now return different results for some
   molecules. To reflect this, the version number of that descriptor has been
   increased from 2.0 to 3.0.
+- RDKit no longer creates the private `__computedProps` property on molecules,
+  atoms, or bonds. Computed properties themselves remain accessible as before.
 
 ## Code removed in this release:
 
