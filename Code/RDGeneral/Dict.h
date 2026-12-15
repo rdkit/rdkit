@@ -104,8 +104,12 @@ class RDKIT_RDGENERAL_EXPORT Dict {
           _data.push_back(Pair(opair.key));
           copy_rdvalue(_data.back().val, opair.val);
         } else {
-          // just copy
+          // As with setProp(), overwriting a computed key keeps it computed.
+          const bool wasComputed = detail::isComputed(target->val);
           copy_rdvalue(target->val, opair.val);
+          if (wasComputed) {
+            target->val.reserved_tag |= detail::computedFlag;
+          }
         }
       }
     }

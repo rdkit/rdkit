@@ -134,3 +134,35 @@ TEST_CASE("Computed flags follow dictionary entries") {
           RDKit::STR_VECT{"a", "b"});
   }
 }
+
+TEST_CASE("Merging properties preserves computed flags from either side") {
+  RDKit::RDProps dst, src;
+  dst.setProp("x", 1, true);
+  src.setProp("x", 2);
+  SECTION("Plain source overwrites a computed value") {
+    dst.updateProps(src, true);
+    CHECK(dst.getProp<int>("x") == 2);
+    dst.clearComputedProps();
+    CHECK_FALSE(dst.hasProp("x"));
+  }
+  SECTION("Flags are independent of the other keys being merged") {
+    dst.setProp("y", 3);
+    src.setProp("y", "new", true);
+    dst.setProp("both", 4, true);
+    src.setProp("both", 5, true);
+    dst.setProp("plain", 6);
+    src.setProp("plain", 7);
+    dst.updateProps(src, true);
+    CHECK(dst.getProp<std::string>("y") == "new");
+    CHECK(dst.getProp<int>("both") == 5);
+    CHECK(dst.getPropList(true, false) == RDKit::STR_VECT{"plain"});
+    dst.clearComputedProps();
+    CHECK(dst.getPropList() == RDKit::STR_VECT{"plain"});
+    CHECK(dst.getProp<int>("plain") == 7);
+  }
+  SECTION("Replacing the whole dictionary takes the source flags") {
+    dst.updateProps(src, false);
+    dst.clearComputedProps();
+    CHECK(dst.getProp<int>("x") == 2);
+  }
+}
