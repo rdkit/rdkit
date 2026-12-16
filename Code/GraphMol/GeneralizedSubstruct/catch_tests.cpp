@@ -441,7 +441,9 @@ TEST_CASE("CXSmiles matching") {
       {"COc1ccc2[nH]ccc2c1", "CO*.c1ccc2[nH]ccc2c1 |m:2:3.11|", true, 28},
       {"c1ccc2[nH]ccc2c1", "CO*.c1ccc2[nH]ccc2c1 |m:2:6.7|", false, 29},
       {"c1nc(C)ccc1 |$;;;R1;;;$|", "c1nc(*)ccc1 |$;;;R1;;;$|", true, 30},
-      {"c1nc(C)ccc1 |$;;;R2;;;$|", "c1nc(*)ccc1 |$;;;R1;;;$|", false, 31}};
+      {"c1nc(C)ccc1 |$;;;R2;;;$|", "c1nc(*)ccc1 |$;;;R1;;;$|", false, 31},
+      {"Cc1ccccc1", "c1ccccc1", true, 32}  // ensure we don't adjust degree
+  };
 
   for (const auto &test : cxtests) {
     SmilesParserParams params;

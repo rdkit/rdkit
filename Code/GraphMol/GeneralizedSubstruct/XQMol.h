@@ -129,6 +129,8 @@ struct ExtendedQueryMolParams {
       substructParams.useGenericMatchers = true;
       substructParams.atomProperties = std::vector<std::string>{"atomLabel"};
       adjustQueryProperties = true;  // turn dummies into queries
+      params = MolOps::AdjustQueryParameters::noAdjustments();
+      params.makeDummiesQueries = true;
     }
   }
 };
