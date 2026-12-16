@@ -442,15 +442,15 @@ TEST_CASE("CDXML Advanced") {
       auto fname = cdxmlbase + "query-atoms.cdxml";
       const bool parseQueries = true;
       const bool strictQueryParsing = true;
-      auto params = ChemDrawParserParams(true, true, CDXFormat::CDXML, NeedsCleanPolicy::TrustSource,
-					 parseQueries, strictQueryParsing);
+      auto params = ChemDrawParserParams(true, true, CDXFormat::CDXML,
+                                         NeedsCleanPolicy::TrustSource,
+                                         parseQueries, strictQueryParsing);
       auto mols = MolsFromChemDrawFile(fname, params);
       REQUIRE(mols.size() == 3);
       auto smarts = MolToSmarts(*mols[0]);
       CHECK(smarts.find("!H0") != std::string::npos);
       auto monoSubstituted = std::unique_ptr<ROMol>(SmilesToMol("Cc1ccccc1"));
-      auto diSubstituted =
-          std::unique_ptr<ROMol>(SmilesToMol("Cc1ccc(C)cc1"));
+      auto diSubstituted = std::unique_ptr<ROMol>(SmilesToMol("Cc1ccc(C)cc1"));
       REQUIRE(monoSubstituted);
       REQUIRE(diSubstituted);
       MatchVectType match;
@@ -463,8 +463,9 @@ TEST_CASE("CDXML Advanced") {
       const bool parseQueries = true;
       const bool strictQueryParsing = true;
 
-      auto params = ChemDrawParserParams(true, true, CDXFormat::CDXML, NeedsCleanPolicy::TrustSource,
-					 parseQueries, strictQueryParsing);
+      auto params = ChemDrawParserParams(true, true, CDXFormat::CDXML,
+                                         NeedsCleanPolicy::TrustSource,
+                                         parseQueries, strictQueryParsing);
       auto mols = MolsFromChemDrawFile(fname, params);
       REQUIRE(mols.size() == 1);
       auto smarts = MolToSmarts(*mols[0]);
@@ -1641,7 +1642,7 @@ TEST_CASE("NeedsClean hydrogens") {
     REQUIRE(
         molSmiles(trust) ==
         std::vector<std::string>{
-            "CC(=O)S[C@H]1CC2=CC(=O)CC[C@@]2(C)[C@@H]2CC[C@]3(C)[C@H](CC[C@]34CCC(=O)O4)[C@@H]12"});
+            "CC(=O)S[C@@H]1CC2=CC(=O)CC[C@]2(C)[C@H]2CC[C@@]3(C)[C@@H](CC[C@@]34CCC(=O)O4)[C@H]12"});
     CHECK(molSmiles(preserve) == molSmiles(trust));
   }
   SECTION(
