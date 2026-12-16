@@ -54,6 +54,7 @@ void ExtendedQueryMol::initFromOther(const ExtendedQueryMol &other) {
     }
     xqmol = std::move(tb);
   }
+  substructParams = other.substructParams;
 }
 
 std::unique_ptr<ExplicitBitVect> ExtendedQueryMol::patternFingerprintQuery(
