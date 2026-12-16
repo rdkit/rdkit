@@ -127,6 +127,7 @@ and also disable escaping of HTML where needed.
 '''
 
 import logging
+import math
 import sys
 from base64 import b64encode
 
@@ -512,12 +513,26 @@ def SaveSMILESFromFrame(frame, outFile, molCol='ROMol', NamesCol='', isomericSmi
     w.close()
 
 
+def _is_finite_number(value):
+  '''Finite real numbers, including numpy scalars. Missing and non-numeric values are not.'''
+  if isinstance(value, np.generic):
+    try:
+      value = value.item()
+    except (ValueError, AttributeError):
+      return False
+  try:
+    return math.isfinite(value)
+  except (TypeError, ValueError):
+    return False
+
+
 def SaveXlsxFromFrame(frame, outFile, molCol='ROMol', size=(300, 300), dpi=XLSX_DEFAULT_DPI, formats=None):
   """
       Saves pandas DataFrame as a xlsx file with embedded images.
       molCol can be either a single column label or a list of column labels.
       It maps numpy data types to excel cell types:
       int, float -> number
+      non-finite float (NaN/Inf) -> string ('nan', 'inf', '-inf')
       datetime -> datetime
       object -> string (limited to 32k character - xlsx limitations)
 
@@ -583,8 +598,12 @@ def SaveXlsxFromFrame(frame, outFile, molCol='ROMol', size=(300, 300), dpi=XLSX_
         worksheet.write_string(row_idx_actual, col_idx,
                                str(row[col])[:32000], cell_formats['write_string'])
       elif ('float' in str(dataTypes[col])) or ('int' in str(dataTypes[col])):
-        if (row[col] != np.nan) or (row[col] != np.inf):
+        # write_number rejects NaN/Inf. WriteSDF keeps those as text, so do the same.
+        if _is_finite_number(row[col]):
           worksheet.write_number(row_idx_actual, col_idx, row[col], cell_formats['write_number'])
+        else:
+          worksheet.write_string(row_idx_actual, col_idx,
+                                 str(row[col])[:32000], cell_formats['write_string'])
       elif 'datetime' in str(dataTypes[col]):
         worksheet.write_datetime(row_idx_actual, col_idx, row[col], cell_formats['write_datetime'])
     if have_img:
