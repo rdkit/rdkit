@@ -1745,8 +1745,10 @@ void collectBondsAndAngles(const ROMol &mol,
       } else if (bondi->getBondType() == Bond::DOUBLE &&
                  bondj->getBondType() == Bond::DOUBLE &&
                  mol.getAtomWithIdx(tmp[1])->getDegree() == 2) {
-        // consecutive double bonds
-        tmp[3] = 1;
+        const auto *center = mol.getAtomWithIdx(tmp[1]);
+        // For sp2 sulfur the distance bounds already describe a bent angle.
+        tmp[3] = !(center->getAtomicNum() == 16 &&
+                   center->getHybridization() == Atom::SP2);
       }
 
       angles.push_back(tmp);
