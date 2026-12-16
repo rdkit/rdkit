@@ -1731,4 +1731,45 @@ TEST_CASE("CDXML 3D coordinates are not read mirrored") {
     REQUIRE(spironolactone);
     CHECK(MolToSmiles(*mols[0]) == MolToSmiles(*spironolactone));
   }
+  SECTION("Angstrom scale is recovered, also from a scaled drawing") {
+    // stereo1-3d-bond-length-scaled.cdxml stores the same 3D model ~2.4x
+    // larger. Compare all interatomic distances (atom order matches) with the
+    // original 3D structure: the least-squares factor between them should be
+    // ~1 and the remaining shape error tiny.
+    const CDXMLParserParams keepHs(true, false, CDXMLFormat::Auto);
+    v2::FileParsers::MolFileParserParams molKeepHs;
+    molKeepHs.removeHs = false;
+    for (const auto &[cdxml, molfile] :
+         std::vector<std::pair<std::string, std::string>>(cases.begin(),
+                                                          cases.end() - 1)) {
+      INFO(cdxml);
+      auto ref = v2::FileParsers::MolFromMolFile(molfile, molKeepHs);
+      REQUIRE(ref);
+      auto mols = MolsFromCDXMLFile(cdxml, keepHs);
+      REQUIRE(mols.size() == 1);
+      REQUIRE(mols[0]->getNumAtoms() == ref->getNumAtoms());
+      const auto &c1 = mols[0]->getConformer();
+      const auto &c2 = ref->getConformer();
+      std::vector<std::pair<double, double>> dists;
+      for (unsigned int i = 0; i < ref->getNumAtoms(); ++i) {
+        for (unsigned int j = i + 1; j < ref->getNumAtoms(); ++j) {
+          dists.emplace_back((c1.getAtomPos(i) - c1.getAtomPos(j)).length(),
+                             (c2.getAtomPos(i) - c2.getAtomPos(j)).length());
+        }
+      }
+      double num = 0.0, den = 0.0;
+      for (const auto &[d1, d2] : dists) {
+        num += d1 * d2;
+        den += d1 * d1;
+      }
+      const double scale = num / den;
+      double shape = 0.0;
+      for (const auto &[d1, d2] : dists) {
+        shape = std::max(shape, std::abs(scale * d1 - d2));
+      }
+      // the scale comes from a fit to covalent radii, so it is approximate
+      CHECK_THAT(scale, Catch::Matchers::WithinAbs(1.0, 0.05));
+      CHECK(shape < 0.01);
+    }
+  }
 }

@@ -47,9 +47,11 @@ const std::string CDX_BOND_ORDERING("CDX_BOND_ORDERING");
 constexpr double RDKIT_DEPICT_BONDLENGTH = 1.5;
 
 //! ChemDraw stores 3D coordinates in drawing space: flipped y and z
-//!  from the RDKit.  As far as we can tell the 3D points per angstrom
-//!  is 19.698 to convert between CDX/CDXML <-> angstroms
-//!     mol = (x, -y, -z) / 19.698.
+//!  from the RDKit.  ChemDraw's own MOL export uses
+//!     mol = (x, -y, -z) / 19.698
+//!  but the stored scale changes when the drawing is scaled, so the scale is
+//!  fit per molecule (getChemDraw3DAngstromsPerPoint) and 19.698 is only the
+//!  fallback when there are no usable bonds.
 constexpr double CHEMDRAW_3D_POINTS_PER_ANGSTROM = 19.698;
 
 struct BondInfo {
@@ -508,6 +510,34 @@ void scaleBonds(const ROMol &mol, Conformer &conf, double targetBondLength,
       pos *= scale;
     }
   }
+}
+
+//! Returns the factor converting ChemDraw 3D drawing coordinates in conf to
+//! Angstroms:
+//!  Returns 0.0 if no bond can be used.
+
+double getChemDraw3DAngstromsPerPoint(const ROMol &mol, const Conformer &conf) {
+  const auto *table = PeriodicTable::getTable();
+  double num = 0.0;
+  double den = 0.0;
+  for (const auto bond : mol.bonds()) {
+    const auto anum1 = bond->getBeginAtom()->getAtomicNum();
+    const auto anum2 = bond->getEndAtom()->getAtomicNum();
+    if (!anum1 || !anum2) {
+      continue;
+    }
+    const double expected =
+        table->getRcovalent(anum1) + table->getRcovalent(anum2);
+    const double actual = (conf.getAtomPos(bond->getBeginAtomIdx()) -
+                           conf.getAtomPos(bond->getEndAtomIdx()))
+                              .length();
+    if (expected <= 0.0 || actual <= 0.0) {
+      continue;
+    }
+    num += actual * expected;
+    den += actual * actual;
+  }
+  return den > 0.0 ? num / den : 0.0;
 }
 bool parse_fragment(RWMol &mol, ptree &frag,
                     std::map<unsigned int, Atom *> &ids, int &missing_frag_id,
@@ -1229,11 +1259,12 @@ void visit_children(
               atm->getProp<std::vector<double>>(CDX_ATOM_POS);
 
           if (is3D && coord.size() >= 2) {
-            // need to flip y and z for the chemdraw drawing space
-            constexpr double scale = 1.0 / CHEMDRAW_3D_POINTS_PER_ANGSTROM;
-            p.x = scale * coord[0];
-            p.y = -scale * coord[1];
-            p.z = coord.size() == 3 ? -scale * coord[2] : 0.0;
+            // need to flip y and z for the chemdraw drawing space.
+            // ChemDraw omits xyz for atoms with z == 0. Points here, scaled
+            // to Angstroms below.
+            p.x = coord[0];
+            p.y = -coord[1];
+            p.z = coord.size() == 3 ? -coord[2] : 0.0;
           } else if (coord.size() == 2) {
             p.x = coord[0];
             p.y = -1 * coord[1];  // CDXML uses an inverted coordinate
@@ -1247,6 +1278,13 @@ void visit_children(
 
       if (hasConf) {
         if (is3D) {
+          double scale = getChemDraw3DAngstromsPerPoint(*res, *conf);
+          if (scale <= 0.0) {
+            scale = 1.0 / CHEMDRAW_3D_POINTS_PER_ANGSTROM;
+          }
+          for (auto &pos : conf->getPositions()) {
+            pos *= scale;
+          }
           conf->set3D(true);
           auto confidx = res->addConformer(conf.release());
           res->updatePropertyCache(false);
