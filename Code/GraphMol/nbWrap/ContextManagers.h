@@ -22,11 +22,9 @@ T *MolIOEnter(T *self) {
 }
 
 template <typename T>
-bool MolIOExit(T *self, nb::object exc_type, nb::object exc_val,
-               nb::object traceback) {
-  RDUNUSED_PARAM(exc_type);
-  RDUNUSED_PARAM(exc_val);
-  RDUNUSED_PARAM(traceback);
+bool MolIOExit(T *self, [[maybe_unused]] nb::object exc_type,
+               [[maybe_unused]] nb::object exc_val,
+               [[maybe_unused]] nb::object traceback) {
   self->close();
   return false;
 }
