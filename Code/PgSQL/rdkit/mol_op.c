@@ -32,6 +32,7 @@
 //
 #include <postgres.h>
 #include <fmgr.h>
+#include <utils/builtins.h>
 
 #include "rdkit.h"
 #include "cache.h"
@@ -429,6 +430,20 @@ Datum mol_nm_hash(PG_FUNCTION_ARGS) {
   char *res = pnstrdup(str, strlen(str));
   free((void *)str);
   PG_RETURN_CSTRING(res);
+}
+
+PGDLLEXPORT Datum fmcs_smiles_text(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(fmcs_smiles_text);
+Datum fmcs_smiles_text(PG_FUNCTION_ARGS) {
+  char *str = text_to_cstring(PG_GETARG_TEXT_PP(0));
+  char *params = PG_NARGS() > 1 ? text_to_cstring(PG_GETARG_TEXT_PP(1)) : "";
+
+  str = findMCSsmiles(str, params);
+  Assert(str != 0);
+
+  text *res = cstring_to_text(str);
+  free((void *)str);
+  PG_RETURN_TEXT_P(res);
 }
 
 PGDLLEXPORT Datum mol_adjust_query_properties(PG_FUNCTION_ARGS);
