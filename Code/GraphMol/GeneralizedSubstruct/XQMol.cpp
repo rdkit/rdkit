@@ -13,6 +13,7 @@
 #include <variant>
 #include <sstream>
 #include <GraphMol/RDKitBase.h>
+#include <GraphMol/GenericGroups/GenericGroups.h>
 #include <GraphMol/MolPickler.h>
 #include <GraphMol/MolBundle.h>
 #include <GraphMol/MolEnumerator/MolEnumerator.h>
@@ -131,42 +132,65 @@ ExtendedQueryMol createExtendedQueryMol(const RWMol &mol, bool doEnumeration,
                                         bool doTautomers,
                                         bool adjustQueryProperties,
                                         MolOps::AdjustQueryParameters params) {
+  ExtendedQueryMolParams extendedQueryMolParams;
+  extendedQueryMolParams.doEnumeration = doEnumeration;
+  extendedQueryMolParams.doTautomers = doTautomers;
+
+  extendedQueryMolParams.setGenericQueriesFromProps = false;
+  extendedQueryMolParams.adjustQueryProperties = adjustQueryProperties;
+  extendedQueryMolParams.params = params;
+  SubstructMatchParameters defaultParams;
+  extendedQueryMolParams.substructParams = defaultParams;
+
+  return createExtendedQueryMol(mol, extendedQueryMolParams);
+}
+
+RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol createExtendedQueryMol(
+    const ROMol &mol, const ExtendedQueryMolParams &extendedQueryMolParams) {
   MolBundle bndl;
-  if (doEnumeration) {
-    bndl = MolEnumerator::enumerate(mol);
+  RWMol qmol(mol);
+  if (extendedQueryMolParams.setGenericQueriesFromProps) {
+    GenericGroups::setGenericQueriesFromProperties(qmol);
+  }
+
+  if (extendedQueryMolParams.doEnumeration) {
+    bndl = MolEnumerator::enumerate(qmol);
   }
   if (bndl.empty()) {
-    // nothing enumerated, just add the input molecule
-    bndl.addMol(boost::shared_ptr<ROMol>(new ROMol(mol)));
+    // nothing enumerated, just add the input qmolecule
+    bndl.addMol(boost::shared_ptr<ROMol>(new ROMol(qmol)));
   }
 
   if (bndl.size() == 1) {
     const ROMol *lmol = nullptr;
     std::unique_ptr<ROMol> holder;
-    if (adjustQueryProperties) {
-      holder.reset(MolOps::adjustQueryProperties(*bndl.getMol(0), &params));
+    if (extendedQueryMolParams.adjustQueryProperties) {
+      holder.reset(MolOps::adjustQueryProperties(
+          *bndl.getMol(0), &extendedQueryMolParams.params));
       lmol = holder.get();
     } else {
       lmol = bndl.getMol(0).get();
     }
-    if (doTautomers) {
+    if (extendedQueryMolParams.doTautomers) {
       auto tq = std::unique_ptr<TautomerQuery>(TautomerQuery::fromMol(*lmol));
       if (tq->getTautomers().size() == 1) {
         // no tautomers, just one molecule, return the molecule:
-        return {std::make_unique<RWMol>(*lmol)};
+        return {std::make_unique<RWMol>(*lmol),
+                extendedQueryMolParams.substructParams};
       } else {
         // return the tautomers
-        return {std::move(tq)};
+        return {std::move(tq), extendedQueryMolParams.substructParams};
       }
     } else {
-      return {std::make_unique<RWMol>(*lmol)};
+      return {std::make_unique<RWMol>(*lmol),
+              extendedQueryMolParams.substructParams};
     }
   } else {
     MolBundle lbndl;
     for (auto &bmol : bndl.getMols()) {
-      if (adjustQueryProperties) {
-        boost::shared_ptr<ROMol> lmol(
-            MolOps::adjustQueryProperties(*bmol, &params));
+      if (extendedQueryMolParams.adjustQueryProperties) {
+        boost::shared_ptr<ROMol> lmol(MolOps::adjustQueryProperties(
+            *bmol, &extendedQueryMolParams.params));
         lbndl.addMol(lmol);
       } else {
         lbndl.addMol(bmol);
@@ -175,7 +199,7 @@ ExtendedQueryMol createExtendedQueryMol(const RWMol &mol, bool doEnumeration,
     bool hadTautomers = false;
     auto tautomerBundle =
         std::make_unique<std::vector<std::unique_ptr<TautomerQuery>>>(0);
-    if (doTautomers) {
+    if (extendedQueryMolParams.doTautomers) {
       for (const auto &bmol : lbndl.getMols()) {
         auto tq = std::unique_ptr<TautomerQuery>(TautomerQuery::fromMol(*bmol));
         if (tq->getTautomers().size() > 1) {
@@ -186,10 +210,12 @@ ExtendedQueryMol createExtendedQueryMol(const RWMol &mol, bool doEnumeration,
     }
     if (!hadTautomers) {
       // no tautomers, just return the bundle
-      return {std::make_unique<MolBundle>(lbndl)};
+      return {std::make_unique<MolBundle>(lbndl),
+              extendedQueryMolParams.substructParams};
     } else {
       // return the tautomer bundle
-      return {std::move(tautomerBundle)};
+      return {std::move(tautomerBundle),
+              extendedQueryMolParams.substructParams};
     }
   }
 }

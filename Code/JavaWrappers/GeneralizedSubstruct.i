@@ -16,11 +16,23 @@
 %ignore patternFingerprintQuery(unsigned int fpSize = 2048U) const;
 #endif
 
+// The unique_ptr constructors can't be wrapped (SWIG copies by-value
+// arguments).  Each has a defaulted SubstructMatchParameters argument, so
+// SWIG generates both a one- and a two-argument overload: ignore both.
 %ignore ExtendedQueryMol(std::unique_ptr<RWMol> mol);
 %ignore ExtendedQueryMol(std::unique_ptr<MolBundle> mol);
 %ignore ExtendedQueryMol(std::unique_ptr<TautomerQuery> mol);
 %ignore ExtendedQueryMol(
       std::unique_ptr<std::vector<std::unique_ptr<TautomerQuery>>> tqs);
+%ignore ExtendedQueryMol(std::unique_ptr<RWMol> mol,
+                         const SubstructMatchParameters &substructParams);
+%ignore ExtendedQueryMol(std::unique_ptr<MolBundle> mol,
+                         const SubstructMatchParameters &substructParams);
+%ignore ExtendedQueryMol(std::unique_ptr<TautomerQuery> mol,
+                         const SubstructMatchParameters &substructParams);
+%ignore ExtendedQueryMol(
+      std::unique_ptr<std::vector<std::unique_ptr<TautomerQuery>>> tqs,
+      const SubstructMatchParameters &substructParams);
 %ignore xqmol;
 
 %include "GraphMol/GeneralizedSubstruct/XQMol.h";
