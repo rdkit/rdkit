@@ -450,13 +450,27 @@ TEST_CASE("CXSmiles matching") {
     smartParams.allowCXSMILES = true;
     std::unique_ptr<ROMol> target(SmilesToMol(test.target, params));
     std::unique_ptr<ROMol> query(SmartsToMol(test.query, smartParams));
+    std::unique_ptr<ROMol> queryAsSmiles(SmilesToMol(test.query, params));
+
     REQUIRE(target);
     REQUIRE(query);
-    auto xmol = createDefaultExtendedQueryMol(*query);
-    INFO("Test #" << test.test_id << " query: " << test.query << " target: "
-                  << test.target << " expected: " << test.expected);
+    REQUIRE(queryAsSmiles);
 
-    bool result = xmol.hasSubstructMatch(*target);
-    CHECK(result == test.expected);
+    {
+      auto xmol = createDefaultExtendedQueryMol(*query);
+      INFO("Test #" << test.test_id << " query: " << test.query << " target: "
+                    << test.target << " expected: " << test.expected);
+
+      bool result = xmol.hasSubstructMatch(*target);
+      CHECK(result == test.expected);
+    }
+    {
+      auto xmol = createDefaultExtendedQueryMol(*queryAsSmiles);
+      INFO("Test #" << test.test_id << " query: " << test.query << " target: "
+                    << test.target << " expected: " << test.expected);
+
+      bool result = xmol.hasSubstructMatch(*target);
+      CHECK(result == test.expected);
+    }
   }
 }
