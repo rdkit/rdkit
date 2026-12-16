@@ -33,6 +33,7 @@
 #include "DepictUtils.h"
 #include <boost/dynamic_bitset.hpp>
 #include <algorithm>
+#include <limits>
 
 namespace RDDepict {
 
@@ -45,7 +46,7 @@ constexpr auto SQRT3_2 = 0.866025;
 
 std::vector<const RDKit::Atom *> getRankedAtomNeighbors(
     const RDKit::ROMol &mol, const RDKit::Atom *atom,
-    const std::vector<int> &atomRanks) {
+    const std::vector<std::uint64_t> &atomRanks) {
   std::vector<const RDKit::Atom *> nbrs;
   for (auto nbr : mol.atomNeighbors(atom)) {
     nbrs.push_back(nbr);
@@ -59,7 +60,7 @@ std::vector<const RDKit::Atom *> getRankedAtomNeighbors(
 
 void embedSquarePlanar(const RDKit::ROMol &mol, const RDKit::Atom *atom,
                        std::list<EmbeddedFrag> &efrags,
-                       const std::vector<int> &atomRanks) {
+                       const std::vector<std::uint64_t> &atomRanks) {
   static const RDGeom::Point2D idealPoints[] = {
       RDGeom::Point2D(ISQRT2 * BOND_LEN, ISQRT2 * BOND_LEN),
       RDGeom::Point2D(ISQRT2 * BOND_LEN, -ISQRT2 * BOND_LEN),
@@ -97,7 +98,7 @@ void embedSquarePlanar(const RDKit::ROMol &mol, const RDKit::Atom *atom,
 
 void embedTBP(const RDKit::ROMol &mol, const RDKit::Atom *atom,
               std::list<EmbeddedFrag> &efrags,
-              const std::vector<int> &atomRanks) {
+              const std::vector<std::uint64_t> &atomRanks) {
   static const RDGeom::Point2D idealPoints[] = {
       RDGeom::Point2D(0, BOND_LEN),                        // axial
       RDGeom::Point2D(0, -BOND_LEN),                       // axial
@@ -135,7 +136,7 @@ void embedTBP(const RDKit::ROMol &mol, const RDKit::Atom *atom,
 
 void embedOctahedral(const RDKit::ROMol &mol, const RDKit::Atom *atom,
                      std::list<EmbeddedFrag> &efrags,
-                     const std::vector<int> &atomRanks) {
+                     const std::vector<std::uint64_t> &atomRanks) {
   static const RDGeom::Point2D idealPoints[] = {
       RDGeom::Point2D(0, BOND_LEN),                         // axial
       RDGeom::Point2D(0, -BOND_LEN),                        // axial
@@ -212,7 +213,7 @@ void embedOctahedral(const RDKit::ROMol &mol, const RDKit::Atom *atom,
 
 void embedNontetrahedralStereo(const RDKit::ROMol &mol,
                                std::list<EmbeddedFrag> &efrags,
-                               const std::vector<int> &atomRanks) {
+                               const std::vector<std::uint64_t> &atomRanks) {
   boost::dynamic_bitset<> consider(mol.getNumAtoms());
   for (const auto atm : mol.atoms()) {
     if (RDKit::Chirality::hasNonTetrahedralStereo(atm)) {
@@ -249,17 +250,8 @@ void embedFusedSystems(const RDKit::ROMol &mol,
                        const RDGeom::INT_POINT2D_MAP *coordMap,
                        bool useRingTemplates,
                        bool useDeNovoMacrocycleGeneration) {
-  RDKit::INT_INT_VECT_MAP neighMap;
-  RingUtils::makeRingNeighborMap(arings, neighMap);
-
-  auto cnrs = arings.size();
-  boost::dynamic_bitset<> fusDone(cnrs);
-
-  auto curr = 0u;
-  while (curr < cnrs) {
-    // embed all ring and fused ring systems
-    RDKit::INT_VECT fused;
-    RingUtils::pickFusedRings(curr, neighMap, fused, fusDone);
+  // embed all ring and fused ring systems
+  for (const auto &fused : RingUtils::findFusedRingSystems(arings)) {
     RDKit::VECT_INT_VECT frings;
     frings.reserve(fused.size());
     for (auto rid : fused) {
@@ -284,16 +276,6 @@ void embedFusedSystems(const RDKit::ROMol &mol,
                        useDeNovoMacrocycleGeneration);
     efrag.setupNewNeighs();
     efrags.push_back(efrag);
-    size_t rix;
-    for (rix = 0; rix < cnrs; ++rix) {
-      if (!fusDone[rix]) {
-        curr = rix;
-        break;
-      }
-    }
-    if (rix == cnrs) {
-      break;
-    }
   }
 }
 
@@ -415,7 +397,7 @@ void computeInitialCoords(RDKit::ROMol &mol,
                           std::list<EmbeddedFrag> &efrags,
                           bool useRingTemplates,
                           bool useDeNovoMacrocycleGeneration) {
-  std::vector<int> atomRanks;
+  std::vector<std::uint64_t> atomRanks;
   atomRanks.resize(mol.getNumAtoms());
   for (auto i = 0u; i < mol.getNumAtoms(); ++i) {
     atomRanks[i] = getAtomDepictRank(mol.getAtomWithIdx(i));
@@ -470,7 +452,7 @@ void computeInitialCoords(RDKit::ROMol &mol,
     if (mri == efrags.end()) {
       // we are out of embedded fragments, if there are any
       // non embedded atoms use them to start a fragment
-      auto mrank = RDKit::MAX_INT;
+      auto mrank = std::numeric_limits<std::uint64_t>::max();
       auto mnri = nratms.end();
       for (auto nri = nratms.begin(); nri != nratms.end(); ++nri) {
         auto rank = atomRanks.at(*nri);
@@ -627,6 +609,11 @@ unsigned int compute2DCoords(RDKit::ROMol &mol,
     // if there are any remaining collisions
     eri.removeCollisionsOpenAngles();
     eri.removeCollisionsShortenBonds();
+
+    // Path angle expansion (off by default)
+    if (params.usePathAngleExpansion) {
+      eri.removeCollisionsPathAngleExpansion();
+    }
   }
   if (!params.coordMap || !params.coordMap->size()) {
     if (params.canonOrient && efrags.size()) {

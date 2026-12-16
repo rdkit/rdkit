@@ -7,7 +7,7 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
-// #define DEBUG_EMBEDDING 0
+
 #include "Embedder.h"
 #include <DistGeom/BoundsMatrix.h>
 #include <DistGeom/DistGeomUtils.h>
@@ -20,6 +20,7 @@
 #include <GraphMol/AtomIterators.h>
 #include <GraphMol/RingInfo.h>
 #include <GraphMol/Atropisomers.h>
+#include <Geometry/point.h>
 
 #include <GraphMol/Conformer.h>
 #include <RDGeneral/types.h>
@@ -38,10 +39,15 @@
 #include <GraphMol/MolAlign/AlignMolecules.h>
 #include <boost/dynamic_bitset.hpp>
 #include <RDGeneral/RDThreads.h>
+#include <boost/dynamic_bitset/dynamic_bitset.hpp>
 #include <cmath>
 #include <cstddef>
+#include <memory>
 #include <vector>
 #include <chrono>  // for time-related functions
+#include <array>
+#include <algorithm>
+#include <memory>
 
 #ifdef RDK_BUILD_THREADSAFE_SSS
 #include <future>
@@ -67,6 +73,8 @@ constexpr double MAX_MINIMIZED_E_PER_ATOM = 0.05;
 constexpr double MAX_MINIMIZED_E_PER_ATOM_AIO = 0.1;
 constexpr double MIN_TETRAHEDRAL_CHIRAL_VOL = 0.50;
 constexpr double TETRAHEDRAL_CENTERINVOLUME_TOL = 0.30;
+constexpr double AMPLITUDE_FOURTH_COORDINATE_IC =
+    0.2;  // corresponds to range [-0.1, 0.1]
 inline bool haveOppositeSign(double a, double b) {
   return std::signbit(a) ^ std::signbit(b);
 }
@@ -99,6 +107,80 @@ std::mutex &GetFailMutex() {
 
 namespace RDKit {
 namespace DGeomHelpers {
+
+namespace {
+
+#ifdef RDK_BUILD_THREADSAFE_SSS
+std::mutex &getEmbeddingRngMutex() {
+  static std::mutex mutex;
+  return mutex;
+}
+#endif
+
+// The random source for a single conformer: a locally seeded generator when
+// seed > -1, otherwise the global source.
+class EmbedRng {
+ public:
+  explicit EmbedRng(int seed) {
+    CHECK_INVARIANT(
+        seed >= -1,
+        "random seed must either be positive, zero, or negative one");
+    if (seed > -1) {
+      d_generator = std::make_unique<RDKit::rng_type>(42u);
+      d_generator->seed(seed);
+      d_source = std::make_unique<RDKit::double_source_type>(
+          *d_generator, RDKit::uniform_double(0.0, 1.0));
+    }
+  }
+
+  RDKit::double_source_type &get() {
+    return d_source ? *d_source : RDKit::getDoubleRandomSource();
+  }
+
+#ifdef RDK_BUILD_THREADSAFE_SSS
+  std::unique_lock<std::mutex> lockGlobalSource() const {
+    std::unique_lock<std::mutex> lock(getEmbeddingRngMutex(), std::defer_lock);
+    if (!d_source) {
+      lock.lock();
+    }
+    return lock;
+  }
+#endif
+
+ private:
+  std::unique_ptr<RDKit::rng_type> d_generator;
+  std::unique_ptr<RDKit::double_source_type> d_source;
+};
+
+void recordFailure(EmbedParameters &params, EmbedFailureCauses cause) {
+  if (!params.trackFailures) {
+    return;
+  }
+#ifdef RDK_BUILD_THREADSAFE_SSS
+  std::lock_guard<std::mutex> lock(GetFailMutex());
+#endif
+  ++params.failures[cause];
+}
+
+bool pastDeadline(const TimePoint *end_time) {
+  return end_time != nullptr && Clock::now() > *end_time;
+}
+
+// Bookkeeping shared by every embedding attempt: honors the timeout, reports
+// progress, and checks for ctrl-C. Returns false if the attempt loop should
+// stop.
+bool beginAttempt(unsigned int iter, const EmbedParameters &params,
+                  const TimePoint *end_time) {
+  if (pastDeadline(end_time)) {
+    return false;
+  }
+  if (params.callback != nullptr) {
+    params.callback(iter);
+  }
+  return !ControlCHandler::getGotSignal();
+}
+
+}  // namespace
 
 const EmbedParameters DG{};
 
@@ -151,25 +233,38 @@ const EmbedParameters srETKDGv3{.useExpTorsionAnglePrefs = true,
                                 .useMacrocycleTorsions = false,
                                 .useMacrocycle14config = false};
 
+const EmbedParameters ETKDGv4{.useExpTorsionAnglePrefs = true,
+                              .useBasicKnowledge = true,
+                              .ETversion = 4,
+                              .useSmallRingTorsions = true,
+                              .useMacrocycleTorsions = true,
+                              .useMacrocycle14config = true,
+                              .useLegacyImplementation = false};
+
 namespace detail {
+namespace cf = ForceFields::CrystalFF;
+
 struct EmbedArgs {
-  boost::dynamic_bitset<> *confsOk;
+  std::vector<unsigned char> *confsOk;
   bool fourD;
   INT_VECT *fragMapping;
   std::vector<std::unique_ptr<Conformer>> *confs;
   unsigned int fragIdx;
   DistGeom::BoundsMatPtr mmat;
-  DistGeom::VECT_CHIRALSET const *chiralCenters;
-  DistGeom::VECT_CHIRALSET const *tetrahedralCarbons;
+  DistGeom::ZMatPtr zmat;
+  std::vector<std::shared_ptr<DistGeom::ChiralSet>> const *chiralCenters;
+  std::vector<std::shared_ptr<DistGeom::ChiralSet>> const *tetrahedralCarbons;
   std::vector<std::tuple<unsigned int, unsigned int, unsigned int>> const
       *doubleBondEnds;
   std::vector<std::pair<std::vector<unsigned int>, int>> const
       *stereoDoubleBonds;
-  ForceFields::CrystalFF::CrystalFFDetails *etkdgDetails;
+  std::unique_ptr<cf::CrystalFFDetails> etkdgDetails;
   std::size_t hac;
 };
 
 }  // namespace detail
+
+constexpr std::array<unsigned int, 3> ALLOWED_ET_VERSIONS = {1, 2, 4};
 
 bool _volumeTest(const DistGeom::ChiralSetPtr &chiralSet,
                  const RDGeom::PointPtrVect &positions, bool verbose = false) {
@@ -245,14 +340,26 @@ bool _sameSide(const RDGeom::Point3D &v1, const RDGeom::Point3D &v2,
                const RDGeom::Point3D &v3, const RDGeom::Point3D &v4,
                const RDGeom::Point3D &p0, double tol = 0.1) {
   RDGeom::Point3D normal = (v2 - v1).crossProduct(v3 - v1);
-  double d1 = normal.dotProduct(v4 - v1);
-  double d2 = normal.dotProduct(p0 - v1);
-  // std::cerr << "     " << d1 << " - " << d2 << std::endl;
-  if (fabs(d1) < tol || fabs(d2) < tol) {
+  normal.normalize();
+  auto v41 = v4 - v1;
+  v41.normalize();
+  auto p01 = p0 - v1;
+  p01.normalize();
+  double d1 = normal.dotProduct(v41);
+  // make sure that there's actually a volume to be inside:
+  if (fabs(d1) < tol) {
     return false;
   }
-  return !((d1 < 0.) ^ (d2 < 0.));
+  // now make sure that the point is inside the volume
+  // if the point is too close to the plane, consider it inside the volume
+  // Changing the tolerance here by a factor of 2 is an empirical adjustment
+  double d2 = normal.dotProduct(p01);
+  if (fabs(d2) < tol / 2) {
+    return true;
+  }
+  return d1 * d2 > 0;
 }
+
 bool _centerInVolume(unsigned int idx0, unsigned int idx1, unsigned int idx2,
                      unsigned int idx3, unsigned int idx4,
                      const RDGeom::PointPtrVect &positions, double tol,
@@ -267,6 +374,7 @@ bool _centerInVolume(unsigned int idx0, unsigned int idx1, unsigned int idx2,
                      (*positions[idx3])[2]);
   RDGeom::Point3D p4((*positions[idx4])[0], (*positions[idx4])[1],
                      (*positions[idx4])[2]);
+
   // RDGeom::Point3D centroid = (p1+p2+p3+p4)/4.;
   if (verbose) {
     std::cerr << _sameSide(p1, p2, p3, p4, p0, tol) << " "
@@ -278,11 +386,12 @@ bool _centerInVolume(unsigned int idx0, unsigned int idx1, unsigned int idx2,
              _sameSide(p2, p3, p4, p1, p0, tol) &&
              _sameSide(p3, p4, p1, p2, p0, tol) &&
              _sameSide(p4, p1, p2, p3, p0, tol);
+  // return true;
   return res;
 }
 
 bool _centerInVolume(const DistGeom::ChiralSetPtr &chiralSet,
-                     const RDGeom::PointPtrVect &positions, double tol = 0.1,
+                     const RDGeom::PointPtrVect &positions, double tol = 0.10,
                      bool verbose = false) {
   if (chiralSet->d_idx0 ==
       chiralSet->d_idx4) {  // this happens for three-coordinate centers
@@ -347,9 +456,10 @@ bool clashCheck(const RDGeom::PointPtrVect *positions,
 
 bool _checkKTerms(RDGeom::Point3DPtrVect &positions,
                   const detail::EmbedArgs &eargs) {
-  std::unique_ptr<ForceFields::ForceField> field(
+  const auto field = std::unique_ptr<ForceFields::ForceField>(
       DistGeom::construct3DImproperForceField(*eargs.mmat, positions,
                                               *eargs.etkdgDetails));
+
   double totalEnergy = 0.0;
   std::vector<double> energies;
 
@@ -368,13 +478,10 @@ bool _checkKTerms(RDGeom::Point3DPtrVect &positions,
                                [threshold](double e) { return e > threshold; });
   };
   constexpr double planarityTolerance = 0.7;
-  const std::size_t nCenters =
+  std::size_t nCenters =
       std::ranges::count_if(eargs.etkdgDetails->angles,
                             [](const auto &angle) { return angle[3]; }) +
       eargs.etkdgDetails->improperAtoms.size();
-  if (totalEnergy > (nCenters * planarityTolerance)) {
-    return false;
-  }
   for (const auto &contrib : field->contribs()) {
     if (auto c = dynamic_cast<const ForceFields::AngleConstraintContribs *>(
             contrib.get())) {
@@ -389,47 +496,98 @@ bool _checkKTerms(RDGeom::Point3DPtrVect &positions,
       }
     }
   }
-  return true;
+  return totalEnergy <= nCenters * planarityTolerance;
 }
 
 namespace EmbeddingOps {
+
+bool checkChiralCenters(const RDGeom::PointPtrVect *positions,
+                        const detail::EmbedArgs &eargs,
+                        const EmbedParameters &);
+
+bool checkTetrahedralCenters(const RDGeom::PointPtrVect *positions,
+                             const detail::EmbedArgs &eargs,
+                             const double tol = TETRAHEDRAL_CENTERINVOLUME_TOL);
+
 bool generateInitialCoords(RDGeom::PointPtrVect *positions,
                            const detail::EmbedArgs &eargs,
                            const EmbedParameters &embedParams,
                            RDNumeric::DoubleSymmMatrix &distMat,
-                           RDKit::double_source_type *rng) {
+                           EmbedRng &embedRng) {
+#ifdef RDK_BUILD_THREADSAFE_SSS
+  // Default-seed calls share the global stream. Only the phase consuming it
+  // is serialized: callbacks may reenter embedding, and minimization should
+  // remain parallel. Explicitly seeded conformers own their sources.
+  auto rngLock = embedRng.lockGlobalSource();
+#endif
+  auto *rng = &embedRng.get();
   bool gotCoords = false;
-  if (!embedParams.useRandomCoords) {
-    double largestDistance =
-        DistGeom::pickRandomDistMat(*eargs.mmat, distMat, *rng);
-    RDUNUSED_PARAM(largestDistance);
-    gotCoords = DistGeom::computeInitialCoords(distMat, *positions, *rng,
-                                               embedParams.randNegEig,
-                                               embedParams.numZeroFail);
-  } else {
-    double boxSize;
-    if (embedParams.boxSizeMult > 0) {
-      boxSize = 5. * embedParams.boxSizeMult;
-    } else {
-      boxSize = -1 * embedParams.boxSizeMult;
+
+  switch (embedParams.initialEmbeddingMode) {
+    case InitialEmbeddingMode::DG_EMBEDDING: {
+      double largestDistance =
+          DistGeom::pickRandomDistMat(*eargs.mmat, distMat, *rng);
+      RDUNUSED_PARAM(largestDistance);
+      gotCoords = DistGeom::computeInitialCoords(distMat, *positions, *rng,
+                                                 embedParams.randNegEig,
+                                                 embedParams.numZeroFail);
+      break;
     }
-    gotCoords = DistGeom::computeRandomCoords(*positions, boxSize, *rng);
-    if (embedParams.useRandomCoords && embedParams.coordMap != nullptr) {
-      for (const auto &v : *embedParams.coordMap) {
-        auto p = positions->at(v.first);
-        for (unsigned int ci = 0; ci < v.second.dimension(); ++ci) {
-          (*p)[ci] = v.second[ci];
-        }
-        // zero out any higher dimensional components:
-        for (unsigned int ci = v.second.dimension(); ci < p->dimension();
-             ++ci) {
-          (*p)[ci] = 0.0;
+    case InitialEmbeddingMode::INTERNAL_COORDINATE_EMBEDDING: {
+      gotCoords = DistGeom::computeZMatrixCoords(*eargs.zmat, *positions, *rng);
+      if (eargs.fourD && (!checkTetrahedralCenters(positions, eargs) ||
+                          !checkChiralCenters(positions, eargs, embedParams))) {
+        // only add non-zero fourth dimention if at least one chiral centers is
+        // incorrect
+        std::ranges::for_each(*positions, [&rng](auto *position) {
+          (*position)[3] = AMPLITUDE_FOURTH_COORDINATE_IC * ((*rng)() - 0.5);
+        });
+      }
+      break;
+    }
+    case InitialEmbeddingMode::RANDOM_COORDINATE_EMBEDDING: {
+      double boxSize;
+      if (embedParams.boxSizeMult > 0) {
+        boxSize = 5. * embedParams.boxSizeMult;
+      } else {
+        boxSize = -1 * embedParams.boxSizeMult;
+      }
+      gotCoords = DistGeom::computeRandomCoords(*positions, boxSize, *rng);
+      if (embedParams.useRandomCoords && embedParams.coordMap != nullptr) {
+        for (const auto &v : *embedParams.coordMap) {
+          auto p = positions->at(v.first);
+          for (unsigned int ci = 0; ci < v.second.dimension(); ++ci) {
+            (*p)[ci] = v.second[ci];
+          }
+          // zero out any higher dimensional components:
+          for (unsigned int ci = v.second.dimension(); ci < p->dimension();
+               ++ci) {
+            (*p)[ci] = 0.0;
+          }
         }
       }
     }
   }
   return gotCoords;
 }
+
+bool setInitialCoords(RDGeom::PointPtrVect *positions,
+                      const EmbedParameters &embedParams) {
+  if (embedParams.useRandomCoords && embedParams.coordMap != nullptr) {
+    for (const auto &v : *embedParams.coordMap) {
+      auto p = positions->at(v.first);
+      for (unsigned int ci = 0; ci < v.second.dimension(); ++ci) {
+        (*p)[ci] = v.second[ci];
+      }
+      // zero out any higher dimensional components:
+      for (unsigned int ci = v.second.dimension(); ci < p->dimension(); ++ci) {
+        (*p)[ci] = 0.0;
+      }
+    }
+  }
+  return true;
+}
+
 bool firstMinimization(RDGeom::PointPtrVect *positions,
                        const detail::EmbedArgs &eargs,
                        const EmbedParameters &embedParams) {
@@ -440,11 +598,12 @@ bool firstMinimization(RDGeom::PointPtrVect *positions,
       fixedPts.set(v.first);
     }
   }
-  std::unique_ptr<ForceFields::ForceField> field(DistGeom::constructForceField(
-      *eargs.mmat, *positions, *eargs.chiralCenters,
-      eargs.etkdgDetails->forceConsts.distance,
-      eargs.etkdgDetails->forceConsts.chiral, 0.1, nullptr,
-      embedParams.basinThresh, &fixedPts));
+  auto field =
+      std::unique_ptr<ForceFields::ForceField>(DistGeom::constructForceField(
+          *eargs.mmat, *positions, *eargs.chiralCenters,
+          eargs.etkdgDetails->forceConsts.distance,
+          eargs.etkdgDetails->forceConsts.chiral, 0.1, nullptr,
+          embedParams.basinThresh, &fixedPts));
   if (embedParams.useRandomCoords && embedParams.coordMap != nullptr) {
     for (const auto &v : *embedParams.coordMap) {
       field->fixedPoints().push_back(v.first);
@@ -476,9 +635,8 @@ bool firstMinimization(RDGeom::PointPtrVect *positions,
   return gotCoords;
 }
 
-bool checkTetrahedralCenters(
-    const RDGeom::PointPtrVect *positions, const detail::EmbedArgs &eargs,
-    const double tol = TETRAHEDRAL_CENTERINVOLUME_TOL) {
+bool checkTetrahedralCenters(const RDGeom::PointPtrVect *positions,
+                             const detail::EmbedArgs &eargs, const double tol) {
   // for each of the atoms in the "tetrahedralCarbons" list, make sure
   // that there is a minimum volume around them and that they are inside
   // that volume. (this is part of github #971)
@@ -529,12 +687,13 @@ bool minimizeFourthDimension(RDGeom::PointPtrVect *positions,
   // or have started from random coords. This
   // time removing the chiral constraints and
   // increasing the weight on the fourth dimension
+  auto field2 =
+      std::unique_ptr<ForceFields::ForceField>(DistGeom::constructForceField(
+          *eargs.mmat, *positions, *eargs.chiralCenters,
+          eargs.etkdgDetails->forceConsts.distance, 0.2,
+          eargs.etkdgDetails->forceConsts.fourthDim, nullptr,
+          embedParams.basinThresh));
 
-  std::unique_ptr<ForceFields::ForceField> field2(DistGeom::constructForceField(
-      *eargs.mmat, *positions, *eargs.chiralCenters,
-      eargs.etkdgDetails->forceConsts.distance, 0.2,
-      eargs.etkdgDetails->forceConsts.fourthDim, nullptr,
-      embedParams.basinThresh));
   if (embedParams.useRandomCoords && embedParams.coordMap != nullptr) {
     for (const auto &v : *embedParams.coordMap) {
       field2->fixedPoints().push_back(v.first);
@@ -546,7 +705,7 @@ bool minimizeFourthDimension(RDGeom::PointPtrVect *positions,
   if (field2->calcEnergy() > ERROR_TOL) {
     int needMore = 1;
     while (needMore) {
-      if (end_time != nullptr && Clock::now() > *end_time) {
+      if (pastDeadline(end_time)) {
         return false;
       }
       needMore = field2->minimize(200, embedParams.optimizerForceTol);
@@ -570,17 +729,18 @@ bool minimizeWithExpTorsions(RDGeom::PointPtrVect &positions,
 
   // create the force field
   std::unique_ptr<ForceFields::ForceField> field;
+  const auto &details = *eargs.etkdgDetails;
   if (embedParams.useBasicKnowledge) {  // ETKDG or KDG
     if (embedParams.CPCI != nullptr) {
-      field.reset(DistGeom::construct3DForceField(
-          *eargs.mmat, positions3D, *eargs.etkdgDetails, *embedParams.CPCI));
+      field.reset(std::move(DistGeom::construct3DForceField(
+          *eargs.mmat, positions3D, details, *embedParams.CPCI)));
     } else {
-      field.reset(DistGeom::construct3DForceField(*eargs.mmat, positions3D,
-                                                  *eargs.etkdgDetails));
+      field.reset(std::move(
+          DistGeom::construct3DForceField(*eargs.mmat, positions3D, details)));
     }
   } else {  // plain ETDG
-    field.reset(DistGeom::constructPlain3DForceField(*eargs.mmat, positions3D,
-                                                     *eargs.etkdgDetails));
+    field.reset(std::move(DistGeom::constructPlain3DForceField(
+        *eargs.mmat, positions3D, details)));
   }
   if (embedParams.useRandomCoords && embedParams.coordMap != nullptr) {
     for (const auto &v : *embedParams.coordMap) {
@@ -600,7 +760,7 @@ bool minimizeWithExpTorsions(RDGeom::PointPtrVect &positions,
 
   if (embedParams.useBasicKnowledge) {
     // create a force field with only the impropers
-    std::unique_ptr<ForceFields::ForceField> field2(
+    const auto field2 = std::unique_ptr<ForceFields::ForceField>(
         DistGeom::construct3DImproperForceField(*eargs.mmat, positions3D,
                                                 *eargs.etkdgDetails));
     if (embedParams.useRandomCoords && embedParams.coordMap != nullptr) {
@@ -612,8 +772,9 @@ bool minimizeWithExpTorsions(RDGeom::PointPtrVect &positions,
     field2->initialize();
     // check if the energy is low enough
     const double planarityTolerance = 0.7;
-    if (field2->calcEnergy() >
-        eargs.etkdgDetails->improperAtoms.size() * planarityTolerance) {
+    std::size_t nCenters = eargs.etkdgDetails->improperAtoms.size();
+
+    if (field2->calcEnergy() > nCenters * planarityTolerance) {
 #ifdef DEBUG_EMBEDDING
       std::cerr << "   planar fail: " << field2->calcEnergy() << " "
                 << eargs.etkdgDetails->improperAtoms.size() * planarityTolerance
@@ -653,6 +814,7 @@ bool minimizeAllInOne(RDGeom::PointPtrVect *positions,
         *eargs.mmat, *positions, *eargs.etkdgDetails, eargs.chiralCenters,
         nullptr, &fixedPts));
   }
+
   if (embedParams.useRandomCoords && embedParams.coordMap != nullptr) {
     for (const auto &v : *embedParams.coordMap) {
       field->fixedPoints().push_back(v.first);
@@ -669,7 +831,7 @@ bool minimizeAllInOne(RDGeom::PointPtrVect *positions,
     std::size_t iter{0};
     int needMore = 1;
     while (needMore and iter < 8) {
-      if (end_time != nullptr && Clock::now() > *end_time) {
+      if (pastDeadline(end_time)) {
         return false;
       }
       needMore = field->minimize(100u, embedParams.optimizerForceTol);
@@ -709,33 +871,37 @@ bool doubleBondGeometryChecks(const RDGeom::PointPtrVect &positions,
       }
     }
   }
-  if (doSP2Centers and !eargs.etkdgDetails->improperAtoms.empty()) {
-    // this is the arrangement:
-    //     a0
-    //       \       [ilb]
-    //        a1 = a2
-    //       /       [ilb]
-    //     a3
-    // we want to be sure it's not actually:
-    //   ao - a1 = a2
-    //         |     [ilb]
-    //        a3
-    constexpr std::array<std::array<std::size_t, 3>, 3> triples{
-        {{{0, 1, 2}}, {{0, 1, 3}}, {{2, 1, 3}}}};
-    for (const auto &itm : eargs.etkdgDetails->improperAtoms) {
-      for (const auto [a, b, c] : triples) {
-        const auto &i = *positions[itm[a]];
-        const auto &j = *positions[itm[b]];
-        const auto &k = *positions[itm[c]];
-        const RDGeom::Point3D p1(i[0], i[1], i[2]);
-        const RDGeom::Point3D p2(j[0], j[1], j[2]);
-        const RDGeom::Point3D p3(k[0], k[1], k[2]);
-        RDGeom::Point3D p12 = p2 - p1;
-        RDGeom::Point3D p32 = p2 - p3;
-        p12.normalize();
-        p32.normalize();
-        if (p12.dotProduct(p32) + 1.0 < linearTol) {
-          return false;
+  if (doSP2Centers) {
+    const auto &improperAtoms = eargs.etkdgDetails->improperAtoms;
+
+    if (!improperAtoms.empty()) {
+      // this is the arrangement:
+      //     a0
+      //       \       [ilb]
+      //        a1 = a2
+      //       /       [ilb]
+      //     a3
+      // we want to be sure it's not actually:
+      //   ao - a1 = a2
+      //         |     [ilb]
+      //        a3
+      constexpr std::array<std::array<std::size_t, 3>, 3> triples{
+          {{{0, 1, 2}}, {{0, 1, 3}}, {{2, 1, 3}}}};
+      for (const auto &itm : improperAtoms) {
+        for (const auto [a, b, c] : triples) {
+          const auto &i = *positions[itm[a]];
+          const auto &j = *positions[itm[b]];
+          const auto &k = *positions[itm[c]];
+          const RDGeom::Point3D p1(i[0], i[1], i[2]);
+          const RDGeom::Point3D p2(j[0], j[1], j[2]);
+          const RDGeom::Point3D p3(k[0], k[1], k[2]);
+          RDGeom::Point3D p12 = p2 - p1;
+          RDGeom::Point3D p32 = p2 - p3;
+          p12.normalize();
+          p32.normalize();
+          if (p12.dotProduct(p32) + 1.0 < linearTol) {
+            return false;
+          }
         }
       }
     }
@@ -772,12 +938,7 @@ bool doubleBondStereoChecks(const RDGeom::PointPtrVect &positions,
     auto dihedral = RDGeom::computeDihedralAngle(p0, p1, p2, p3);
     if ((dihedral - M_PI_2) * itm.second < 0) {
       // closer to incorrect than correct... it's a bad geometry
-      if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-        std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-        embedParams.failures[EmbedFailureCauses::BAD_DOUBLE_BOND_STEREO]++;
-      }
+      recordFailure(embedParams, EmbedFailureCauses::BAD_DOUBLE_BOND_STEREO);
       return false;
     }
   }
@@ -805,12 +966,7 @@ bool distMatrixChiralityTest(RDGeom::PointPtrVect *positions,
       std::cerr << " fail3a! (" << atomsToCheck[0] << ") iter: "  //<< iter
                 << std::endl;
 #endif
-      if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-        std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-        embedParams.failures[EmbedFailureCauses::FINAL_CHIRAL_BOUNDS]++;
-      }
+      recordFailure(embedParams, EmbedFailureCauses::FINAL_CHIRAL_BOUNDS);
 
       return false;
     }
@@ -829,12 +985,7 @@ bool _checkFinalCenterInVolume(RDGeom::PointPtrVect *positions,
       std::cerr << " fail3b! (" << chiralSet->d_idx0 << ") iter: "  //<< iter
                 << std::endl;
 #endif
-      if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-        std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-        embedParams.failures[EmbedFailureCauses::FINAL_CENTER_IN_VOLUME]++;
-      }
+      recordFailure(embedParams, EmbedFailureCauses::FINAL_CENTER_IN_VOLUME);
       return false;
     }
   }
@@ -849,12 +1000,7 @@ bool finalChiralChecks(RDGeom::PointPtrVect *positions,
                        EmbedParameters &embedParams) {
   // confirm chiral volumes
   if (!checkChiralCenters(positions, eargs, embedParams)) {
-    if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-      std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-      embedParams.failures[EmbedFailureCauses::CHECK_CHIRAL_CENTERS2]++;
-    }
+    recordFailure(embedParams, EmbedFailureCauses::CHECK_CHIRAL_CENTERS2);
     return false;
   }
 
@@ -866,85 +1012,45 @@ bool finalChiralChecks(RDGeom::PointPtrVect *positions,
   return _checkFinalCenterInVolume(positions, eargs, embedParams);
 }
 
-bool embedPoints(RDGeom::PointPtrVect *positions, detail::EmbedArgs eargs,
-                 EmbedParameters &embedParams, int seed, TimePoint *end_time) {
+bool embedPoints(RDGeom::PointPtrVect *positions,
+                 const detail::EmbedArgs &eargs, EmbedParameters &embedParams,
+                 int seed, TimePoint *end_time) {
   PRECONDITION(positions, "bogus positions");
-  if (embedParams.maxIterations == 0) {
-    embedParams.maxIterations = 10 * positions->size();
-  }
   RDNumeric::DoubleSymmMatrix distMat(positions->size(), 0.0);
 
-  // The basin threshold just gets us into trouble when we're using
-  // random coordinates since it ends up ignoring 1-4 (and higher)
-  // interactions. This causes us to get folded-up (and self-penetrating)
-  // conformations for large flexible molecules
-  if (embedParams.useRandomCoords) {
-    embedParams.basinThresh = 1e8;
-  }
-
-  std::unique_ptr<RDKit::rng_type> generator;
-  std::unique_ptr<RDKit::uniform_double> distrib;
-  std::unique_ptr<RDKit::double_source_type> rngMgr;
-
-  RDKit::double_source_type *rng = nullptr;
-  CHECK_INVARIANT(seed >= -1,
-                  "random seed must either be positive, zero, or negative one");
-  if (seed > -1) {
-    generator.reset(new RDKit::rng_type(42u));
-    generator->seed(seed);
-    distrib.reset(new RDKit::uniform_double(0.0, 1.0));
-    rngMgr.reset(new RDKit::double_source_type(*generator, *distrib));
-    rng = rngMgr.get();
-  } else {
-    rng = &RDKit::getDoubleRandomSource();
-  }
+  EmbedRng embedRng(seed);
 
   bool gotCoords = false;
   unsigned int iter = 0;
   while (!gotCoords && iter < embedParams.maxIterations) {
-    if (end_time != nullptr && Clock::now() > *end_time) {
-      break;
-    }
-
     ++iter;
-    if (embedParams.callback != nullptr) {
-      embedParams.callback(iter);
-    }
-    if (ControlCHandler::getGotSignal()) {
+    if (!beginAttempt(iter, embedParams, end_time)) {
       return false;
     }
-    gotCoords = EmbeddingOps::generateInitialCoords(positions, eargs,
-                                                    embedParams, distMat, rng);
+    gotCoords = embedParams.optimizeConfWithId.has_value()
+                    ? EmbeddingOps::setInitialCoords(positions, embedParams)
+                    : EmbeddingOps::generateInitialCoords(
+                          positions, eargs, embedParams, distMat, embedRng);
+
     if (!gotCoords) {
-      if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-        std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-        embedParams.failures[EmbedFailureCauses::INITIAL_COORDS]++;
-      }
+      recordFailure(embedParams, EmbedFailureCauses::INITIAL_COORDS);
     } else {
       if (ControlCHandler::getGotSignal()) {
         return false;
       }
+      // we only return initial embedding if successful
+      if (embedParams.onlyInitialEmbedding) {
+        return gotCoords;
+      }
       gotCoords =
           EmbeddingOps::firstMinimization(positions, eargs, embedParams);
       if (!gotCoords) {
-        if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-          std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-          embedParams.failures[EmbedFailureCauses::FIRST_MINIMIZATION]++;
-        }
+        recordFailure(embedParams, EmbedFailureCauses::FIRST_MINIMIZATION);
       } else {
         gotCoords = EmbeddingOps::checkTetrahedralCenters(positions, eargs);
         if (!gotCoords) {
-          if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-            std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-            embedParams
-                .failures[EmbedFailureCauses::CHECK_TETRAHEDRAL_CENTERS]++;
-          }
+          recordFailure(embedParams,
+                        EmbedFailureCauses::CHECK_TETRAHEDRAL_CENTERS);
         }
       }
 
@@ -954,12 +1060,7 @@ bool embedPoints(RDGeom::PointPtrVect *positions, detail::EmbedArgs eargs,
         gotCoords =
             EmbeddingOps::checkChiralCenters(positions, eargs, embedParams);
         if (!gotCoords) {
-          if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-            std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-            embedParams.failures[EmbedFailureCauses::CHECK_CHIRAL_CENTERS]++;
-          }
+          recordFailure(embedParams, EmbedFailureCauses::CHECK_CHIRAL_CENTERS);
         }
       }
       // redo the minimization if we have a chiral center
@@ -972,15 +1073,11 @@ bool embedPoints(RDGeom::PointPtrVect *positions, detail::EmbedArgs eargs,
         gotCoords = EmbeddingOps::minimizeFourthDimension(
             positions, eargs, embedParams, end_time);
         if (!gotCoords) {
-          if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-            std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-            if (end_time != nullptr && Clock::now() > *end_time) {
-              embedParams.failures[EmbedFailureCauses::EXCEEDED_TIMEOUT]++;
-            }
-            embedParams
-                .failures[EmbedFailureCauses::MINIMIZE_FOURTH_DIMENSION]++;
+          if (pastDeadline(end_time)) {
+            recordFailure(embedParams, EmbedFailureCauses::EXCEEDED_TIMEOUT);
+          } else {
+            recordFailure(embedParams,
+                          EmbedFailureCauses::MINIMIZE_FOURTH_DIMENSION);
           }
         }
       }
@@ -994,21 +1091,13 @@ bool embedPoints(RDGeom::PointPtrVect *positions, detail::EmbedArgs eargs,
         gotCoords = EmbeddingOps::minimizeWithExpTorsions(*positions, eargs,
                                                           embedParams);
         if (!gotCoords) {
-          if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-            std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-            embedParams.failures[EmbedFailureCauses::ETK_MINIMIZATION]++;
-          }
+          recordFailure(embedParams, EmbedFailureCauses::ETK_MINIMIZATION);
         }
       }
       if (gotCoords) {
         gotCoords = EmbeddingOps::doubleBondGeometryChecks(*positions, eargs);
-        if (!gotCoords && embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-          std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-          embedParams.failures[EmbedFailureCauses::LINEAR_DOUBLE_BOND]++;
+        if (!gotCoords) {
+          recordFailure(embedParams, EmbedFailureCauses::LINEAR_DOUBLE_BOND);
         }
       }
       // test if stereo is correct
@@ -1031,60 +1120,32 @@ bool embedPoints(RDGeom::PointPtrVect *positions, detail::EmbedArgs eargs,
   return gotCoords;
 }
 
-bool embedPointsAIO(RDGeom::PointPtrVect *positions, detail::EmbedArgs eargs,
+bool embedPointsAIO(RDGeom::PointPtrVect *positions,
+                    const detail::EmbedArgs &eargs,
                     EmbedParameters &embedParams, int seed,
                     TimePoint *end_time) {
   PRECONDITION(positions, "bogus positions");
-  if (embedParams.maxIterations == 0) {
-    embedParams.maxIterations = 10 * positions->size();
-  }
-  if (embedParams.useRandomCoords) {
-    embedParams.basinThresh = 1e8;
-  }
   RDNumeric::DoubleSymmMatrix distMat(positions->size(), 0.0);
-  std::unique_ptr<RDKit::rng_type> generator;
-  std::unique_ptr<RDKit::uniform_double> distrib;
-  std::unique_ptr<RDKit::double_source_type> rngMgr;
-
-  RDKit::double_source_type *rng = nullptr;
-  CHECK_INVARIANT(seed >= -1,
-                  "random seed must either be positive, zero, or negative one");
-  if (seed > -1) {
-    generator.reset(new RDKit::rng_type(42u));
-    generator->seed(seed);
-    distrib.reset(new RDKit::uniform_double(0.0, 1.0));
-    rngMgr.reset(new RDKit::double_source_type(*generator, *distrib));
-    rng = rngMgr.get();
-  } else {
-    rng = &RDKit::getDoubleRandomSource();
-  }
+  EmbedRng embedRng(seed);
 
   bool gotCoords = false;
   unsigned int iter = 0;
 
   while (iter < embedParams.maxIterations) {
     ++iter;
-    if (end_time != nullptr && Clock::now() > *end_time) {
-      break;
-    }
-    // Clear trajectories in cases we write the minimization positions
-    if (embedParams.callback != nullptr) {
-      embedParams.callback(iter);
-    }
-    if (ControlCHandler::getGotSignal()) {
+    if (!beginAttempt(iter, embedParams, end_time)) {
       return false;
     }
 
     // Get Initial positions
-    gotCoords = EmbeddingOps::generateInitialCoords(positions, eargs,
-                                                    embedParams, distMat, rng);
+
+    gotCoords = embedParams.optimizeConfWithId
+                    ? EmbeddingOps::setInitialCoords(positions, embedParams)
+                    : EmbeddingOps::generateInitialCoords(
+                          positions, eargs, embedParams, distMat, embedRng);
+
     if (!gotCoords) {
-      if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-        std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-        embedParams.failures[EmbedFailureCauses::INITIAL_COORDS]++;
-      }
+      recordFailure(embedParams, EmbedFailureCauses::INITIAL_COORDS);
       continue;
     }
 
@@ -1093,20 +1154,17 @@ bool embedPointsAIO(RDGeom::PointPtrVect *positions, detail::EmbedArgs eargs,
       return false;
     }
 
+    if (embedParams.onlyInitialEmbedding) {
+      return gotCoords;
+    }
+
     // run Minimization
     gotCoords =
         EmbeddingOps::minimizeAllInOne(positions, eargs, embedParams, end_time);
     if (!gotCoords) {
-      if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-        std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-        if (end_time != nullptr && Clock::now() > *end_time) {
-          embedParams.failures[EmbedFailureCauses::EXCEEDED_TIMEOUT]++;
-        } else {
-          embedParams.failures[EmbedFailureCauses::MINIMIZATION]++;
-        }
-      }
+      recordFailure(embedParams, pastDeadline(end_time)
+                                     ? EmbedFailureCauses::EXCEEDED_TIMEOUT
+                                     : EmbedFailureCauses::MINIMIZATION);
       continue;
     }
 
@@ -1121,12 +1179,7 @@ bool embedPointsAIO(RDGeom::PointPtrVect *positions, detail::EmbedArgs eargs,
         delete i;
       }
       if (!gotCoords) {
-        if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-          std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-          embedParams.failures[EmbedFailureCauses::KTERM_VIOLATION]++;
-        }
+        recordFailure(embedParams, EmbedFailureCauses::KTERM_VIOLATION);
         continue;
       }
     }
@@ -1139,12 +1192,7 @@ bool embedPointsAIO(RDGeom::PointPtrVect *positions, detail::EmbedArgs eargs,
     // Check Tetrahedral Centers
     gotCoords = EmbeddingOps::checkTetrahedralCenters(positions, eargs);
     if (!gotCoords) {
-      if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-        std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-        embedParams.failures[EmbedFailureCauses::CHECK_TETRAHEDRAL_CENTERS]++;
-      }
+      recordFailure(embedParams, EmbedFailureCauses::CHECK_TETRAHEDRAL_CENTERS);
       continue;
     }
 
@@ -1154,12 +1202,7 @@ bool embedPointsAIO(RDGeom::PointPtrVect *positions, detail::EmbedArgs eargs,
         gotCoords =
             EmbeddingOps::checkChiralCenters(positions, eargs, embedParams);
         if (!gotCoords) {
-          if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-            std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-            embedParams.failures[EmbedFailureCauses::CHECK_CHIRAL_CENTERS]++;
-          }
+          recordFailure(embedParams, EmbedFailureCauses::CHECK_CHIRAL_CENTERS);
           continue;
         }
 
@@ -1186,12 +1229,7 @@ bool embedPointsAIO(RDGeom::PointPtrVect *positions, detail::EmbedArgs eargs,
     // Check for clashing atoms
     gotCoords = clashCheck(positions, eargs.mmat);
     if (!gotCoords) {
-      if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-        std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-        embedParams.failures[EmbedFailureCauses::CLASH]++;
-      }
+      recordFailure(embedParams, EmbedFailureCauses::CLASH);
       continue;
     }
 
@@ -1199,12 +1237,7 @@ bool embedPointsAIO(RDGeom::PointPtrVect *positions, detail::EmbedArgs eargs,
     gotCoords =
         EmbeddingOps::doubleBondGeometryChecks(*positions, eargs, 3e-3, true);
     if (!gotCoords) {
-      if (embedParams.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-        std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-        embedParams.failures[EmbedFailureCauses::LINEAR_DOUBLE_BOND]++;
-      }
+      recordFailure(embedParams, EmbedFailureCauses::LINEAR_DOUBLE_BOND);
       continue;
     }
 
@@ -1271,9 +1304,119 @@ RDKIT_DISTGEOMHELPERS_EXPORT void findDoubleBonds(
     }
   }
 }
-void findChiralSets(const ROMol &mol, DistGeom::VECT_CHIRALSET &chiralCenters,
-                    DistGeom::VECT_CHIRALSET &tetrahedralCenters,
-                    const std::map<int, RDGeom::Point3D> *coordMap) {
+
+void adjustBoundsMatFromCoordMap(
+    DistGeom::BoundsMatPtr mmat, unsigned int,
+    const std::map<int, RDGeom::Point3D> *coordMap) {
+  for (auto iIt = coordMap->begin(); iIt != coordMap->end(); ++iIt) {
+    unsigned int iIdx = iIt->first;
+    const RDGeom::Point3D &iPoint = iIt->second;
+    auto jIt = iIt;
+    while (++jIt != coordMap->end()) {
+      unsigned int jIdx = jIt->first;
+      const RDGeom::Point3D &jPoint = jIt->second;
+      double dist = (iPoint - jPoint).length();
+      mmat->setUpperBound(iIdx, jIdx, dist);
+      mmat->setLowerBound(iIdx, jIdx, dist);
+    }
+  }
+}
+
+void initETKDG(ROMol *mol, const EmbedParameters &params,
+               ForceFields::CrystalFF::CrystalFFDetails &etkdgDetails) {
+  PRECONDITION(mol, "bad molecule");
+  unsigned int nAtoms = mol->getNumAtoms();
+  namespace FC = ForceFields::CrystalFF::ETKDGForceConsts;
+  if (params.ETversion == 4) {
+    etkdgDetails.forceConsts =
+        params.useLegacyImplementation ? FC::SEQ::Gaussian : FC::AIO::Gaussian;
+  } else {
+    etkdgDetails.forceConsts =
+        params.useLegacyImplementation ? FC::SEQ::Cosine : FC::AIO::Cosine;
+  }
+
+  if (params.useExpTorsionAnglePrefs || params.useBasicKnowledge) {
+    ForceFields::CrystalFF::getExperimentalTorsions(
+        *mol, etkdgDetails, params.useExpTorsionAnglePrefs,
+        params.useSmallRingTorsions, params.useMacrocycleTorsions,
+        params.useBasicKnowledge, params.ETversion, params.verbose);
+    etkdgDetails.atomNums.resize(nAtoms);
+    for (unsigned int i = 0; i < nAtoms; ++i) {
+      etkdgDetails.atomNums[i] = mol->getAtomWithIdx(i)->getAtomicNum();
+    }
+  }
+  if (params.ETversion == 4) {
+    ForceFields::CrystalFF::populateRefTable(etkdgDetails);
+  }
+  etkdgDetails.boundsMatForceScaling = params.boundsMatForceScaling;
+}
+
+bool setupInitialBoundsMatrix(
+    ROMol *mol, DistGeom::BoundsMatPtr mmat,
+    const std::map<int, RDGeom::Point3D> *coordMap,
+    const EmbedParameters &params,
+    ForceFields::CrystalFF::CrystalFFDetails &etkdgDetails) {
+  PRECONDITION(mol, "bad molecule");
+  unsigned int nAtoms = mol->getNumAtoms();
+  bool set15bounds = true;
+  bool scaleVDW = false;
+  if (params.useExpTorsionAnglePrefs || params.useBasicKnowledge) {
+    setTopolBounds(*mol, mmat, etkdgDetails.bonds, etkdgDetails.angles, params,
+                   scaleVDW, set15bounds, true, true,
+                   &etkdgDetails.path14Configs, params.embedForceField,
+                   etkdgDetails.internalCoords.get());
+  } else {
+    setTopolBounds(*mol, mmat, params, scaleVDW, set15bounds, true, true,
+                   nullptr, params.embedForceField,
+                   etkdgDetails.internalCoords.get());
+  }
+  double tol = 0.0;
+  if (coordMap) {
+    adjustBoundsMatFromCoordMap(mmat, nAtoms, coordMap);
+    tol = 0.05;
+  }
+  if (!DistGeom::triangleSmoothBounds(mmat, tol)) {
+    // ok this bound matrix failed to triangle smooth - re-compute the
+    // bounds matrix without 15 bounds and with VDW scaling
+    initBoundsMat(mmat);
+    bool scaleVDW = true;
+    bool set15bounds = false;
+    setTopolBounds(*mol, mmat, params, scaleVDW, set15bounds);
+
+    if (coordMap) {
+      adjustBoundsMatFromCoordMap(mmat, nAtoms, coordMap);
+    }
+
+    // try triangle smoothing again
+    if (!DistGeom::triangleSmoothBounds(mmat, tol)) {
+      // ok, we're not going to be able to smooth this,
+      if (params.ignoreSmoothingFailures) {
+        // proceed anyway with the more relaxed bounds matrix
+        initBoundsMat(mmat);
+        bool scaleVDW = true;
+        bool set15bounds = false;
+        setTopolBounds(*mol, mmat, params, scaleVDW, set15bounds);
+
+        if (coordMap) {
+          adjustBoundsMatFromCoordMap(mmat, nAtoms, coordMap);
+        }
+      } else {
+        BOOST_LOG(rdWarningLog)
+            << "Could not triangle bounds smooth molecule." << std::endl;
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+void findChiralSets(
+    const ROMol &mol,
+    std::vector<std::shared_ptr<DistGeom::ChiralSet>> &chiralCenters,
+    std::vector<std::shared_ptr<DistGeom::ChiralSet>> &tetrahedralCenters,
+    const std::map<int, RDGeom::Point3D> *coordMap) {
+  const auto ringInfo = mol.getRingInfo();
+  const auto atomRings = ringInfo->atomRings();
   for (const auto &atom : mol.atoms()) {
     if (atom->getAtomicNum() != 1) {  // skip hydrogens
       Atom::ChiralType chiralType = atom->getChiralTag();
@@ -1310,7 +1453,8 @@ void findChiralSets(const ROMol &mol, DistGeom::VECT_CHIRALSET &chiralCenters,
         // set a flag for tetrahedral centers that are in multiple small rings
         auto numSmallRings = 0u;
         constexpr int smallRingSize = 5;
-        for (const auto sz : mol.getRingInfo()->atomRingSizes(atom->getIdx())) {
+        for (const auto ringIdx : ringInfo->atomMembers(atom->getIdx())) {
+          const auto sz = atomRings[ringIdx].size();
           if (sz < smallRingSize) {
             ++numSmallRings;
           }
@@ -1325,17 +1469,13 @@ void findChiralSets(const ROMol &mol, DistGeom::VECT_CHIRALSET &chiralCenters,
         // volume
         if (chiralType == Atom::CHI_TETRAHEDRAL_CCW) {
           // positive chiral volume
-          auto *cset = new DistGeom::ChiralSet(atom->getIdx(), nbrs[0], nbrs[1],
-                                               nbrs[2], nbrs[3], volLowerBound,
-                                               volUpperBound, structureFlags);
-          DistGeom::ChiralSetPtr cptr(cset);
-          chiralCenters.push_back(cptr);
+          chiralCenters.push_back(std::make_shared<DistGeom::ChiralSet>(
+              atom->getIdx(), nbrs[0], nbrs[1], nbrs[2], nbrs[3], volLowerBound,
+              volUpperBound, structureFlags));
         } else if (chiralType == Atom::CHI_TETRAHEDRAL_CW) {
-          auto *cset = new DistGeom::ChiralSet(atom->getIdx(), nbrs[0], nbrs[1],
-                                               nbrs[2], nbrs[3], -volUpperBound,
-                                               -volLowerBound, structureFlags);
-          DistGeom::ChiralSetPtr cptr(cset);
-          chiralCenters.push_back(cptr);
+          chiralCenters.push_back(std::make_shared<DistGeom::ChiralSet>(
+              atom->getIdx(), nbrs[0], nbrs[1], nbrs[2], nbrs[3],
+              -volUpperBound, -volLowerBound, structureFlags));
         } else {
           if ((coordMap && coordMap->find(atom->getIdx()) != coordMap->end()) ||
               (mol.getRingInfo()->isInitialized() &&
@@ -1345,16 +1485,14 @@ void findChiralSets(const ROMol &mol, DistGeom::VECT_CHIRALSET &chiralCenters,
             // the coordMap
             // there's no sense doing 3-rings because those are a nightmare
           } else {
-            auto *cset = new DistGeom::ChiralSet(atom->getIdx(), nbrs[0],
-                                                 nbrs[1], nbrs[2], nbrs[3], 0.0,
-                                                 0.0, structureFlags);
-            DistGeom::ChiralSetPtr cptr(cset);
-            tetrahedralCenters.push_back(cptr);
+            tetrahedralCenters.push_back(std::make_shared<DistGeom::ChiralSet>(
+                atom->getIdx(), nbrs[0], nbrs[1], nbrs[2], nbrs[3], 0.0, 0.0,
+                structureFlags));
           }
         }
       }  // if block -chirality check
-    }    // if block - heavy atom check
-  }      // for loop over atoms
+    }  // if block - heavy atom check
+  }  // for loop over atoms
 
   // now do atropisomers
   for (const auto &bond : mol.bonds()) {
@@ -1411,96 +1549,6 @@ void findChiralSets(const ROMol &mol, DistGeom::VECT_CHIRALSET &chiralCenters,
     DistGeom::ChiralSetPtr cptr(cset);
     chiralCenters.push_back(cptr);
   }
-}
-
-void adjustBoundsMatFromCoordMap(
-    DistGeom::BoundsMatPtr mmat, unsigned int,
-    const std::map<int, RDGeom::Point3D> *coordMap) {
-  for (auto iIt = coordMap->begin(); iIt != coordMap->end(); ++iIt) {
-    unsigned int iIdx = iIt->first;
-    const RDGeom::Point3D &iPoint = iIt->second;
-    auto jIt = iIt;
-    while (++jIt != coordMap->end()) {
-      unsigned int jIdx = jIt->first;
-      const RDGeom::Point3D &jPoint = jIt->second;
-      double dist = (iPoint - jPoint).length();
-      mmat->setUpperBound(iIdx, jIdx, dist);
-      mmat->setLowerBound(iIdx, jIdx, dist);
-    }
-  }
-}
-
-void initETKDG(ROMol *mol, const EmbedParameters &params,
-               ForceFields::CrystalFF::CrystalFFDetails &etkdgDetails) {
-  PRECONDITION(mol, "bad molecule");
-  unsigned int nAtoms = mol->getNumAtoms();
-  if (params.useExpTorsionAnglePrefs || params.useBasicKnowledge) {
-    ForceFields::CrystalFF::getExperimentalTorsions(
-        *mol, etkdgDetails, params.useExpTorsionAnglePrefs,
-        params.useSmallRingTorsions, params.useMacrocycleTorsions,
-        params.useBasicKnowledge, params.ETversion, params.verbose);
-    etkdgDetails.atomNums.resize(nAtoms);
-    for (unsigned int i = 0; i < nAtoms; ++i) {
-      etkdgDetails.atomNums[i] = mol->getAtomWithIdx(i)->getAtomicNum();
-    }
-  }
-  etkdgDetails.boundsMatForceScaling = params.boundsMatForceScaling;
-}
-
-bool setupInitialBoundsMatrix(
-    ROMol *mol, DistGeom::BoundsMatPtr mmat,
-    const std::map<int, RDGeom::Point3D> *coordMap,
-    const EmbedParameters &params,
-    ForceFields::CrystalFF::CrystalFFDetails &etkdgDetails) {
-  PRECONDITION(mol, "bad molecule");
-  unsigned int nAtoms = mol->getNumAtoms();
-  bool set15bounds = true;
-  bool scaleVDW = false;
-  if (params.useExpTorsionAnglePrefs || params.useBasicKnowledge) {
-    setTopolBounds(*mol, mmat, etkdgDetails.bonds, etkdgDetails.angles, params,
-                   scaleVDW, set15bounds, true, true,
-                   &etkdgDetails.path14Configs);
-  } else {
-    setTopolBounds(*mol, mmat, params, scaleVDW, set15bounds);
-  }
-  double tol = 0.0;
-  if (coordMap) {
-    adjustBoundsMatFromCoordMap(mmat, nAtoms, coordMap);
-    tol = 0.05;
-  }
-  if (!DistGeom::triangleSmoothBounds(mmat, tol)) {
-    // ok this bound matrix failed to triangle smooth - re-compute the
-    // bounds matrix without 15 bounds and with VDW scaling
-    initBoundsMat(mmat);
-    bool scaleVDW = true;
-    bool set15bounds = false;
-    setTopolBounds(*mol, mmat, params, scaleVDW, set15bounds);
-
-    if (coordMap) {
-      adjustBoundsMatFromCoordMap(mmat, nAtoms, coordMap);
-    }
-
-    // try triangle smoothing again
-    if (!DistGeom::triangleSmoothBounds(mmat, tol)) {
-      // ok, we're not going to be able to smooth this,
-      if (params.ignoreSmoothingFailures) {
-        // proceed anyway with the more relaxed bounds matrix
-        initBoundsMat(mmat);
-        bool scaleVDW = true;
-        bool set15bounds = false;
-        setTopolBounds(*mol, mmat, params, scaleVDW, set15bounds);
-
-        if (coordMap) {
-          adjustBoundsMatFromCoordMap(mmat, nAtoms, coordMap);
-        }
-      } else {
-        BOOST_LOG(rdWarningLog)
-            << "Could not triangle bounds smooth molecule." << std::endl;
-        return false;
-      }
-    }
-  }
-  return true;
 }
 }  // namespace EmbeddingOps
 
@@ -1563,6 +1611,8 @@ void embedHelper_(int threadId, int numThreads, EmbedArgs *eargs,
   // pointers from those
   std::vector<std::unique_ptr<RDGeom::Point>> positionsStore;
   positionsStore.reserve(nAtoms);
+  const bool onlyRefine = params->optimizeConfWithId.has_value();
+
   for (unsigned int i = 0; i < nAtoms; ++i) {
     if (eargs->fourD) {
       positionsStore.emplace_back(new RDGeom::PointND(4));
@@ -1571,9 +1621,17 @@ void embedHelper_(int threadId, int numThreads, EmbedArgs *eargs,
     }
     positions[i] = positionsStore[i].get();
   }
+
+  if (onlyRefine) {
+    auto &conf = *eargs->confs->at(0);
+    for (std::size_t i = 0; i < nAtoms; ++i) {
+      (*positions[i])[0] = conf.getAtomPos(i).x;
+      (*positions[i])[1] = conf.getAtomPos(i).y;
+      (*positions[i])[2] = conf.getAtomPos(i).z;
+    }
+  }
   for (size_t ci = 0; ci < eargs->confs->size(); ci++) {
-    if (ControlCHandler::getGotSignal() ||
-        (end_time != nullptr && Clock::now() > *end_time)) {
+    if (ControlCHandler::getGotSignal() || pastDeadline(end_time)) {
       return;
     }
 
@@ -1719,9 +1777,11 @@ void EmbedMultipleConfs(ROMol &mol, INT_VECT &res, unsigned int numConfs,
   if (!mol.getNumAtoms()) {
     throw ValueErrorException("molecule has no atoms");
   }
-  if (params.ETversion < 1 || params.ETversion > 2) {
+
+  if (std::find(ALLOWED_ET_VERSIONS.begin(), ALLOWED_ET_VERSIONS.end(),
+                params.ETversion) == ALLOWED_ET_VERSIONS.end()) {
     throw ValueErrorException(
-        "Only version 1 and 2 of the experimental "
+        "Only version 1, 2 and 4 of the experimental "
         "torsion-angle preferences (ETversion) supported");
   }
 
@@ -1731,22 +1791,32 @@ void EmbedMultipleConfs(ROMol &mol, INT_VECT &res, unsigned int numConfs,
         << std::endl;
   }
 
-  // initialize the conformers we're going to be creating:
-  if (params.clearConfs) {
-    res.clear();
-    mol.clearConformers();
-  }
-  std::vector<std::unique_ptr<Conformer>> confs;
-  confs.reserve(numConfs);
-  for (unsigned int i = 0; i < numConfs; ++i) {
-    confs.emplace_back(new Conformer(mol.getNumAtoms()));
+  // DEPRECATED
+  if (params.useRandomCoords) {
+    params.initialEmbeddingMode =
+        InitialEmbeddingMode::RANDOM_COORDINATE_EMBEDDING;
   }
 
-  boost::dynamic_bitset<> confsOk(numConfs);
-  confsOk.set();
+  // initialize the conformers we're going to be creating:
+  std::vector<std::unique_ptr<Conformer>> confs;
+  if (params.optimizeConfWithId.has_value()) {
+    confs.emplace_back(
+        new Conformer(mol.getConformer(*params.optimizeConfWithId)));
+
+  } else {
+    if (params.clearConfs) {
+      res.clear();
+      mol.clearConformers();
+    }
+    confs.reserve(numConfs);
+    for (unsigned int i = 0; i < numConfs; ++i) {
+      confs.emplace_back(new Conformer(mol.getNumAtoms()));
+    }
+  }
 
   INT_VECT fragMapping;
   std::vector<ROMOL_SPTR> molFrags;
+
   if (params.embedFragmentsSeparately) {
     molFrags = MolOps::getMolFrags(mol, true, &fragMapping);
   } else {
@@ -1754,6 +1824,7 @@ void EmbedMultipleConfs(ROMol &mol, INT_VECT &res, unsigned int numConfs,
     fragMapping.resize(mol.getNumAtoms());
     std::fill(fragMapping.begin(), fragMapping.end(), 0);
   }
+
   const std::map<int, RDGeom::Point3D> *coordMap = params.coordMap;
   if (molFrags.size() > 1 && coordMap) {
     BOOST_LOG(rdWarningLog)
@@ -1762,6 +1833,34 @@ void EmbedMultipleConfs(ROMol &mol, INT_VECT &res, unsigned int numConfs,
         << std::endl;
     coordMap = nullptr;
   }
+
+  if (params.optimizeConfWithId.has_value()) {
+    if (molFrags.size() > 1) {
+      BOOST_LOG(rdWarningLog)
+          << "Seeded conformer generation (via the optimizeConfWithId argument) "
+             "does not work with molecules that have multiple fragments. Aborting."
+          << std::endl;
+      res.push_back(-1);
+      return;
+    }
+    numConfs = 1;
+    // If a coordmap is provided, we need to set random coords to true,
+    // otherwise the mechanism is not activated.
+    if (coordMap) {
+      BOOST_LOG(rdWarningLog)
+          << "optimizeConfWithId and coordMap are provided, "
+             "initialEmbeddingMode is overwritten to RANDOM_COORDINATE_EMBEDDING"
+          << std::endl;
+      params.useRandomCoords = true;
+      params.initialEmbeddingMode =
+          InitialEmbeddingMode::RANDOM_COORDINATE_EMBEDDING;
+    }
+  }
+
+  // Each worker owns different conformers. Byte flags give those writes
+  // separate memory locations; packed bits would share read-modify-write words.
+  std::vector<unsigned char> confsOk(numConfs, 1);
+
   boost::dynamic_bitset<> constrainedAtoms(mol.getNumAtoms());
   if (coordMap) {
     for (const auto &entry : *coordMap) {
@@ -1787,6 +1886,13 @@ void EmbedMultipleConfs(ROMol &mol, INT_VECT &res, unsigned int numConfs,
     coordMap = nullptr;  // FIXME not directly related to ETKDG, but here I
                          // think it should be params.boundsMat = nullptr
   }
+  if (molFrags.size() > 1 && !params.additionalChiralSets.empty()) {
+    BOOST_LOG(rdWarningLog)
+        << "Conformer generation using a user-provided chiral sets "
+           "does not work with molecules that have multiple fragments. The "
+           "chiral sets will be ignored."
+        << std::endl;
+  }
 
   // we will generate conformations for each fragment in the molecule
   // separately, so loop over them:
@@ -1794,22 +1900,28 @@ void EmbedMultipleConfs(ROMol &mol, INT_VECT &res, unsigned int numConfs,
     ROMOL_SPTR piece = molFrags[fragIdx];
     unsigned int nAtoms = piece->getNumAtoms();
 
-    ForceFields::CrystalFF::CrystalFFDetails etkdgDetails;
-    etkdgDetails.constrainedAtoms = constrainedAtoms;
-    etkdgDetails.distMat = MolOps::getDistanceMat(*piece.get());
-    etkdgDetails.forceConsts =
-        params.useLegacyImplementation
-            ? ForceFields::CrystalFF::ETKDGForceConsts::SEQ::Cosine
-            : ForceFields::CrystalFF::ETKDGForceConsts::AIO::Cosine;
+    namespace CFF = ForceFields::CrystalFF;
+
+    auto etkdgDetails = std::make_unique<CFF::CrystalFFDetails>();
+
+    etkdgDetails->constrainedAtoms = constrainedAtoms;
+    etkdgDetails->distMat = MolOps::getDistanceMat(*piece.get());
 
     DistGeom::BoundsMatPtr mmat;
+
+    etkdgDetails->internalCoords =
+        params.initialEmbeddingMode ==
+                InitialEmbeddingMode::INTERNAL_COORDINATE_EMBEDDING
+            ? std::make_unique<InternalCoordinates>(piece->getNumBonds())
+            : nullptr;
+
     if (params.boundsMat == nullptr || molFrags.size() > 1) {
       // The user didn't provide one, so create and initialize the distance
       // bounds matrix
       mmat.reset(new DistGeom::BoundsMatrix(nAtoms));
       initBoundsMat(mmat);
       if (!EmbeddingOps::setupInitialBoundsMatrix(piece.get(), mmat, coordMap,
-                                                  params, etkdgDetails)) {
+                                                  params, *etkdgDetails)) {
         // return if we couldn't setup the bounds matrix
         // possible causes include a triangle smoothing failure
         return;
@@ -1822,18 +1934,79 @@ void EmbedMultipleConfs(ROMol &mol, INT_VECT &res, unsigned int numConfs,
             "size of boundsMat provided does not match the number of atoms in "
             "the molecule.");
       }
-      collectBondsAndAngles((*piece.get()), etkdgDetails.bonds,
-                            etkdgDetails.angles);
+
+      if (params.initialEmbeddingMode ==
+          InitialEmbeddingMode::INTERNAL_COORDINATE_EMBEDDING) {
+        // making sure, we collect internal coordinates
+        mmat.reset(new DistGeom::BoundsMatrix(nAtoms));
+        setTopolBounds(*piece.get(), mmat, params, false, true, true, true,
+                       nullptr, params.embedForceField,
+                       etkdgDetails->internalCoords
+                           .get());  // for now, we use the bounds
+                                     // matrix internal coordinates,
+                                     // in future, this should be an
+                                     // independend instance
+      }
+      collectBondsAndAngles((*piece.get()), etkdgDetails->bonds,
+                            etkdgDetails->angles);
       mmat.reset(new DistGeom::BoundsMatrix(*params.boundsMat));
     }
+    EmbeddingOps::initETKDG(piece.get(), params, *etkdgDetails);
 
-    EmbeddingOps::initETKDG(piece.get(), params, etkdgDetails);
     // find all the chiral centers in the molecule
     MolOps::assignStereochemistry(*piece);
-    DistGeom::VECT_CHIRALSET chiralCenters;
-    DistGeom::VECT_CHIRALSET tetrahedralCarbons;
+    std::vector<std::shared_ptr<DistGeom::ChiralSet>> chiralCenters;
+    std::vector<std::shared_ptr<DistGeom::ChiralSet>> tetrahedralCarbons;
     EmbeddingOps::findChiralSets(*piece, chiralCenters, tetrahedralCarbons,
                                  coordMap);
+    if (molFrags.size() == 1 && !params.additionalChiralSets.empty()) {
+      const unsigned int nAtoms = piece->getNumAtoms();
+      auto compareChiralSets = [](const DistGeom::ChiralSet &a,
+                                  const DistGeom::ChiralSet &b) {
+        if (a.d_idx0 != b.d_idx0) {
+          return a.d_idx0 < b.d_idx0;
+        }
+        return std::set({a.d_idx1, a.d_idx2, a.d_idx3, a.d_idx4}) <
+               std::set({b.d_idx1, b.d_idx2, b.d_idx3, b.d_idx4});
+      };
+      std::set<DistGeom::ChiralSet, decltype(compareChiralSets)> volumesThere(
+          compareChiralSets);
+      // copy existing chiral centers into the set
+      std::for_each(
+          chiralCenters.begin(), chiralCenters.end(),
+          [&volumesThere](const std::shared_ptr<DistGeom::ChiralSet> &cs) {
+            volumesThere.insert(*cs);
+          });
+      // now check the additional chiral sets for duplicates and out-of-bounds
+      // indices
+      std::for_each(
+          params.additionalChiralSets.begin(),
+          params.additionalChiralSets.end(),
+          [nAtoms,
+           &volumesThere](const std::shared_ptr<DistGeom::ChiralSet> &cs) {
+            if (cs->d_idx0 >= nAtoms || cs->d_idx1 >= nAtoms ||
+                cs->d_idx2 >= nAtoms || cs->d_idx3 >= nAtoms ||
+                cs->d_idx4 >= nAtoms) {
+              throw ValueErrorException(
+                  "additionalChiralSets contains indices that are out of bounds for the molecule.");
+            }
+            if (volumesThere.find(*cs) != volumesThere.end()) {
+              throw ValueErrorException(
+                  "additionalChiralSets contains a duplicate of an existing chiral set.");
+            }
+            volumesThere.insert(*cs);
+          });
+      chiralCenters.insert(chiralCenters.end(),
+                           params.additionalChiralSets.begin(),
+                           params.additionalChiralSets.end());
+    }
+
+    DistGeom::ZMatPtr zmat = std::make_shared<DistGeom::ZMatrix>(nAtoms);
+    if (params.initialEmbeddingMode ==
+        InitialEmbeddingMode::INTERNAL_COORDINATE_EMBEDDING) {
+      setMoleculeDFS(*piece.get(), *zmat, *etkdgDetails->internalCoords);
+      correctChiralCenters(*piece.get(), *zmat);
+    }
 
     // find double bonds
     std::vector<std::tuple<unsigned int, unsigned int, unsigned int>>
@@ -1846,20 +2019,41 @@ void EmbedMultipleConfs(ROMol &mol, INT_VECT &res, unsigned int numConfs,
     // will first embed the molecule in four dimensions, otherwise we will
     // use 3D
     bool fourD = false;
-    if (params.useRandomCoords || chiralCenters.size() > 0) {
+    if (params.useRandomCoords || chiralCenters.size() > 0 ||
+        (params.initialEmbeddingMode ==
+             InitialEmbeddingMode::INTERNAL_COORDINATE_EMBEDDING &&
+         (chiralCenters.size() > 0 || tetrahedralCarbons.size() > 0))) {
       fourD = true;
     }
-    int numThreads = getNumThreadsToUse(params.numThreads);
+    int numThreads =
+        getNumThreadsToUse(params.optimizeConfWithId ? 1 : params.numThreads);
+
+    // Workers share params, so resolve defaults before any worker reads them.
+    if (params.maxIterations == 0) {
+      params.maxIterations = 10 * nAtoms;
+    }
+    if (params.useRandomCoords) {
+      // Random starts need a large basin threshold to avoid self-penetrating
+      // conformations in large flexible molecules.
+      params.basinThresh = 1e8;
+    }
 
     ControlCHandler hdlr;
 
     // do the embedding, using multiple threads if requested
-    detail::EmbedArgs eargs = {&confsOk,        fourD,
-                               &fragMapping,    &confs,
-                               fragIdx,         mmat,
-                               &chiralCenters,  &tetrahedralCarbons,
-                               &doubleBondEnds, &stereoDoubleBonds,
-                               &etkdgDetails,   piece->getNumHeavyAtoms()};
+    detail::EmbedArgs eargs = {&confsOk,
+                               fourD,
+                               &fragMapping,
+                               &confs,
+                               fragIdx,
+                               mmat,
+                               zmat,
+                               &chiralCenters,
+                               &tetrahedralCarbons,
+                               &doubleBondEnds,
+                               &stereoDoubleBonds,
+                               std::move(etkdgDetails),
+                               piece->getNumHeavyAtoms()};
     if (numThreads == 1) {
       detail::embedHelper_(0, 1, &eargs, &params, end_time);
     }
@@ -1875,13 +2069,8 @@ void EmbedMultipleConfs(ROMol &mol, INT_VECT &res, unsigned int numConfs,
       }
     }
 #endif
-    if (end_time != nullptr && Clock::now() > *end_time) {
-      if (params.trackFailures) {
-#ifdef RDK_BUILD_THREADSAFE_SSS
-        std::lock_guard<std::mutex> lock(GetFailMutex());
-#endif
-        params.failures[EmbedFailureCauses::EXCEEDED_TIMEOUT]++;
-      }
+    if (pastDeadline(end_time)) {
+      recordFailure(params, EmbedFailureCauses::EXCEEDED_TIMEOUT);
       res.push_back(-1);
       return;
     }
@@ -1897,6 +2086,21 @@ void EmbedMultipleConfs(ROMol &mol, INT_VECT &res, unsigned int numConfs,
 
   for (unsigned int ci = 0; ci < confs.size(); ++ci) {
     auto &conf = confs[ci];
+    if (params.optimizeConfWithId.has_value()) {
+      if (!confsOk[ci]) {
+        BOOST_LOG(rdWarningLog)
+            << "Failed to refine the conformer with the provided id, cancelling"
+            << std::endl;
+        res.push_back(-1);
+        return;
+      }
+      auto &dest = mol.getConformer(*params.optimizeConfWithId);
+      for (std::size_t i = 0; i < mol.getNumAtoms(); ++i) {
+        dest.setAtomPos(i, conf->getAtomPos(i));
+      }
+      res.push_back(*params.optimizeConfWithId);
+      return;
+    }
     if (confsOk[ci]) {
       // check if we are pruning away conformations and
       // a close-by conformation has already been chosen :

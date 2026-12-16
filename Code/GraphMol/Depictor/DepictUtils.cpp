@@ -14,6 +14,8 @@
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/Chirality.h>
 #include <algorithm>
+#include <functional>
+#include <utility>
 #include <boost/dynamic_bitset.hpp>
 
 namespace {
@@ -29,6 +31,32 @@ double ANGLE_OPEN = 0.1222;  // that is about 7 deg
 unsigned int MAX_COLL_ITERS = 15;
 double HETEROATOM_COLL_SCALE = 1.3;
 unsigned int NUM_BONDS_FLIPS = 3;
+
+// Path angle expansion parameters
+double ANGLE_EXPANSION_INCREMENT = 0.0873;  // 5 degrees per step
+double MAX_ANGLE_EXPANSION = 3. * ANGLE_EXPANSION_INCREMENT;
+unsigned int MAX_ANGLE_EXPANSION_ITERS = 20;
+
+std::uint64_t getAtomDepictRank(const RDKit::Atom *at) {
+  const int maxAtNum = 1000;
+  const int maxDeg = 100;
+  int anum = at->getAtomicNum();
+  anum = anum == 1 ? maxAtNum : anum;  // favor non-hydrogen atoms
+  int deg = at->getDegree();
+  std::vector<std::pair<unsigned int, unsigned int>> neighbors;
+  neighbors.reserve(deg);
+  for (const auto nbr : at->getOwningMol().atomNeighbors(at)) {
+    neighbors.emplace_back(nbr->getAtomicNum(), nbr->getDegree());
+  }
+  std::sort(neighbors.begin(), neighbors.end());
+  // Hash the sorted local environment so atom order does not affect this
+  // tie breaker. Keep element and degree as the primary ordering criteria.
+  const auto neighborHash =
+      gboost::hash_range(neighbors.begin(), neighbors.end());
+  constexpr std::uint64_t hashBits = 16;
+  return ((static_cast<std::uint64_t>(maxDeg * anum + deg) << hashBits) |
+          (neighborHash & ((1u << hashBits) - 1)));
+}
 
 RDGeom::INT_POINT2D_MAP embedRing(const RDKit::INT_VECT &ring) {
   // The process here is very straight forward
@@ -180,27 +208,33 @@ int pickFirstRingToEmbed(const RDKit::ROMol &mol,
     return macrocycle_idx;
   }
 
-  // Otherwise  pick the ring with the smallest number of substituents
+  // Otherwise start with the ring with the fewest substituents, then the
+  // largest ring. For ties, prefer the ring with higher-ranked atom
+  // environments. Equal rank signatures still retain ring discovery order.
   int res = -1;
   unsigned int maxSize = 0;
+  std::vector<std::uint64_t> bestRanks;
   int subs, minsubs = static_cast<int>(1e8);
   int cnt = 0;
   for (const auto &fusedRing : fusedRings) {
     subs = 0;
+    std::vector<std::uint64_t> ranks;
+    ranks.reserve(fusedRing.size());
     for (auto rii : fusedRing) {
-      if (mol.getAtomWithIdx(rii)->getDegree() > 2) {
+      const auto atom = mol.getAtomWithIdx(rii);
+      if (atom->getDegree() > 2) {
         ++subs;
       }
+      ranks.push_back(getAtomDepictRank(atom));
     }
-    if (subs < minsubs) {
+    std::sort(ranks.begin(), ranks.end(), std::greater<>{});
+    if (subs < minsubs || (subs == minsubs && (fusedRing.size() > maxSize ||
+                                               (fusedRing.size() == maxSize &&
+                                                ranks > bestRanks)))) {
       res = cnt;
       minsubs = subs;
       maxSize = fusedRing.size();
-    } else if (subs == minsubs) {
-      if (fusedRing.size() > maxSize) {
-        res = cnt;
-        maxSize = fusedRing.size();
-      }
+      bestRanks = std::move(ranks);
     }
     cnt++;
   }
@@ -436,34 +470,25 @@ bool isSpiroCenter(unsigned int aid, const RDKit::ROMol *mol) {
     return false;
   }
 
-  // Spiro atom must belong to exactly 2 rings
-  unsigned int numRings = mol->getRingInfo()->numAtomRings(aid);
-  if (numRings != 2) {
+  const auto ringInfo = mol->getRingInfo();
+  const auto ringIndices = ringInfo->atomMembers(aid);
+  if (ringIndices.size() != 2) {
     return false;
   }
 
   // Get the two rings containing this atom
-  const auto &atomRings = mol->getRingInfo()->atomRings();
-  std::vector<RDKit::INT_VECT> rings;
-  for (const auto &ring : atomRings) {
-    if (std::find(ring.begin(), ring.end(), static_cast<int>(aid)) !=
-        ring.end()) {
-      rings.push_back(ring);
-    }
-  }
-
-  if (rings.size() != 2) {
-    return false;
-  }
+  const auto atomRings = ringInfo->atomRings();
+  const auto ring1Members = atomRings[ringIndices[0]];
+  const auto ring2Members = atomRings[ringIndices[1]];
 
   // Use dynamic_bitset for efficient set operations
   boost::dynamic_bitset<> ring1(mol->getNumAtoms());
   boost::dynamic_bitset<> ring2(mol->getNumAtoms());
 
-  for (auto idx : rings[0]) {
+  for (auto idx : ring1Members) {
     ring1.set(idx);
   }
-  for (auto idx : rings[1]) {
+  for (auto idx : ring2Members) {
     ring2.set(idx);
   }
 
@@ -600,7 +625,7 @@ INT_PAIR_VECT findBondsPairsToPermuteDeg4(const RDGeom::Point2D &center,
 template <class T>
 T rankAtomsByRank(const RDKit::ROMol &mol, const T &commAtms, bool ascending) {
   const auto natms = commAtms.size();
-  INT_PAIR_VECT rankAid;
+  std::vector<std::pair<std::uint64_t, unsigned int>> rankAid;
   rankAid.reserve(natms);
   for (const auto aid : commAtms) {
     unsigned int rank = aid;
@@ -617,10 +642,13 @@ T rankAtomsByRank(const RDKit::ROMol &mol, const T &commAtms, bool ascending) {
         // _CIPRank-driven behavior
         rank = mol.getNumAtoms() - rank;
       }
-      rank += mol.getNumAtoms() * getAtomDepictRank(at);
+      rankAid.emplace_back(static_cast<std::uint64_t>(rank) +
+                               static_cast<std::uint64_t>(mol.getNumAtoms()) *
+                                   getAtomDepictRank(at),
+                           aid);
+    } else {
+      rankAid.emplace_back(rank, aid);
     }
-
-    rankAid.emplace_back(rank, aid);
   }
   if (ascending) {
     std::stable_sort(rankAid.begin(), rankAid.end(),
@@ -703,8 +731,8 @@ std::unique_ptr<RDKit::RWMol> prepareTemplateForRGroups(
   return reducedTemplateMol;
 }
 
-void reducedToFullMatches(const RDKit::RWMol &reducedQuery,
-                          const RDKit::RWMol &molHs,
+void reducedToFullMatches(const RDKit::ROMol &reducedQuery,
+                          const RDKit::ROMol &molHs,
                           std::vector<RDKit::MatchVectType> &matches) {
   boost::dynamic_bitset<> molHsMatches(molHs.getNumAtoms());
   for (auto &match : matches) {

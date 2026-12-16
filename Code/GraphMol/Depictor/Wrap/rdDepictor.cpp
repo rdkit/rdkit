@@ -36,7 +36,8 @@ unsigned int Compute2DCoords(RDKit::ROMol &mol, bool canonOrient,
                              bool permuteDeg4Nodes = false,
                              double bondLength = -1.0, bool forceRDKit = false,
                              bool useRingTemplates = false,
-                             bool useDeNovoMacrocycleGeneration = false) {
+                             bool useDeNovoMacrocycleGeneration = false,
+                             bool usePathAngleExpansion = true) {
   RDGeom::INT_POINT2D_MAP cMap;
   cMap.clear();
   python::list ks = coordMap.keys();
@@ -51,11 +52,21 @@ unsigned int Compute2DCoords(RDKit::ROMol &mol, bool canonOrient,
   if (bondLength > 0) {
     RDDepict::BOND_LEN = bondLength;
   }
-  unsigned int res;
-  res = RDDepict::compute2DCoords(
-      mol, &cMap, canonOrient, clearConfs, nFlipsPerSample, nSamples,
-      sampleSeed, permuteDeg4Nodes, forceRDKit, useRingTemplates,
-      useDeNovoMacrocycleGeneration);
+
+  Compute2DCoordParameters params{
+      .coordMap = cMap.empty() ? nullptr : &cMap,
+      .canonOrient = canonOrient,
+      .clearConfs = clearConfs,
+      .nFlipsPerSample = nFlipsPerSample,
+      .nSamples = nSamples,
+      .sampleSeed = sampleSeed,
+      .permuteDeg4Nodes = permuteDeg4Nodes,
+      .forceRDKit = forceRDKit,
+      .useRingTemplates = useRingTemplates,
+      .useDeNovoMacrocycleGeneration = useDeNovoMacrocycleGeneration,
+      .usePathAngleExpansion = usePathAngleExpansion};
+
+  unsigned int res = RDDepict::compute2DCoords(mol, params);
   if (bondLength > 0) {
     RDDepict::BOND_LEN = oBondLen;
   }
@@ -356,6 +367,8 @@ BOOST_PYTHON_MODULE(rdDepictor) {
                   ring systems\n\
      useDeNovoMacrocycleGeneration - use de novo generation for large\n\
                   macrocycles when templates fail (default: False)\n\n\
+     usePathAngleExpansion - use path-angle expansion to resolve atom clashes\n\
+                  and bond crossings\n\n\
   RETURNS: \n\n\
      ID of the conformation added to the molecule\n";
   python::def(
@@ -367,7 +380,8 @@ BOOST_PYTHON_MODULE(rdDepictor) {
        python::arg("sampleSeed") = 0, python::arg("permuteDeg4Nodes") = false,
        python::arg("bondLength") = -1.0, python::arg("forceRDKit") = false,
        python::arg("useRingTemplates") = false,
-       python::arg("useDeNovoMacrocycleGeneration") = false),
+       python::arg("useDeNovoMacrocycleGeneration") = false,
+       python::arg("usePathAngleExpansion") = true),
       docString.c_str());
 
   docString =

@@ -1,5 +1,5 @@
 //
-// Copyright (C) 2003-2021 Greg Landrum and other RDKit contributors
+// Copyright (C) 2003-2026 Greg Landrum and other RDKit contributors
 //
 //   @@ All Rights Reserved @@
 //  This file is part of the RDKit.
@@ -8,6 +8,7 @@
 //  of the RDKit source tree.
 //
 #include "QueryOps.h"
+#include "Bridgeheads.h"
 #include <algorithm>
 #include <RDGeneral/types.h>
 #include <GraphMol/QueryAtom.h>
@@ -27,63 +28,19 @@ int queryIsAtomBridgehead(Atom const *at) {
   // rings" because of structures like CC12CCN(CC1)C2 where there are only two
   // SSSRs
   PRECONDITION(at, "no atom");
-  if (at->getDegree() < 3) {
+  if (!at->hasOwningMol() || at->getDegree() < 3 ||
+      queryAtomRingBondCount(at) < 3) {
     return 0;
   }
-  const auto &mol = at->getOwningMol();
-  const auto ri = mol.getRingInfo();
-  if (!ri || !ri->isInitialized()) {
-    return 0;
-  }
-  // track which ring bonds involve this atom
-  boost::dynamic_bitset<> atomRingBonds(mol.getNumBonds());
-  for (const auto bnd : mol.atomBonds(at)) {
-    if (ri->numBondRings(bnd->getIdx())) {
-      atomRingBonds.set(bnd->getIdx());
+  std::vector<unsigned int> onlyWithAtoms{at->getIdx()};
+  auto bridgeheads = MolOps::findBridgeheads(at->getOwningMol(), onlyWithAtoms);
+  for (const auto &bh : bridgeheads) {
+    if (bh.atom1 == at->getIdx() || bh.atom2 == at->getIdx()) {
+      return 1;
     }
-  }
-  if (atomRingBonds.count() < 3) {
-    return 0;
   }
 
-  boost::dynamic_bitset<> bondsInRingI(mol.getNumBonds());
-  boost::dynamic_bitset<> ringsOverlap(ri->numRings());
-  for (unsigned int i = 0; i < ri->bondRings().size(); ++i) {
-    bondsInRingI.reset();
-    bool atomInRingI = false;
-    for (const auto bidx : ri->bondRings()[i]) {
-      bondsInRingI.set(bidx);
-      if (atomRingBonds[bidx]) {
-        atomInRingI = true;
-      }
-    }
-    if (!atomInRingI) {
-      continue;
-    }
-    for (unsigned int j = i + 1; j < ri->bondRings().size(); ++j) {
-      unsigned int overlap = 0;
-      bool atomInRingJ = false;
-      for (const auto bidx : ri->bondRings()[j]) {
-        if (atomRingBonds[bidx]) {
-          atomInRingJ = true;
-        }
-        if (bondsInRingI[bidx]) {
-          ++overlap;
-        }
-        if (overlap >= 2 && atomInRingJ) {
-          // we have two rings containing the atom which share at least two
-          // bonds:
-          ringsOverlap.set(i);
-          ringsOverlap.set(j);
-          break;
-        }
-      }
-    }
-    if (!ringsOverlap[i]) {
-      return 0;
-    }
-  }
-  return 1;
+  return 0;
 }
 
 //! returns a Query for matching atoms with a particular number of ring bonds
@@ -1003,21 +960,15 @@ Atom *replaceAtomWithQueryAtom(RWMol *mol, Atom *atom) {
   return mol->getAtomWithIdx(idx);
 }
 
-enum class RangeQueryType : char {
-  EQUAL,
-  LESS,
-  GREATER,
-  RANGE
-};
 void finalizeAtomRingSizeQuery(Queries::Query<int, Atom const *, true> *query,
-                               RangeQueryType qtype) {
+                               detail::RangeQueryType qtype) {
   switch (qtype) {
-    case RangeQueryType::EQUAL: {
+    case detail::RangeQueryType::EQUAL: {
       auto tgt = static_cast<ATOM_EQUALS_QUERY *>(query)->getVal();
       query->setDataFunc(
           [tgt](Atom const *at) { return queryAtomIsInRingOfSize(at, tgt); });
     } break;
-    case RangeQueryType::RANGE: {
+    case detail::RangeQueryType::RANGE: {
       auto rq = static_cast<ATOM_RANGE_QUERY *>(query);
       auto uv = rq->getUpper();
       auto lv = rq->getLower();
@@ -1026,14 +977,14 @@ void finalizeAtomRingSizeQuery(Queries::Query<int, Atom const *, true> *query,
         return queryAtomIsInRingOfSize(at, lv, uv, lo, uo);
       });
     } break;
-    case RangeQueryType::LESS: {
+    case detail::RangeQueryType::LESS: {
       auto lv = static_cast<ATOM_LESSEQUAL_QUERY *>(query)->getVal();
       auto uv = -1;
       query->setDataFunc([lv, uv](Atom const *at) {
         return queryAtomIsInRingOfSize(at, lv, uv);
       });
     } break;
-    case RangeQueryType::GREATER: {
+    case detail::RangeQueryType::GREATER: {
       auto lv = -1;
       auto uv = static_cast<ATOM_GREATEREQUAL_QUERY *>(query)->getVal();
       query->setDataFunc([lv, uv](Atom const *at) {
@@ -1048,18 +999,7 @@ void finalizeAtomRingSizeQuery(Queries::Query<int, Atom const *, true> *query,
 void finalizeQueryFromDescription(
     Queries::Query<int, Atom const *, true> *query, Atom const *) {
   std::string descr = query->getDescription();
-
-  RangeQueryType qtype = RangeQueryType::EQUAL;
-  if (boost::starts_with(descr, "range_")) {
-    descr = descr.substr(6);
-    qtype = RangeQueryType::RANGE;
-  } else if (boost::starts_with(descr, "less_")) {
-    descr = descr.substr(5);
-    qtype = RangeQueryType::LESS;
-  } else if (boost::starts_with(descr, "greater_")) {
-    descr = descr.substr(8);
-    qtype = RangeQueryType::GREATER;
-  }
+  detail::RangeQueryType qtype = detail::parseRangeQueryType(descr);
 
   if (descr == "AtomRingBondCount") {
     query->setDataFunc(queryAtomRingBondCount);
@@ -1140,6 +1080,7 @@ void finalizeQueryFromDescription(
 void finalizeQueryFromDescription(
     Queries::Query<int, Bond const *, true> *query, Bond const *) {
   std::string descr = query->getDescription();
+  detail::parseRangeQueryType(descr);
   Queries::Query<int, Bond const *, true> *tmpQuery;
   if (descr == "BondRingSize") {
     tmpQuery = makeBondInRingOfSizeQuery(

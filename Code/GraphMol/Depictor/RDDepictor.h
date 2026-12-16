@@ -93,6 +93,8 @@ struct RDKIT_DEPICTOR_EXPORT Compute2DCoordParameters {
   bool useDeNovoMacrocycleGeneration = false;  //!< whether to use de novo
                                                //!< macrocycle generation for
                                                //!< large rings
+  bool usePathAngleExpansion = true;           //!< use path angle expansion for
+                                               //!< collision resolution
 };
 
 //! \brief Generate 2D coordinates (a depiction) for a molecule

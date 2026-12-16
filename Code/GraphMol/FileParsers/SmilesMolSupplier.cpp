@@ -305,7 +305,7 @@ void SmilesMolSupplier::processTitleLine() {
 
 std::string SmilesMolSupplier::getItemText(unsigned int idx) {
   PRECONDITION(dp_inStream, "no stream");
-  unsigned int holder = d_next;
+  auto holder = d_next;
   bool endHolder = df_end;
   // this throws the relevant exception if we go too far:
   moveTo(idx);
@@ -516,6 +516,8 @@ unsigned int SmilesMolSupplier::length() {
     return d_len;
   } else {
     std::streampos oPos = dp_inStream->tellg();
+    // reading to the end of the stream below sets df_end
+    bool endHolder = df_end;
     if (d_molpos.size()) {
       // we've already read some molecules, go to the last
       // one and read it in to initialize our location:
@@ -535,7 +537,10 @@ unsigned int SmilesMolSupplier::length() {
       pos = this->skipComments();
     }
     // now remember to set the stream to its original position:
+    dp_inStream->clear();
     dp_inStream->seekg(oPos);
+    // a table with no molecules has nothing left to read
+    df_end = endHolder || d_molpos.empty();
     d_len = d_molpos.size();
     return d_len;
   }

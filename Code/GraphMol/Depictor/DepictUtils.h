@@ -13,6 +13,7 @@
 
 // REVIEW: remove extra headers here
 #include <RDGeneral/types.h>
+#include <RDGeneral/hash/hash.hpp>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/RWMol.h>
 #include <GraphMol/ROMol.h>
@@ -20,7 +21,10 @@
 #include <Geometry/Transform2D.h>
 #include <Geometry/Transform3D.h>
 #include <Geometry/point.h>
+#include <algorithm>
+#include <cstdint>
 #include <queue>
+#include <vector>
 
 namespace RDDepict {
 
@@ -34,6 +38,11 @@ RDKIT_DEPICTOR_EXPORT extern unsigned int NUM_BONDS_FLIPS;
 
 // Threshold for identifying macrocycles (rings > 8 atoms)
 constexpr unsigned int MACROCYCLE_SIZE_THRESHOLD = 8;
+
+// Path angle expansion parameters
+RDKIT_DEPICTOR_EXPORT extern double ANGLE_EXPANSION_INCREMENT;
+RDKIT_DEPICTOR_EXPORT extern double MAX_ANGLE_EXPANSION;
+RDKIT_DEPICTOR_EXPORT extern unsigned int MAX_ANGLE_EXPANSION_ITERS;
 
 typedef std::vector<const RDGeom::Point2D *> VECT_C_POINT;
 
@@ -345,7 +354,7 @@ RDKIT_DEPICTOR_EXPORT RDKit::INT_VECT getAllRotatableBonds(
   \return true if the atom is a spiro center
 */
 RDKIT_DEPICTOR_EXPORT bool isSpiroCenter(unsigned int aid,
-                                          const RDKit::ROMol *mol);
+                                         const RDKit::ROMol *mol);
 
 //! \brief find spiro centers on the shortest path between two atoms
 /*!
@@ -355,8 +364,9 @@ RDKIT_DEPICTOR_EXPORT bool isSpiroCenter(unsigned int aid,
 
   \return a set of the indices of spiro centers
 */
-RDKIT_DEPICTOR_EXPORT RDKit::INT_VECT getSpiroCenters(
-    const RDKit::ROMol &mol, unsigned int aid1, unsigned int aid2);
+RDKIT_DEPICTOR_EXPORT RDKit::INT_VECT getSpiroCenters(const RDKit::ROMol &mol,
+                                                      unsigned int aid1,
+                                                      unsigned int aid2);
 
 //! Get the ids of the atoms and bonds that are connected to aid
 RDKIT_DEPICTOR_EXPORT void getNbrAtomAndBondIds(unsigned int aid,
@@ -392,22 +402,25 @@ RDKIT_DEPICTOR_EXPORT INT_PAIR_VECT findBondsPairsToPermuteDeg4(
     const RDGeom::Point2D &center, const RDKit::INT_VECT &nbrBids,
     const VECT_C_POINT &nbrLocs);
 
-//! returns the rank of the atom for determining draw order
-inline int getAtomDepictRank(const RDKit::Atom *at) {
-  const int maxAtNum = 1000;
-  const int maxDeg = 100;
-  int anum = at->getAtomicNum();
-  anum = anum == 1 ? maxAtNum : anum;  // favor non-hydrogen atoms
-  int deg = at->getDegree();
-  return maxDeg * anum + deg;
-}
+/*!
+  \brief Returns a rank used to determine atom draw order.
+
+  Rank by atomic number (hydrogen last), then degree, then a hash of the
+  sorted neighbor environment. The starting-atom and attachment-ordering
+  callers use the atom index to break remaining ties.
+
+  \param at  the atom of interest
+
+  \return a 64-bit integer representing the atom's rank
+*/
+RDKIT_DEPICTOR_EXPORT std::uint64_t getAtomDepictRank(const RDKit::Atom *at);
 
 RDKIT_DEPICTOR_EXPORT bool hasTerminalRGroupOrQueryHydrogen(
     const RDKit::ROMol &query);
 RDKIT_DEPICTOR_EXPORT std::unique_ptr<RDKit::RWMol> prepareTemplateForRGroups(
     RDKit::RWMol &templateMol);
 RDKIT_DEPICTOR_EXPORT void reducedToFullMatches(
-    const RDKit::RWMol &reducedQuery, const RDKit::RWMol &molHs,
+    const RDKit::ROMol &reducedQuery, const RDKit::ROMol &molHs,
     std::vector<RDKit::MatchVectType> &matches);
 RDKIT_DEPICTOR_EXPORT bool invertWedgingIfMolHasFlipped(
     RDKit::ROMol &mol, const RDGeom::Transform3D &trans);

@@ -37,7 +37,7 @@ class RDKIT_MOLALIGN_EXPORT MolAlignException : public std::exception {
 };
 
 struct RDKIT_MOLALIGN_EXPORT BestAlignmentParams {
-  int maxMatches = 1'000'000;  //< if map is empty, this will be the max number of
+  int maxMatches = 1000000;  //< if map is empty, this will be the max number of
                          /// matches found in a SubstructMatch().
   bool symmetrizeConjugatedTerminalGroups =
       true;              //< if set, conjugated
@@ -387,8 +387,8 @@ RDKIT_MOLALIGN_EXPORT double CalcRMS(ROMol &prbMol, const ROMol &refMol,
 /// the molecules contains queries, then the queries must also match exactly.
 /*!
   \param mol       The molecule of interest.
-  \param atomIds   vector of atoms to be used to generate the alignment.
-                   All atoms will be used is not specified
+  \param atomIds   atoms used for alignment and for calculating the RMS values.
+                   All atoms are used if not specified.
   \param confIds   vector of conformations to align - defaults to all
   \param weights   (optional) weights for each pair of atoms.
   \param reflect   toggles reflecting (about the origin) the alignment
