@@ -128,6 +128,7 @@ struct ExtendedQueryMolParams {
     if (setGenericQueriesFromProps) {
       substructParams.useGenericMatchers = true;
       substructParams.atomProperties = std::vector<std::string>{"atomLabel"};
+      adjustQueryProperties = true;  // turn dummies into queries
     }
   }
 };
