@@ -1436,6 +1436,34 @@ M  END)CTAB"_ctab;
   CHECK(cids.size() == 10);
 }
 
+TEST_CASE("Basic knowledge distinguishes aryne and acyclic triple bonds") {
+  auto params = DGeomHelpers::ETKDGv3;
+  params.useLegacyImplementation = GENERATE(true, false);
+  params.useExpTorsionAnglePrefs = GENERATE(false, true);
+  params.randomSeed = 42;
+
+  SECTION("ortho-benzyne") {
+    auto mol = "C1#CC=CC=C1"_smiles;
+    MolOps::addHs(*mol);
+    REQUIRE(DGeomHelpers::EmbedMolecule(*mol, params) >= 0);
+    const auto &conf = mol->getConformer();
+    CHECK_THAT(MolTransforms::getAngleDeg(conf, 5, 0, 1),
+               Catch::Matchers::WithinAbs(125., 15.));
+    CHECK_THAT(MolTransforms::getAngleDeg(conf, 0, 1, 2),
+               Catch::Matchers::WithinAbs(125., 15.));
+    CHECK_THAT(MolTransforms::getBondLength(conf, 0, 1),
+               Catch::Matchers::WithinAbs(1.25, 0.1));
+  }
+  SECTION("2-butyne") {
+    auto mol = "CC#CC"_smiles;
+    MolOps::addHs(*mol);
+    REQUIRE(DGeomHelpers::EmbedMolecule(*mol, params) >= 0);
+    const auto &conf = mol->getConformer();
+    CHECK(MolTransforms::getAngleDeg(conf, 0, 1, 2) > 175.);
+    CHECK(MolTransforms::getAngleDeg(conf, 1, 2, 3) > 175.);
+  }
+}
+
 TEST_CASE("allenes and cumulenes") {
   SECTION("allene") {
     auto m = "C=C=C"_smiles;
