@@ -33,7 +33,6 @@ import numpy as np
 
 from rdkit import Chem, RDConfig
 from rdkit.Chem import DASHTree
-from rdkit.Chem.DASHTree import rdDASHTree
 from rdkit.Chem.DASHTree import container, convert, populate, prune
 
 # ethanol with explicit hydrogens is C0 H3 H4 H5, C1 H6 H7, O2 H8. The synthetic
@@ -96,7 +95,7 @@ def _fixturePath():
 class TestSyntheticTree(unittest.TestCase):
 
   def setUp(self):
-    self.tree = rdDASHTree.DASHTree(_fixturePath(), ["result", "std"])
+    self.tree = DASHTree.DASHTree(_fixturePath(), ["result", "std"])
     self.mol = Chem.AddHs(Chem.MolFromSmiles("CCO"))
 
   def testFixtureIsReproducible(self):
@@ -112,7 +111,7 @@ class TestSyntheticTree(unittest.TestCase):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
       out = os.path.join(d, "pruned.dash")
       prune.main([_fixturePath(), out, "--tolerance", "0.1"])
-      pruned = rdDASHTree.DASHTree(out, ["result"])
+      pruned = DASHTree.DASHTree(out, ["result"])
       self.assertEqual(list(pruned.GetAtomNodePath(self.mol, 0)), [M, 0, 1])
       self.assertEqual(pruned.GetAtomProperty(self.mol, 0, "result"), -0.40)
       # pruning cuts the CH2's methyl child, which stays as a placeholder ahead
@@ -125,7 +124,7 @@ class TestSyntheticTree(unittest.TestCase):
       # at 0.01, only the methyl branch's deepest node goes. It has no value,
       # so the descent reads the O node above it, as before
       prune.main([_fixturePath(), out, "--tolerance", "0.01"])
-      pruned = rdDASHTree.DASHTree(out, ["result"])
+      pruned = DASHTree.DASHTree(out, ["result"])
       self.assertEqual(pruned.GetNumNodes(), self.tree.GetNumNodes() - 1)
       self.assertEqual(list(pruned.GetAtomNodePath(self.mol, 0)), [M, 0, 1, 2])
       self.assertEqual(pruned.GetAtomProperty(self.mol, 0, "result"), -0.45)
@@ -133,7 +132,7 @@ class TestSyntheticTree(unittest.TestCase):
 
       # the same holds for an int32 column, where the leaf has no size
       prune.main([_fixturePath(), out, "--tolerance", "0.5", "--value-property", "size"])
-      pruned = rdDASHTree.DASHTree(out, ["result"])
+      pruned = DASHTree.DASHTree(out, ["result"])
       self.assertEqual(pruned.GetNumNodes(), self.tree.GetNumNodes() - 1)
       del pruned
 
@@ -168,7 +167,7 @@ class TestSyntheticTree(unittest.TestCase):
           with self.subTest(tag=tag, values=values):
             writeLate(inp, tag, values)
             prune.main([inp, out, "--tolerance", tolerance])
-            pruned = rdDASHTree.DASHTree(out, ["result", "late"])
+            pruned = DASHTree.DASHTree(out, ["result", "late"])
             self.assertEqual(list(pruned.GetAtomNodePath(self.mol, 0)), path)
             self.assertEqual(pruned.GetAtomProperty(self.mol, 0, "late"), expected)
             if nNodes is not None:
@@ -178,7 +177,7 @@ class TestSyntheticTree(unittest.TestCase):
       # a column that the output leaves out keeps no node
       writeLate(inp, container.DTYPE_F64, ((3, 7), ))
       prune.main([inp, out, "--tolerance", "0.1", "--props", "result"])
-      pruned = rdDASHTree.DASHTree(out, ["result"])
+      pruned = DASHTree.DASHTree(out, ["result"])
       self.assertEqual(list(pruned.GetAtomNodePath(self.mol, 0)), [M, 0, 1])
       del pruned
 
@@ -229,7 +228,7 @@ class TestSyntheticTree(unittest.TestCase):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
       out = os.path.join(d, "populated.dash")
       populate.writeTree(_fixturePath(), out, columns)
-      tree = rdDASHTree.DASHTree(out)
+      tree = DASHTree.DASHTree(out)
       self.assertEqual(sorted(tree.GetAvailablePropertyNames()),
                        ["q", "q_count", "q_std", "result", "size", "std"])
 
@@ -249,7 +248,7 @@ class TestSyntheticTree(unittest.TestCase):
       # without a q value. The H root keeps its children, so 7 nodes stay
       pruned = os.path.join(d, "pruned.dash")
       prune.main([out, pruned, "--tolerance", "0.001", "--value-property", "q"])
-      tree = rdDASHTree.DASHTree(pruned)
+      tree = DASHTree.DASHTree(pruned)
       self.assertEqual(tree.GetNumNodes(), 7)
       self.assertEqual(list(tree.GetAtomNodePath(self.mol, 8)), [H, 0, 3])
       self.assertEqual(tree.GetAtomProperty(self.mol, 8, "q"), 6.0)
@@ -257,7 +256,7 @@ class TestSyntheticTree(unittest.TestCase):
 
       # a new column replaces the column of the same name
       populate.writeTree(_fixturePath(), out, [("result", ) + columns[0][1:]])
-      tree = rdDASHTree.DASHTree(out)
+      tree = DASHTree.DASHTree(out)
       self.assertEqual(sorted(tree.GetAvailablePropertyNames()), ["result", "size", "std"])
       self.assertEqual(tree.GetAtomProperty(self.mol, 3, "result"), 5.0)  # the fixture has 0.12
       del tree
@@ -301,7 +300,7 @@ class TestSyntheticTree(unittest.TestCase):
       with contextlib.redirect_stderr(err):
         populate.main([_fixturePath(), out, sdf, "--props", "q", "--drop-existing"])
       self.assertIn("skipped 1 records that do not parse and 1 molecules", err.getvalue())
-      tree = rdDASHTree.DASHTree(out)
+      tree = DASHTree.DASHTree(out)
       self.assertEqual(sorted(tree.GetAvailablePropertyNames()), ["q", "q_count", "q_std"])
       self.assertEqual([tree.GetAtomProperty(self.mol, i, "q") for i in (0, 3, 8)], [1.0, 5.0, 6.0])
       del tree
@@ -375,9 +374,9 @@ class TestBundledTree(unittest.TestCase):
       if m is not None
     ]
     self.assertEqual(len(mols), 100)
-    options = rdDASHTree.NormalizationOptions()
+    options = DASHTree.NormalizationOptions()
     options.params.legacyTieBreaking = True
-    charges = [rdDASHTree.GetPartialCharges(self.tree, m, options) for m in mols]
+    charges = [DASHTree.GetPartialCharges(self.tree, m, options) for m in mols]
     diffs = []
     with open(os.path.join(testData, "dash_ref_values.txt")) as f:
       for line in f:
@@ -394,7 +393,7 @@ class TestBundledTree(unittest.TestCase):
     # the two CH2 of 5-aminoisoindoline fit the same node, so the two rules
     # descend to different nodes and count the values there
     mol = Chem.AddHs(Chem.MolFromSmiles("Nc1ccc2CNCc2c1"))
-    legacy = rdDASHTree.DASHParams()
+    legacy = DASHTree.DASHParams()
     legacy.legacyTieBreaking = True
     records = [(mol, {"q": np.ones(mol.GetNumAtoms())})]
     counts = [

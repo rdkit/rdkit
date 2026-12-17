@@ -181,15 +181,18 @@ DASH::DASHTreeNode nodeGetItem(const DASH::DASHTreeNode &self, int i) {
 }
 
 const char *moduleDoc =
-    "Module for DASH: per-atom properties and partial charges from a\n"
-    "Dynamic Attention-based Substructure Hierarchy.\n\n"
-    "DASHTree(path) opens a .dash container. rdkit.Chem.DASHTree has\n"
-    "GetDASHTree() and the convert and prune tools.\n\n"
-    "NOTE: This functionality is experimental and the API and/or results may "
-    "change in future releases.\n\n"
-    "References:\n"
-    "  M. Lehner et al., J. Chem. Inf. Model. 2023, 63, 6014\n"
-    "  M. Lehner et al., J. Chem. Phys. 2024, 161, 074103\n";
+    R"DOC(Module for DASH: per-atom properties and partial charges from a
+Dynamic Attention-based Substructure Hierarchy.
+
+DASHTree(path) opens a .dash container. rdkit.Chem.DASHTree has
+GetDASHTree() and the convert and prune tools.
+
+NOTE: This functionality is experimental and the API and/or results may change in future releases.
+
+References:
+  M. Lehner et al., J. Chem. Inf. Model. 2023, 63, 6014 https://doi.org/10.1021/acs.jcim.3c00800
+  M. Lehner et al., J. Chem. Phys. 2024, 161, 074103 https://doi.org/10.1063/5.0218154
+)DOC";
 
 }  // namespace
 
@@ -208,19 +211,16 @@ BOOST_PYTHON_MODULE(rdDASHTree) {
                      "maximum number of tree levels to descend (default 16)")
       .def_readwrite(
           "attentionThreshold", &DASH::DASHParams::attentionThreshold,
-          "stop once the attention accumulated over the descent exceeds this "
-          "(default 10.0)")
+          "stop once the attention accumulated over the descent exceeds this (default 10.0)")
       .def_readwrite("attentionIncrementThreshold",
                      &DASH::DASHParams::attentionIncrementThreshold,
                      "stop once a single step contributes less attention than "
                      "this (default 0.0)")
       .def_readwrite(
           "legacyTieBreaking", &DASH::DASHParams::legacyTieBreaking,
-          "where several atoms fit the next node, take the first in "
-          "atom order, as the DASH-tree python package does. The result "
-          "then depends on the atom order. By default, the descent "
-          "follows each of them until the tree distinguishes them "
-          "(default False)")
+          R"DOC(where several atoms fit the next node, take the first in atom order, as the DASH-tree python package does. 
+The result then depends on the atom order. 
+By default, the descent follows each of them until the tree distinguishes them.)DOC")
       .def("__setattr__", &safeSetattr);
 
   python::class_<DASH::NormalizationOptions>(
@@ -230,74 +230,77 @@ BOOST_PYTHON_MODULE(rdDASHTree) {
       .def_readwrite("valueProperty",
                      &DASH::NormalizationOptions::valueProperty,
                      "property column that holds the values (default 'result')")
-      .def_readwrite("stdProperty", &DASH::NormalizationOptions::stdProperty,
-                     "property column that holds their standard deviations "
-                     "(default 'std'). STD_WEIGHTED needs it. The others only "
-                     "report it")
+      .def_readwrite(
+          "stdProperty", &DASH::NormalizationOptions::stdProperty,
+          "property column that holds their standard deviations (default 'std'). STD_WEIGHTED needs it. The others only report it")
       .def_readwrite("normalization",
                      &DASH::NormalizationOptions::normalization,
                      "a Normalization (default STD_WEIGHTED)")
-      .def_readwrite("defaultStdValue",
-                     &DASH::NormalizationOptions::defaultStdValue,
-                     "substituted for a stored deviation that is absent or "
-                     "not positive (default 0.1)")
+      .def_readwrite(
+          "defaultStdValue", &DASH::NormalizationOptions::defaultStdValue,
+          "substituted for a stored deviation that is absent or not positive (default 0.1)")
       .def_readwrite("params", &DASH::NormalizationOptions::params,
                      "the DASHParams that control the match")
       .def("__setattr__", &safeSetattr);
 
-  python::class_<DASH::DASHTreeNode>(
-      "DASHTreeNode",
-      "One node of a DASH tree.\n\n"
-      "A node describes itself relative to its parent.\n"
-      "GetAtomFeatureIndex returns the atom-feature class of the atom it adds\n"
-      "to the matched substructure. GetConAtom returns the position in that\n"
-      "substructure of the atom it attaches to. GetConType returns the bond\n"
-      "descriptor between them: 1, 2, 3 for the bond order, 4 for a\n"
-      "conjugated bond. A branch root, and the heavy-atom child of a hydrogen\n"
-      "root, attach to nothing. For them, GetConAtom and GetConType return\n"
-      "-1.\n\n"
-      "A node is a sequence of its children: len(node), node[i] and\n"
-      "'for child in node' all work.\n\n"
-      "Nodes read straight from the mapped file. The tree they came from\n"
-      "stays alive for as long as one of its nodes exists.\n",
-      python::no_init)
+  python::class_<DASH::DASHTreeNode>("DASHTreeNode",
+                                     R"DOC(One node of a DASH tree.
+
+A node describes itself relative to its parent.
+GetAtomFeatureIndex returns the atom-feature class of the atom it adds
+to the matched substructure. GetConAtom returns the position in that
+substructure of the atom it attaches to. GetConType returns the bond
+descriptor between them: 1, 2, 3 for the bond order, 4 for a
+conjugated bond. A branch root, and the heavy-atom child of a hydrogen
+root, attach to nothing. For them, GetConAtom and GetConType return
+-1.
+
+A node is a sequence of its children: len(node), node[i] and
+'for child in node' all work.
+
+Nodes read straight from the mapped file. The tree they came from
+stays alive for as long as one of its nodes exists.
+)DOC",
+                                     python::no_init)
       .def("GetBranch", &DASH::DASHTreeNode::getBranch, python::args("self"),
            "Returns the branch the node belongs to.")
-      .def("GetId", &DASH::DASHTreeNode::getId, python::args("self"),
-           "Returns the node's id within its branch, as GetAtomNodePath "
-           "reports it.")
+      .def(
+          "GetId", &DASH::DASHTreeNode::getId, python::args("self"),
+          "Returns the node's id within its branch, as GetAtomNodePath reports it.")
       .def("GetAtomFeatureIndex", &DASH::DASHTreeNode::getAtomFeatureIndex,
            python::args("self"),
            "Returns the atom-feature class of the atom this node adds.")
-      .def("GetConAtom", &DASH::DASHTreeNode::getConAtom, python::args("self"),
-           "Returns the position of the substructure atom this node attaches "
-           "to,\n-1 for none.")
+      .def(
+          "GetConAtom", &DASH::DASHTreeNode::getConAtom, python::args("self"),
+          "Returns the position of the substructure atom this node attaches to, -1 for none.")
       .def("GetConType", &DASH::DASHTreeNode::getConType, python::args("self"),
            "Returns the bond descriptor of that attachment, -1 for none.")
       .def("GetNumChildren", &DASH::DASHTreeNode::getNumChildren,
            python::args("self"), "Returns how many children the node has.")
-      .def("GetChild", &DASH::DASHTreeNode::getChild,
-           python::with_custodian_and_ward_postcall<0, 1>(),
-           python::args("self", "i"),
-           "Returns the i-th child. Raises IndexError unless i is below\n"
-           "GetNumChildren().")
+      .def(
+          "GetChild", &DASH::DASHTreeNode::getChild,
+          python::with_custodian_and_ward_postcall<0, 1>(),
+          python::args("self", "i"),
+          "Returns the i-th child. Raises IndexError unless i is below GetNumChildren().")
       .def("__len__", &DASH::DASHTreeNode::getNumChildren, python::args("self"),
            "Returns the number of children.")
       .def("__getitem__", nodeGetItem,
            python::with_custodian_and_ward_postcall<0, 1>(),
            python::args("self", "i"),
-           "Returns the i-th child. A negative i counts from the end. Raises\n"
-           "IndexError for an i past the end, which ends a for-loop over the\n"
-           "node.")
+           R"DOC(Returns the i-th child. A negative i counts from the end.
+
+Raises IndexError for an i past the end, which ends a for-loop over the node.)DOC")
       .def("GetAttention", &DASH::DASHTreeNode::getAttention,
            python::args("self"),
            "Returns the attention weight the tree assigned to this node.")
       .def("IsStopNode", &DASH::DASHTreeNode::isStopNode, python::args("self"),
            "Returns whether a descent at the default threshold stops here.")
-      .def("GetValue", &DASH::DASHTreeNode::getValue,
-           python::args("self", "property"),
-           "Returns the value of a property at this node, NaN if it carries "
-           "none.\nRaises ValueError if the property was not resolved.");
+      .def(
+          "GetValue", &DASH::DASHTreeNode::getValue,
+          python::args("self", "property"),
+          R"DOC(Returns the value of a property at this node, NaN if it carries none.
+
+Raises ValueError if the property was not resolved.)DOC");
 
   python::class_<DASH::DASHTree, boost::noncopyable>(
       "DASHTree", "A memory-mapped DASH tree.", python::no_init)
@@ -306,12 +309,13 @@ BOOST_PYTHON_MODULE(rdDASHTree) {
                makeDASHTree, python::default_call_policies(),
                (python::arg("filename"),
                 python::arg("properties") = python::object())),
-           "Maps a '.dash' container.\n\n"
-           "  ARGUMENTS:\n"
-           "    - filename: path to the container\n"
-           "    - properties: the property columns to resolve. None or an "
-           "empty\n"
-           "      sequence means every column in the file\n")
+           R"DOC(Maps a '.dash' container.
+
+  ARGUMENTS:
+    - filename: path to the container
+    - properties: the property columns to resolve. None or an empty
+      sequence means every column in the file
+)DOC")
 
       .def("GetNumBranches", &DASH::DASHTree::getNumBranches,
            python::args("self"),
@@ -323,118 +327,111 @@ BOOST_PYTHON_MODULE(rdDASHTree) {
            python::args("self"), "Returns the path the tree was mapped from.")
       .def("GetPropertyNames", propertyNames, python::args("self"),
            "Returns the property columns that were resolved.")
-      .def("GetAvailablePropertyNames", availablePropertyNames,
-           python::args("self"),
-           "Returns every property column the file holds, whether or not it "
-           "was\nresolved at construction.")
+      .def(
+          "GetAvailablePropertyNames", availablePropertyNames,
+          python::args("self"),
+          "Returns every property column the file holds, whether or not it was resolved at construction.")
 
-      .def("GetAtomNodePath", getAtomNodePath,
-           (python::arg("self"), python::arg("mol"), python::arg("atomIdx"),
-            python::arg("params") = DASH::DASHParams()),
-           "Returns the nodes the match for one atom descended through: the "
-           "branch\n"
-           "index followed by the node ids of the descent.\n")
-      .def("GetMatchedSubstructure", getMatchedSubstructure,
-           (python::arg("self"), python::arg("mol"), python::arg("atomIdx"),
-            python::arg("params") = DASH::DASHParams()),
-           "Returns the atom indices a match covers, as a tuple in the order "
-           "the\n"
-           "descent added them. With path = GetAtomNodePath(mol, atomIdx, "
-           "params),\n"
-           "entry i is the atom that GetNode(path[0], path[i + 1]) matched, "
-           "and the\n"
-           "position a node's GetConAtom refers to. A hydrogen is matched "
-           "through\n"
-           "its heavy neighbour. For a hydrogen, entry i is the atom of "
-           "path[i + 2],\n"
-           "and the hydrogen itself is not in the tuple.\n")
+      .def(
+          "GetAtomNodePath", getAtomNodePath,
+          (python::arg("self"), python::arg("mol"), python::arg("atomIdx"),
+           python::arg("params") = DASH::DASHParams()),
+          "Returns the nodes the match for one atom descended through: the branch index followed by the node ids of the descent.")
+      .def(
+          "GetMatchedSubstructure", getMatchedSubstructure,
+          (python::arg("self"), python::arg("mol"), python::arg("atomIdx"),
+           python::arg("params") = DASH::DASHParams()),
+          R"DOC(Returns the atom indices a match covers, as a tuple in the order the descent added them.
+
+With path = GetAtomNodePath(mol, atomIdx, params), entry i is the atom that GetNode(path[0], path[i + 1]) matched,
+and the position a node's GetConAtom refers to. A hydrogen is matched through its heavy neighbour.
+For a hydrogen, entry i is the atom of path[i + 2], and the hydrogen itself is not in the tuple.
+)DOC")
 
       .def("GetRoot", &DASH::DASHTree::getRoot,
            python::with_custodian_and_ward_postcall<0, 1>(),
            python::args("self", "branch"), "Returns the root node of a branch.")
-      .def("GetNode", &DASH::DASHTree::getNode,
-           python::with_custodian_and_ward_postcall<0, 1>(),
-           python::args("self", "branch", "nodeId"),
-           "Returns a node by branch and id, in the numbering GetAtomNodePath\n"
-           "reports: GetNode(path[0], path[k]) is the k-th node of a match.\n")
+      .def(
+          "GetNode", &DASH::DASHTree::getNode,
+          python::with_custodian_and_ward_postcall<0, 1>(),
+          python::args("self", "branch", "nodeId"),
+          "Returns a node by branch and id, in the numbering GetAtomNodePath reports: GetNode(path[0], path[k]) is the k-th node of a match.")
 
       .def(
           "GetAtomProperty", &DASH::DASHTree::getAtomProperty,
           (python::arg("self"), python::arg("mol"), python::arg("atomIdx"),
            python::arg("property"), python::arg("params") = DASH::DASHParams()),
-          "Returns the value of a property for one atom.\n\n"
-          "  The deepest node of the match that carries a value gives\n"
-          "  the result. Where the deepest nodes have none, a shallower,\n"
-          "  more general substructure gives it. Returns NaN if no node\n"
-          "  on the path carries one.\n")
+          R"DOC(Returns the value of a property for one atom.
+
+The deepest node of the match that carries a value gives
+the result. Where the deepest nodes have none, a shallower,
+more general substructure gives it.
+
+Returns NaN if no node on the path carries one.)DOC")
       .def("GetMolProperty", getMolProperty,
            (python::arg("self"), python::arg("mol"), python::arg("property"),
             python::arg("params") = DASH::DASHParams(),
             python::arg("throwOnFailure") = true),
-           "Returns the value of a property for every atom of a molecule.\n")
-      .def("GetNormalizedMolProperty", getNormalizedMolProperty,
-           (python::arg("self"), python::arg("mol"), python::arg("target"),
-            python::arg("options") = DASH::NormalizationOptions(),
-            python::arg("throwOnFailure") = true),
-           "Returns the value of options.valueProperty for every atom, "
-           "adjusted\n"
-           "so the values sum to target.\n")
-      .def("GetNormalizedMolPropertyBatch", getNormalizedMolPropertyBatch,
-           (python::arg("self"), python::arg("mols"), python::arg("targets"),
-            python::arg("options") = DASH::NormalizationOptions(),
-            python::arg("numThreads") = 1,
-            python::arg("throwOnFailure") = false),
-           "Runs GetNormalizedMolProperty for an iterable of molecules, one "
-           "target\n"
-           "each. See GetPartialChargesBatch for the threading semantics.\n")
-      .def("GetMolPropertyBatch", getMolPropertyBatch,
-           (python::arg("self"), python::arg("mols"), python::arg("property"),
-            python::arg("params") = DASH::DASHParams(),
-            python::arg("numThreads") = 1,
-            python::arg("throwOnFailure") = false),
-           "Returns the value of a property for every atom of every molecule "
-           "in\n"
-           "an iterable. See GetPartialChargesBatch for the threading "
-           "semantics.\n")
-
-      .def("GetAtomFeature", treeAtomFeature,
-           (python::arg("self"), python::arg("index")),
-           "Returns the atom-feature class with the given branch index as\n"
-           "(atomicNum, degree, formalCharge, conjugated, numHs).\n")
-      .def("GetAtomFeatureIndex", &DASH::DASHTree::getAtomFeatureIndex,
-           (python::arg("self"), python::arg("atom")),
-           "Returns the branch index of an atom, or -1 if the atom is in none\n"
-           "of the tree's atom-feature classes.\n");
-  python::def("GetPartialCharges", getPartialCharges,
-              (python::arg("tree"), python::arg("mol"),
-               python::arg("options") = DASH::NormalizationOptions(),
-               python::arg("throwOnFailure") = true),
-              "Returns one partial charge per atom, normalized so they sum to "
-              "the\n"
-              "molecule's formal charge.\n");
+           "Returns the value of a property for every atom of a molecule.")
+      .def(
+          "GetNormalizedMolProperty", getNormalizedMolProperty,
+          (python::arg("self"), python::arg("mol"), python::arg("target"),
+           python::arg("options") = DASH::NormalizationOptions(),
+           python::arg("throwOnFailure") = true),
+          "Returns the value of options.valueProperty for every atom, adjusted so the values sum to target.")
+      .def(
+          "GetNormalizedMolPropertyBatch", getNormalizedMolPropertyBatch,
+          (python::arg("self"), python::arg("mols"), python::arg("targets"),
+           python::arg("options") = DASH::NormalizationOptions(),
+           python::arg("numThreads") = 1,
+           python::arg("throwOnFailure") = false),
+          R"DOC(Runs GetNormalizedMolProperty for an iterable of molecules, one target each.
+See GetPartialChargesBatch for the threading semantics.)DOC")
+      .def(
+          "GetMolPropertyBatch", getMolPropertyBatch,
+          (python::arg("self"), python::arg("mols"), python::arg("property"),
+           python::arg("params") = DASH::DASHParams(),
+           python::arg("numThreads") = 1,
+           python::arg("throwOnFailure") = false),
+          R"DOC(Returns the value of a property for every atom of every molecule in an iterable. 
+See GetPartialChargesBatch for the threading semantics.)DOC")
+      .def(
+          "GetAtomFeature", treeAtomFeature,
+          (python::arg("self"), python::arg("index")),
+          "Returns the atom-feature class with the given branch index as (atomicNum, degree, formalCharge, conjugated, numHs).")
+      .def(
+          "GetAtomFeatureIndex", &DASH::DASHTree::getAtomFeatureIndex,
+          (python::arg("self"), python::arg("atom")),
+          "Returns the branch index of an atom, or -1 if the atom is in none of the tree's atom-feature classes.");
+  python::def(
+      "GetPartialCharges", getPartialCharges,
+      (python::arg("tree"), python::arg("mol"),
+       python::arg("options") = DASH::NormalizationOptions(),
+       python::arg("throwOnFailure") = true),
+      R"DOC(Returns one partial charge per atom, normalized so they sum to the molecule's formal charge.
+throwOnFailure controls whether exceptions are thrown on failure.)DOC");
   python::def(
       "GetPartialChargesDetails", getPartialChargesDetails,
       (python::arg("tree"), python::arg("mol"),
        python::arg("options") = DASH::NormalizationOptions(),
        python::arg("throwOnFailure") = true),
-      "Like GetPartialCharges, but returns a dict that also holds the raw "
-      "tree\n"
-      "values ('raw'), the deviations used ('std') and how deep each "
-      "atom's\n"
-      "match went ('matchDepth').\n");
+      R"DOC(Like GetPartialCharges, but returns a dict that also holds the raw tree values ('raw'),
+the deviations used ('std'), and how deep each atom's match went ('matchDepth').)DOC");
 
   python::def(
       "GetPartialChargesBatch", getPartialChargesBatch,
       (python::arg("tree"), python::arg("mols"),
        python::arg("options") = DASH::NormalizationOptions(),
        python::arg("numThreads") = 1, python::arg("throwOnFailure") = false),
-      "Returns partial charges for an iterable of molecules.\n\n"
-      "  ARGUMENTS:\n"
-      "    - tree: the DASH tree to use\n"
-      "    - mols: an iterable of molecules. None entries give empty "
-      "results\n"
-      "    - numThreads: how many threads to use. 0 means every hardware\n"
-      "      thread. A negative value leaves that many of them unused.\n\n"
-      "  Each thread takes one molecule at a time, so a batch of unequal\n"
-      "  molecules still balances across the threads.\n");
+      R"DOC(Returns partial charges for an iterable of molecules.
+  ARGUMENTS:
+    - tree: the DASH tree to use
+    - mols: an iterable of molecules. None entries give empty results
+    - numThreads: how many threads to use. 0 means every hardware
+      thread. A negative value leaves that many of them unused.
+    - throwOnFailure: controls whether exceptions are thrown on failure.
+
+  Each thread takes one molecule at a time, so a batch of unequal
+  molecules still balances across the threads.
+)DOC");
 }

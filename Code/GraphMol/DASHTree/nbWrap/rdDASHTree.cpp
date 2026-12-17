@@ -38,15 +38,18 @@ std::vector<const ROMol *> molsFromPython(const nb::list &mols) {
 }
 
 const char *moduleDoc =
-    "Module for DASH: per-atom properties and partial charges from a\n"
-    "Dynamic Attention-based Substructure Hierarchy.\n\n"
-    "DASHTree(path) opens a .dash container. rdkit.Chem.DASHTree has\n"
-    "GetDASHTree() and the convert and prune tools.\n\n"
-    "NOTE: This functionality is experimental and the API and/or results may "
-    "change in future releases.\n\n"
-    "References:\n"
-    "  M. Lehner et al., J. Chem. Inf. Model. 2023, 63, 6014\n"
-    "  M. Lehner et al., J. Chem. Phys. 2024, 161, 074103\n";
+    R"DOC(Module for DASH: per-atom properties and partial charges from a
+Dynamic Attention-based Substructure Hierarchy.
+
+DASHTree(path) opens a .dash container. rdkit.Chem.DASHTree has
+GetDASHTree() and the convert and prune tools.
+
+NOTE: This functionality is experimental and the API and/or results may change in future releases.
+
+References:
+  M. Lehner et al., J. Chem. Inf. Model. 2023, 63, 6014 https://doi.org/10.1021/acs.jcim.3c00800
+  M. Lehner et al., J. Chem. Phys. 2024, 161, 074103 https://doi.org/10.1063/5.0218154
+)DOC";
 
 }  // namespace
 
@@ -96,21 +99,24 @@ NB_MODULE(rdDASHTree, m) {
               "the DASHParams that control the match")
       .def("__setattr__", &safeSetattr);
 
-  nb::class_<DASH::DASHTreeNode>(
-      m, "DASHTreeNode",
-      "One node of a DASH tree.\n\n"
-      "A node describes itself relative to its parent.\n"
-      "GetAtomFeatureIndex returns the atom-feature class of the atom it adds\n"
-      "to the matched substructure. GetConAtom returns the position in that\n"
-      "substructure of the atom it attaches to. GetConType returns the bond\n"
-      "descriptor between them: 1, 2, 3 for the bond order, 4 for a\n"
-      "conjugated bond. A branch root, and the heavy-atom child of a hydrogen\n"
-      "root, attach to nothing. For them, GetConAtom and GetConType return\n"
-      "-1.\n\n"
-      "A node is a sequence of its children: len(node), node[i] and\n"
-      "'for child in node' all work.\n\n"
-      "Nodes read straight from the mapped file. The tree they came from\n"
-      "stays alive for as long as one of its nodes exists.\n")
+  nb::class_<DASH::DASHTreeNode>(m, "DASHTreeNode",
+                                 R"DOC(One node of a DASH tree.
+
+A node describes itself relative to its parent.
+GetAtomFeatureIndex returns the atom-feature class of the atom it adds
+to the matched substructure. GetConAtom returns the position in that
+substructure of the atom it attaches to. GetConType returns the bond
+descriptor between them: 1, 2, 3 for the bond order, 4 for a
+conjugated bond. A branch root, and the heavy-atom child of a hydrogen
+root, attach to nothing. For them, GetConAtom and GetConType return
+-1.
+
+A node is a sequence of its children: len(node), node[i] and
+'for child in node' all work.
+
+Nodes read straight from the mapped file. The tree they came from
+stays alive for as long as one of its nodes exists.
+)DOC")
       .def("GetBranch", &DASH::DASHTreeNode::getBranch,
            "Returns the branch the node belongs to.")
       .def("GetId", &DASH::DASHTreeNode::getId,
@@ -142,16 +148,16 @@ NB_MODULE(rdDASHTree, m) {
             return self.getChild(static_cast<unsigned int>(index));
           },
           "i"_a, nb::keep_alive<0, 1>(),
-          "Returns the i-th child. A negative i counts from the end. Raises\n"
-          "IndexError for an i past the end, which ends a for-loop over the\n"
-          "node.")
+          "Returns the i-th child. A negative i counts from the end. Raises IndexError for an i past the end, which ends a for-loop over the node.")
       .def("GetAttention", &DASH::DASHTreeNode::getAttention,
            "Returns the attention weight the tree assigned to this node.")
       .def("IsStopNode", &DASH::DASHTreeNode::isStopNode,
            "Returns whether a descent at the default threshold stops here.")
-      .def("GetValue", &DASH::DASHTreeNode::getValue, "property"_a,
-           "Returns the value of a property at this node, NaN if it carries "
-           "none.\nRaises ValueError if the property was not resolved.");
+      .def(
+          "GetValue", &DASH::DASHTreeNode::getValue, "property"_a,
+          R"DOC(Returns the value of a property at this node, NaN if it carries none.
+
+Raises ValueError if the property was not resolved.)DOC");
 
   nb::class_<DASH::DASHTree>(m, "DASHTree", "A memory-mapped DASH tree.")
       .def(
@@ -163,12 +169,13 @@ NB_MODULE(rdDASHTree, m) {
             new (self) DASH::DASHTree(filename, names);
           },
           "filename"_a, "properties"_a = nb::none(),
-          "Maps a '.dash' container.\n\n"
-          "  ARGUMENTS:\n"
-          "    - filename: path to the container\n"
-          "    - properties: the property columns to resolve. None or an "
-          "empty\n"
-          "      sequence means every column in the file\n")
+          R"DOC(Maps a '.dash' container.
+
+  ARGUMENTS:
+    - filename: path to the container
+    - properties: the property columns to resolve. None or an empty
+      sequence means every column in the file
+)DOC")
 
       .def("GetNumBranches", &DASH::DASHTree::getNumBranches,
            "Returns the number of atom-feature branches in the file.")
@@ -178,11 +185,10 @@ NB_MODULE(rdDASHTree, m) {
            "Returns the path the tree was mapped from.")
       .def("GetPropertyNames", &DASH::DASHTree::getPropertyNames,
            "Returns the property columns that were resolved.")
-      .def("GetAvailablePropertyNames",
-           &DASH::DASHTree::getAvailablePropertyNames,
-           "Returns every property column the file holds, whether or not it "
-           "was\nresolved at construction.")
-
+      .def(
+          "GetAvailablePropertyNames",
+          &DASH::DASHTree::getAvailablePropertyNames,
+          "Returns every property column the file holds, whether or not it was resolved at construction.")
       .def(
           "GetAtomNodePath",
           [](const DASH::DASHTree &self, const ROMol &mol, unsigned int atomIdx,
@@ -190,9 +196,7 @@ NB_MODULE(rdDASHTree, m) {
             return self.getAtomNodePath(mol, atomIdx, params);
           },
           "mol"_a, "atomIdx"_a, "params"_a = DASH::DASHParams(),
-          "Returns the nodes the match for one atom descended through: the "
-          "branch\n"
-          "index followed by the node ids of the descent.\n")
+          "Returns the nodes the match for one atom descended through: the branch index followed by the node ids of the descent.")
       .def(
           "GetMatchedSubstructure",
           [](const DASH::DASHTree &self, const ROMol &mol, unsigned int atomIdx,
@@ -201,32 +205,28 @@ NB_MODULE(rdDASHTree, m) {
                 nb::cast(self.getMatchedSubstructure(mol, atomIdx, params)));
           },
           "mol"_a, "atomIdx"_a, "params"_a = DASH::DASHParams(),
-          "Returns the atom indices a match covers, as a tuple in the order "
-          "the\n"
-          "descent added them. With path = GetAtomNodePath(mol, atomIdx, "
-          "params),\n"
-          "entry i is the atom that GetNode(path[0], path[i + 1]) matched, "
-          "and the\n"
-          "position a node's GetConAtom refers to. A hydrogen is matched "
-          "through\n"
-          "its heavy neighbour. For a hydrogen, entry i is the atom of "
-          "path[i + 2],\n"
-          "and the hydrogen itself is not in the tuple.\n")
+          R"DOC(Returns the atom indices a match covers, as a tuple in the order the descent added them.
+
+With path = GetAtomNodePath(mol, atomIdx, params), entry i is the atom that GetNode(path[0], path[i + 1]) matched,
+and the position a node's GetConAtom refers to. A hydrogen is matched through its heavy neighbour. 
+For a hydrogen, entry i is the atom of path[i + 2], and the hydrogen itself is not in the tuple.\n")DOC")
 
       .def("GetRoot", &DASH::DASHTree::getRoot, "branch"_a,
            nb::keep_alive<0, 1>(), "Returns the root node of a branch.")
-      .def("GetNode", &DASH::DASHTree::getNode, "branch"_a, "nodeId"_a,
-           nb::keep_alive<0, 1>(),
-           "Returns a node by branch and id, in the numbering GetAtomNodePath\n"
-           "reports: GetNode(path[0], path[k]) is the k-th node of a match.\n")
+      .def(
+          "GetNode", &DASH::DASHTree::getNode, "branch"_a, "nodeId"_a,
+          nb::keep_alive<0, 1>(),
+          "Returns a node by branch and id, in the numbering GetAtomNodePath reports: GetNode(path[0], path[k]) is the k-th node of a match")
 
       .def("GetAtomProperty", &DASH::DASHTree::getAtomProperty, "mol"_a,
            "atomIdx"_a, "property"_a, "params"_a = DASH::DASHParams(),
-           "Returns the value of a property for one atom.\n\n"
-           "  The deepest node of the match that carries a value gives\n"
-           "  the result. Where the deepest nodes have none, a shallower,\n"
-           "  more general substructure gives it. Returns NaN if no node\n"
-           "  on the path carries one.\n")
+           R"DOC(Returns the value of a property for one atom.
+
+The deepest node of the match that carries a value gives
+the result. Where the deepest nodes have none, a shallower,
+more general substructure gives it. 
+
+Returns NaN if no node on the path carries one.)DOC")
       .def(
           "GetMolProperty",
           [](const DASH::DASHTree &self, const ROMol &mol,
@@ -246,9 +246,7 @@ NB_MODULE(rdDASHTree, m) {
           },
           "mol"_a, "target"_a, "options"_a = DASH::NormalizationOptions(),
           "throwOnFailure"_a = true,
-          "Returns the value of options.valueProperty for every atom, "
-          "adjusted\n"
-          "so the values sum to target.\n")
+          "Returns the value of options.valueProperty for every atom, adjusted so the values sum to target.")
       .def(
           "GetNormalizedMolPropertyBatch",
           [](const DASH::DASHTree &self, const nb::object &mols,
@@ -263,10 +261,9 @@ NB_MODULE(rdDASHTree, m) {
           },
           "mols"_a, "targets"_a, "options"_a = DASH::NormalizationOptions(),
           "numThreads"_a = 1, "throwOnFailure"_a = false,
-          "Runs GetNormalizedMolProperty for an iterable of molecules, one "
-          "target\n"
-          "each. See GetPartialChargesBatch for the threading semantics.\n"
-          "throwOnFailure controls whether exceptions are thrown on failure.\n")
+          R"DOC(Runs GetNormalizedMolProperty for an iterable of molecules, one target each. 
+See GetPartialChargesBatch for the threading semantics.
+throwOnFailure controls whether exceptions are thrown on failure.)DOC")
       .def(
           "GetMolPropertyBatch",
           [](const DASH::DASHTree &self, const nb::object &mols,
@@ -280,10 +277,8 @@ NB_MODULE(rdDASHTree, m) {
           },
           "mols"_a, "property"_a, "params"_a = DASH::DASHParams(),
           "numThreads"_a = 1, "throwOnFailure"_a = false,
-          "Returns the value of a property for every atom of every molecule "
-          "in\n"
-          "an iterable. See GetPartialChargesBatch for the threading "
-          "semantics.\n")
+          R"DOC(Returns the value of a property for every atom of every molecule as an iterable. 
+See GetPartialChargesBatch for the threading semantics.\n)DOC")
 
       .def(
           "GetAtomFeature",
@@ -291,12 +286,10 @@ NB_MODULE(rdDASHTree, m) {
             return featureToPython(self.getAtomFeature(index));
           },
           "index"_a,
-          "Returns the atom-feature class with the given branch index as\n"
-          "(atomicNum, degree, formalCharge, conjugated, numHs).\n")
-      .def("GetAtomFeatureIndex", &DASH::DASHTree::getAtomFeatureIndex,
-           "atom"_a,
-           "Returns the branch index of an atom, or -1 if the atom is in none\n"
-           "of the tree's atom-feature classes.\n");
+          "Returns the atom-feature class with the given branch index as (atomicNum, degree, formalCharge, conjugated, numHs).")
+      .def(
+          "GetAtomFeatureIndex", &DASH::DASHTree::getAtomFeatureIndex, "atom"_a,
+          "Returns the branch index of an atom, or -1 if the atom is in none of the tree's atom-feature classes.");
   m.def(
       "GetPartialCharges",
       [](const DASH::DASHTree &tree, const ROMol &mol,
@@ -305,10 +298,8 @@ NB_MODULE(rdDASHTree, m) {
       },
       "tree"_a, "mol"_a, "options"_a = DASH::NormalizationOptions(),
       "throwOnFailure"_a = true,
-      "Returns one partial charge per atom, normalized so they sum to "
-      "the\n"
-      "molecule's formal charge.\n"
-      "throwOnFailure controls whether exceptions are thrown on failure.\n");
+      R"DOC(Returns one partial charge per atom, normalized so they sum to themolecule's formal charge.
+throwOnFailure controls whether exceptions are thrown on failure.)DOC");
   m.def(
       "GetPartialChargesDetails",
       [](const DASH::DASHTree &tree, const ROMol &mol,
@@ -324,11 +315,8 @@ NB_MODULE(rdDASHTree, m) {
       },
       "tree"_a, "mol"_a, "options"_a = DASH::NormalizationOptions(),
       "throwOnFailure"_a = true,
-      "Like GetPartialCharges, but returns a dict that also holds the raw "
-      "tree\n"
-      "values ('raw'), the deviations used ('std') and how deep each "
-      "atom's\n"
-      "match went ('matchDepth').\n");
+      R"DOC(Like GetPartialCharges, but returns a dict that also holds the raw tree values ('raw'), 
+the deviations used ('std'), and how deep each atom's match went ('matchDepth').)DOC");
 
   m.def(
       "GetPartialChargesBatch",
@@ -347,13 +335,14 @@ NB_MODULE(rdDASHTree, m) {
       },
       "tree"_a, "mols"_a, "options"_a = DASH::NormalizationOptions(),
       "numThreads"_a = 1, "throwOnFailure"_a = false,
-      "Returns partial charges for an iterable of molecules.\n\n"
-      "  ARGUMENTS:\n"
-      "    - mols: an iterable of molecules. None entries give empty "
-      "results\n"
-      "    - numThreads: how many threads to use. 0 means every hardware\n"
-      "      thread. A negative value leaves that many of them unused.\n"
-      "    - throwOnFailure: controls whether exceptions are thrown on failure.\n\n"
-      "  Each thread takes one molecule at a time, so a batch of unequal\n"
-      "  molecules still balances across the threads.\n");
+      R"DOC(Returns partial charges for an iterable of molecules.
+  ARGUMENTS:
+    - mols: an iterable of molecules. None entries give empty results
+    - numThreads: how many threads to use. 0 means every hardware
+      thread. A negative value leaves that many of them unused.
+    - throwOnFailure: controls whether exceptions are thrown on failure.
+
+  Each thread takes one molecule at a time, so a batch of unequal
+  molecules still balances across the threads.
+)DOC");
 }

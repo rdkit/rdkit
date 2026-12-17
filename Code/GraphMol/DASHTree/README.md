@@ -23,12 +23,11 @@ from a legacy tree.
 
 ```python
 from rdkit import Chem
-from rdkit.Chem.DASHTree import GetDASHTree
-from rdkit.Chem.DASHTree import rdDASHTree
+from rdkit.Chem import DASHTree
 
 mol = Chem.AddHs(Chem.MolFromSmiles("CC(=O)Nc1ccc(O)cc1"))  # hydrogens carry charge, so make them explicit
-tree = GetDASHTree()                                       # the initial_test tree, see below
-charges = rdDASHTree.GetPartialCharges(tree, mol)                      # one float per atom, with the formal charge as their sum
+tree = DASHTree.GetDASHTree()                                       # the initial_test tree, see below
+charges = DASHTree.GetPartialCharges(tree, mol)                      # one float per atom, with the formal charge as their sum
 ```
 
 With no argument, `GetDASHTree()` uses `$RDKIT_DASH_TREE` if it is set, and
@@ -172,17 +171,17 @@ tree = GetDASHTree("charges.dash", ["result", "std"])
 mol = Chem.AddHs(Chem.MolFromSmiles("CC(=O)Nc1ccc(O)cc1"))
 
 # charges, and the data DASH computes them from
-charges = rdDASHTree.GetPartialCharges(tree, mol)
-details = rdDASHTree.GetPartialChargesDetails(tree, mol)        # 'charges', 'raw', 'std', 'matchDepth'
+charges = DASHTree.GetPartialCharges(tree, mol)
+details = DASHTree.GetPartialChargesDetails(tree, mol)        # 'charges', 'raw', 'std', 'matchDepth'
 
 # the rule that makes the charges sum to the formal charge
-options = rdDASHTree.NormalizationOptions()
-options.normalization = rdDASHTree.Normalization.SYMMETRIC   # or NONE, or STD_WEIGHTED (default)
-charges = rdDASHTree.GetPartialCharges(tree, mol, options)
+options = DASHTree.NormalizationOptions()
+options.normalization = DASHTree.Normalization.SYMMETRIC   # or NONE, or STD_WEIGHTED (default)
+charges = DASHTree.GetPartialCharges(tree, mol, options)
 
 # many molecules at once, numThreads=0 uses every core
 mols = [mol, Chem.AddHs(Chem.MolFromSmiles("c1ccncc1"))]
-batch = rdDASHTree.GetPartialChargesBatch(tree, mols, numThreads=0)
+batch = DASHTree.GetPartialChargesBatch(tree, mols, numThreads=0)
 
 # the substructure an atom's descent matched, as SMARTS with the atom mapped as :1
 smarts = GetAtomMatchSmarts(tree, mol, 0)           # [#6X4H3+0:1]-[#6X3H0+0](~[#8X1H0+0])~[#7X3H1+0]~...
@@ -198,7 +197,7 @@ props = GetDASHTree("dash_props_pruned_0.02", ["am1bcc", "am1bcc_std", "dual"])
 dual = props.GetMolProperty(mol, "dual")            # one value per atom, no normalization
 
 # any per-atom property with a molecule-wide total normalizes like the charges do
-options = rdDASHTree.NormalizationOptions()
+options = DASHTree.NormalizationOptions()
 options.valueProperty, options.stdProperty = "am1bcc", "am1bcc_std"
 am1bcc = props.GetNormalizedMolProperty(mol, Chem.GetFormalCharge(mol), options)
 ```
@@ -256,9 +255,9 @@ the package. Over the 100 reference molecules, the std-weighted charges of the
 two rules differ by 0.011 e RMS and by 0.24 e at most.
 
 ```python
-options = rdDASHTree.NormalizationOptions()
+options = DASHTree.NormalizationOptions()
 options.params.legacyTieBreaking = True
-charges = rdDASHTree.GetPartialCharges(tree, mol, options)      # the DASH-tree package's values
+charges = DASHTree.GetPartialCharges(tree, mol, options)      # the DASH-tree package's values
 ```
 
 The rule decides which nodes collect the values when you populate a tree. So

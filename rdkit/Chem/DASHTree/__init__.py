@@ -35,7 +35,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 from rdkit import RDConfig
-from . import rdDASHTree
+from .rdDASHTree import *
 
 #: the trees GetDASHTree() knows by name. initial_test, mbis_pruned_0.01 and
 #: mbis_pruned_0.1 are the MBIS charge tree pruned at 0.02 e, 0.01 e and 0.1 e.
@@ -81,7 +81,7 @@ def _fetch(url, cacheDir):
     with urlopen(Request(url, headers={"User-Agent": "RDKit"}), timeout=60) as response:
       with open(partial, "wb") as out:
         shutil.copyfileobj(response, out)
-    rdDASHTree.DASHTree(str(partial))  # urllib does not notice a connection that closes early
+    DASHTree(str(partial))  # urllib does not notice a connection that closes early
     # only now does it become the cached copy, so an interrupted download
     # cannot leave a truncated container in the cache for later calls
     partial.rename(dest)
@@ -107,7 +107,7 @@ def GetDASHTree(source=None, properties=None, cacheDir=None):
       - cacheDir: the directory for downloads. Defaults to $RDKIT_DASH_DIR
         or a per-user cache directory.
 
-    RETURNS: an rdDASHTree.DASHTree
+    RETURNS: a DASHTree
     """
   if source is None:
     source = os.environ.get("RDKIT_DASH_TREE") or "initial_test"
@@ -117,7 +117,7 @@ def GetDASHTree(source=None, properties=None, cacheDir=None):
   # a windows path has a single-letter scheme, so test for http and https only
   if urlparse(str(source)).scheme in ("http", "https"):
     source = _fetch(str(source), cacheDir or _cacheDir())
-  return rdDASHTree.DASHTree(str(source), properties)
+  return DASHTree(str(source), properties)
 
 
 #: the SMARTS bond for each DASH bond descriptor. DASH records a conjugated bond
@@ -149,7 +149,7 @@ def NodePathToSmarts(tree, nodePath, foldHydrogens=True):
     that is.
 
     ARGUMENTS:
-      - tree: the rdDASHTree.DASHTree the path came from
+      - tree: the DASHTree the path came from
       - nodePath: what GetAtomNodePath returned, the branch index followed by
         node ids
       - foldHydrogens: omit hydrogen nodes, because their neighbour's H count
@@ -221,7 +221,7 @@ def GetAtomMatchSmarts(tree, mol, atomIdx, params=None, foldHydrogens=True):
     Matches the atom the way GetPartialCharges does and writes the nodes it
     descended through as a pattern. See NodePathToSmarts.
     """
-  path = tree.GetAtomNodePath(mol, atomIdx, params or rdDASHTree.DASHParams())
+  path = tree.GetAtomNodePath(mol, atomIdx, params or DASHParams())
   if len(path) < 2:
     raise ValueError(f"no node in the tree describes atom {atomIdx}")
   return NodePathToSmarts(tree, path, foldHydrogens)
