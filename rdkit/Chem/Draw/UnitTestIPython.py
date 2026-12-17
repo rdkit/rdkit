@@ -11,6 +11,7 @@
 """
 import unittest
 import warnings
+from io import BytesIO
 from unittest import mock
 
 from rdkit import Chem
@@ -108,6 +109,36 @@ class TestCase(unittest.TestCase):
     self.assertIn('publicprop', html)
     self.assertIn('prop-1', html)
     self.assertNotIn('prop-8', html)
+
+  @unittest.skipIf(IPythonConsole is None, 'IPython not available')
+  def testPropertyNameEscaping(self):
+    # an SD data field name is whatever sits between the first '<' and the last
+    # '>' of the header line, so it can carry markup into the property table
+    sdf = '''
+     RDKit          2D
+
+  1  0  0  0  0  0  0  0  0  0999 V2000
+    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+M  END
+>  <<img src=x onerror="alert(1)">>
+1.0
+
+$$$$
+'''
+    mol = next(Chem.ForwardSDMolSupplier(BytesIO(sdf.encode())))
+    self.assertIn('<img src=x onerror="alert(1)">', list(mol.GetPropNames()))
+
+    old_show_properties = IPythonConsole.ipython_showProperties
+    old_max_properties = IPythonConsole.ipython_maxProperties
+    try:
+      IPythonConsole.ipython_showProperties = True
+      IPythonConsole.ipython_maxProperties = -1
+      html = mol._repr_html_()
+    finally:
+      IPythonConsole.ipython_showProperties = old_show_properties
+      IPythonConsole.ipython_maxProperties = old_max_properties
+    self.assertNotIn('<img src=x', html)
+    self.assertIn('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;', html)
 
   @unittest.skipIf(IPythonConsole is None, 'IPython not available')
   def testCairolessRenderingFallsBackToSVG(self):
