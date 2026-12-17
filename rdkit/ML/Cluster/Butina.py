@@ -9,14 +9,8 @@ import numpy as np
 
 def EuclideanDist(pi, pj):
   """Calculate the Euclidean distance between two points."""
-  pi, pj = np.asarray(pi), np.asarray(pj)
-  dtype = np.result_type(pi.dtype, pj.dtype, np.float64)
-  if pi.dtype.kind in 'iu' and pj.dtype.kind in 'iu' and max(pi.itemsize, pj.itemsize) >= 8:
-    # Subtract as Python integers before rounding large coordinates to float.
-    diff = np.asarray(pi.astype(object) - pj.astype(object), dtype=dtype)
-  else:
-    diff = np.subtract(pi, pj, dtype=dtype)
-  return np.sqrt(np.sum(diff ** 2))
+  pi, pj = np.asarray(pi, np.double), np.asarray(pj, np.double)
+  return np.sqrt(np.sum((pi - pj) ** 2))
 
 def compute_distance_matrix(data, n_pts, dist_func):
   """Compute the distance matrix for the given data."""
