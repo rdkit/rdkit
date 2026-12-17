@@ -7,6 +7,7 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/test.h>
 #include "AlignMolecules.h"
 #include "O3AAlignMolecules.h"
@@ -55,8 +56,8 @@ void testMMFFO3A() {
   delete refMol;
   // newMol->close();
   // std::cerr<<cumScore<<","<<sqrt(cumMsd)<<std::endl;
-  TEST_ASSERT(RDKit::feq(cumScore, 6941.8, 1));
-  TEST_ASSERT(RDKit::feq(sqrt(cumMsd), .345, .001));
+  CHECK((((cumScore) == Catch::Approx(6941.8).margin(1))));
+  CHECK((((sqrt(cumMsd)) == Catch::Approx(.345).margin(.001))));
 }
 
 void testCrippenO3A() {
@@ -100,8 +101,8 @@ void testCrippenO3A() {
   delete refMol;
   // newMol->close();
   // std::cerr<<cumScore<<","<<sqrt(cumMsd)<<std::endl;
-  TEST_ASSERT(RDKit::feq(cumScore, 4918.1, 1));
-  TEST_ASSERT(RDKit::feq(sqrt(cumMsd), .304, .001));
+  CHECK((((cumScore) == Catch::Approx(4918.1).margin(1))));
+  CHECK((((sqrt(cumMsd)) == Catch::Approx(.304).margin(.001))));
 }
 
 void testMMFFO3AMolHist() {
@@ -138,8 +139,8 @@ void testMMFFO3AMolHist() {
   delete refMol;
   // newMol->close();
   // std::cerr<<cumScore<<","<<sqrt(cumMsd)<<std::endl;
-  TEST_ASSERT(RDKit::feq(cumScore, 6941.8, 1));
-  TEST_ASSERT(RDKit::feq(sqrt(cumMsd), .345, .001));
+  CHECK((((cumScore) == Catch::Approx(6941.8).margin(1))));
+  CHECK((((sqrt(cumMsd)) == Catch::Approx(.345).margin(.001))));
 }
 
 void testCrippenO3AMolHist() {
@@ -189,8 +190,8 @@ void testCrippenO3AMolHist() {
   delete refMol;
   // newMol->close();
   // std::cerr<<cumScore<<","<<sqrt(cumMsd)<<std::endl;
-  TEST_ASSERT(RDKit::feq(cumScore, 4918.1, 1));
-  TEST_ASSERT(RDKit::feq(sqrt(cumMsd), .304, .001));
+  CHECK((((cumScore) == Catch::Approx(4918.1).margin(1))));
+  CHECK((((sqrt(cumMsd)) == Catch::Approx(.304).margin(.001))));
 }
 
 void testMMFFO3AConstraints() {
@@ -198,10 +199,10 @@ void testMMFFO3AConstraints() {
   path += "/Code/GraphMol/MolAlign/test_data/4_phenylpyridine.sdf";
   auto fopts = v2::FileParsers::MolFileParserParams{.removeHs = false};
   auto m1 = v2::FileParsers::MolFromMolFile(path, fopts);
-  TEST_ASSERT(m1);
+  REQUIRE(m1);
   MMFF::sanitizeMMFFMol(*m1);
   MMFF::MMFFMolProperties mp(*m1);
-  TEST_ASSERT(mp.isValid());
+  CHECK(mp.isValid());
   ForceFields::ForceField *field = MMFF::constructForceField(*m1, &mp);
   field->initialize();
   field->minimize();
@@ -209,7 +210,7 @@ void testMMFFO3AConstraints() {
 
   RWMol *patt = SmartsToMol("nccc-cccc");
   MatchVectType matchVect;
-  TEST_ASSERT(SubstructMatch(*m1, (ROMol &)*patt, matchVect));
+  CHECK((SubstructMatch(*m1, (ROMol &)*patt, matchVect)));
   delete patt;
   unsigned int nIdx = matchVect[0].second;
   unsigned int cIdx = matchVect[matchVect.size() - 1].second;
@@ -220,23 +221,23 @@ void testMMFFO3AConstraints() {
   MolAlign::randomTransform(m2);
   ROMol m3(m2);
   auto *o3a = new MolAlign::O3A(m2, *m1, &mp, &mp);
-  TEST_ASSERT(o3a);
+  REQUIRE(o3a);
   o3a->align();
   delete o3a;
   double d =
       (m2.getConformer().getAtomPos(cIdx) - m1->getConformer().getAtomPos(cIdx))
           .length();
-  TEST_ASSERT(feq(d, 0.0, 1));
+  CHECK((((d) == Catch::Approx(0.0).margin(1))));
   MatchVectType constraintMap;
   constraintMap.push_back(std::make_pair(cIdx, nIdx));
   o3a = new MolAlign::O3A(m3, *m1, &mp, &mp, MolAlign::O3A::MMFF94, -1, -1,
                           false, 50, 0, &constraintMap);
-  TEST_ASSERT(o3a);
+  REQUIRE(o3a);
   o3a->align();
   delete o3a;
   d = (m3.getConformer().getAtomPos(cIdx) - m1->getConformer().getAtomPos(cIdx))
           .length();
-  TEST_ASSERT(feq(d, 7.0, 1.0));
+  CHECK((((d) == Catch::Approx(7.0).margin(1.0))));
 }
 
 void testCrippenO3AConstraints() {
@@ -244,17 +245,17 @@ void testCrippenO3AConstraints() {
   path += "/Code/GraphMol/MolAlign/test_data/4_phenylpyridine.sdf";
   auto fopts = v2::FileParsers::MolFileParserParams{.removeHs = false};
   auto m1 = v2::FileParsers::MolFromMolFile(path, fopts);
-  TEST_ASSERT(m1);
+  REQUIRE(m1);
   MMFF::sanitizeMMFFMol((*m1));
   MMFF::MMFFMolProperties mp(*m1);
-  TEST_ASSERT(mp.isValid());
+  CHECK(mp.isValid());
   ForceFields::ForceField *field = MMFF::constructForceField(*m1, &mp);
   field->initialize();
   field->minimize();
   delete field;
   RWMol *patt = SmartsToMol("nccc-cccc");
   MatchVectType matchVect;
-  TEST_ASSERT(SubstructMatch(*m1, (ROMol &)*patt, matchVect));
+  CHECK((SubstructMatch(*m1, (ROMol &)*patt, matchVect)));
   delete patt;
   unsigned int nIdx = matchVect[0].second;
   unsigned int cIdx = matchVect[matchVect.size() - 1].second;
@@ -273,24 +274,24 @@ void testCrippenO3AConstraints() {
                                       &prbAtomTypes, &prbAtomTypeLabels);
   auto *o3a = new MolAlign::O3A(m2, *m1, &prbLogpContribs, &prbLogpContribs,
                                 MolAlign::O3A::CRIPPEN);
-  TEST_ASSERT(o3a);
+  REQUIRE(o3a);
   o3a->align();
   delete o3a;
   double d =
       (m2.getConformer().getAtomPos(cIdx) - m1->getConformer().getAtomPos(cIdx))
           .length();
-  TEST_ASSERT(feq(d, 0.0, 1));
+  CHECK((((d) == Catch::Approx(0.0).margin(1))));
   MatchVectType constraintMap;
   constraintMap.push_back(std::make_pair(cIdx, nIdx));
   o3a = new MolAlign::O3A(m3, *m1, &prbLogpContribs, &prbLogpContribs,
                           MolAlign::O3A::CRIPPEN, -1, -1, false, 50, 0,
                           &constraintMap);
-  TEST_ASSERT(o3a);
+  REQUIRE(o3a);
   o3a->align();
   delete o3a;
   d = (m3.getConformer().getAtomPos(cIdx) - m1->getConformer().getAtomPos(cIdx))
           .length();
-  TEST_ASSERT(feq(d, 7.0, 1.0));
+  CHECK((((d) == Catch::Approx(7.0).margin(1.0))));
 }
 
 void testMMFFO3AConstraintsAndLocalOnly() {
@@ -317,12 +318,12 @@ void testMMFFO3AConstraintsAndLocalOnly() {
                                       true, &prbAtomTypes, &prbAtomTypeLabels);
   RWMol *patt = SmartsToMol("S");
   MatchVectType matchVect;
-  TEST_ASSERT(SubstructMatch(*refMol, (ROMol &)*patt, matchVect));
+  CHECK((SubstructMatch(*refMol, (ROMol &)*patt, matchVect)));
   delete patt;
   unsigned int refSIdx = matchVect[0].second;
   matchVect.clear();
   patt = SmartsToMol("O");
-  TEST_ASSERT(SubstructMatch(*prbMol, (ROMol &)*patt, matchVect));
+  CHECK((SubstructMatch(*prbMol, (ROMol &)*patt, matchVect)));
   delete patt;
   unsigned int prbOIdx = matchVect[0].second;
   std::vector<double> distOS(2);
@@ -340,19 +341,19 @@ void testMMFFO3AConstraintsAndLocalOnly() {
         new MolAlign::O3A(*prbMol, *refMol, &prbLogpContribs, &refLogpContribs,
                           MolAlign::O3A::CRIPPEN, -1, -1, false, 50, 0,
                           &constraintMap, &constraintWeights);
-    TEST_ASSERT(o3a);
+    REQUIRE(o3a);
     o3a->align();
     delete o3a;
     o3a = new MolAlign::O3A(*prbMol, *refMol, &prbLogpContribs,
                             &refLogpContribs, MolAlign::O3A::CRIPPEN, -1, -1,
                             false, 50, MolAlign::O3_LOCAL_ONLY);
-    TEST_ASSERT(o3a);
+    REQUIRE(o3a);
     o3a->align();
     delete o3a;
     double d = (prbMol->getConformer().getAtomPos(prbOIdx) -
                 refMol->getConformer().getAtomPos(refSIdx))
                    .length();
-    TEST_ASSERT(feq(d, distOS[i], 0.1));
+    CHECK((((d) == Catch::Approx(distOS[i]).margin(0.1))));
   }
   delete refMol;
   delete prbMol;
@@ -367,17 +368,17 @@ void testCrippenO3AConstraintsAndLocalOnly() {
   ROMol *refMol = supplier[refNum];
   ROMol *prbMol = supplier[prbNum];
   MMFF::MMFFMolProperties refMP(*refMol);
-  TEST_ASSERT(refMP.isValid());
+  CHECK(refMP.isValid());
   MMFF::MMFFMolProperties prbMP(*prbMol);
-  TEST_ASSERT(prbMP.isValid());
+  CHECK(prbMP.isValid());
   RWMol *patt = SmartsToMol("S");
   MatchVectType matchVect;
-  TEST_ASSERT(SubstructMatch(*refMol, (ROMol &)*patt, matchVect));
+  CHECK((SubstructMatch(*refMol, (ROMol &)*patt, matchVect)));
   delete patt;
   unsigned int refSIdx = matchVect[0].second;
   matchVect.clear();
   patt = SmartsToMol("O");
-  TEST_ASSERT(SubstructMatch(*prbMol, (ROMol &)*patt, matchVect));
+  CHECK((SubstructMatch(*prbMol, (ROMol &)*patt, matchVect)));
   delete patt;
   unsigned int prbOIdx = matchVect[0].second;
   std::vector<double> distOS(2);
@@ -394,19 +395,19 @@ void testCrippenO3AConstraintsAndLocalOnly() {
     auto *o3a = new MolAlign::O3A(*prbMol, *refMol, &prbMP, &refMP,
                                   MolAlign::O3A::MMFF94, -1, -1, false, 50, 0,
                                   &constraintMap, &constraintWeights);
-    TEST_ASSERT(o3a);
+    REQUIRE(o3a);
     o3a->align();
     delete o3a;
     o3a = new MolAlign::O3A(*prbMol, *refMol, &prbMP, &refMP,
                             MolAlign::O3A::MMFF94, -1, -1, false, 50,
                             MolAlign::O3_LOCAL_ONLY);
-    TEST_ASSERT(o3a);
+    REQUIRE(o3a);
     o3a->align();
     delete o3a;
     double d = (prbMol->getConformer().getAtomPos(prbOIdx) -
                 refMol->getConformer().getAtomPos(refSIdx))
                    .length();
-    TEST_ASSERT(feq(d, distOS[i], 0.1));
+    CHECK((((d) == Catch::Approx(distOS[i]).margin(0.1))));
   }
   delete prbMol;
   delete refMol;
@@ -425,15 +426,15 @@ void runblock_o3a_mmff(ROMol *refMol, const std::vector<ROMol *> &mols,
         continue;
       }
       if (!(rep % 10)) {
-        BOOST_LOG(rdErrorLog) << "Rep: " << rep << " Mol:" << i << std::endl;
+        ;
       }
       ROMol prbMol(*mols[i]);
       MMFF::MMFFMolProperties prbMP(prbMol);
       MolAlign::O3A o3a(prbMol, *refMol, &prbMP, &refMP);
       double rmsd = o3a.align();
       double score = o3a.score();
-      TEST_ASSERT(feq(rmsd, rmsds[i]));
-      TEST_ASSERT(feq(score, scores[i]));
+      CHECK((((rmsd) == Catch::Approx(rmsds[i]).margin(1e-4))));
+      CHECK((((score) == Catch::Approx(scores[i]).margin(1e-4))));
     }
   }
 }
@@ -456,7 +457,7 @@ void runblock_o3a_crippen(ROMol *refMol, const std::vector<ROMol *> &mols,
         continue;
       }
       if (!(rep % 10)) {
-        BOOST_LOG(rdErrorLog) << "Rep: " << rep << " Mol:" << i << std::endl;
+        ;
       }
       ROMol prbMol(*mols[i]);
       unsigned int prbNAtoms = prbMol.getNumAtoms();
@@ -471,8 +472,8 @@ void runblock_o3a_crippen(ROMol *refMol, const std::vector<ROMol *> &mols,
                         MolAlign::O3A::CRIPPEN);
       double rmsd = o3a.align();
       double score = o3a.score();
-      TEST_ASSERT(feq(rmsd, rmsds[i]));
-      TEST_ASSERT(feq(score, scores[i]));
+      CHECK((((rmsd) == Catch::Approx(rmsds[i]).margin(1e-4))));
+      CHECK((((score) == Catch::Approx(scores[i]).margin(1e-4))));
     }
   }
 }
@@ -531,7 +532,7 @@ void testMMFFO3AMultiThread() {
   for (auto &&mol : mols) {
     delete mol;
   }
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
+  ;
 }
 
 void testCrippenO3AMultiThread() {
@@ -600,7 +601,7 @@ void testCrippenO3AMultiThread() {
   for (auto *mol : mols) {
     delete mol;
   }
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
+  ;
 }
 #endif
 
@@ -610,12 +611,12 @@ void testGetO3AForProbeConfs() {
 
   SDMolSupplier suppl(sdf, true, false);
   ROMol *refMol = suppl[13];
-  TEST_ASSERT(refMol);
+  REQUIRE(refMol);
 
   sdf = rdbase + "/Code/GraphMol/MolAlign/test_data/probe_mol.sdf";
   SDMolSupplier psuppl(sdf, true, false);
   ROMol *prbMol = psuppl.next();
-  TEST_ASSERT(prbMol);
+  REQUIRE(prbMol);
   while (!psuppl.atEnd()) {
     ROMol *mol = psuppl.next();
     if (!mol) {
@@ -625,7 +626,7 @@ void testGetO3AForProbeConfs() {
     prbMol->addConformer(conf, true);
     delete mol;
   }
-  TEST_ASSERT(prbMol->getNumConformers() == 50);
+  CHECK(prbMol->getNumConformers() == 50);
 
   MMFF::MMFFMolProperties refMP(*refMol);
   MMFF::MMFFMolProperties prbMP(*prbMol);
@@ -642,10 +643,10 @@ void testGetO3AForProbeConfs() {
   {
     std::vector<boost::shared_ptr<MolAlign::O3A>> o3s;
     MolAlign::getO3AForProbeConfs(*prbMol, *refMol, &prbMP, &refMP, o3s);
-    TEST_ASSERT(o3s.size() == prbMol->getNumConformers());
+    CHECK(o3s.size() == prbMol->getNumConformers());
     for (unsigned int i = 0; i < prbMol->getNumConformers(); ++i) {
-      TEST_ASSERT(feq(oscores[i].first, o3s[i]->align()));
-      TEST_ASSERT(feq(oscores[i].second, o3s[i]->score()));
+      CHECK((((oscores[i].first) == Catch::Approx(o3s[i]->align()).margin(1e-4))));
+      CHECK((((oscores[i].second) == Catch::Approx(o3s[i]->score()).margin(1e-4))));
     }
   }
 #ifdef RDK_TEST_MULTITHREADED
@@ -660,12 +661,10 @@ void testGetO3AForProbeConfs() {
 
     std::vector<boost::shared_ptr<MolAlign::O3A>> o3s;
     MolAlign::getO3AForProbeConfs(prbMol2, *refMol, &prbMP, &refMP, o3s, 4);
-    TEST_ASSERT(o3s.size() == prbMol2.getNumConformers());
+    CHECK(o3s.size() == prbMol2.getNumConformers());
     for (unsigned int i = 0; i < prbMol2.getNumConformers(); ++i) {
-      TEST_ASSERT(
-          feq(oscores[i % prbMol->getNumConformers()].first, o3s[i]->align()));
-      TEST_ASSERT(
-          feq(oscores[i % prbMol->getNumConformers()].second, o3s[i]->score()));
+      CHECK((((oscores[i % prbMol->getNumConformers()].first) == Catch::Approx(o3s[i]->align()).margin(1e-4))));
+      CHECK((((oscores[i % prbMol->getNumConformers()].second) == Catch::Approx(o3s[i]->score()).margin(1e-4))));
     }
   }
 
@@ -673,7 +672,7 @@ void testGetO3AForProbeConfs() {
   delete refMol;
   delete prbMol;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
+  ;
 }
 
 void testO3AMultiThreadBug() {
@@ -695,10 +694,10 @@ void testO3AMultiThreadBug() {
     }
     mols.push_back(mol);
   }
-  TEST_ASSERT(mols.size() == 10);
+  CHECK(mols.size() == 10);
 
   auto *refMol = new ROMol(*mols[0]);
-  TEST_ASSERT(refMol);
+  REQUIRE(refMol);
 
   MMFF::MMFFMolProperties refMP(*refMol);
 
@@ -706,7 +705,7 @@ void testO3AMultiThreadBug() {
   {
     for (auto &mol : mols) {
       ROMol prbMol = *mol;
-      TEST_ASSERT(prbMol.getNumConformers() == 20);
+      CHECK(prbMol.getNumConformers() == 20);
 
       MMFF::MMFFMolProperties prbMP(prbMol);
 
@@ -722,12 +721,10 @@ void testO3AMultiThreadBug() {
       ROMol prbMol2 = *mol;
       std::vector<boost::shared_ptr<MolAlign::O3A>> o3s;
       MolAlign::getO3AForProbeConfs(prbMol2, *refMol, &prbMP, &refMP, o3s, 0);
-      TEST_ASSERT(o3s.size() == prbMol2.getNumConformers());
+      CHECK(o3s.size() == prbMol2.getNumConformers());
       for (unsigned int i = 0; i < prbMol2.getNumConformers(); ++i) {
-        TEST_ASSERT(
-            feq(oscores[i % prbMol.getNumConformers()].first, o3s[i]->align()));
-        TEST_ASSERT(feq(oscores[i % prbMol.getNumConformers()].second,
-                        o3s[i]->score()));
+        CHECK((((oscores[i % prbMol.getNumConformers()].first) == Catch::Approx(o3s[i]->align()).margin(1e-4))));
+        CHECK((((oscores[i % prbMol.getNumConformers()].second) == Catch::Approx(o3s[i]->score()).margin(1e-4))));
       }
     }
   }
@@ -737,10 +734,11 @@ void testO3AMultiThreadBug() {
   for (auto &&mol : mols) {
     delete mol;
   }
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
+  ;
 }
 
-int main() {
+TEST_CASE("MolAlign testO3AAlign") {
+
   std::cout << "***********************************************************\n";
   std::cout << "Testing O3AAlign\n";
 
