@@ -98,7 +98,7 @@ struct ExtendedQueryMolParams {
 
   bool adjustQueryProperties =
       false;  //! Adjust the query properties, see MolOps::AdjustQueryParameters
-  MolOps::AdjustQueryParameters params = {};
+  MolOps::AdjustQueryParameters adjustQueryParameters = {};
 
   SubstructMatchParameters
       substructParams;  //! Sets up the default substructure params for extended
@@ -112,8 +112,8 @@ struct ExtendedQueryMolParams {
       substructParams.useGenericMatchers = true;
       substructParams.atomProperties = std::vector<std::string>{"atomLabel"};
       adjustQueryProperties = true;  // turn dummies into queries
-      params = MolOps::AdjustQueryParameters::noAdjustments();
-      params.makeDummiesQueries = true;
+      adjustQueryParameters = MolOps::AdjustQueryParameters::noAdjustments();
+      adjustQueryParameters.makeDummiesQueries = true;
     }
   }
 };

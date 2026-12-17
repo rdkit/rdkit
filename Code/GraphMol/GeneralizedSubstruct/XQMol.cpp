@@ -102,7 +102,6 @@ std::vector<MatchVectType> SubstructMatch(
   if (std::holds_alternative<ExtendedQueryMol::RWMol_T>(query.xqmol)) {
     res = RDKit::SubstructMatch(
         mol, *std::get<ExtendedQueryMol::RWMol_T>(query.xqmol), params);
-#ifdef RDK_USE_BOOST_SERIALIZATION
   } else if (std::holds_alternative<ExtendedQueryMol::MolBundle_T>(
                  query.xqmol)) {
     res = RDKit::SubstructMatch(
@@ -121,7 +120,6 @@ std::vector<MatchVectType> SubstructMatch(
         break;
       }
     }
-#endif
   } else {
     UNDER_CONSTRUCTION("unrecognized type in ExtendedQueryMol");
   }
@@ -138,7 +136,7 @@ ExtendedQueryMol createExtendedQueryMol(const RWMol &mol, bool doEnumeration,
 
   extendedQueryMolParams.setGenericQueriesFromProps = false;
   extendedQueryMolParams.adjustQueryProperties = adjustQueryProperties;
-  extendedQueryMolParams.params = params;
+  extendedQueryMolParams.adjustQueryParameters = params;
   SubstructMatchParameters defaultParams;
   extendedQueryMolParams.substructParams = defaultParams;
 
@@ -166,7 +164,7 @@ RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol createExtendedQueryMol(
     std::unique_ptr<ROMol> holder;
     if (extendedQueryMolParams.adjustQueryProperties) {
       holder.reset(MolOps::adjustQueryProperties(
-          *bndl.getMol(0), &extendedQueryMolParams.params));
+          *bndl.getMol(0), &extendedQueryMolParams.adjustQueryParameters));
       lmol = holder.get();
     } else {
       lmol = bndl.getMol(0).get();
@@ -188,7 +186,7 @@ RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol createExtendedQueryMol(
     for (auto &bmol : bndl.getMols()) {
       if (extendedQueryMolParams.adjustQueryProperties) {
         boost::shared_ptr<ROMol> lmol(MolOps::adjustQueryProperties(
-            *bmol, &extendedQueryMolParams.params));
+            *bmol, &extendedQueryMolParams.adjustQueryParameters));
         lbndl.addMol(lmol);
       } else {
         lbndl.addMol(bmol);
