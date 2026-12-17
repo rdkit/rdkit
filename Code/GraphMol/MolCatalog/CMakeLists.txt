@@ -7,7 +7,7 @@ rdkit_headers(MolCatalogEntry.h
               MolCatalog.h
               MolCatalogParams.h DEST GraphMol/MolCatalog)
 
-rdkit_test(testMolCatalog test1.cpp LINK_LIBRARIES 
+rdkit_catch_test(testMolCatalog test1.cpp LINK_LIBRARIES
 MolCatalog FileParsers SmilesParse DataStructs )
 
 if(RDK_BUILD_BOOST_PYTHON_WRAPPERS)
