@@ -9,11 +9,11 @@ target_compile_definitions(O3AAlign PRIVATE RDKIT_MOLALIGN_BUILD)
 
 rdkit_headers(AlignMolecules.h O3AAlignMolecules.h DEST GraphMol/MolAlign)
 
-rdkit_test(testMolAlign testMolAlign.cpp
+rdkit_catch_test(testMolAlign testMolAlign.cpp
            LINK_LIBRARIES MolAlign 
 FileParsers DistGeomHelpers SmilesParse)
 
-rdkit_test(testO3AAlign testO3AAlign.cpp
+rdkit_catch_test(testO3AAlign testO3AAlign.cpp
            LINK_LIBRARIES O3AAlign Descriptors
 FileParsers DistGeomHelpers SmilesParse)
 
