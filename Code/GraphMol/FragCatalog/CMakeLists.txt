@@ -11,7 +11,7 @@ rdkit_headers(FragCatalogEntry.h
               FragCatParams.h
               FragFPGenerator.h DEST GraphMol/FragCatalog)
 
-rdkit_test(testFragCatalog test1.cpp LINK_LIBRARIES FragCatalog FileParsers )
+rdkit_catch_test(testFragCatalog test1.cpp LINK_LIBRARIES FragCatalog FileParsers )
 
 if(RDK_BUILD_BOOST_PYTHON_WRAPPERS)
 add_subdirectory(Wrap)

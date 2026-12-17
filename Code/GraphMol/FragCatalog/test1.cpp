@@ -7,6 +7,7 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/test.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/RDKitQueries.h>
@@ -39,46 +40,46 @@ void testMols(std::vector<std::unique_ptr<ROMol>> &mols, FragFPGenerator &fpGen,
     ExplicitBitVect *fp = fpGen.getFPForMol(*mi, fcat);
     switch (nDone) {
       case 0:
-        TEST_ASSERT(fp->getNumOnBits() == 3);
-        TEST_ASSERT((*fp)[0]);
-        TEST_ASSERT((*fp)[1]);
-        TEST_ASSERT((*fp)[2]);
+        CHECK(fp->getNumOnBits() == 3);
+        CHECK((*fp)[0]);
+        CHECK((*fp)[1]);
+        CHECK((*fp)[2]);
         break;
       case 1:
-        TEST_ASSERT(fp->getNumOnBits() == 2);
-        TEST_ASSERT((*fp)[1]);
-        TEST_ASSERT((*fp)[3]);
+        CHECK(fp->getNumOnBits() == 2);
+        CHECK((*fp)[1]);
+        CHECK((*fp)[3]);
         break;
       case 2:
-        TEST_ASSERT(fp->getNumOnBits() == 3);
-        TEST_ASSERT((*fp)[1]);
-        TEST_ASSERT((*fp)[4]);
-        TEST_ASSERT((*fp)[5]);
+        CHECK(fp->getNumOnBits() == 3);
+        CHECK((*fp)[1]);
+        CHECK((*fp)[4]);
+        CHECK((*fp)[5]);
         break;
       case 3:
-        TEST_ASSERT(fp->getNumOnBits() == 3);
-        TEST_ASSERT((*fp)[1]);
-        TEST_ASSERT((*fp)[6]);
-        TEST_ASSERT((*fp)[7]);
+        CHECK(fp->getNumOnBits() == 3);
+        CHECK((*fp)[1]);
+        CHECK((*fp)[6]);
+        CHECK((*fp)[7]);
         break;
       case 4:
-        TEST_ASSERT(fp->getNumOnBits() == 2);
-        TEST_ASSERT((*fp)[0]);
-        TEST_ASSERT((*fp)[8]);
+        CHECK(fp->getNumOnBits() == 2);
+        CHECK((*fp)[0]);
+        CHECK((*fp)[8]);
         break;
       case 5:
-        TEST_ASSERT(fp->getNumOnBits() == 3);
-        TEST_ASSERT((*fp)[0]);
-        TEST_ASSERT((*fp)[6]);
-        TEST_ASSERT((*fp)[9]);
+        CHECK(fp->getNumOnBits() == 3);
+        CHECK((*fp)[0]);
+        CHECK((*fp)[6]);
+        CHECK((*fp)[9]);
         break;
       case 6:
-        TEST_ASSERT(fp->getNumOnBits() == 5);
-        TEST_ASSERT((*fp)[0]);
-        TEST_ASSERT((*fp)[1]);
-        TEST_ASSERT((*fp)[2]);
-        TEST_ASSERT((*fp)[3]);
-        TEST_ASSERT((*fp)[10]);
+        CHECK(fp->getNumOnBits() == 5);
+        CHECK((*fp)[0]);
+        CHECK((*fp)[1]);
+        CHECK((*fp)[2]);
+        CHECK((*fp)[3]);
+        CHECK((*fp)[10]);
         break;
     }
     delete fp;
@@ -94,7 +95,7 @@ void test1() {
   SmilesMolSupplier suppl(fname, " ", 0, 1, false);
 
   auto *fparams = new FragCatParams(1, 6, fgrpFile, 1.0e-8);
-  TEST_ASSERT(fparams->getNumFuncGroups() == 15);
+  CHECK(fparams->getNumFuncGroups() == 15);
   FragCatalog fcat(fparams);
   FragCatGenerator catGen;
 
@@ -111,16 +112,16 @@ void test1() {
       m = nullptr;
     }
   }
-  TEST_ASSERT(mols.size() == 16);
-  TEST_ASSERT(nDone == 16);
+  CHECK(mols.size() == 16);
+  CHECK(nDone == 16);
   int nents = fcat.getNumEntries();
   std::cerr << " " << nents << std::endl;
-  TEST_ASSERT(nents == 21);
+  CHECK(nents == 21);
   FragFPGenerator fpGen;
 
-  BOOST_LOG(rdInfoLog) << "----- Test 1" << std::endl;
+  ;
   testMols(mols, fpGen, fcat);
-  BOOST_LOG(rdInfoLog) << "---- Done" << std::endl;
+  ;
 
   //----------------------------------------------------------
   //  SERIALIZATION TESTS
@@ -130,44 +131,44 @@ void test1() {
   FragCatParams newParams;
   std::string pickle = fparams->Serialize();
   newParams.initFromString(pickle);
-  TEST_ASSERT(newParams.getLowerFragLength() == fparams->getLowerFragLength());
-  TEST_ASSERT(newParams.getUpperFragLength() == fparams->getUpperFragLength());
-  TEST_ASSERT(newParams.getTolerance() == fparams->getTolerance());
-  TEST_ASSERT(newParams.getNumFuncGroups() == fparams->getNumFuncGroups());
+  CHECK(newParams.getLowerFragLength() == fparams->getLowerFragLength());
+  CHECK(newParams.getUpperFragLength() == fparams->getUpperFragLength());
+  CHECK(newParams.getTolerance() == fparams->getTolerance());
+  CHECK(newParams.getNumFuncGroups() == fparams->getNumFuncGroups());
 
   // make sure we can pickle and unpickle catalog entries:
   const FragCatalogEntry *fpEntry = fcat.getEntryWithIdx(0);
   auto *fpEntry2 = new FragCatalogEntry();
   fpEntry2->initFromString(fpEntry->Serialize());
-  TEST_ASSERT(fpEntry->getDescription() == fpEntry2->getDescription());
-  TEST_ASSERT(fpEntry->getOrder() == fpEntry2->getOrder());
-  TEST_ASSERT(fpEntry->getBitId() == fpEntry2->getBitId());
-  TEST_ASSERT(fpEntry2->match(fpEntry, 1e-8));
-  TEST_ASSERT(fpEntry->match(fpEntry2, 1e-8));
+  CHECK(fpEntry->getDescription() == fpEntry2->getDescription());
+  CHECK(fpEntry->getOrder() == fpEntry2->getOrder());
+  CHECK(fpEntry->getBitId() == fpEntry2->getBitId());
+  CHECK((fpEntry2->match(fpEntry, 1e-8)));
+  CHECK((fpEntry->match(fpEntry2, 1e-8)));
   delete fpEntry2;
 
   // test catalogs' initFromString:
   FragCatalog fcat2;
   fcat2.initFromString(fcat.Serialize());
-  TEST_ASSERT(fcat2.getNumEntries() == fcat.getNumEntries());
-  BOOST_LOG(rdInfoLog) << "----- Test 2" << std::endl;
+  CHECK(fcat2.getNumEntries() == fcat.getNumEntries());
+  ;
   testMols(mols, fpGen, fcat2);
-  BOOST_LOG(rdInfoLog) << "---- Done" << std::endl;
+  ;
 
   // and the pickle ctor:
   FragCatalog *fcat3 = new FragCatalog(fcat.Serialize());
-  TEST_ASSERT(fcat3->getNumEntries() == fcat.getNumEntries());
-  BOOST_LOG(rdInfoLog) << "----- Test 3" << std::endl;
+  CHECK(fcat3->getNumEntries() == fcat.getNumEntries());
+  ;
   testMols(mols, fpGen, *fcat3);
-  BOOST_LOG(rdInfoLog) << "---- Done" << std::endl;
+  ;
 
   //----------------------------------------------------------
   // test issue 115
   //----------------------------------------------------------
-  BOOST_LOG(rdInfoLog) << "----- Test Issue 115" << std::endl;
+  ;
   delete fparams;
   fparams = new FragCatParams(3, 3, fgrpFile, 1.0e-8);
-  TEST_ASSERT(fparams->getNumFuncGroups() == 15);
+  CHECK(fparams->getNumFuncGroups() == 15);
   delete fcat3;
   fcat3 = new FragCatalog(fparams);
   suppl.reset();
@@ -178,30 +179,30 @@ void test1() {
     catGen.addFragsFromMol(*m, fcat3);
     delete m;
   }
-  TEST_ASSERT(nDone == suppl.length());
-  TEST_ASSERT(fcat3->getNumEntries() == 21);
-  TEST_ASSERT(fcat3->getFPLength() == 10);
+  CHECK(nDone == suppl.length());
+  CHECK(fcat3->getNumEntries() == 21);
+  CHECK(fcat3->getFPLength() == 10);
   for (unsigned int i = 0; i < fcat3->getFPLength(); i++) {
-    TEST_ASSERT(fcat3->getEntryWithBitId(i)->getOrder() == 3);
+    CHECK(fcat3->getEntryWithBitId(i)->getOrder() == 3);
   }
-  BOOST_LOG(rdInfoLog) << "---- Done" << std::endl;
+  ;
 
   //----------------------------------------------------------
   // test issue 117
   //----------------------------------------------------------
-  BOOST_LOG(rdInfoLog) << "----- Test Issue 117" << std::endl;
+  ;
   delete fparams;
   fparams = new FragCatParams(1, 2, fgrpFile, 1.0e-8);
   delete fcat3;
   fcat3 = new FragCatalog(fparams);
   ROMol *tmpMol = SmilesToMol("OC(N)CO");
-  TEST_ASSERT(tmpMol);
+  REQUIRE(tmpMol);
   catGen.addFragsFromMol(*tmpMol, fcat3);
-  TEST_ASSERT(fcat3->getNumEntries() == 1);
+  CHECK(fcat3->getNumEntries() == 1);
   // std::cout << fcat3->getEntryWithBitId(0)->getDescription() << std::endl;
-  TEST_ASSERT(fcat3->getEntryWithBitId(0)->getDescription() ==
+  CHECK(fcat3->getEntryWithBitId(0)->getDescription() ==
               "C(<-O>)<-N>C<-O>");
-  BOOST_LOG(rdInfoLog) << "---- Done" << std::endl;
+  ;
 
   delete tmpMol;
   delete fparams;
@@ -209,8 +210,7 @@ void test1() {
 }
 
 void testIssue294() {
-  BOOST_LOG(rdInfoLog) << "---- Test Issue294\n  Watch memory usage."
-                       << std::endl;
+  ;
   std::string rdbase = getenv("RDBASE");
   std::string fname = rdbase + "/Code/GraphMol/FragCatalog/test_data/mols.smi";
   std::string fgrpFile =
@@ -233,7 +233,7 @@ void testIssue294() {
     }
   }
   int nents = fcat.getNumEntries();
-  TEST_ASSERT(nents == 21);
+  CHECK(nents == 21);
   FragFPGenerator fpGen;
 
   for (unsigned int i = 0; i < 200; i++) {
@@ -243,12 +243,11 @@ void testIssue294() {
     }
   }
   delete fparams;
-  BOOST_LOG(rdInfoLog) << "---- Done" << std::endl;
+  ;
 }
 
 void testWhiteSpaceInSmarts() {
-  BOOST_LOG(rdInfoLog) << "----- Test Whitespace in SMARTS Fragment string."
-                       << std::endl;
+  ;
 
   std::vector<std::string> data(
       {"          ",    // whitespace only
@@ -261,15 +260,14 @@ void testWhiteSpaceInSmarts() {
   for (const auto &smarts : data) {
     std::istringstream input(smarts);
     auto groups = readFuncGroups(input);
-    TEST_ASSERT(groups.size() == *reference);
+    CHECK(groups.size() == *reference);
     ++reference;
   }
-  BOOST_LOG(rdInfoLog) << "---- Done" << std::endl;
+  ;
 }
 
 void testFragmentWithoutSmarts() {
-  BOOST_LOG(rdInfoLog) << "----- Test Fragment string without SMARTS."
-                       << std::endl;
+  ;
 
   std::vector<std::string> data(
       {"//   Name	SMARTS\nnonsense\n",
@@ -285,17 +283,17 @@ void testFragmentWithoutSmarts() {
     } catch (const Invar::Invariant &) {
       ok = true;
     }
-    TEST_ASSERT(ok);
-    TEST_ASSERT(groups.empty());
+    CHECK(ok);
+    CHECK(groups.empty());
   }
-  BOOST_LOG(rdInfoLog) << "---- Done" << std::endl;
+  ;
 }
 
-int main() {
+TEST_CASE("FragCatalog test1") {
+
   RDLog::InitLogs();
   test1();
   testIssue294();
   testWhiteSpaceInSmarts();
   testFragmentWithoutSmarts();
-  return 0;
 }
