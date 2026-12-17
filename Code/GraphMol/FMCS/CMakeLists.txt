@@ -8,7 +8,7 @@ rdkit_headers(FMCS.h
               Graph.h
               DEST GraphMol/FMCS)
 
-rdkit_test(testFMCS testFMCS_Unit.cpp LINK_LIBRARIES
+rdkit_catch_test(testFMCS testFMCS_Unit.cpp LINK_LIBRARIES
 FMCS )
 rdkit_catch_test(testFMCSCatch testFMCS_catch_tests.cpp LINK_LIBRARIES FMCS)
 
