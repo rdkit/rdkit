@@ -10,7 +10,7 @@ rdkit_headers(FeatureParser.h MolChemicalFeatureFactory.h
               DEST GraphMol/MolChemicalFeatures)
 
 
-rdkit_test(testFeatures testFeatures.cpp 
+rdkit_catch_test(testFeatures testFeatures.cpp
            LINK_LIBRARIES MolChemicalFeatures FileParsers )
 
 if(RDK_BUILD_BOOST_PYTHON_WRAPPERS)
