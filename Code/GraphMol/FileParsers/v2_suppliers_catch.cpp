@@ -11,7 +11,6 @@
 #include <fstream>
 #include <string>
 #include <sstream>
-#include "RDGeneral/test.h"
 #include <catch2/catch_all.hpp>
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/RDKitBase.h>
@@ -143,7 +142,7 @@ TEST_CASE("MaeMolSupplier") {
 
     FileParsers::MaeMolSupplier maesup(fName);
     auto nmol(maesup.next());
-    TEST_ASSERT(nmol);
+    REQUIRE(nmol);
   }
 }
 
