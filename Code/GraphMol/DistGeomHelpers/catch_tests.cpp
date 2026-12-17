@@ -141,11 +141,11 @@ void compareConfs(const ROMol *m, const ROMol *expected, int molConfId = -1,
                   int expectedConfId = -1) {
   PRECONDITION(m, "bad pointer");
   PRECONDITION(expected, "bad pointer");
-  TEST_ASSERT(m->getNumAtoms() == expected->getNumAtoms());
+  CHECK(m->getNumAtoms() == expected->getNumAtoms());
   const Conformer &conf1 = m->getConformer(molConfId);
   const Conformer &conf2 = expected->getConformer(expectedConfId);
   for (unsigned int i = 0; i < m->getNumAtoms(); i++) {
-    TEST_ASSERT(m->getAtomWithIdx(i)->getAtomicNum() ==
+    CHECK(m->getAtomWithIdx(i)->getAtomicNum() ==
                 expected->getAtomWithIdx(i)->getAtomicNum());
 
     RDGeom::Point3D pt1i = conf1.getAtomPos(i);
