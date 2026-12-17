@@ -17,25 +17,30 @@
 #endif
 
 // The unique_ptr constructors can't be wrapped (SWIG copies by-value
-// arguments).  Each has a defaulted SubstructMatchParameters argument, so
-// SWIG generates both a one- and a two-argument overload: ignore both.
+// arguments).
 %ignore ExtendedQueryMol(std::unique_ptr<RWMol> mol);
 %ignore ExtendedQueryMol(std::unique_ptr<MolBundle> mol);
 %ignore ExtendedQueryMol(std::unique_ptr<TautomerQuery> mol);
 %ignore ExtendedQueryMol(
       std::unique_ptr<std::vector<std::unique_ptr<TautomerQuery>>> tqs);
-%ignore ExtendedQueryMol(std::unique_ptr<RWMol> mol,
-                         const SubstructMatchParameters &substructParams);
-%ignore ExtendedQueryMol(std::unique_ptr<MolBundle> mol,
-                         const SubstructMatchParameters &substructParams);
-%ignore ExtendedQueryMol(std::unique_ptr<TautomerQuery> mol,
-                         const SubstructMatchParameters &substructParams);
-%ignore ExtendedQueryMol(
-      std::unique_ptr<std::vector<std::unique_ptr<TautomerQuery>>> tqs,
-      const SubstructMatchParameters &substructParams);
 %ignore xqmol;
 
+// createDefaultExtendedQueryMol returns the query and the parameters it was
+// built with; search using getSecond().getSubstructParams().
+// ExtendedQueryMol has no default constructor, so neither can the pair:
+// don't wrap it, and have SWIG hold returned pairs in a SwigValueWrapper
+// instead of a default-constructed local.
+%ignore std::pair<RDKit::GeneralizedSubstruct::ExtendedQueryMol,
+                  RDKit::GeneralizedSubstruct::ExtendedQueryMolParams>::pair();
+%feature("valuewrapper")
+    std::pair<RDKit::GeneralizedSubstruct::ExtendedQueryMol,
+              RDKit::GeneralizedSubstruct::ExtendedQueryMolParams>;
+
 %include "GraphMol/GeneralizedSubstruct/XQMol.h";
+
+%template(ExtendedQueryMolAndParams)
+    std::pair<RDKit::GeneralizedSubstruct::ExtendedQueryMol,
+              RDKit::GeneralizedSubstruct::ExtendedQueryMolParams>;
 
 %extend RDKit::GeneralizedSubstruct::ExtendedQueryMol  {
   std::vector< std::vector<std::pair<int, int> > > getSubstructMatches(RDKit::ROMol &target,RDKit::SubstructMatchParameters ps = RDKit::SubstructMatchParameters()){
