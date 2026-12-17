@@ -11,7 +11,7 @@
 #include <GraphMol/RDKitBase.h>
 #include <RDGeneral/FileParseException.h>
 #include <RDGeneral/RDLog.h>
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 
 #include <boost/iostreams/device/file.hpp>
 #include <boost/iostreams/filtering_stream.hpp>
@@ -38,32 +38,32 @@ void testDetermineFormat() {
   std::string fileFormat, compressionFormat;
 
   determineFormat(fname1, fileFormat, compressionFormat);
-  TEST_ASSERT(fileFormat == "mae");
-  TEST_ASSERT(compressionFormat == "gz");
+  CHECK(fileFormat == "mae");
+  CHECK(compressionFormat == "gz");
 
   determineFormat(fname2, fileFormat, compressionFormat);
-  TEST_ASSERT(fileFormat == "csv");
-  TEST_ASSERT(compressionFormat == "");
+  CHECK(fileFormat == "csv");
+  CHECK(compressionFormat == "");
 
   determineFormat(fname3, fileFormat, compressionFormat);
-  TEST_ASSERT(fileFormat == "sdf");
-  TEST_ASSERT(compressionFormat == "");
+  CHECK(fileFormat == "sdf");
+  CHECK(compressionFormat == "");
 
   determineFormat(fname4, fileFormat, compressionFormat);
-  TEST_ASSERT(fileFormat == "sdf");
-  TEST_ASSERT(compressionFormat == "gz");
+  CHECK(fileFormat == "sdf");
+  CHECK(compressionFormat == "gz");
 
   determineFormat(fname5, fileFormat, compressionFormat);
-  TEST_ASSERT(fileFormat == "mae");
-  TEST_ASSERT(compressionFormat == "");
+  CHECK(fileFormat == "mae");
+  CHECK(compressionFormat == "");
 
   determineFormat(fname6, fileFormat, compressionFormat);
-  TEST_ASSERT(fileFormat == "sdf");
-  TEST_ASSERT(compressionFormat == "gz");
+  CHECK(fileFormat == "sdf");
+  CHECK(compressionFormat == "gz");
 
   determineFormat(fname7, fileFormat, compressionFormat);
-  TEST_ASSERT(fileFormat == "sdf");
-  TEST_ASSERT(compressionFormat == "gz");
+  CHECK(fileFormat == "sdf");
+  CHECK(compressionFormat == "gz");
 }
 
 void testSdf() {
@@ -77,14 +77,14 @@ void testSdf() {
   unsigned int i = 0;
   while (!sdsup->atEnd()) {
     auto nmol = sdsup->next();
-    TEST_ASSERT(nmol || sdsup->atEnd());
+    CHECK((nmol || sdsup->atEnd()));
     if (nmol) {
-      TEST_ASSERT(nmol->hasProp(common_properties::_Name));
-      TEST_ASSERT(nmol->hasProp("NCI_AIDS_Antiviral_Screen_Conclusion"));
+      CHECK(nmol->hasProp(common_properties::_Name));
+      CHECK(nmol->hasProp("NCI_AIDS_Antiviral_Screen_Conclusion"));
       i++;
     }
   }
-  TEST_ASSERT(i == 16);
+  CHECK(i == 16);
 
   //! Use Multithreaded Supplier
   struct SupplierOptions optConcurrent;
@@ -95,12 +95,12 @@ void testSdf() {
   while (!sdsupMulti->atEnd()) {
     auto nmol = sdsupMulti->next();
     if (nmol) {
-      TEST_ASSERT(nmol->hasProp(common_properties::_Name));
-      TEST_ASSERT(nmol->hasProp("NCI_AIDS_Antiviral_Screen_Conclusion"));
+      CHECK(nmol->hasProp(common_properties::_Name));
+      CHECK(nmol->hasProp("NCI_AIDS_Antiviral_Screen_Conclusion"));
       i++;
     }
   }
-  TEST_ASSERT(i == 16);
+  CHECK(i == 16);
 
 #ifdef RDK_USE_BOOST_IOSTREAMS
   //! Open compressed SDF file format
@@ -111,12 +111,12 @@ void testSdf() {
   while (!sdsup2->atEnd()) {
     auto nmol = sdsup2->next();
     if (nmol) {
-      TEST_ASSERT(nmol->hasProp(common_properties::_Name));
-      TEST_ASSERT(nmol->hasProp("NCI_AIDS_Antiviral_Screen_Conclusion"));
+      CHECK(nmol->hasProp(common_properties::_Name));
+      CHECK(nmol->hasProp("NCI_AIDS_Antiviral_Screen_Conclusion"));
       i++;
     }
   }
-  TEST_ASSERT(i == 16);
+  CHECK(i == 16);
 #endif
 }
 
@@ -139,15 +139,15 @@ void testSmi() {
     auto mol = sup->next();
     if (i == 3) {
       mol->getProp(common_properties::_Name, mname);
-      CHECK_INVARIANT(mname == "4", "");
+      CHECK(mname == "4");
       mol->getProp("TPSA", mname);
-      CHECK_INVARIANT(mname == "82.78", "");
+      CHECK(mname == "82.78");
     }
     if (mol) {
       i++;
     }
   }
-  TEST_ASSERT(i == 10);
+  CHECK(i == 10);
 
   //! Use Multithreaded Supplier
   opt_smi.numWriterThreads = 2;
@@ -159,7 +159,7 @@ void testSmi() {
       i++;
     }
   }
-  TEST_ASSERT(i == 10);
+  CHECK(i == 10);
 }
 
 void testMae() {
@@ -171,51 +171,51 @@ void testMae() {
   struct SupplierOptions opt;
   auto maesup = getSupplier(fname, opt);
   std::unique_ptr<ROMol> nmol(maesup->next());
-  TEST_ASSERT(nmol);
+  REQUIRE(nmol);
 
   //! Test mol properties
-  TEST_ASSERT(nmol->hasProp(common_properties::_Name));
-  TEST_ASSERT(nmol->hasProp("b_sd_chiral_flag"));
-  TEST_ASSERT(nmol->getProp<bool>("b_sd_chiral_flag") == false);
-  TEST_ASSERT(nmol->hasProp("i_sd_NSC"));
-  TEST_ASSERT(nmol->getProp<int>("i_sd_NSC") == 48);
-  TEST_ASSERT(nmol->hasProp("s_m_entry_name"));
-  TEST_ASSERT(nmol->getProp<std::string>("s_m_entry_name") == "NCI_aids_few.1");
-  TEST_ASSERT(nmol->hasProp("r_f3d_dummy"));
-  TEST_ASSERT(std::abs(nmol->getProp<double>("r_f3d_dummy") - 42.123) < 0.0001);
+  CHECK(nmol->hasProp(common_properties::_Name));
+  CHECK(nmol->hasProp("b_sd_chiral_flag"));
+  CHECK(nmol->getProp<bool>("b_sd_chiral_flag") == false);
+  CHECK(nmol->hasProp("i_sd_NSC"));
+  CHECK(nmol->getProp<int>("i_sd_NSC") == 48);
+  CHECK(nmol->hasProp("s_m_entry_name"));
+  CHECK(nmol->getProp<std::string>("s_m_entry_name") == "NCI_aids_few.1");
+  CHECK(nmol->hasProp("r_f3d_dummy"));
+  CHECK(std::abs(nmol->getProp<double>("r_f3d_dummy") - 42.123) < 0.0001);
 
   //! Test atom properties
-  TEST_ASSERT(nmol->getNumAtoms() == 19);
+  CHECK(nmol->getNumAtoms() == 19);
   for (int i = 0; i < 19; ++i) {
     const auto *atom = nmol->getAtomWithIdx(i);
 
     //! The integer property is present for all atoms
-    TEST_ASSERT(atom->hasProp("i_m_minimize_atom_index"));
-    TEST_ASSERT(atom->getProp<int>("i_m_minimize_atom_index") == 1 + i);
+    CHECK(atom->hasProp("i_m_minimize_atom_index"));
+    CHECK(atom->getProp<int>("i_m_minimize_atom_index") == 1 + i);
 
     //! The bool property is only defined for i < 10
     if (i < 10) {
-      TEST_ASSERT(atom->hasProp("b_m_dummy"));
-      TEST_ASSERT(atom->getProp<bool>("b_m_dummy") == static_cast<bool>(i % 2));
+      CHECK(atom->hasProp("b_m_dummy"));
+      CHECK(atom->getProp<bool>("b_m_dummy") == static_cast<bool>(i % 2));
     } else {
-      TEST_ASSERT(!atom->hasProp("b_m_dummy"));
+      CHECK(!atom->hasProp("b_m_dummy"));
     }
 
     //! The real property is only defined for i >= 10
     if (i >= 10) {
-      TEST_ASSERT(atom->hasProp("r_f3d_dummy"));
-      TEST_ASSERT(std::abs(atom->getProp<double>("r_f3d_dummy") - (19.1 - i)) <
+      CHECK(atom->hasProp("r_f3d_dummy"));
+      CHECK(std::abs(atom->getProp<double>("r_f3d_dummy") - (19.1 - i)) <
                   0.0001);
     } else {
-      TEST_ASSERT(!atom->hasProp("r_f3d_dummy"));
+      CHECK(!atom->hasProp("r_f3d_dummy"));
     }
 
     //! All atoms have the string prop
-    TEST_ASSERT(atom->hasProp("s_m_dummy"));
-    TEST_ASSERT(atom->getProp<std::string>("s_m_dummy") ==
+    CHECK(atom->hasProp("s_m_dummy"));
+    CHECK(atom->getProp<std::string>("s_m_dummy") ==
                 std::to_string(19 - i));
   }
-  TEST_ASSERT(maesup->atEnd());
+  CHECK(maesup->atEnd());
 #ifdef RDK_USE_BOOST_IOSTREAMS
   //! Open compressed MAE file, .maegz format
   fname = rdbase + "/Code/GraphMol/FileParsers/test_data/1kv1.maegz";
@@ -224,9 +224,9 @@ void testMae() {
   std::shared_ptr<ROMol> nmol2(cmaesup->next());
   const Atom *atom = nmol2->getAtomWithIdx(0);
   auto *info = (AtomPDBResidueInfo *)(atom->getMonomerInfo());
-  TEST_ASSERT(info->getResidueName() == "ARG ");
-  TEST_ASSERT(info->getChainId() == "A");
-  TEST_ASSERT(info->getResidueNumber() == 5);
+  CHECK(info->getResidueName() == "ARG ");
+  CHECK(info->getChainId() == "A");
+  CHECK(info->getResidueNumber() == 5);
 #endif
 #endif
 }
@@ -245,53 +245,36 @@ void testTdt() {
     auto nmol = suppl->next();
     if (nmol) {
       std::string prop1, prop2;
-      TEST_ASSERT(nmol->getNumAtoms() > 0);
-      TEST_ASSERT(nmol->hasProp("PN"));
-      TEST_ASSERT(nmol->hasProp(common_properties::_Name));
-      TEST_ASSERT(nmol->hasProp("MFCD"));
+      CHECK(nmol->getNumAtoms() > 0);
+      CHECK(nmol->hasProp("PN"));
+      CHECK(nmol->hasProp(common_properties::_Name));
+      CHECK(nmol->hasProp("MFCD"));
 
       nmol->getProp("PN", prop1);
       nmol->getProp(common_properties::_Name, prop2);
-      TEST_ASSERT(prop1 == prop2);
+      CHECK(prop1 == prop2);
 
       //! we didn't ask for 2D conformers, so there should be a property 2D:
-      TEST_ASSERT(nmol->hasProp(common_properties::TWOD));
+      CHECK(nmol->hasProp(common_properties::TWOD));
       //! and no conformer:
-      TEST_ASSERT(!nmol->getNumConformers());
+      CHECK(!nmol->getNumConformers());
 
       i++;
     }
   }
-  TEST_ASSERT(i == 10);
+  CHECK(i == 10);
 }
 
-int main() {
+TEST_CASE("General file reader") {
   RDLog::InitLogs();
 
-  BOOST_LOG(rdErrorLog) << "\n-----------------------------------------\n";
   testDetermineFormat();
-  BOOST_LOG(rdErrorLog) << "Finished: testDetermineFormat()\n";
-  BOOST_LOG(rdErrorLog) << "-----------------------------------------\n\n";
 
-  BOOST_LOG(rdErrorLog) << "\n-----------------------------------------\n";
   testSdf();
-  BOOST_LOG(rdErrorLog) << "Finished: testSdf()\n";
-  BOOST_LOG(rdErrorLog) << "-----------------------------------------\n\n";
 
-  BOOST_LOG(rdErrorLog) << "\n-----------------------------------------\n";
   testSmi();
-  BOOST_LOG(rdErrorLog) << "Finished: testSmi()\n";
-  BOOST_LOG(rdErrorLog) << "-----------------------------------------\n\n";
 
-  BOOST_LOG(rdErrorLog) << "\n-----------------------------------------\n";
   testMae();
-  BOOST_LOG(rdErrorLog) << "Finished: testMae()\n";
-  BOOST_LOG(rdErrorLog) << "-----------------------------------------\n\n";
 
-  BOOST_LOG(rdErrorLog) << "\n-----------------------------------------\n";
   testTdt();
-  BOOST_LOG(rdErrorLog) << "Finished: testTdt()\n";
-  BOOST_LOG(rdErrorLog) << "-----------------------------------------\n\n";
-
-  return 0;
 }

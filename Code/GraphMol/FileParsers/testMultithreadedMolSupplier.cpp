@@ -13,7 +13,7 @@
 
 #include <GraphMol/Fingerprints/MorganFingerprints.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDStreams/streams.h>
 
 #include <boost/dynamic_bitset.hpp>
@@ -49,9 +49,9 @@ void testSmiConcurrent(std::istream *strm, bool takeOwnership,
       strm, takeOwnership, delimiter, smilesColumn, nameColumn, titleLine,
       sanitize, numWriterThreads, sizeInputQueue, sizeOutputQueue);
   // we have not called the next method yet
-  TEST_ASSERT(sup.getLastRecordId() == 0);
+  CHECK(sup.getLastRecordId() == 0);
   // initially no bit is set in the bitVector, sanity check
-  TEST_ASSERT(!bitVector.any());
+  CHECK(!bitVector.any());
 
   while (!sup.atEnd()) {
     ROMol *mol = sup.next();
@@ -67,8 +67,8 @@ void testSmiConcurrent(std::istream *strm, bool takeOwnership,
     delete mol;
   }
   // if all bits are set then we have seen possible ids
-  TEST_ASSERT(bitVector.all());
-  TEST_ASSERT(nMols == expectedResult);
+  CHECK(bitVector.all());
+  CHECK(nMols == expectedResult);
 }
 
 void testSmiConcurrent(std::string path, std::string delimiter,
@@ -101,7 +101,7 @@ void testSmiOld(std::string path, std::string delimiter, int smilesColumn,
     }
     delete mol;
   }
-  TEST_ASSERT(numMols == expectedResult);
+  CHECK(numMols == expectedResult);
 }
 
 void testSmiProperties() {
@@ -126,10 +126,10 @@ void testSmiProperties() {
     std::unique_ptr<ROMol> mol{sup.next()};
     if (mol != nullptr) {
       mol->getProp(common_properties::_Name, tempStr);
-      TEST_ASSERT(std::find(nameVector.begin(), nameVector.end(), tempStr) !=
+      CHECK(std::find(nameVector.begin(), nameVector.end(), tempStr) !=
                   nameVector.end());
       mol->getProp("TPSA", tempStr);
-      TEST_ASSERT(std::find(tpsaVector.begin(), tpsaVector.end(), tempStr) !=
+      CHECK(std::find(tpsaVector.begin(), tpsaVector.end(), tempStr) !=
                   tpsaVector.end());
     }
   }
@@ -180,9 +180,9 @@ void testSDConcurrent(std::istream *strm, bool takeOwnership, bool sanitize,
                                  strictParsing, numWriterThreads,
                                  sizeInputQueue, sizeOutputQueue);
   // we have not called the next method yet
-  TEST_ASSERT(sup.getLastRecordId() == 0);
+  CHECK(sup.getLastRecordId() == 0);
   // initially no bit is set in the bitVector, sanity check
-  TEST_ASSERT(!bitVector.any());
+  CHECK(!bitVector.any());
   while (!sup.atEnd()) {
     ROMol *mol = sup.next();
     if (mol) {
@@ -197,8 +197,8 @@ void testSDConcurrent(std::istream *strm, bool takeOwnership, bool sanitize,
     delete mol;
   }
   // if all bits are set then we have seen possible ids
-  TEST_ASSERT(bitVector.all());
-  TEST_ASSERT(nMols == expectedResult);
+  CHECK(bitVector.all());
+  CHECK(nMols == expectedResult);
 }
 
 void testSDConcurrent(std::string path, bool sanitize, bool removeHs,
@@ -225,12 +225,12 @@ void testSDProperties() {
   while (!multiSup.atEnd()) {
     std::unique_ptr<ROMol> mol{multiSup.next()};
     if (mol != nullptr) {
-      TEST_ASSERT(mol->hasProp(common_properties::_Name));
+      CHECK(mol->hasProp(common_properties::_Name));
       mol->getProp(common_properties::_Name, tempStr);
       nameVector.push_back(tempStr);
-      TEST_ASSERT(mol->hasProp("NCI_AIDS_Antiviral_Screen_Conclusion"));
-      TEST_ASSERT(mol->hasProp("CAS_RN"));
-      TEST_ASSERT(mol->hasProp("NSC"));
+      CHECK(mol->hasProp("NCI_AIDS_Antiviral_Screen_Conclusion"));
+      CHECK(mol->hasProp("CAS_RN"));
+      CHECK(mol->hasProp("NSC"));
     }
   }
 
@@ -238,7 +238,7 @@ void testSDProperties() {
     std::unique_ptr<ROMol> mol{sup.next()};
     if (mol != nullptr) {
       mol->getProp(common_properties::_Name, tempStr);
-      TEST_ASSERT(std::find(nameVector.begin(), nameVector.end(), tempStr) !=
+      CHECK(std::find(nameVector.begin(), nameVector.end(), tempStr) !=
                   nameVector.end());
     }
   }
@@ -260,7 +260,7 @@ void testSDOld(std::string path, bool sanitize, bool removeHs,
     }
     delete mol;
   }
-  TEST_ASSERT(numMols == expectedResult);
+  CHECK(numMols == expectedResult);
 }
 
 void testSDCorrectness() {
@@ -418,14 +418,14 @@ void testThrowSDF() {
   } catch (const std::runtime_error &e) {
     ok = true;
   }
-  TEST_ASSERT(ok);
+  CHECK(ok);
   ok = false;
   try {
     helper(7u);
   } catch (const std::runtime_error &e) {
     ok = true;
   }
-  TEST_ASSERT(ok);
+  CHECK(ok);
 }
 
 void testThrowSmiles() {
@@ -457,49 +457,32 @@ void testThrowSmiles() {
   } catch (const std::runtime_error &e) {
     ok = true;
   }
-  TEST_ASSERT(ok);
+  CHECK(ok);
   ok = false;
   try {
     helper(7u);
   } catch (const std::runtime_error &e) {
     ok = true;
   }
-  TEST_ASSERT(ok);
+  CHECK(ok);
 }
 
-int main() {
+TEST_CASE("Multithreaded molecule suppliers") {
   RDLog::InitLogs();
 
 #ifdef RDK_TEST_MULTITHREADED
 
-  BOOST_LOG(rdErrorLog) << "\n-----------------------------------------\n";
   testSmiCorrectness();
-  BOOST_LOG(rdErrorLog) << "Finished: testSmiCorrectness()\n";
-  BOOST_LOG(rdErrorLog) << "-----------------------------------------\n\n";
 
-  BOOST_LOG(rdErrorLog) << "\n-----------------------------------------\n";
   testSDCorrectness();
-  BOOST_LOG(rdErrorLog) << "Finished: testSDCorrectness()\n";
-  BOOST_LOG(rdErrorLog) << "-----------------------------------------\n\n";
 
-  BOOST_LOG(rdErrorLog) << "\n-----------------------------------------\n";
   testThrowSDF();
-  BOOST_LOG(rdErrorLog) << "Finished: testThrowSDF()\n";
-  BOOST_LOG(rdErrorLog) << "-----------------------------------------\n\n";
 
-  BOOST_LOG(rdErrorLog) << "\n-----------------------------------------\n";
   testThrowSmiles();
-  BOOST_LOG(rdErrorLog) << "Finished: testThrowSmiles()\n";
-  BOOST_LOG(rdErrorLog) << "-----------------------------------------\n\n";
 
   /*
-    BOOST_LOG(rdErrorLog) << "\n-----------------------------------------\n";
     testPerformance();
-    BOOST_LOG(rdErrorLog) << "Finished: testPerformance()\n";
-    BOOST_LOG(rdErrorLog) << "-----------------------------------------\n\n";
   */
 
 #endif
-
-  return 0;
 }

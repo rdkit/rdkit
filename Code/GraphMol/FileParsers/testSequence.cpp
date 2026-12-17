@@ -1,4 +1,4 @@
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <cstdlib>
 #include <cstdio>
 
@@ -35,6 +35,7 @@ static void testToHELM(const RDKit::ROMol &mol) {
 
 static void testSeq(const char *seq) {
   RDKit::RWMol *mol = RDKit::SequenceToMol(seq);
+  REQUIRE(mol);
   testToSequence(*mol);
   testToHELM(*mol);
   testToSmiles(*mol);
@@ -44,7 +45,7 @@ static void testSeq(const char *seq) {
 
 static void testHELM(const char *helm) {
   RDKit::RWMol *mol = RDKit::HELMToMol(helm);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   testToSequence(*mol);
   testToHELM(*mol);
   testToSmiles(*mol);
@@ -54,6 +55,7 @@ static void testHELM(const char *helm) {
 
 static void testPDB(const char *pdb) {
   RDKit::RWMol *mol = RDKit::PDBBlockToMol(pdb);
+  REQUIRE(mol);
   testToSequence(*mol);
   testToHELM(*mol);
   testToSmiles(*mol);
@@ -124,7 +126,7 @@ static void testPDB() {
       "END\n");
 }
 
-int main() {
+TEST_CASE("Sequence parsing and writing") {
   testSeq("GREG");
 
   // The following is the sequence of crambin from 1CRN
@@ -142,6 +144,4 @@ int main() {
 
   // The following tests GREG from PDB file
   testPDB();
-
-  return 0;
 }
