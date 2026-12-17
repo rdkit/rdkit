@@ -46,7 +46,7 @@ import sys
 import numpy as np
 
 from rdkit import Chem
-from rdkit.Chem import rdDASHTree
+from rdkit.Chem.DASHTree import rdDASHTree
 
 from .container import (DTYPE_F16, DTYPE_F32, DTYPE_I32, MISSING_INT32, PROP_NAME_LEN, Container,
                         writeContainer)

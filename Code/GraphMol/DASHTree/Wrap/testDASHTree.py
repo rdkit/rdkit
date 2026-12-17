@@ -21,7 +21,7 @@ import os
 import unittest
 
 from rdkit import Chem, RDConfig
-from rdkit.Chem import rdDASHTree
+from rdkit.Chem.DASHTree import rdDASHTree
 
 TEST_DATA_DIR = os.path.join(RDConfig.RDBaseDir, 'Code', 'GraphMol', 'DASHTree', 'test_data')
 FIXTURE = os.path.join(TEST_DATA_DIR, 'dash_test_tree.dash')
@@ -38,6 +38,7 @@ def molWithHs(smiles):
   mol = Chem.MolFromSmiles(smiles)
   assert mol is not None, smiles
   return Chem.AddHs(mol)
+
 
 needsInitialTest = unittest.skipUnless(
   os.path.isfile(INITIAL_TEST_TREE), 'the build downloads initial_test into '
@@ -117,7 +118,8 @@ class TestSyntheticTree(unittest.TestCase):
       options = rdDASHTree.NormalizationOptions()
       options.normalization = normalization
       charges = rdDASHTree.GetPartialCharges(self.tree, self.mol, options)
-      self.assertEqual(rdDASHTree.GetPartialChargesDetails(self.tree, self.mol, options)["charges"], charges)
+      self.assertEqual(
+        rdDASHTree.GetPartialChargesDetails(self.tree, self.mol, options)["charges"], charges)
       for got, w in zip(charges, want):
         self.assertAlmostEqual(got, w)
     # a batch agrees with the single-molecule call, and None yields an empty row
@@ -126,8 +128,9 @@ class TestSyntheticTree(unittest.TestCase):
     self.assertEqual(batch[0], rdDASHTree.GetPartialCharges(self.tree, self.mol))
     self.assertEqual(batch[0], batch[2])
     # molecules that nothing but the generator holds stay alive for the batch
-    self.assertEqual(rdDASHTree.GetPartialChargesBatch(self.tree, [Chem.Mol(self.mol) for _ in range(2)]),
-                     [batch[0], batch[0]])
+    self.assertEqual(
+      rdDASHTree.GetPartialChargesBatch(self.tree, [Chem.Mol(self.mol) for _ in range(2)]),
+      [batch[0], batch[0]])
 
   def testNormalizedMolProperty(self):
     # charges are the normalized assignment with the formal charge as target
@@ -168,9 +171,11 @@ class TestSyntheticTree(unittest.TestCase):
     with self.assertRaisesRegex(ValueError, "explicit hydrogens"):
       rdDASHTree.GetPartialCharges(self.tree, Chem.MolFromSmiles("CCO"))
     with self.assertRaises(ValueError):  # also from a worker thread of a batch
-      rdDASHTree.GetPartialChargesBatch(self.tree, [self.mol, Chem.MolFromSmiles("CCO")], numThreads=2, throwOnFailure=True)
+      rdDASHTree.GetPartialChargesBatch(self.tree, [self.mol, Chem.MolFromSmiles("CCO")],
+                                        numThreads=2, throwOnFailure=True)
     # the default in batch mode is not to throw:
-    chgs = rdDASHTree.GetPartialChargesBatch(self.tree, [self.mol, Chem.MolFromSmiles("CCO")], numThreads=2)
+    chgs = rdDASHTree.GetPartialChargesBatch(self.tree,
+                                             [self.mol, Chem.MolFromSmiles("CCO")], numThreads=2)
     self.assertAlmostEqual(len(chgs), 2)
     self.assertEqual(chgs[1], [])
     with self.assertRaisesRegex(ValueError, "property cache"):
@@ -291,19 +296,21 @@ class TestBatch(unittest.TestCase):
   def testEveryThreadCountAgrees(self):
     single = [rdDASHTree.GetPartialCharges(self.tree, m) for m in self.mols]
     for numThreads in (1, 4, 0, -1):
-      batch = rdDASHTree.GetPartialChargesBatch(self.tree, self.mols, rdDASHTree.NormalizationOptions(),
-                                               numThreads)
+      batch = rdDASHTree.GetPartialChargesBatch(self.tree, self.mols,
+                                                rdDASHTree.NormalizationOptions(), numThreads)
       self.assertEqual(batch, single, msg=str(numThreads))
 
   def testEmptyBatch(self):
     self.assertEqual(
-      len(rdDASHTree.GetPartialChargesBatch(self.tree, [], rdDASHTree.NormalizationOptions(), 4)), 0)
+      len(rdDASHTree.GetPartialChargesBatch(self.tree, [], rdDASHTree.NormalizationOptions(), 4)),
+      0)
 
   def testPropertyBatch(self):
     batch = self.tree.GetMolPropertyBatch(self.mols, 'result', rdDASHTree.DASHParams(), 4)
     self.assertEqual(len(batch), len(self.mols))
     for row, mol in zip(batch, self.mols):
       self.assertEqual(row, self.tree.GetMolProperty(mol, 'result'))
+
 
 if __name__ == '__main__':  # pragma: nocover
   unittest.main()

@@ -17,7 +17,7 @@ little-endian, and every array is 64-byte aligned.
 import struct
 
 import numpy as np
-from rdkit.Chem import rdDASHTree
+from rdkit.Chem.DASHTree import rdDASHTree
 
 MAGIC = b"DASHTREE"
 FORMAT_VERSION = 3

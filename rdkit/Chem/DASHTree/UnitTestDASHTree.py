@@ -32,7 +32,8 @@ from unittest import mock
 import numpy as np
 
 from rdkit import Chem, RDConfig
-from rdkit.Chem import DASHTree, rdDASHTree
+from rdkit.Chem import DASHTree
+from rdkit.Chem.DASHTree import rdDASHTree
 from rdkit.Chem.DASHTree import container, convert, populate, prune
 
 # ethanol with explicit hydrogens is C0 H3 H4 H5, C1 H6 H7, O2 H8. The synthetic

@@ -35,7 +35,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 from rdkit import RDConfig
-from rdkit.Chem import rdDASHTree
+from . import rdDASHTree
 
 #: the trees GetDASHTree() knows by name. initial_test, mbis_pruned_0.01 and
 #: mbis_pruned_0.1 are the MBIS charge tree pruned at 0.02 e, 0.01 e and 0.1 e.

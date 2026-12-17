@@ -17,7 +17,7 @@ if not inchi.INCHI_AVAILABLE:
   collect_ignore_glob.extend(['**Chem/MolKey/*.py'])
 
 try:
-  from rdkit.Chem import rdDASHTree
+  from rdkit.Chem.DASHTree import rdDASHTree
 except ImportError:  # not built
   collect_ignore.append('Chem/DASHTree')
 
