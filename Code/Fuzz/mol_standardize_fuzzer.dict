@@ -1,0 +1,15 @@
+# Dictionary for the RDKit molecule standardization fuzzer.
+# Multi-byte tokens traceable to the chemistry the standardizer transforms:
+# multi-fragment salts, charged species, nitro groups, aromatic systems.
+
+"."
+"C(=O)"
+"c1ccccc1"
+"CC(=O)O"
+"[N+](=O)"
+"[O-]"
+"[Na+]"
+"[NH4+]"
+"##"
+"{}"
+"OC(=O)C"
