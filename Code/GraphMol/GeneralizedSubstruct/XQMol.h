@@ -42,19 +42,14 @@ struct RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol {
       std::unique_ptr<std::vector<std::unique_ptr<TautomerQuery>>>;
   using ContainedType =
       std::variant<RWMol_T, MolBundle_T, TautomerQuery_T, TautomerBundle_T>;
-  ExtendedQueryMol(std::unique_ptr<RWMol> mol,
-                   const SubstructMatchParameters &substructParams = {})
-      : xqmol(std::move(mol)), substructParams(substructParams) {}
-  ExtendedQueryMol(std::unique_ptr<MolBundle> bundle,
-                   const SubstructMatchParameters &substructParams = {})
-      : xqmol(std::move(bundle)), substructParams(substructParams) {}
-  ExtendedQueryMol(std::unique_ptr<TautomerQuery> tq,
-                   const SubstructMatchParameters &substructParams = {})
-      : xqmol(std::move(tq)), substructParams(substructParams) {}
+  ExtendedQueryMol(std::unique_ptr<RWMol> mol) : xqmol(std::move(mol)) {}
+  ExtendedQueryMol(std::unique_ptr<MolBundle> bundle)
+      : xqmol(std::move(bundle)) {}
+  ExtendedQueryMol(std::unique_ptr<TautomerQuery> tq) : xqmol(std::move(tq)) {}
+
   ExtendedQueryMol(
-      std::unique_ptr<std::vector<std::unique_ptr<TautomerQuery>>> tqs,
-      const SubstructMatchParameters &substructParams = {})
-      : xqmol(std::move(tqs)), substructParams(substructParams) {}
+      std::unique_ptr<std::vector<std::unique_ptr<TautomerQuery>>> tqs)
+      : xqmol(std::move(tqs)) {}
   ExtendedQueryMol(const ExtendedQueryMol &other) { initFromOther(other); }
   ExtendedQueryMol &operator=(const ExtendedQueryMol &other) {
     if (this == &other) {
@@ -64,8 +59,7 @@ struct RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol {
     return *this;
   }
 
-  ExtendedQueryMol(ExtendedQueryMol &&o) noexcept
-      : xqmol(std::move(o.xqmol)), substructParams(o.substructParams) {}
+  ExtendedQueryMol(ExtendedQueryMol &&o) noexcept : xqmol(std::move(o.xqmol)) {}
   ExtendedQueryMol(const std::string &text, bool isJSON = false);
 
   void initFromBinary(const std::string &pkl);
@@ -73,7 +67,6 @@ struct RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol {
   void initFromOther(const ExtendedQueryMol &other);
 
   ContainedType xqmol;
-  SubstructMatchParameters substructParams{};
 
   std::string toBinary() const;
   std::string toJSON() const;
@@ -81,16 +74,6 @@ struct RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol {
   // Query fingerprint
   std::unique_ptr<ExplicitBitVect> patternFingerprintQuery(
       unsigned int fpSize = 2048U) const;
-
-  std::vector<MatchVectType> SubstructMatch(const ROMol &mol) const;
-  // !override the default extended query mol substruct params
-  std::vector<MatchVectType> SubstructMatch(
-      const ROMol &mol, const SubstructMatchParameters &params) const;
-
-  bool hasSubstructMatch(const ROMol &mol) const;
-  // !override the default extended query mol substruct params
-  bool hasSubstructMatch(const ROMol &mol,
-                         const SubstructMatchParameters &params) const;
 };
 
 /*!
@@ -155,10 +138,11 @@ struct ExtendedQueryMolParams {
 RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol createExtendedQueryMol(
     const ROMol &mol, const ExtendedQueryMolParams &extendedQueryMolParams);
 
-inline RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol
-createDefaultExtendedQueryMol(const ROMol &mol) {
-  ExtendedQueryMolParams params = {};
-  return createExtendedQueryMol(mol, params);
+inline RDKIT_GENERALIZEDSUBSTRUCT_EXPORT
+    std::pair<ExtendedQueryMol, ExtendedQueryMolParams>
+    createDefaultExtendedQueryMol(const ROMol &mol) {
+  ExtendedQueryMolParams params;
+  return {createExtendedQueryMol(mol, params), params};
 }
 
 //! Creates an ExtendedQueryMol from the input molecule
@@ -204,26 +188,6 @@ inline bool hasSubstructMatch(
   SubstructMatchParameters lparams = params;
   lparams.maxMatches = 1;
   return !SubstructMatch(mol, query, lparams).empty();
-}
-
-// C++ parse rules are weird...
-inline std::vector<MatchVectType> ExtendedQueryMol::SubstructMatch(
-    const ROMol &mol) const {
-  return GeneralizedSubstruct::SubstructMatch(mol, *this, substructParams);
-}
-
-inline std::vector<MatchVectType> ExtendedQueryMol::SubstructMatch(
-    const ROMol &mol, const SubstructMatchParameters &params) const {
-  return GeneralizedSubstruct::SubstructMatch(mol, *this, params);
-}
-
-inline bool ExtendedQueryMol::hasSubstructMatch(const ROMol &mol) const {
-  return GeneralizedSubstruct::hasSubstructMatch(mol, *this, substructParams);
-}
-
-inline bool ExtendedQueryMol::hasSubstructMatch(
-    const ROMol &mol, const SubstructMatchParameters &params) const {
-  return GeneralizedSubstruct::hasSubstructMatch(mol, *this, params);
 }
 
 }  // namespace GeneralizedSubstruct

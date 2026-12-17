@@ -459,19 +459,19 @@ TEST_CASE("CXSmiles matching") {
     REQUIRE(queryAsSmiles);
 
     {
-      auto xmol = createDefaultExtendedQueryMol(*query);
+      auto [xmol, xparams] = createDefaultExtendedQueryMol(*query);
       INFO("Test #" << test.test_id << " query: " << test.query << " target: "
                     << test.target << " expected: " << test.expected);
 
-      bool result = xmol.hasSubstructMatch(*target);
+      bool result = hasSubstructMatch(*target, xmol, xparams.substructParams);
       CHECK(result == test.expected);
     }
     {
-      auto xmol = createDefaultExtendedQueryMol(*queryAsSmiles);
+      auto [xmol, xparams] = createDefaultExtendedQueryMol(*queryAsSmiles);
       INFO("Test #" << test.test_id << " query: " << test.query << " target: "
                     << test.target << " expected: " << test.expected);
 
-      bool result = xmol.hasSubstructMatch(*target);
+      bool result = hasSubstructMatch(*target, xmol, xparams.substructParams);
       CHECK(result == test.expected);
     }
   }

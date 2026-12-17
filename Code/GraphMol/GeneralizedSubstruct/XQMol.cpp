@@ -54,7 +54,6 @@ void ExtendedQueryMol::initFromOther(const ExtendedQueryMol &other) {
     }
     xqmol = std::move(tb);
   }
-  substructParams = other.substructParams;
 }
 
 std::unique_ptr<ExplicitBitVect> ExtendedQueryMol::patternFingerprintQuery(
@@ -176,15 +175,13 @@ RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol createExtendedQueryMol(
       auto tq = std::unique_ptr<TautomerQuery>(TautomerQuery::fromMol(*lmol));
       if (tq->getTautomers().size() == 1) {
         // no tautomers, just one molecule, return the molecule:
-        return {std::make_unique<RWMol>(*lmol),
-                extendedQueryMolParams.substructParams};
+        return {std::make_unique<RWMol>(*lmol)};
       } else {
         // return the tautomers
-        return {std::move(tq), extendedQueryMolParams.substructParams};
+        return {std::move(tq)};
       }
     } else {
-      return {std::make_unique<RWMol>(*lmol),
-              extendedQueryMolParams.substructParams};
+      return {std::make_unique<RWMol>(*lmol)};
     }
   } else {
     MolBundle lbndl;
@@ -211,12 +208,10 @@ RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol createExtendedQueryMol(
     }
     if (!hadTautomers) {
       // no tautomers, just return the bundle
-      return {std::make_unique<MolBundle>(lbndl),
-              extendedQueryMolParams.substructParams};
+      return {std::make_unique<MolBundle>(lbndl)};
     } else {
       // return the tautomer bundle
-      return {std::move(tautomerBundle),
-              extendedQueryMolParams.substructParams};
+      return {std::move(tautomerBundle)};
     }
   }
 }
