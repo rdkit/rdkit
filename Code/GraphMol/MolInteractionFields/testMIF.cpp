@@ -60,10 +60,10 @@ TEST_CASE("constructGrid") {
 
   Point3D bond =
       mol->getConformer().getAtomPos(1) - mol->getConformer().getAtomPos(0);
-  CHECK(feq(grd.getSpacing(), 0.5));
-  CHECK(feq(grd.getNumX(), std::floor((fabs(bond.x) + 10.0) / 0.5 + 0.5)));
-  CHECK(feq(grd.getNumY(), std::floor((fabs(bond.y) + 10.0) / 0.5 + 0.5)));
-  CHECK(feq(grd.getNumZ(), std::floor((fabs(bond.z) + 10.0) / 0.5 + 0.5)));
+  CHECK(((grd.getSpacing()) == Catch::Approx(0.5).margin(1e-4)));
+  CHECK(((grd.getNumX()) == Catch::Approx(std::floor((fabs(bond.x) + 10.0) / 0.5 + 0.5)).margin(1e-4)));
+  CHECK(((grd.getNumY()) == Catch::Approx(std::floor((fabs(bond.y) + 10.0) / 0.5 + 0.5)).margin(1e-4)));
+  CHECK(((grd.getNumZ()) == Catch::Approx(std::floor((fabs(bond.z) + 10.0) / 0.5 + 0.5)).margin(1e-4)));
 }
 
 TEST_CASE("CalculateDescriptors") {
@@ -95,13 +95,13 @@ TEST_CASE("CubeFiles") {
 
   CHECK(grd.getSize() == grd2.getSize());
   for (unsigned int i = 0; i < grd2.getSize(); i++) {
-    CHECK(feq(grd2.getVal(i), double(i / 10.0)));
+    CHECK(((grd2.getVal(i)) == Catch::Approx(double(i / 10.0)).margin(1e-4)));
   }
   CHECK(grd.getNumX() == grd2.getNumX());
   CHECK(grd.getNumY() == grd2.getNumY());
   CHECK(grd.getNumZ() == grd2.getNumZ());
-  CHECK(feq(grd.getOffset().x, grd2.getOffset().x));
-  CHECK(feq(grd.getSpacing(), grd2.getSpacing()));
+  CHECK(((grd.getOffset().x) == Catch::Approx(grd2.getOffset().x).margin(1e-4)));
+  CHECK(((grd.getSpacing()) == Catch::Approx(grd2.getSpacing()).margin(1e-4)));
   CHECK(grd.compareVectors(grd2));
   CHECK(grd.compareParams(grd2));
   CHECK(grd.compareGrids(grd2));
@@ -110,12 +110,9 @@ TEST_CASE("CubeFiles") {
   for (unsigned int i = 0; i < mol->getNumAtoms(); i++) {
     CHECK(mol->getAtomWithIdx(i)->getAtomicNum() ==
           mol2->getAtomWithIdx(i)->getAtomicNum());
-    CHECK(feq(mol->getConformer().getAtomPos(i).x,
-              mol2->getConformer().getAtomPos(i).x));
-    CHECK(feq(mol->getConformer().getAtomPos(i).y,
-              mol2->getConformer().getAtomPos(i).y));
-    CHECK(feq(mol->getConformer().getAtomPos(i).z,
-              mol2->getConformer().getAtomPos(i).z));
+    CHECK(((mol->getConformer().getAtomPos(i).x) == Catch::Approx(mol2->getConformer().getAtomPos(i).x).margin(1e-4)));
+    CHECK(((mol->getConformer().getAtomPos(i).y) == Catch::Approx(mol2->getConformer().getAtomPos(i).y).margin(1e-4)));
+    CHECK(((mol->getConformer().getAtomPos(i).z) == Catch::Approx(mol2->getConformer().getAtomPos(i).z).margin(1e-4)));
   }
 }
 
@@ -148,10 +145,10 @@ TEST_CASE("Coulomb") {
   calculateDescriptors<Coulomb>(grd2, Coulomb(charges, pos));
 
   CHECK(grd.compareGrids(grd2));
-  CHECK(feq(coul(0.0, 0.0, 0.0, 1000), 0.0));
+  CHECK(((coul(0.0, 0.0, 0.0, 1000)) == Catch::Approx(0.0).margin(1e-4)));
   CHECK(coul(2.0, 0.0, 0.0, 1000) < 0);
   CHECK(coul(-2.0, 0.0, 0.0, 1000) > 0);
-  CHECK(feq(coul(0.0, 0.0, 0.0, 0.1), 0.0));
+  CHECK(((coul(0.0, 0.0, 0.0, 0.1)) == Catch::Approx(0.0).margin(1e-4)));
 
   calculateDescriptors<Coulomb>(grd, Coulomb(*mol, 0, 1.0, true));
   for (unsigned int i = 0; i < grd.getSize(); i++) {
@@ -169,7 +166,7 @@ TEST_CASE("Coulomb") {
   CHECK(coul3(0.0, 0.0, 0.0, 1000) > coul3(0.1, 0.0, 0.0, 1000));
   CHECK(coul3(0.66, 0.0, 0.0, 1000) > coul3(0.68, 0.0, 0.0, 1000));
   CHECK(coul3(0.70, 0.0, 0.0, 1000) > coul3(0.68, 0.0, 0.0, 1000));
-  CHECK(feq(coul3(0.0, 0.0, 0.0, 0.1), 0.0));
+  CHECK(((coul3(0.0, 0.0, 0.0, 0.1)) == Catch::Approx(0.0).margin(1e-4)));
 }
 
 TEST_CASE("CoulombDielectric") {
@@ -202,7 +199,7 @@ TEST_CASE("CoulombDielectric") {
                                           CoulombDielectric(charges, pos));
 
   CHECK(grd.compareGrids(grd2));
-  CHECK(feq(couldiele(0.0, 0.0, 0.0, 1000), 0.0));
+  CHECK(((couldiele(0.0, 0.0, 0.0, 1000)) == Catch::Approx(0.0).margin(1e-4)));
   CHECK(couldiele(2.0, 0.0, 0.0, 1000) < 0);
   CHECK(couldiele(-2.0, 0.0, 0.0, 1000) > 0);
 
@@ -212,7 +209,7 @@ TEST_CASE("CoulombDielectric") {
     CHECK(grd.getVal(i) <= 0.0);
   }
 
-  CHECK(feq(couldiele(0.0, 0.0, 0.0, 1000), 0.0));
+  CHECK(((couldiele(0.0, 0.0, 0.0, 1000)) == Catch::Approx(0.0).margin(1e-4)));
   CHECK(couldiele(2.0, 0.0, 0.0, 1000) < 0);
   CHECK(couldiele(-2.0, 0.0, 0.0, 1000) > 0);
 
@@ -262,7 +259,7 @@ TEST_CASE("VdWaals") {
   try {
     MMFFVdWaals vdw(*mol, 0, 6, false, 1.0);
   } catch (ValueErrorException &dexp) {
-    BOOST_LOG(rdInfoLog) << "Expected failure: " << dexp.what() << "\n";
+    ;
   }
 
   mol = v2::FileParsers::MolFromMolFile(path + "HCN.mol", fopts);
@@ -324,7 +321,7 @@ TEST_CASE("HBond") {
   CHECK(hbonddes.getNumInteractions() == 0);
   calculateDescriptors<HBond>(grd, hbonddes);
 
-  TEST_ASSERT(!grd.compareGrids(grd1));
+  CHECK(!grd.compareGrids(grd1));
   const RealValueVect *vect = grd.getOccupancyVect();
   const RealValueVect *vect1 = grd1.getOccupancyVect();
   CHECK((unsigned int)fabs(((*vect1 - *vect).getTotalVal())) == grd.getSize());
@@ -336,7 +333,7 @@ TEST_CASE("HBond") {
     grd.setVal(i, 1.0);
   }
   calculateDescriptors<HBond>(grd, hbonddes);
-  TEST_ASSERT(!grd.compareGrids(grd1));
+  CHECK(!grd.compareGrids(grd1));
   CHECK((unsigned int)fabs(((*vect1 - *vect).getTotalVal())));
 
   mol = v2::FileParsers::MolFromMolFile(path + "aceticacid.mol",
@@ -514,55 +511,55 @@ TEST_CASE("Hydrophilic") {
 
   double hyd = hydro(0.0, 0.0, 0.0, 1000), hOH = hbondOH(0.0, 0.0, 0.0, 1000),
          hO = hbondO(0.0, 0.0, 0.0, 1000);
-  CHECK(feq(std::min(hOH, hO), hyd));
+  CHECK(((std::min(hOH, hO)) == Catch::Approx(hyd).margin(1e-4)));
 
   hyd = hydro(1.0, 1.5, 2.0, 1000);
   hOH = hbondOH(1.0, 1.5, 2.0, 1000);
   hO = hbondO(1.0, 1.5, 2.0, 1000);
-  CHECK(feq(std::min(hOH, hO), hyd));
+  CHECK(((std::min(hOH, hO)) == Catch::Approx(hyd).margin(1e-4)));
 
   hyd = hydro(2.0, 1.5, -3.0, 1000);
   hOH = hbondOH(2.0, 1.5, -3.0, 1000);
   hO = hbondO(2.0, 1.5, -3.0, 1000);
-  CHECK(feq(std::min(hOH, hO), hyd));
+  CHECK(((std::min(hOH, hO)) == Catch::Approx(hyd).margin(1e-4)));
 
   hyd = hydro(-2.5, 0.5, 3.0, 1000);
   hOH = hbondOH(-2.5, 0.5, 3.0, 1000);
   hO = hbondO(-2.5, 0.5, 3.0, 1000);
-  CHECK(feq(std::min(hOH, hO), hyd));
+  CHECK(((std::min(hOH, hO)) == Catch::Approx(hyd).margin(1e-4)));
 
   hyd = hydro(10.0, 1.5, 1.0, 1000);
   hOH = hbondOH(10.0, 1.5, 1.0, 1000);
   hO = hbondO(10.0, 1.5, 1.0, 1000);
-  CHECK(feq(std::min(hOH, hO), hyd));
+  CHECK(((std::min(hOH, hO)) == Catch::Approx(hyd).margin(1e-4)));
 
   hyd = hydro(6.0, -5.0, 0.0, 1000);
   hOH = hbondOH(6.0, -5.0, 0.0, 1000);
   hO = hbondO(6.0, -5.0, 0.0, 1000);
-  CHECK(feq(std::min(hOH, hO), hyd));
+  CHECK(((std::min(hOH, hO)) == Catch::Approx(hyd).margin(1e-4)));
 
   hyd = hydro(-3.0, -3.0, 7.0, 1000);
   hOH = hbondOH(-3.0, -3.0, 7.0, 1000);
   hO = hbondO(-3.0, -3.0, 7.0, 1000);
-  CHECK(feq(std::min(hOH, hO), hyd));
+  CHECK(((std::min(hOH, hO)) == Catch::Approx(hyd).margin(1e-4)));
 
   hyd = hydro(1.0, 0.0, 0.0, 1000);
   hOH = hbondOH(1.0, 0.0, 0.0, 1000);
   hO = hbondO(1.0, 0.0, 0.0, 1000);
-  CHECK(feq(std::min(hOH, hO), hyd));
+  CHECK(((std::min(hOH, hO)) == Catch::Approx(hyd).margin(1e-4)));
 
   hyd = hydro(0.0, 2.0, 2.0, 1000);
   hOH = hbondOH(0.0, 2.0, 2.0, 1000);
   hO = hbondO(0.0, 2.0, 2.0, 1000);
-  CHECK(feq(std::min(hOH, hO), hyd));
+  CHECK(((std::min(hOH, hO)) == Catch::Approx(hyd).margin(1e-4)));
 
   hyd = hydro(2.0, -2.0, 0.0, 1000);
   hOH = hbondOH(2.0, -2.0, 0.0, 1000);
   hO = hbondO(2.0, -2.0, 0.0, 1000);
-  CHECK(feq(std::min(hOH, hO), hyd));
+  CHECK(((std::min(hOH, hO)) == Catch::Approx(hyd).margin(1e-4)));
 
   hyd = hydro(2.0, -2.0, -3.0, 1000);
   hOH = hbondOH(2.0, -2.0, -3.0, 1000);
   hO = hbondO(2.0, -2.0, -3.0, 1000);
-  CHECK(feq(std::min(hOH, hO), hyd));
+  CHECK(((std::min(hOH, hO)) == Catch::Approx(hyd).margin(1e-4)));
 }
