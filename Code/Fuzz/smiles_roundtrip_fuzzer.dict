@@ -1,0 +1,36 @@
+# Dictionary for the RDKit SMILES round-trip fuzzer.
+# Multi-byte tokens traceable to SMILES grammar, stereochemistry constructs
+# and CXSMILES extension blocks.
+
+# stereochemistry
+"[C@H]"
+"[C@@H]"
+"[C@]"
+"[C@@]"
+"@TH1"
+"@SP1"
+"[C@H](O)"
+# double bond stereo
+"/C=C/"
+"C/C=C\\C"
+"C(=O)"
+# rings and aromatics
+"c1ccccc1"
+"c1ccc2ccccc2c1"
+"C1CC1"
+"[nH]"
+"[13C]"
+"Cl"
+# CXSMILES extension blocks (keyword gates inside |...|)
+" |a:1,2|"
+" |$name;$name$|"
+" |(0,1,;0,-1,)|"
+" |o1:2|"
+" |LN:1:2:3:1|"
+" |c:1,2|"
+" |Sg:1:2:::ht|"
+" |^1:1|"
+# common fragments
+"CC(=O)"
+"CO"
+"CN(C)C"
