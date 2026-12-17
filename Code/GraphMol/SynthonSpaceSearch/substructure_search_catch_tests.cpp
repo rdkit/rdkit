@@ -106,7 +106,7 @@ TEST_CASE("Enumerate") {
   bool cancelled = false;
   synthonspace.readTextFile(libName, cancelled);
   auto testName = std::tmpnam(nullptr);
-  BOOST_LOG(rdInfoLog) << "Enumerating to " << testName << std::endl;
+  ;
   synthonspace.writeEnumeratedFile(testName);
 
   std::string enumLibName =
