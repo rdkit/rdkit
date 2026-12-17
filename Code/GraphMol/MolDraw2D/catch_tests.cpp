@@ -6746,7 +6746,7 @@ M  END
 TEST_CASE("Github5947: Ellipse extremes not calculated correctly.") {
   std::string nameBase = "test_github5947";
   auto m = "c1ccccn1"_smiles;
-  TEST_ASSERT(m);
+  REQUIRE(m);
   RDDepict::compute2DCoords(*m);
   std::vector<int> highlight_atoms{0, 1, 2, 3, 4, 5};
   MolDraw2DSVG drawer(400, 400);
@@ -11199,7 +11199,7 @@ M  END
   outs.close();
 
   // Check for Blue (M) CIP label on Bond
-  TEST_ASSERT(text.find("class='CIP_Code'") != std::string::npos);
+  CHECK(text.find("class='CIP_Code'") != std::string::npos);
 
   // try again, this tiem using JSON to set options
   const char *json = "{\"addStereoAnnotation\":true, \"showAllCIPCodes\":true}";
@@ -11215,7 +11215,7 @@ M  END
   outs2.close();
 
   // Check for Blue (M) CIP label on Bond
-  TEST_ASSERT(text2.find("class='CIP_Code'") != std::string::npos);
+  CHECK(text2.find("class='CIP_Code'") != std::string::npos);
 }
 
 TEST_CASE("Github 8679 - DrawMoleculesWithHighlights doesn't offset") {
