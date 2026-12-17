@@ -19,6 +19,16 @@ try:
 except ImportError:
   IPython = None
 
+try:
+  import openpyxl
+except ImportError:
+  openpyxl = None
+
+try:
+  import xlsxwriter
+except ImportError:
+  xlsxwriter = None
+
 # We make sure that we don't mess up the Mol methods for the rest of the tests
 PandasTools.UninstallPandasTools()
 
@@ -494,6 +504,37 @@ class TestWriteSDF(unittest.TestCase):
       s = s.replace(os.linesep, '\n')
       self.assertEqual(s.count("\n$$$$\n"), 2)
       self.assertEqual(s.split("\n", 1)[0], "Methane")
+    finally:
+      shutil.rmtree(dirname)
+
+
+@unittest.skipIf((not hasattr(PandasTools, 'pd')) or PandasTools.pd is None,
+                 'Pandas not installed, skipping')
+class TestSaveXlsx(unittest.TestCase):
+
+  @unittest.skipIf(
+    xlsxwriter is None or openpyxl is None or not hasattr(rdMolDraw2D, 'MolDraw2DCairo'),
+    'xlsxwriter/openpyxl not installed')
+  def test_save_xlsx_nonfinite_numbers(self):
+    # Finite values stay numeric. NaN and Inf are text, as WriteSDF writes them.
+    mol = Chem.MolFromSmiles('C')
+    df = PandasTools.pd.DataFrame({
+      'ROMol': [mol, mol, mol, mol],
+      'value': [1.5, numpy.nan, numpy.inf, -numpy.inf],
+    })
+    dirname = tempfile.mkdtemp()
+    try:
+      filename = os.path.join(dirname, 'nonfinite.xlsx')
+      PandasTools.SaveXlsxFromFrame(df, filename)
+      worksheet = openpyxl.load_workbook(filename).active
+      self.assertEqual([cell.value for cell in worksheet[1]], ['ROMol', 'value'])
+      finite = worksheet.cell(2, 2)
+      self.assertEqual(finite.data_type, 'n')
+      self.assertEqual(finite.value, 1.5)
+      for row_idx, expected in ((3, 'nan'), (4, 'inf'), (5, '-inf')):
+        cell = worksheet.cell(row_idx, 2)
+        self.assertEqual(cell.data_type, 's')
+        self.assertEqual(cell.value, expected)
     finally:
       shutil.rmtree(dirname)
 
