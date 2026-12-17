@@ -7,6 +7,7 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
+#include <catch2/catch_all.hpp>
 #include "Validate.h"
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/RDKitBase.h>
@@ -21,8 +22,7 @@ using namespace std;
 using namespace MolStandardize;
 
 void testRDKitValidation() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing RDKit validation"
-                       << std::endl;
+  ;
 
   string smi1, smi2, smi3, smi4;
   RDKitValidation vm;
@@ -32,9 +32,9 @@ void testRDKitValidation() {
   unique_ptr<ROMol> m1(SmilesToMol(smi1, 0, false));
   vector<ValidationErrorInfo> errout1 = vm.validate(*m1, true);
   for (const auto &msg : errout1) {
-    TEST_ASSERT(msg ==
+    CHECK((msg ==
                 "INFO: [ValenceValidation] Explicit valence for atom # 1 O, 3, "
-                "is greater than permitted");
+                "is greater than permitted"));
   }
 
   // testing for molecule with no atoms
@@ -42,7 +42,7 @@ void testRDKitValidation() {
   unique_ptr<ROMol> m2(SmilesToMol(smi2, 0, false));
   vector<ValidationErrorInfo> errout2 = vm.validate(*m2, true);
   for (const auto &msg : errout2) {
-    TEST_ASSERT(msg == "ERROR: [NoAtomValidation] Molecule has no atoms");
+    CHECK(msg == "ERROR: [NoAtomValidation] Molecule has no atoms");
   }
 
   // testing molecule with multiple valency errors
@@ -58,7 +58,7 @@ void testRDKitValidation() {
   for (const auto &msg : errout3) {
     msgs1.push_back(msg);
   }
-  TEST_ASSERT(msgs1 == ans1);
+  CHECK(msgs1 == ans1);
 
   // testing molecule with multiple valency errors and only outputting
   // first error
@@ -72,20 +72,19 @@ void testRDKitValidation() {
   for (const auto &msg : errout4) {
     msgs2.push_back(msg);
   }
-  TEST_ASSERT(msgs2 == ans2);
+  CHECK(msgs2 == ans2);
 
   // testing configurable behavior for molecule with no atoms
   bool allowEmptyMolecules = true;
   RDKitValidation vm2(allowEmptyMolecules);
   vector<ValidationErrorInfo> errout5 = vm2.validate(*m2, true);
-  TEST_ASSERT(errout5.empty());
+  CHECK(errout5.empty());
 
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testMolVSValidation() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing MolVS validation"
-                       << std::endl;
+  ;
   string smi1, smi2, smi3, smi4, smi5, smi6;
   MolVSValidation vm;
 
@@ -95,14 +94,14 @@ void testMolVSValidation() {
   unique_ptr<ROMol> m1(SmilesToMol(smi1, 0, false));
   vector<ValidationErrorInfo> errout1 = vm.validate(*m1, true);
   for (const auto &msg : errout1) {
-    TEST_ASSERT(msg == "ERROR: [NoAtomValidation] Molecule has no atoms");
+    CHECK(msg == "ERROR: [NoAtomValidation] Molecule has no atoms");
   }
 
   smi2 = "O=C([O-])c1ccccc1";
   unique_ptr<ROMol> m2(SmilesToMol(smi2, 0, false));
   vector<ValidationErrorInfo> errout2 = vm.validate(*m2, true);
   for (const auto &msg : errout2) {
-    TEST_ASSERT(msg ==
+    CHECK(msg ==
                 "INFO: [NeutralValidation] Not an overall neutral system (-1)");
   }
 
@@ -110,8 +109,7 @@ void testMolVSValidation() {
   unique_ptr<ROMol> m3(SmilesToMol(smi3, 0, false));
   vector<ValidationErrorInfo> errout3 = vm.validate(*m3, true);
   for (const auto &msg : errout3) {
-    TEST_ASSERT(
-        msg ==
+    CHECK(msg ==
         "INFO: [NeutralValidation] Not an overall neutral system (+1)");  // fix
                                                                           // to
                                                                           // show
@@ -123,7 +121,7 @@ void testMolVSValidation() {
   unique_ptr<ROMol> m4(SmilesToMol(smi4, 0, false));
   vector<ValidationErrorInfo> errout4 = vm.validate(*m4, true);
   for (const auto &msg : errout4) {
-    TEST_ASSERT(msg ==
+    CHECK(msg ==
                 "INFO: [IsotopeValidation] Molecule contains isotope 13C");
   }
 
@@ -131,7 +129,7 @@ void testMolVSValidation() {
   unique_ptr<ROMol> m5(SmilesToMol(smi5, 0, false));
   vector<ValidationErrorInfo> errout5 = vm.validate(*m5, true);
   for (const auto &msg : errout5) {
-    TEST_ASSERT(msg ==
+    CHECK(msg ==
                 "INFO: [IsotopeValidation] Molecule contains isotope 2H");
   }
 
@@ -139,24 +137,24 @@ void testMolVSValidation() {
   unique_ptr<ROMol> m6(SmilesToMol(smi6, 0, false));
   vector<ValidationErrorInfo> errout6 = vm.validate(*m6, true);
   for (const auto &msg : errout6) {
-    TEST_ASSERT(msg ==
+    CHECK(msg ==
                 "INFO: [IsotopeValidation] Molecule contains isotope 2H");
   }
 
   std::string smi7 = "COc1cccc(C=N[N-]C(N)=O)c1[O-].O.O.O.O=[U+2]=O";
   unique_ptr<ROMol> m7(SmilesToMol(smi7, 0, false));
   vector<ValidationErrorInfo> errout7 = vm.validate(*m7, true);
-  TEST_ASSERT(errout7.size() != 0);
+  CHECK(errout7.size() != 0);
   for (const auto &msg : errout7) {
-    TEST_ASSERT(msg == "INFO: [FragmentValidation] water/hydroxide is present");
+    CHECK(msg == "INFO: [FragmentValidation] water/hydroxide is present");
   }
 
   std::string smi8 = "CC(=O)O.NCC(=O)NCCCCCCCCCCNC(=O)CN";
   unique_ptr<ROMol> m8(SmilesToMol(smi8, 0, false));
   vector<ValidationErrorInfo> errout8 = vm.validate(*m8, true);
-  TEST_ASSERT(errout8.size() != 0);
+  CHECK(errout8.size() != 0);
   for (const auto &msg : errout8) {
-    TEST_ASSERT(msg ==
+    CHECK(msg ==
                 "INFO: [FragmentValidation] acetate/acetic acid is present");
   }
 
@@ -166,9 +164,9 @@ void testMolVSValidation() {
   std::vector<std::string> ans = {
       "INFO: [FragmentValidation] bromine is present",
       "INFO: [FragmentValidation] potassium is present"};
-  TEST_ASSERT(errout9.size() == ans.size());
+  CHECK(errout9.size() == ans.size());
   for (size_t i = 0; i < errout9.size(); ++i) {
-    TEST_ASSERT(errout9[i] == ans[i]);
+    CHECK(errout9[i] == ans[i]);
   }
 
   std::string smi10 = "C1COCCO1.O=C(NO)NO";
@@ -177,16 +175,15 @@ void testMolVSValidation() {
   std::vector<std::string> ans10 = {
       "INFO: [FragmentValidation] 1,2-dimethoxyethane is present",
       "INFO: [FragmentValidation] 1,4-dioxane is present"};
-  TEST_ASSERT(errout10.size() == ans10.size());
+  CHECK(errout10.size() == ans10.size());
   for (size_t i = 0; i < errout10.size(); ++i) {
-    TEST_ASSERT(errout10[i] == ans10[i]);
+    CHECK(errout10[i] == ans10[i]);
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testMolVSOptions() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing MolVS Options"
-                       << std::endl;
+  ;
   vector<std::shared_ptr<ValidationMethod>> validations = {
       std::make_shared<IsotopeValidation>()};
   MolVSValidation vm(validations);
@@ -197,18 +194,18 @@ void testMolVSOptions() {
   unique_ptr<ROMol> m1(SmilesToMol(smi1, 0, false));
   vector<ValidationErrorInfo> errout1 = vm.validate(*m1, true);
   // for (const auto &msg : errout1) {
-  //   TEST_ASSERT(msg == "ERROR: [NoAtomValidation] Molecule has no atoms");
+  //   CHECK(msg == "ERROR: [NoAtomValidation] Molecule has no atoms");
   // }
-  TEST_ASSERT(errout1.empty());
+  CHECK(errout1.empty());
 
   string smi2 = "O=C([O-])c1ccccc1";
   unique_ptr<ROMol> m2(SmilesToMol(smi2, 0, false));
   vector<ValidationErrorInfo> errout2 = vm.validate(*m2, true);
   // for (const auto &msg : errout2) {
-  //   TEST_ASSERT(
+  //   CHECK(
   //     msg == "INFO: [NeutralValidation] Not an overall neutral system (-1)");
   // }
-  TEST_ASSERT(errout2.empty());
+  CHECK(errout2.empty());
 
   // test strict option of IsotopeValidation
   IsotopeValidation isotopeValidation(true);
@@ -216,23 +213,20 @@ void testMolVSOptions() {
   string smi3 = "[13CH3]";
   unique_ptr<ROMol> m3(SmilesToMol(smi3, 0, false));
   vector<ValidationErrorInfo> errout3 = isotopeValidation.validate(*m3, true);
-  TEST_ASSERT(errout3.empty());
+  CHECK(errout3.empty());
 
   string smi4 = "[3CH3]";
   unique_ptr<ROMol> m4(SmilesToMol(smi4, 0, false));
   vector<ValidationErrorInfo> errout4 = isotopeValidation.validate(*m4, true);
-  TEST_ASSERT(errout4.size() == 1);
-  TEST_ASSERT(
-      errout4[0] ==
+  CHECK(errout4.size() == 1);
+  CHECK(errout4[0] ==
       "ERROR: [IsotopeValidation] The molecule contains an unknown isotope: 3C");
 
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testAllowedAtomsValidation() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing AllowedAtoms validation"
-      << std::endl;
+  ;
 
   //	std::vector<string> atoms = {"C", "N", "O"};
   std::vector<unsigned int> atoms = {6, 7, 8};
@@ -250,17 +244,14 @@ void testAllowedAtomsValidation() {
   unique_ptr<ROMol> m1(SmilesToMol(smi1));
   vector<ValidationErrorInfo> errout1 = vm.validate(*m1, true);
   for (const auto &msg : errout1) {
-    TEST_ASSERT(
-        msg ==
+    CHECK(msg ==
         "INFO: [AllowedAtomsValidation] Atom F is not in allowedAtoms list");
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testDisallowedAtomsValidation() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing DisallowedAtoms validation"
-      << std::endl;
+  ;
 
   //	std::vector<string> atoms = {"F", "Cl", "Br"};
   std::vector<unsigned int> atoms = {9, 17, 35};
@@ -278,16 +269,14 @@ void testDisallowedAtomsValidation() {
   unique_ptr<ROMol> m1(SmilesToMol(smi1));
   vector<ValidationErrorInfo> errout1 = vm.validate(*m1, true);
   for (const auto &msg : errout1) {
-    TEST_ASSERT(
-        msg ==
+    CHECK(msg ==
         "INFO: [DisallowedAtomsValidation] Atom F is in disallowedAtoms list");
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testFragment() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing fragment validation" << std::endl;
+  ;
 
   string smi1, smi2, smi3, smi4, smi5, smi6;
   MolVSValidation vm;
@@ -298,23 +287,22 @@ void testFragment() {
   unique_ptr<ROMol> m1(SmilesToMol(smi1, 0, false));
   vector<ValidationErrorInfo> errout1 = vm.validate(*m1, true);
   for (const auto &msg : errout1) {
-    TEST_ASSERT(msg ==
-                "INFO: [FragmentValidation] 1,2-dichloroethane is present");
+    CHECK((msg ==
+                "INFO: [FragmentValidation] 1,2-dichloroethane is present"));
   }
 
   smi2 = "COCCOC.CCCBr";
   unique_ptr<ROMol> m2(SmilesToMol(smi2, 0, false));
   vector<ValidationErrorInfo> errout2 = vm.validate(*m2, true);
   for (const auto &msg : errout2) {
-    TEST_ASSERT(msg ==
-                "INFO: [FragmentValidation] 1,2-dimethoxyethane is present");
+    CHECK((msg ==
+                "INFO: [FragmentValidation] 1,2-dimethoxyethane is present"));
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testFeaturesValidation() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing FeaturesValidation"
-                       << std::endl;
+  ;
 
   unique_ptr<ROMol> mol;
   FeaturesValidation features;
@@ -340,7 +328,7 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = features.validate(*mol, true);
-  TEST_ASSERT(errout.empty());
+  CHECK(errout.empty());
 
   mblock = R"(
   Mrv2311 01162410492D          
@@ -361,18 +349,18 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = features.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   for (auto msg : errout) {
     cerr << msg << endl;
   }
   errmsg = errout[0];
-  TEST_ASSERT(errmsg ==
+  CHECK(errmsg ==
               "ERROR: [FeaturesValidation] Query atom 0 is not allowed");
   {
     FeaturesValidation featuresCopy(features);
     featuresCopy.allowQueries = true;
     errout = featuresCopy.validate(*mol, true);
-    TEST_ASSERT(errout.empty());
+    CHECK(errout.empty());
   }
 
   mblock = R"(
@@ -395,18 +383,18 @@ M  END
   mol.reset(MolBlockToMol(mblock, false, false));
   mol->getAtomWithIdx(0)->setAtomicNum(0);
   errout = features.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   for (auto msg : errout) {
     cerr << msg << endl;
   }
   errmsg = errout[0];
-  TEST_ASSERT(errmsg ==
+  CHECK(errmsg ==
               "ERROR: [FeaturesValidation] Dummy atom 0 is not allowed");
   {
     FeaturesValidation featuresCopy(features);
     featuresCopy.allowDummies = true;
     errout = featuresCopy.validate(*mol, true);
-    TEST_ASSERT(errout.empty());
+    CHECK(errout.empty());
   }
 
   mblock = R"(
@@ -428,18 +416,18 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = features.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   for (auto msg : errout) {
     cerr << msg << endl;
   }
   errmsg = errout[0];
-  TEST_ASSERT(errmsg ==
+  CHECK(errmsg ==
               "ERROR: [FeaturesValidation] Query bond 0 is not allowed");
   {
     FeaturesValidation featuresCopy(features);
     featuresCopy.allowQueries = true;
     errout = featuresCopy.validate(*mol, true);
-    TEST_ASSERT(errout.empty());
+    CHECK(errout.empty());
   }
 
   mblock = R"(
@@ -472,19 +460,18 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = features.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 6);
+  CHECK(errout.size() == 6);
   for (auto msg : errout) {
     cerr << msg << endl;
   }
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
+  CHECK(errmsg ==
       "ERROR: [FeaturesValidation] Bond 0 of aromatic type is not allowed");
   {
     FeaturesValidation featuresCopy(features);
     featuresCopy.allowAromaticBondType = true;
     errout = featuresCopy.validate(*mol, true);
-    TEST_ASSERT(errout.empty());
+    CHECK(errout.empty());
   }
 
   mblock = R"(
@@ -512,19 +499,18 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = features.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 2);
+  CHECK(errout.size() == 2);
   for (auto msg : errout) {
     cerr << msg << endl;
   }
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
+  CHECK(errmsg ==
       "ERROR: [FeaturesValidation] Bond 2 of dative type is not allowed");
   {
     FeaturesValidation featuresCopy(features);
     featuresCopy.allowDativeBondType = true;
     errout = featuresCopy.validate(*mol, true);
-    TEST_ASSERT(errout.empty());
+    CHECK(errout.empty());
   }
 
   mblock = R"(
@@ -543,19 +529,18 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = features.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   for (auto msg : errout) {
     cerr << msg << endl;
   }
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
+  CHECK(errmsg ==
       "ERROR: [FeaturesValidation] Atom 2 with alias 'CF3' is not allowed");
   {
     FeaturesValidation featuresCopy(features);
     featuresCopy.allowAtomAliases = true;
     errout = featuresCopy.validate(*mol, true);
-    TEST_ASSERT(errout.empty());
+    CHECK(errout.empty());
   }
 
   mblock = R"(
@@ -584,28 +569,25 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = features.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   for (auto msg : errout) {
     cerr << msg << endl;
   }
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
+  CHECK(errmsg ==
       "ERROR: [FeaturesValidation] Enhanced stereochemistry features are not allowed");
   {
     FeaturesValidation featuresCopy(features);
     featuresCopy.allowEnhancedStereo = true;
     errout = featuresCopy.validate(*mol, true);
-    TEST_ASSERT(errout.empty());
+    CHECK(errout.empty());
   }
 
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testDisallowedRadicalValidation() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing DisallowedRadicalValidation"
-      << std::endl;
+  ;
 
   unique_ptr<ROMol> mol;
   DisallowedRadicalValidation radicalValidation;
@@ -631,7 +613,7 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = radicalValidation.validate(*mol, true);
-  TEST_ASSERT(errout.empty());
+  CHECK(errout.empty());
 
   mblock = R"(
   Mrv2311 02082417212D          
@@ -652,18 +634,16 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = radicalValidation.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
+  CHECK(errmsg ==
       "ERROR: [DisallowedRadicalValidation] The radical at atom 0 is not allowed");
 
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testIs2DValidation() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing Is2DValidation"
-                       << std::endl;
+  ;
 
   unique_ptr<ROMol> mol;
   Is2DValidation is2D;
@@ -689,7 +669,7 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = is2D.validate(*mol, true);
-  TEST_ASSERT(errout.empty());
+  CHECK(errout.empty());
 
   mblock = R"(
                     2D          
@@ -710,10 +690,9 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = is2D.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
+  CHECK(errmsg ==
       "ERROR: [Is2DValidation] The molecule includes non-null Z coordinates");
 
   mblock = R"(
@@ -735,18 +714,16 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = is2D.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
-      "ERROR: [Is2DValidation] All atoms have the same (x,y) coordinates");
+  CHECK((errmsg ==
+      "ERROR: [Is2DValidation] All atoms have the same (x,y) coordinates"));
 
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testLayout2DValidation() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing Layout2DValidation"
-                       << std::endl;
+  ;
 
   unique_ptr<ROMol> mol;
   Layout2DValidation layout2D;
@@ -776,7 +753,7 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = layout2D.validate(*mol, true);
-  TEST_ASSERT(errout.empty());
+  CHECK(errout.empty());
 
   mblock = R"(
                     2D          
@@ -805,15 +782,15 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = layout2D.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(errmsg ==
+  CHECK(errmsg ==
               "ERROR: [Layout2DValidation] Atom 4 is too close to atom 5");
   {
     Layout2DValidation layout2DCopy(layout2D);
     layout2DCopy.clashLimit = 1e-2;
     errout = layout2DCopy.validate(*mol, true);
-    TEST_ASSERT(errout.empty());
+    CHECK(errout.empty());
   }
 
   mblock = R"(
@@ -843,15 +820,15 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = layout2D.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(errmsg ==
+  CHECK(errmsg ==
               "ERROR: [Layout2DValidation] Atom 5 too close to bond 4");
   {
     Layout2DValidation layout2DCopy(layout2D);
     layout2DCopy.clashLimit = 1e-2;
     errout = layout2DCopy.validate(*mol, true);
-    TEST_ASSERT(errout.empty());
+    CHECK(errout.empty());
   }
 
   mblock = R"(
@@ -878,16 +855,15 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = layout2D.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
+  CHECK(errmsg ==
       "ERROR: [Layout2DValidation] The length of bond 3 between atoms 0 and 3 exceeds a configured limit");
   {
     Layout2DValidation layout2DCopy(layout2D);
     layout2DCopy.bondLengthLimit = 100.;
     errout = layout2DCopy.validate(*mol, true);
-    TEST_ASSERT(errout.empty());
+    CHECK(errout.empty());
   }
 
   // Long bonds in rings
@@ -941,22 +917,20 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = layout2D.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 0);
+  CHECK(errout.size() == 0);
 
   Layout2DValidation customLayout2D(0.15, 10.0, false);
   errout = customLayout2D.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
+  CHECK(errmsg ==
       "ERROR: [Layout2DValidation] The length of bond 16 between atoms 16 and 1 exceeds a configured limit");
 
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testValidateStereo() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing ValidateStereo"
-                       << std::endl;
+  ;
 
   unique_ptr<ROMol> mol;
   StereoValidation stereo;
@@ -989,7 +963,7 @@ M  END
 
   mol.reset(MolBlockToMol(mblock, false, false));
   errout = stereo.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 0);
+  CHECK(errout.size() == 0);
 
   // 4 ligands - too many stereo bonds with the same wedge/dash direction
   mblock = R"(
@@ -1018,14 +992,12 @@ M  END
   mol.reset(MolBlockToMol(mblock, false, false));
   Chirality::reapplyMolBlockWedging(*mol);
   errout = stereo.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 2);
+  CHECK(errout.size() == 2);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
+  CHECK(errmsg ==
       "ERROR: [StereoValidation] Atom 1 has too many stereo bonds with like orientation");
   errmsg = errout[1];
-  TEST_ASSERT(
-      errmsg ==
+  CHECK(errmsg ==
       "ERROR: [StereoValidation] Atom 1 has adjacent stereo bonds with like orientation");
 
   // 4 ligands - mismatching opposed wedge/dash bonds
@@ -1056,11 +1028,10 @@ M  END
   mol.reset(MolBlockToMol(mblock, false, false));
   Chirality::reapplyMolBlockWedging(*mol);
   errout = stereo.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
-      "ERROR: [StereoValidation] Atom 1 has opposing stereo bonds with different up/down orientation")
+  CHECK(errmsg ==
+      "ERROR: [StereoValidation] Atom 1 has opposing stereo bonds with different up/down orientation");
 
   // 4 ligands - potentially ambiguous umbrella configuration
   mblock = R"(
@@ -1089,11 +1060,10 @@ M  END
   mol.reset(MolBlockToMol(mblock, false, false));
   Chirality::reapplyMolBlockWedging(*mol);
   errout = stereo.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
-      "ERROR: [StereoValidation] Atom 1 has a potentially ambiguous representation: all non-stereo bonds opposite to the only stereo bond")
+  CHECK(errmsg ==
+      "ERROR: [StereoValidation] Atom 1 has a potentially ambiguous representation: all non-stereo bonds opposite to the only stereo bond");
 
   // 4 ligands - colinearity / triangle rule violation
   mblock = R"(
@@ -1122,11 +1092,10 @@ M  END
   mol.reset(MolBlockToMol(mblock, false, false));
   Chirality::reapplyMolBlockWedging(*mol);
   errout = stereo.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
-      "ERROR: [StereoValidation] Colinearity or triangle rule violation of non-stereo bonds at atom 1")
+  CHECK(errmsg ==
+      "ERROR: [StereoValidation] Colinearity or triangle rule violation of non-stereo bonds at atom 1");
 
   // 4 ligands - wavy bond is allowed
   mblock = R"(
@@ -1171,7 +1140,7 @@ M  END
   mol.reset(MolBlockToMol(mblock, false, false));
   Chirality::reapplyMolBlockWedging(*mol);
   errout = stereo.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 0);
+  CHECK(errout.size() == 0);
 
   // 3 Ligands - No issues
   mblock = R"(
@@ -1198,7 +1167,7 @@ M  END
   mol.reset(MolBlockToMol(mblock, false, false));
   Chirality::reapplyMolBlockWedging(*mol);
   errout = stereo.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 0);
+  CHECK(errout.size() == 0);
 
   // 3 Ligands - multiple stereo bonds
   mblock = R"(
@@ -1225,11 +1194,10 @@ M  END
   mol.reset(MolBlockToMol(mblock, false, false));
   Chirality::reapplyMolBlockWedging(*mol);
   errout = stereo.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
-      "ERROR: [StereoValidation] Atom 1 has 3 explicit substituents and multiple stereo bonds")
+  CHECK(errmsg ==
+      "ERROR: [StereoValidation] Atom 1 has 3 explicit substituents and multiple stereo bonds");
 
   // 3 Ligands - colinearity violation
   mblock = R"(
@@ -1256,10 +1224,9 @@ M  END
   mol.reset(MolBlockToMol(mblock, false, false));
   Chirality::reapplyMolBlockWedging(*mol);
   errout = stereo.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
+  CHECK(errmsg ==
       "ERROR: [StereoValidation] Colinearity of non-stereo bonds at atom 1");
 
   // 3 Ligands - either/unknown bond allowed
@@ -1292,7 +1259,7 @@ M  END
   mol.reset(MolBlockToMol(mblock, false, false));
   Chirality::reapplyMolBlockWedging(*mol);
   errout = stereo.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 0);
+  CHECK(errout.size() == 0);
 
   // Double bond w/ 2 incident wavy bonds
   mblock = R"(
@@ -1329,7 +1296,7 @@ M  END
   for (auto msg : errout) {
     cerr << msg << endl;
   }
-  TEST_ASSERT(errout.size() == 0);
+  CHECK(errout.size() == 0);
 
   // Mixed wavy and wedged bonds
   mblock = R"(
@@ -1366,10 +1333,9 @@ M  END
   for (auto msg : errout) {
     cerr << msg << endl;
   }
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
+  CHECK(errmsg ==
       "ERROR: [StereoValidation] Atom 3 has both unknown and wedged/dashed stereo bonds.");
 
   // Non-single bond with stereo bond orientation
@@ -1405,11 +1371,10 @@ M  END
     cerr << msg << endl;
   }
   cerr << "there" << endl;
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
-      "ERROR: [StereoValidation] Bond 3 has assigned stereo type, but unexpected bond order.");
+  CHECK((errmsg ==
+      "ERROR: [StereoValidation] Bond 3 has assigned stereo type, but unexpected bond order."));
 
   // Badly drawn perspective diagram
   mblock = R"(
@@ -1449,11 +1414,10 @@ M  END
   for (auto msg : errout) {
     cerr << msg << endl;
   }
-  TEST_ASSERT(errout.size() == 1);
+  CHECK(errout.size() == 1);
   errmsg = errout[0];
-  TEST_ASSERT(
-      errmsg ==
-      "ERROR: [StereoValidation] Atom 0 has stereo bonds, but less than 3 explicit substituents.");
+  CHECK((errmsg ==
+      "ERROR: [StereoValidation] Atom 0 has stereo bonds, but less than 3 explicit substituents."));
 
   // stereo bonds on allenes validate w/out errors
   mblock = R"(
@@ -1482,7 +1446,7 @@ M  END
   mol.reset(MolBlockToMol(mblock, false, false));
   Chirality::reapplyMolBlockWedging(*mol);
   errout = stereo.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 0);
+  CHECK(errout.size() == 0);
 
   // stereo bonds in phenyl rings validate w/out errors
   mblock = R"(
@@ -1516,7 +1480,7 @@ M  END
   mol.reset(MolBlockToMol(mblock, false, false));
   Chirality::reapplyMolBlockWedging(*mol);
   errout = stereo.validate(*mol, true);
-  TEST_ASSERT(errout.size() == 0);
+  CHECK(errout.size() == 0);
 
   // adjacent double bonds do not interfere with the validation of a
   // center's stereochemistry
@@ -1556,7 +1520,7 @@ M  END
     cerr << msg << endl;
   }
 
-  TEST_ASSERT(errout.size() == 0);
+  CHECK(errout.size() == 0);
 
   // stereo bonds between stereocenters do not interfere with the validation
   // of each individual center.
@@ -1605,38 +1569,38 @@ M  END
     cerr << msg << endl;
   }
 
-  TEST_ASSERT(errout.size() == 0);
+  CHECK(errout.size() == 0);
 
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testValidateSmiles() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing ValidateSmiles"
-                       << std::endl;
+  ;
 
   // an invalid smiles should throw a ValueErrorException error
   try {
     vector<ValidationErrorInfo> errout1 = validateSmiles("3478q439g98h");
   } catch (const ValueErrorException &e) {
     std::string msg = e.what();
-    TEST_ASSERT(msg ==
-                "SMILES Parse Error: syntax error for input: 3478q439g98h")
+    CHECK(msg ==
+                "SMILES Parse Error: syntax error for input: 3478q439g98h");
   };
 
   vector<ValidationErrorInfo> errout2 = validateSmiles("");
   for (const auto &msg : errout2) {
-    TEST_ASSERT(msg == "ERROR: [NoAtomValidation] Molecule has no atoms");
+    CHECK(msg == "ERROR: [NoAtomValidation] Molecule has no atoms");
   }
 
   vector<ValidationErrorInfo> errout3 = validateSmiles("ClCCCl.c1ccccc1O");
   for (const auto &msg : errout3) {
-    TEST_ASSERT(msg ==
-                "INFO: [FragmentValidation] 1,2-dichloroethane is present");
+    CHECK((msg ==
+                "INFO: [FragmentValidation] 1,2-dichloroethane is present"));
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
-int main() {
+TEST_CASE("MolStandardize testValidate") {
+
   testRDKitValidation();
   testMolVSValidation();
   testMolVSOptions();
@@ -1649,5 +1613,4 @@ int main() {
   testLayout2DValidation();
   testValidateStereo();
   testValidateSmiles();
-  return 0;
 }
