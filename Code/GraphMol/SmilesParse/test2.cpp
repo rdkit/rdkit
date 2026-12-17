@@ -7,6 +7,7 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/test.h>
 #include <string>
 #include <GraphMol/RDKitBase.h>
@@ -19,13 +20,13 @@ using namespace RDKit;
 using namespace std;
 
 void testParseAtomSmiles() {
-  BOOST_LOG(rdInfoLog) << "Testing ParseAtomSmiles" << std::endl;
+  ;
   {  // these should pass
     std::vector<std::string> smiles = {"C", "[NH4+]", "[13C@H]"};
     for (const auto &pr : smiles) {
       std::unique_ptr<Atom> a1(SmilesToAtom(pr));
-      TEST_ASSERT(a1);
-      TEST_ASSERT(a1->getAtomicNum() > 0);
+      REQUIRE(a1);
+      CHECK(a1->getAtomicNum() > 0);
     }
   }
 
@@ -33,19 +34,19 @@ void testParseAtomSmiles() {
     std::vector<std::string> smiles = {"CO", "", "C-O", "-", "[Bg]"};
     for (const auto &pr : smiles) {
       std::unique_ptr<Atom> a1(SmilesToAtom(pr));
-      TEST_ASSERT(!a1);
+      CHECK(!a1);
     }
   }
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testParseBondSmiles() {
-  BOOST_LOG(rdInfoLog) << "Testing ParseBondSmiles" << std::endl;
+  ;
   {  // these should pass
     std::vector<std::string> smiles = {":", "=", "#", "-", "/", "\\"};
     for (const auto &pr : smiles) {
       std::unique_ptr<Bond> a1(SmilesToBond(pr));
-      TEST_ASSERT(a1);
+      REQUIRE(a1);
     }
   }
 
@@ -53,20 +54,20 @@ void testParseBondSmiles() {
     std::vector<std::string> smiles = {"C", "", "C-O", "*"};
     for (const auto &pr : smiles) {
       std::unique_ptr<Bond> a1(SmilesToBond(pr));
-      TEST_ASSERT(!a1);
+      CHECK(!a1);
     }
   }
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testParseAtomSmarts() {
-  BOOST_LOG(rdInfoLog) << "Testing ParseAtomSmarts" << std::endl;
+  ;
   {  // these should pass
     std::vector<std::string> smiles = {"C", "[NH4+]", "[13C@H]",
                                        "[C,N,$(C=CC)]"};
     for (const auto &pr : smiles) {
       std::unique_ptr<Atom> a1(SmartsToAtom(pr));
-      TEST_ASSERT(a1);
+      REQUIRE(a1);
     }
   }
 
@@ -74,20 +75,20 @@ void testParseAtomSmarts() {
     std::vector<std::string> smiles = {"CO", "", "C-O", "-", "[Bg]"};
     for (const auto &pr : smiles) {
       std::unique_ptr<Atom> a1(SmartsToAtom(pr));
-      TEST_ASSERT(!a1);
+      CHECK(!a1);
     }
   }
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testParseBondSmarts() {
-  BOOST_LOG(rdInfoLog) << "Testing ParseBondSmarts" << std::endl;
+  ;
   {  // these should pass
     std::vector<std::string> smiles = {":",  "=", "#",  "-",  "/",
                                        "\\", "@", "!-", "=,#"};
     for (const auto &pr : smiles) {
       std::unique_ptr<Bond> a1(SmartsToBond(pr));
-      TEST_ASSERT(a1);
+      REQUIRE(a1);
     }
   }
 
@@ -95,15 +96,13 @@ void testParseBondSmarts() {
     std::vector<std::string> smiles = {"C", "", "-O", "*"};
     for (const auto &pr : smiles) {
       std::unique_ptr<Bond> a1(SmartsToBond(pr));
-      TEST_ASSERT(!a1);
+      CHECK(!a1);
     }
   }
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
-int main(int argc, char *argv[]) {
-  (void)argc;
-  (void)argv;
+TEST_CASE("SmilesParse test2") {
   RDLog::InitLogs();
 // boost::logging::enable_logs("rdApp.debug");
 #if 1

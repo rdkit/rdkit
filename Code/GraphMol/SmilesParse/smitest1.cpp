@@ -1508,7 +1508,7 @@ TEST_CASE("Testing isotope handling") {
     std::string smi = "C[13C](C)(C)C";
     RWMol *mol = SmilesToMol(smi);
     REQUIRE(mol);
-    REQUIRE(feq(mol->getAtomWithIdx(1)->getMass(), 13.0034));
+    CHECK(((mol->getAtomWithIdx(1)->getMass()) == Catch::Approx(13.0034).margin(1e-4)));
     smi = MolToSmiles(*mol, false);
     REQUIRE(smi == "CC(C)(C)C");
     smi = MolToSmiles(*mol, true);
@@ -3562,7 +3562,7 @@ TEST_CASE("Testing the %(....) notation for SMILES ring closure numbers") {
         "c1ccccc1",           "c%(1)ccccc%(1)",       "c%(12)ccccc%(12)",
         "c%(123)ccccc%(123)", "c%(1234)ccccc%(1234)", "c%(99999)ccccc%(99999)"};
     for (auto &i : benzenes) {
-      BOOST_LOG(rdInfoLog) << "Test: " << i << " (should be read)" << std::endl;
+      ;
       ROMol *m = SmilesToMol(i);
       REQUIRE(m);
       REQUIRE(m->getNumAtoms() == 6);
@@ -3574,8 +3574,7 @@ TEST_CASE("Testing the %(....) notation for SMILES ring closure numbers") {
 
     const char *not_allowed[2] = {"c%()ccccc%()", "c%(100000)ccccc%(100000)"};
     for (auto &i : not_allowed) {
-      BOOST_LOG(rdInfoLog) << "Test: " << i << " (should NOT be read)"
-                           << std::endl;
+      ;
       ROMol *m = SmilesToMol(i);
       REQUIRE(m == (ROMol *)nullptr);
       delete m;

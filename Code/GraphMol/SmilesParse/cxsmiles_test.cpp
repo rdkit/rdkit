@@ -876,7 +876,7 @@ void testOneAtropisomers(const SmilesTest *smilesTest) {
       generateNewExpectedFilesIfSoSpecified(fName + ".NEW.mrv", outMolStr);
       CHECK(getExpectedValue(expectedFileName) == outMolStr);
     }
-    BOOST_LOG(rdInfoLog) << "done" << std::endl;
+    ;
   } catch (const std::exception &e) {
     if (smilesTest->expectedResult != false) {
       throw;
@@ -967,7 +967,7 @@ void testOneAtropisomersCanon(const SmilesTest *smilesTest) {
       CHECK(getExpectedValue(expectedMrvName) == smilesOut);
     }
 
-    BOOST_LOG(rdInfoLog) << "done" << std::endl;
+    ;
   } catch (const std::exception &e) {
     if (smilesTest->expectedResult != false) {
       throw;
@@ -1052,7 +1052,7 @@ void testOne3dChiral(const SmilesTest *smilesTest) {
       CHECK(getExpectedValue(expectedFileName) == smilesOut);
     }
 
-    BOOST_LOG(rdInfoLog) << "done" << std::endl;
+    ;
   } catch (const std::exception &e) {
     if (smilesTest->expectedResult != false) {
       throw;
@@ -1135,7 +1135,7 @@ TEST_CASE("testAtropisomersInCXSmiles") {
     }
   }
 
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 TEST_CASE("testAtropisomersInCXSmilesCanon") {
@@ -1152,7 +1152,7 @@ TEST_CASE("testAtropisomersInCXSmilesCanon") {
     }
   }
 
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 TEST_CASE("test3DChiral") {
@@ -1168,7 +1168,7 @@ TEST_CASE("test3DChiral") {
     testOne3dChiral(&smiTest);
   }
 
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testOneSmilesCanonicalization(std::string smiles,
@@ -1193,7 +1193,7 @@ void testOneSmilesCanonicalization(std::string smiles,
 
 void testSmilesCanonicalization(std::string smiles,
                                 std::string expectedStr = "") {
-  BOOST_LOG(rdInfoLog) << "testing smiles canonicalization " << std::endl;
+  ;
 
   try {
     testOneSmilesCanonicalization(smiles, expectedStr);
@@ -1211,7 +1211,7 @@ void testSmilesCanonicalization(std::string smiles,
       testOneSmilesCanonicalization(smi, expectedStr);
     }
 
-    BOOST_LOG(rdInfoLog) << "done" << std::endl;
+    ;
   } catch (const std::exception &e) {
     CHECK(false);
     return;
@@ -1223,7 +1223,7 @@ void testMolCanonicalization(std::string fileName1, std::string fileName2,
                              Atom::ChiralType chiralType1,
                              unsigned int atomIndexToMark2,
                              Atom::ChiralType chiralType2) {
-  BOOST_LOG(rdInfoLog) << "testing mol canonicalization " << std::endl;
+  ;
   std::string rdbase = getenv("RDBASE");
   std::string fName1 =
       rdbase + "/Code/GraphMol/SmilesParse/test_data/" + fileName1;
@@ -1244,7 +1244,7 @@ void testMolCanonicalization(std::string fileName1, std::string fileName2,
 
     CHECK(smilesOut1 == smilesOut2);
 
-    BOOST_LOG(rdInfoLog) << "done" << std::endl;
+    ;
   } catch (const std::exception &e) {
     CHECK(false);
     return;
@@ -1276,7 +1276,7 @@ std::vector<std::string> splitOnString(std::string s, const std::string delim) {
 }
 void testMolCanonicalizationAtrop(std::string fileName1,
                                   std::string fileName2) {
-  BOOST_LOG(rdInfoLog) << "testing mol canonicalization " << std::endl;
+  ;
   std::string rdbase = getenv("RDBASE");
   std::string fName1 =
       rdbase + "/Code/GraphMol/SmilesParse/test_data/" + fileName1;
@@ -1326,7 +1326,7 @@ void testMolCanonicalizationAtrop(std::string fileName1,
     CHECK(smilesOnly1 == smilesOnly2);
     CHECK(wedges1 == wedges2);
 
-    BOOST_LOG(rdInfoLog) << "done" << std::endl;
+    ;
   } catch (const std::exception &e) {
     CHECK(false);
     return;
