@@ -1,0 +1,38 @@
+# Dictionary for the RDKit reaction fuzzer.
+# Multi-byte tokens traceable to reaction SMILES/SMARTS grammar, atom mapping,
+# CXSMILES extensions and the MDL RXN block format.
+
+# reaction separators and role syntax
+">>"
+"."
+# mapped / charged atom tokens
+"[C:1]"
+"[N:2]"
+"[O:3]"
+"[Cl:4]"
+"[Br:5]"
+"[S:6]"
+"[H]"
+"[Na+]"
+"[Cl-]"
+"[*]"
+"[#6]"
+"[#7]"
+"[@@]"
+# SMILES fragments
+"C(=O)"
+"c1ccccc1"
+"C=C"
+# CXSMILES extension block
+" |$foo;$bar$|"
+" |a:1,2|"
+# MDL RXN block
+"$MDL  REV  1"
+"  1  1"
+"$MOL"
+"$MOLENTRY"
+"M  END"
+"V3000"
+"M  V30 COUNT"
+"M  V30"
+"M  STY"
