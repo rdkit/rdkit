@@ -29,3 +29,6 @@ endmacro()
 fuzzer(smiles_string_to_mol_fuzzer)
 fuzzer(mol_data_stream_to_mol_fuzzer)
 fuzzer(mol_deserialization_fuzzer)
+# The standardize fuzzer needs libs that are not in the shared RDKit_LIBS.
+fuzzer(mol_standardize_fuzzer)
+target_link_libraries(mol_standardize_fuzzer ChemTransforms_static MolStandardize_static)
