@@ -33,7 +33,7 @@ class JSMolBase {
  public:
   JSMolBase(const JSMolBase &) = delete;
   JSMolBase &operator=(const JSMolBase &) = delete;
-  virtual ~JSMolBase(){};
+  virtual ~JSMolBase() {};
   virtual const RDKit::RWMol &get() const = 0;
   virtual RDKit::RWMol &get() = 0;
   virtual void reset(RDKit::RWMol *other) = 0;
@@ -74,19 +74,15 @@ class JSMolBase {
     return get_substruct_matches(q, "");
   };
 #ifdef RDK_BUILD_MINIMAL_LIB_GENERALIZEDSUBSTRUCT
-  // details: SubstructMatchParameters as JSON, applied on top of the
-  // parameters the extended query was created with
-  std::string get_extended_substruct_match(const JSExtendedQueryMol &q,
-                                           const std::string &details) const;
-  std::string get_extended_substruct_match(const JSExtendedQueryMol &q) const {
-    return get_extended_substruct_match(q, "");
-  };
-  std::string get_extended_substruct_matches(const JSExtendedQueryMol &q,
-                                             const std::string &details) const;
+  // substructParams: SubstructMatchParameters as JSON, see
+  // get_default_extended_query_mol() to auto generate based
+  // on the query
+  // For extended substruct match these are required, mostly to
+  //  prevent generating incorrect results.
+  std::string get_extended_substruct_match(
+      const JSExtendedQueryMol &q, const std::string &substructParams) const;
   std::string get_extended_substruct_matches(
-      const JSExtendedQueryMol &q) const {
-    return get_extended_substruct_matches(q, "");
-  };
+      const JSExtendedQueryMol &q, const std::string &substructParams) const;
 #endif
   std::string get_descriptors() const;
   std::string get_morgan_fp(const std::string &details) const;
@@ -278,8 +274,8 @@ class JSMolShared : public JSMolBase {
 class JSMolList {
  public:
   JSMolList(const std::vector<RDKit::ROMOL_SPTR> &mols)
-      : d_mols(mols), d_idx(0){};
-  JSMolList() : d_idx(0){};
+      : d_mols(mols), d_idx(0) {};
+  JSMolList() : d_idx(0) {};
   JSMolBase *next();
   size_t append(const JSMolBase &mol);
   size_t insert(size_t idx, const JSMolBase &mol);
@@ -455,11 +451,11 @@ class JSRGroupDecomposition {
  public:
   JSRGroupDecomposition(const JSMolBase &core, const std::string &details_json);
   JSRGroupDecomposition(const JSMolBase &core)
-      : JSRGroupDecomposition(core, ""){};
+      : JSRGroupDecomposition(core, "") {};
   JSRGroupDecomposition(const JSMolList &cores,
                         const std::string &details_json);
   JSRGroupDecomposition(const JSMolList &cores)
-      : JSRGroupDecomposition(cores, ""){};
+      : JSRGroupDecomposition(cores, "") {};
   int add(const JSMolBase &mol);
   bool process();
   std::map<std::string, std::unique_ptr<JSMolList>> getRGroupsAsColumns() const;

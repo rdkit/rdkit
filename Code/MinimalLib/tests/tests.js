@@ -4295,18 +4295,17 @@ function test_extended_query_mol() {
 
     var aryl = RDKitModule.get_mol('OCc1ccccc1');
     var pyridyl = RDKitModule.get_mol('OCc1ccccn1');
-    // the xqmol's own parameters are used by default...
-    var match = JSON.parse(aryl.get_extended_substruct_match(xqmol));
+    var match = JSON.parse(aryl.get_extended_substruct_match(xqmol, res.substructParams));
     assert.deepEqual(match.atoms, [0, 1, 2]);
     assert.deepEqual(match.bonds, [0, 1]);
-    assert.equal(pyridyl.get_extended_substruct_match(xqmol), '{}');
-    // ...passing them explicitly gives the same result...
-    assert.equal(aryl.get_extended_substruct_match(xqmol, res.substructParams),
-                 aryl.get_extended_substruct_match(xqmol));
-    // ...and anything passed is applied on top of them
-    var anyAtom = JSON.stringify({ useGenericMatchers: false });
-    assert.notEqual(pyridyl.get_extended_substruct_match(xqmol, anyAtom), '{}');
-    var matches = JSON.parse(aryl.get_extended_substruct_matches(xqmol));
+    assert.equal(pyridyl.get_extended_substruct_match(xqmol, res.substructParams), '{}');
+    // the substructParams argument is required
+    assert.throws(() => aryl.get_extended_substruct_match(xqmol));
+    assert.throws(() => aryl.get_extended_substruct_matches(xqmol));
+    // fields passed are applied on top of the xqmol's own parameters
+    var noGenerics = JSON.stringify({ useGenericMatchers: false });
+    assert.notEqual(pyridyl.get_extended_substruct_match(xqmol, noGenerics), '{}');
+    var matches = JSON.parse(aryl.get_extended_substruct_matches(xqmol, res.substructParams));
     assert.equal(matches.length, 1);
     assert.deepEqual(matches[0].atoms, [0, 1, 2]);
     aryl.delete();
@@ -4320,12 +4319,12 @@ function test_extended_query_mol() {
     qmol.delete();
     xqmol = res.xqmol;
     var mol = RDKitModule.get_mol('NCCCC=O');
-    match = JSON.parse(mol.get_extended_substruct_match(xqmol));
+    match = JSON.parse(mol.get_extended_substruct_match(xqmol, res.substructParams));
     assert.deepEqual(match.atoms.sort(), [0, 1, 2, 3, 4, 5]);
     assert.equal(match.bonds.length, 5);
     mol.delete();
     mol = RDKitModule.get_mol('NCCCCCC=O');
-    assert.equal(mol.get_extended_substruct_matches(xqmol), '{}');
+    assert.equal(mol.get_extended_substruct_matches(xqmol, res.substructParams), '{}');
     mol.delete();
     xqmol.delete();
 

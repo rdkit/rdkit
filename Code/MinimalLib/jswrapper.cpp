@@ -702,20 +702,10 @@ EMSCRIPTEN_BINDINGS(RDKit_minimal) {
           select_overload<std::string(const JSMolBase &, const std::string &)
                               const>(&JSMolBase::get_substruct_matches))
 #ifdef RDK_BUILD_MINIMAL_LIB_GENERALIZEDSUBSTRUCT
-      .function("get_extended_substruct_match(xqmol)",
-                select_overload<std::string(const JSExtendedQueryMol &) const>(
-                    &JSMolBase::get_extended_substruct_match))
       .function("get_extended_substruct_match(xqmol, substructParams)",
-                select_overload<std::string(const JSExtendedQueryMol &,
-                                            const std::string &) const>(
-                    &JSMolBase::get_extended_substruct_match))
-      .function("get_extended_substruct_matches(xqmol)",
-                select_overload<std::string(const JSExtendedQueryMol &) const>(
-                    &JSMolBase::get_extended_substruct_matches))
+                &JSMolBase::get_extended_substruct_match)
       .function("get_extended_substruct_matches(xqmol, substructParams)",
-                select_overload<std::string(const JSExtendedQueryMol &,
-                                            const std::string &) const>(
-                    &JSMolBase::get_extended_substruct_matches))
+                &JSMolBase::get_extended_substruct_matches)
 #endif
       .function("get_descriptors", &JSMolBase::get_descriptors)
       .function("get_morgan_fp",

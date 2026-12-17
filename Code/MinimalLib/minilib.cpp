@@ -295,10 +295,10 @@ void getExtendedSssJson(const ROMol &mol,
 }  // namespace
 
 std::string JSMolBase::get_extended_substruct_match(
-    const JSExtendedQueryMol &q, const std::string &details) const {
+    const JSExtendedQueryMol &q, const std::string &substructParams) const {
   std::string res = "{}";
   auto params = q.get_substruct_params();
-  updateSubstructMatchParamsFromJSON(params, details);
+  updateSubstructMatchParamsFromJSON(params, substructParams);
   params.maxMatches = 1;
 
   auto matches = GeneralizedSubstruct::SubstructMatch(get(), q.get(), params);
@@ -311,10 +311,10 @@ std::string JSMolBase::get_extended_substruct_match(
 }
 
 std::string JSMolBase::get_extended_substruct_matches(
-    const JSExtendedQueryMol &q, const std::string &details) const {
+    const JSExtendedQueryMol &q, const std::string &substructParams) const {
   std::string res = "{}";
   auto params = q.get_substruct_params();
-  updateSubstructMatchParamsFromJSON(params, details);
+  updateSubstructMatchParamsFromJSON(params, substructParams);
 
   auto matches = GeneralizedSubstruct::SubstructMatch(get(), q.get(), params);
   if (!matches.empty()) {
