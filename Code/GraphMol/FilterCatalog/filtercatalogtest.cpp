@@ -28,7 +28,7 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/RDLog.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
@@ -71,8 +71,6 @@ bool check(MatchVectType v, MatchVectType match) {
 }
 
 void testFilterCatalog() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing the filter catalog " << std::endl;
   {
     std::string pathName = getenv("RDBASE");
     pathName += "/Code/GraphMol/test_data/";
@@ -110,30 +108,30 @@ void testFilterCatalog() {
     int count = 0;
     while (!suppl.atEnd()) {
       mol.reset(suppl.next());
+      REQUIRE(mol);
       std::string name = mol->getProp<std::string>(common_properties::_Name);
 
-      TEST_ASSERT(mol.get());
       if (catalog.hasMatch(*mol)) {
         std::cerr << "Warning: molecule failed filter " << std::endl;
       }
       // More detailed
       FilterCatalog::CONST_SENTRY entry = catalog.getFirstMatch(*mol);
-      TEST_ASSERT(entry);
+      REQUIRE(entry);
       if (entry) {
         std::cerr << "Warning: molecule failed filter: reason "
                   << entry->getDescription() << std::endl;
         switch (count) {
           case 0:
-            TEST_ASSERT(entry->getDescription() == "hzone_phenol_A(479)");
+            CHECK(entry->getDescription() == "hzone_phenol_A(479)");
             break;
           case 1:
-            TEST_ASSERT(entry->getDescription() == "cyano_imine_B(17)");
+            CHECK(entry->getDescription() == "cyano_imine_B(17)");
             break;
           case 2:
-            TEST_ASSERT(entry->getDescription() == "keto_keto_gamma(5)");
+            CHECK(entry->getDescription() == "keto_keto_gamma(5)");
             break;
         }
-        TEST_ASSERT(entry->getDescription() == name);
+        CHECK(entry->getDescription() == name);
 
         // get the substructure atoms for visualization
         std::vector<FilterMatch> matches;
@@ -149,13 +147,13 @@ void testFilterCatalog() {
             const MatchVectType &vect = fm.atomPairs;
             switch (count) {
               case 0:
-                TEST_ASSERT(check(vect, matchvec1));
+                CHECK(check(vect, matchvec1));
                 break;
               case 1:
-                TEST_ASSERT(check(vect, matchvec2));
+                CHECK(check(vect, matchvec2));
                 break;
               case 2:
-                TEST_ASSERT(check(vect, matchvec3));
+                CHECK(check(vect, matchvec3));
                 break;
             }
 
@@ -166,34 +164,34 @@ void testFilterCatalog() {
       count++;
     }  // end while
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
 }
 
 void testFilterCatalogEntry() {
   SmartsMatcher *sm = new SmartsMatcher("Aromatic carbon chain");
   boost::shared_ptr<FilterMatcherBase> matcher(sm);
-  TEST_ASSERT(!matcher->isValid());
+  CHECK(!matcher->isValid());
   const int debugParse = 0;
   const bool mergeHs = true;
   ROMOL_SPTR pattern(SmartsToMol("c:c:c:c:c", debugParse, mergeHs));
-  TEST_ASSERT(pattern.get() != nullptr);
+  REQUIRE(pattern.get() != nullptr);
   sm->setPattern(pattern);
   sm->setMinCount(1);
   FilterCatalogEntry entry("Bar", matcher);
-  TEST_ASSERT(entry.getDescription() == "Bar");
-  TEST_ASSERT(sm->getMinCount() == 1);
-  TEST_ASSERT(sm->getMaxCount() == (unsigned int)-1);
+  CHECK(entry.getDescription() == "Bar");
+  CHECK(sm->getMinCount() == 1);
+  CHECK(sm->getMaxCount() == (unsigned int)-1);
 
   entry.setDescription("Foo");
-  TEST_ASSERT(entry.getDescription() == "Foo");
+  CHECK(entry.getDescription() == "Foo");
 
   entry.setProp("foo", "foo");
-  TEST_ASSERT(entry.getProp<std::string>("foo") == "foo");
+  CHECK(entry.getProp<std::string>("foo") == "foo");
   entry.setProp(std::string("bar"), "bar");
-  TEST_ASSERT(entry.getProp<std::string>("bar") == "bar");
+  CHECK(entry.getProp<std::string>("bar") == "bar");
 
   RWMol *newM = SmilesToMol("c1ccccc1", 0, true);
-  TEST_ASSERT(entry.hasFilterMatch(*newM));
+  REQUIRE(newM);
+  CHECK(entry.hasFilterMatch(*newM));
   delete newM;
 }
 
@@ -219,23 +217,26 @@ void testFilterCatalogThreadedRunner() {
     }
     count += 1;
   }
-  TEST_ASSERT(smiles.size() == 3);
+  CHECK(smiles.size() == 3);
 
   int numThreads = 3;  // one per entry
   auto results = RunFilterCatalog(catalog, smiles, numThreads);
-  TEST_ASSERT(results.size() == smiles.size());
+  CHECK(results.size() == smiles.size());
   count = 0;
   for (auto &entries : results) {
-    TEST_ASSERT(entries.size() > 0);
+    CHECK(!entries.empty());
+    if (entries.empty()) {
+      continue;
+    }
     switch (count) {
       case 0:
-        TEST_ASSERT(entries[0]->getDescription() == "hzone_phenol_A(479)");
+        CHECK(entries[0]->getDescription() == "hzone_phenol_A(479)");
         break;
       case 1:
-        TEST_ASSERT(entries[0]->getDescription() == "cyano_imine_B(17)");
+        CHECK(entries[0]->getDescription() == "cyano_imine_B(17)");
         break;
       case 2:
-        TEST_ASSERT(entries[0]->getDescription() == "keto_keto_gamma(5)");
+        CHECK(entries[0]->getDescription() == "keto_keto_gamma(5)");
         break;
     }
     count += 1;
@@ -257,7 +258,7 @@ void testFilterCatalogCHEMBL() {
     FilterCatalogParams params;
     params.addCatalog(catalog);
     FilterCatalog filtercat(params);
-    TEST_ASSERT(entries[i++] == filtercat.getNumEntries());
+    CHECK(entries[i++] == filtercat.getNumEntries());
   }
 
   {  // Test inpharmatica merge hydrogens
@@ -310,6 +311,7 @@ void testFilterCatalogCHEMBL() {
     FilterCatalog catalog(params);
     for (auto &test : tests) {
       std::unique_ptr<RWMol> mol(SmilesToMol(test.first));
+      REQUIRE(mol);
       std::string matches;
       for (auto &match : catalog.getMatches(*mol)) {
         if (matches.size()) {
@@ -318,7 +320,7 @@ void testFilterCatalogCHEMBL() {
         matches += match->getDescription();
       }
 
-      TEST_ASSERT(matches == test.second);
+      CHECK(matches == test.second);
     }
   }
   {
@@ -333,6 +335,7 @@ void testFilterCatalogCHEMBL() {
     FilterCatalog catalog(params);
     for (auto &test : tests) {
       std::unique_ptr<RWMol> mol(SmilesToMol(test.first));
+      REQUIRE(mol);
       std::string matches;
       for (auto &match : catalog.getMatches(*mol)) {
         if (matches.size()) {
@@ -340,18 +343,16 @@ void testFilterCatalogCHEMBL() {
         }
         matches += match->getDescription();
       }
-      TEST_ASSERT(matches == test.second);
+      CHECK(matches == test.second);
     }
   }
 }
 
-int main() {
+TEST_CASE("FilterCatalog") {
   RDLog::InitLogs();
-  // boost::logging::enable_logs("rdApp.debug");
 
   testFilterCatalog();
   testFilterCatalogEntry();
   testFilterCatalogThreadedRunner();
   testFilterCatalogCHEMBL();
-  return 0;
 }
