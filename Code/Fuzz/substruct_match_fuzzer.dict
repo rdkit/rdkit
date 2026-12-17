@@ -1,0 +1,33 @@
+# Dictionary for the RDKit substructure match fuzzer.
+# Multi-byte tokens traceable to SMARTS query grammar and query constructs.
+
+# SMARTS atoms and primitives
+"[C;H3]"
+"[N;H2]"
+"[O;H1]"
+"[C,N,O]"
+"[!#6]"
+"[R1]"
+"[R2]"
+"[*]"
+"[#6]"
+"[nH]"
+"[s]"
+"[H]"
+# chirality constructs
+"[C@H]"
+"[C@@H]"
+"@@"
+# bond constructs
+"~"
+"-;"
+":n"
+"#N"
+# recursive queries
+"[$(C)]"
+"[$(CO)]"
+"[$(c1ccccc1)]"
+# ring constructs
+"c1ccccc1"
+"C1CC1"
+"C1=CC=CC=C1"
