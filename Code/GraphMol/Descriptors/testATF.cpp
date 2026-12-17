@@ -7,14 +7,13 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/GraphMol.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
 #include <GraphMol/FileParsers/MolWriters.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
-#include <RDGeneral/RDLog.h>
 #include <vector>
 #include <algorithm>
 #include <fstream>
@@ -26,10 +25,10 @@
 
 using namespace RDKit;
 
-void test1() {
+TEST_CASE("test1", "[Descriptors]") {
   auto m = "CO"_smiles;
 
-  TEST_ASSERT(m);
+  REQUIRE(m);
 
   std::vector<double> res;
 
@@ -42,18 +41,18 @@ void test1() {
                           0., 0., 0., 0., 0., 0., 0., 1., 0., 0.5};
 
   // 49 features
-  TEST_ASSERT(res.size() == 49);
+  CHECK(res.size() == 49);
 
   for (std::size_t i = 0; i < res.size(); i++) {
-    TEST_ASSERT(fabs(res[i] - exp[i]) < 0.001);
+    CHECK(fabs(res[i] - exp[i]) < 0.001);
     // std::cout << res[i] << "," ;
   }
 }
 
-void test2() {
+TEST_CASE("test2", "[Descriptors]") {
   auto m = "C1CC=C1[NH3+]"_smiles;
 
-  TEST_ASSERT(m);
+  REQUIRE(m);
 
   std::vector<double> res;
 
@@ -75,10 +74,10 @@ void test2() {
     RDKit::Descriptors::AtomFeatVect(*m, res, j);
 
     // 49 features
-    TEST_ASSERT(res.size() == 49);
+    CHECK(res.size() == 49);
 
     for (std::size_t i = 0; i < res.size(); i++) {
-      TEST_ASSERT(fabs(res[i] - molatf[i + j * 49]) < 0.001);
+      CHECK(fabs(res[i] - molatf[i + j * 49]) < 0.001);
     }
 
     res.clear();
@@ -86,10 +85,10 @@ void test2() {
   }
 }
 
-void test3() {
+TEST_CASE("test3", "[Descriptors]") {
   auto m = "O[C@H](F)[C@H](F)O"_smiles;
 
-  TEST_ASSERT(m);
+  REQUIRE(m);
 
   std::vector<double> molatf{
       0, 0, 0, 1, 0, 0, 0,        0, 0, 0, 0, 0, 0, 0,
@@ -120,10 +119,10 @@ void test3() {
     RDKit::Descriptors::AtomFeatVect(*m, res, j);
 
     // 49 features
-    TEST_ASSERT(res.size() == 49);
+    CHECK(res.size() == 49);
 
     for (std::size_t i = 0; i < res.size(); i++) {
-      TEST_ASSERT(fabs(res[i] - molatf[i + j * 49]) < 0.001);
+      CHECK(fabs(res[i] - molatf[i + j * 49]) < 0.001);
     }
 
     res.clear();
@@ -131,10 +130,10 @@ void test3() {
   }
 }
 
-void test4() {
+TEST_CASE("test4", "[Descriptors]") {
   auto m = "O[C@H](F)[C@H](F)O"_smiles;
 
-  TEST_ASSERT(m);
+  REQUIRE(m);
 
   std::vector<double> res;
 
@@ -167,10 +166,10 @@ void test4() {
     RDKit::Descriptors::AtomFeatVect(*m, res, j, true);
 
     // 52 features
-    TEST_ASSERT(res.size() == 52);
+    CHECK(res.size() == 52);
 
     for (std::size_t i = 0; i < res.size(); i++) {
-      TEST_ASSERT(fabs(res[i] - molatf[i + j * 52]) < 0.001);
+      CHECK(fabs(res[i] - molatf[i + j * 52]) < 0.001);
     }
 
     res.clear();
@@ -178,10 +177,10 @@ void test4() {
   }
 }
 
-void test5() {
+TEST_CASE("test5", "[Descriptors]") {
   auto m = "O[C@@H](F)[C@@H](F)O"_smiles;
 
-  TEST_ASSERT(m);
+  REQUIRE(m);
 
   std::vector<double> res;
 
@@ -214,22 +213,13 @@ void test5() {
     RDKit::Descriptors::AtomFeatVect(*m, res, j, true);
 
     // 52 features
-    TEST_ASSERT(res.size() == 52);
+    CHECK(res.size() == 52);
 
     for (std::size_t i = 0; i < res.size(); i++) {
-      TEST_ASSERT(fabs(res[i] - molatf[i + j * 52]) < 0.001);
+      CHECK(fabs(res[i] - molatf[i + j * 52]) < 0.001);
     }
 
     res.clear();
     res.resize(52);
   }
-}
-
-int main() {
-  RDLog::InitLogs();
-  test1();
-  test2();
-  test3();
-  test4();
-  test5();
 }

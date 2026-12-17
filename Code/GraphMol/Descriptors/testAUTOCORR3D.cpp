@@ -7,12 +7,11 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
 #include <GraphMol/FileParsers/FileParsers.h>
-#include <RDGeneral/RDLog.h>
 #include <vector>
 #include <algorithm>
 #include <fstream>
@@ -20,7 +19,7 @@
 
 #include <GraphMol/Descriptors/AUTOCORR3D.h>
 
-void testautocorrelation() {
+TEST_CASE("testautocorrelation", "[Descriptors]") {
   std::cout << "=>start test autocorr3D\n";
 
   std::string pathName = getenv("RDBASE");
@@ -54,7 +53,7 @@ void testautocorrelation() {
   int nDone = 0;
   while (!reader.atEnd()) {
     RDKit::ROMol *m = reader.next();
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string nm;
     m->getProp("_Name", nm);
 
@@ -65,7 +64,7 @@ void testautocorrelation() {
     std::vector<std::string> myrow = data[nDone];
     std::string inm = myrow[0];
 
-    TEST_ASSERT(inm == nm);
+    CHECK(inm == nm);
 
     for (int i = 0; i < 80; i++) {
       double ref = atof(myrow[i + 1].c_str());
@@ -73,17 +72,9 @@ void testautocorrelation() {
         std::cout << "value mismatch: pos" << i << " " << inm << " " << ref
                   << " " << da3d[i] << std::endl;
       }
-      TEST_ASSERT(fabs(ref - da3d[i]) < 0.0015);
+      CHECK(fabs(ref - da3d[i]) < 0.0015);
     }
     delete m;
     ++nDone;
   }
-
-  BOOST_LOG(rdErrorLog) << "test on : " << nDone << " molecules done"
-                        << std::endl;
-}
-
-int main() {
-  RDLog::InitLogs();
-  testautocorrelation();
 }
