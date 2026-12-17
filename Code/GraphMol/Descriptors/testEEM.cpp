@@ -7,13 +7,12 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
 #include <GraphMol/FileParsers/FileParsers.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
-#include <RDGeneral/RDLog.h>
 #include <vector>
 #include <algorithm>
 #include <fstream>
@@ -23,7 +22,7 @@
 
 #include <GraphMol/Descriptors/EEM.h>
 
-void testEEM1() {
+TEST_CASE("testEEM1", "[Descriptors]") {
   std::cout << "=>start test EEM\n";
   std::string pathName = getenv("RDBASE");
   std::string sdfName =
@@ -54,7 +53,7 @@ void testEEM1() {
   int errorMols = 0;
   while (!reader.atEnd()) {
     RDKit::ROMol *m = reader.next();
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string nm;
     m->getProp("_Name", nm);
     int errorAtoms = 0;
@@ -62,7 +61,7 @@ void testEEM1() {
     std::vector<std::string> myrow = data[nDone];
     std::string inm = myrow[0];
 
-    TEST_ASSERT(inm == nm);
+    CHECK(inm == nm);
 
     int confId = -1;
     std::vector<double> charges;
@@ -79,7 +78,7 @@ void testEEM1() {
         ++errorAtoms;
       }
 
-      // TEST_ASSERT(fabs(ref - charges[i]) < 0.01);
+      // CHECK(std::fabs(ref - charges[i]) < 0.01);
     }
     // if (nDone>1) {break;}
     if (nDone % 100 == 0) {
@@ -90,7 +89,7 @@ void testEEM1() {
       std::cout << nDone << " " << inm << " " << errorAtoms << "\n";
       ++errorMols;
     }
-    TEST_ASSERT(errorAtoms == 0);
+    CHECK(errorAtoms == 0);
     delete m;
     // break;
     ++nDone;
@@ -100,10 +99,7 @@ void testEEM1() {
   std::cout << "Elapsed time: " << elapsed.count() << " s\n";
 
   std::cout << "Errors:" << errorMols << "\n";
-  TEST_ASSERT(errorMols == 0);
-
-  BOOST_LOG(rdErrorLog) << "test on : " << nDone << " molecules done"
-                        << std::endl;
+  CHECK(errorMols == 0);
 }
 
 void testEEM2() {
@@ -137,7 +133,7 @@ void testEEM2() {
   int errorMols = 0;
   while (!reader.atEnd()) {
     RDKit::ROMol *m = reader.next();
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string nm;
     m->getProp("_Name", nm);
     int errorAtoms = 0;
@@ -145,7 +141,7 @@ void testEEM2() {
     std::vector<std::string> myrow = data[nDone];
     std::string inm = myrow[0];
 
-    TEST_ASSERT(inm == nm);
+    CHECK(inm == nm);
 
     int confId = -1;
     std::vector<double> charges;
@@ -162,7 +158,7 @@ void testEEM2() {
         ++errorAtoms;
       }
 
-      TEST_ASSERT(fabs(ref - charges[i]) < 0.01);
+      CHECK(fabs(ref - charges[i]) < 0.01);
     }
     if (nDone % 100 == 0) {
       std::cout << nDone << "\n";
@@ -182,12 +178,4 @@ void testEEM2() {
   std::cout << "Elapsed time: " << elapsed.count() << " s\n";
 
   std::cout << "Errors Mols:" << errorMols << "\n";
-
-  BOOST_LOG(rdErrorLog) << "test on : " << nDone << " molecules done"
-                        << std::endl;
-}
-
-int main() {
-  RDLog::InitLogs();
-  testEEM1();
 }
