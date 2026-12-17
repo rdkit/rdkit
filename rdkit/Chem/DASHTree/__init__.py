@@ -9,20 +9,20 @@
 #
 """Open a DASH tree and read what it matched.
 
-A full tree is a few hundred megabytes of published data, so RDKit does not
-distribute it. GetDASHTree() opens a local container, or downloads one from a URL
-once into a cache directory and opens it from there. It also knows trees by
-name (availableTrees). Without a source, it uses $RDKIT_DASH_TREE, or the
-pruned tree initial_test if that variable is not set.
+A full tree is a few hundred megabytes of published data, so it's not
+distributed with the RDKit. GetDASHTree() opens a local container, or downloads
+one from a URL once into a cache directory and opens it from there. It also
+knows trees by name (availableTrees). Without a source, it uses
+$RDKIT_DASH_TREE, or the pruned tree initial_test if that variable is not set.
 
 The container must be in RDKit's own '.dash' format. Use python -m
 rdkit.Chem.DASHTree.convert to write one from a legacy tree. Use python -m
 rdkit.Chem.DASHTree.prune to make one smaller. Use python -m
 rdkit.Chem.DASHTree.populate to add property columns from your own data.
 
-NodePathToSmarts() writes the substructure that a node path describes as
-SMARTS. GetAtomMatchSmarts() matches one atom and writes that match as SMARTS
-in one call.
+NodePathToSmarts() writes the substructure that a node path describes as SMARTS.
+GetAtomMatchSmarts() matches one atom and writes that match as SMARTS in one
+call.
 """
 
 import hashlib
