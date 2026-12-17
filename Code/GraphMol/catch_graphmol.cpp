@@ -31,6 +31,7 @@
 #include <GraphMol/SmilesParse/SmilesWrite.h>
 #include <GraphMol/SmilesParse/SmartsWrite.h>
 #include <GraphMol/Resonance.h>
+#include <GraphMol/JointRing.h>
 #include <GraphMol/test_fixtures.h>
 
 using namespace RDKit;
@@ -1943,6 +1944,110 @@ TEST_CASE("github #4122: segfaults in commitBatchEdit()", "[editing][bug]") {
     m->removeAtom(2);
     m->commitBatchEdit();
   }
+}
+
+TEST_CASE("batch removal of many atoms preserves stereochemistry",
+          "[editing]") {
+  // Removing atoms in a batch must give the same result as removing them one
+  // at a time, including the order of the bonds of the remaining atoms, which
+  // chiral tags refer to.
+  auto m = "C/C=C/[C@H](N)[C@@H](O)C(=O)N[C@@H](C)C(=O)O"_smiles;
+  REQUIRE(m);
+  RWMol original(*m);
+
+  MolOps::addHs(*m);
+  // interleave the Hs with the heavy atoms, so that removed and kept atoms
+  // alternate (addHs() puts all the Hs at the end)
+  std::vector<unsigned int> heavy, hydrogens;
+  for (const auto atom : m->atoms()) {
+    (atom->getAtomicNum() == 1 ? hydrogens : heavy).push_back(atom->getIdx());
+  }
+  REQUIRE(hydrogens.size() >= heavy.size());
+  std::vector<unsigned int> order;
+  for (size_t i = 0; i < hydrogens.size(); ++i) {
+    if (i < heavy.size()) {
+      order.push_back(heavy[i]);
+    }
+    order.push_back(hydrogens[i]);
+  }
+  std::unique_ptr<RWMol> reordered(
+      static_cast<RWMol *>(MolOps::renumberAtoms(*m, order)));
+
+  // make sure that the full removeHs call works
+  RWMol removed(*reordered);
+  MolOps::removeHs(removed);
+  REQUIRE(original.getNumAtoms() == removed.getNumAtoms());
+  REQUIRE(original.getNumBonds() == removed.getNumBonds());
+  CHECK(MolToSmiles(original) == MolToSmiles(removed));
+
+  std::vector<unsigned int> toRemove;
+  for (const auto atom : reordered->atoms()) {
+    if (atom->getAtomicNum() == 1 || atom->getAtomicNum() == 8) {
+      toRemove.push_back(atom->getIdx());
+    }
+  }
+  RWMol sequential(*reordered);
+  for (auto it = toRemove.rbegin(); it != toRemove.rend(); ++it) {
+    sequential.removeAtom(*it);
+  }
+  RWMol batch(*reordered);
+  batch.beginBatchEdit();
+  for (auto idx : toRemove) {
+    batch.removeAtom(idx);
+  }
+  batch.commitBatchEdit();
+
+  REQUIRE(batch.getNumAtoms() == sequential.getNumAtoms());
+  REQUIRE(batch.getNumBonds() == sequential.getNumBonds());
+  for (const auto atom : batch.atoms()) {
+    const auto other = sequential.getAtomWithIdx(atom->getIdx());
+    CHECK(atom->getAtomicNum() == other->getAtomicNum());
+    CHECK(atom->getChiralTag() == other->getChiralTag());
+    std::vector<unsigned int> bonds, otherBonds;
+    for (const auto bond : batch.atomBonds(atom)) {
+      bonds.push_back(bond->getIdx());
+    }
+    for (const auto bond : sequential.atomBonds(other)) {
+      otherBonds.push_back(bond->getIdx());
+    }
+    CHECK(bonds == otherBonds);
+  }
+  CHECK(MolToSmiles(batch) == MolToSmiles(sequential));
+}
+
+TEST_CASE("removeHs inside a batch edit", "[removeHs][editing]") {
+  // Removing Hs while a batch edit is in progress isn't supported, by any of
+  // the removeHs() and removeAllHs() overloads.
+  auto m = "C/C=C/[C@H](N)[C@@H](O)C(=O)O"_smiles;
+  REQUIRE(m);
+  MolOps::addHs(*m);
+  const auto smilesBefore = MolToSmiles(*m);
+  const auto numAtomsBefore = m->getNumAtoms();
+  const MolOps::RemoveHsParameters ps;
+
+  m->beginBatchEdit();
+  CHECK(m->isInBatchEdit());
+  CHECK_THROWS_AS(MolOps::removeHs(*m, ps), ValueErrorException);
+  CHECK_THROWS_AS(MolOps::removeHs(*m, ps, false), ValueErrorException);
+  CHECK_THROWS_AS(MolOps::removeAllHs(*m), ValueErrorException);
+  const ROMol &constMol = *m;
+  CHECK_THROWS_AS(std::unique_ptr<ROMol>(MolOps::removeHs(constMol, ps)),
+                  ValueErrorException);
+  CHECK_THROWS_AS(std::unique_ptr<ROMol>(MolOps::removeAllHs(constMol)),
+                  ValueErrorException);
+
+  // the molecule wasn't modified, and the batch edit is still in progress
+  CHECK(m->isInBatchEdit());
+  CHECK(m->getNumAtoms() == numAtomsBefore);
+  CHECK(MolToSmiles(*m) == smilesBefore);
+
+  // Hs can be removed once the batch edit is committed
+  m->commitBatchEdit();
+  CHECK(!m->isInBatchEdit());
+  MolOps::removeHs(*m, ps);
+  auto expected = "C/C=C/[C@H](N)[C@@H](O)C(=O)O"_smiles;
+  REQUIRE(expected);
+  CHECK(MolToSmiles(*m) == MolToSmiles(*expected));
 }
 
 TEST_CASE("github #3912: cannot draw atom lists from SMARTS", "[query][bug]") {
@@ -5490,4 +5595,132 @@ TEST_CASE("GitHub Issue #9787: Aromaticity of Furan in macrocycle lost") {
   CHECK(aromaticAtoms == std::vector<unsigned int>{
                              0,  1,  3,  4,  5,  6,  8,  9,  10, 11, 13, 14, 15,
                              16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28});
+}
+
+TEST_CASE("insertMol and joint ring queries") {
+  auto m1 = "CC |jr:0,jr:1,-0|"_smarts;
+  REQUIRE(m1);
+  RWMol m2(*m1);
+  JointRingIds element;
+  REQUIRE(m2.getAtomWithIdx(0)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{0});
+  CHECK(element.excluded == std::vector<unsigned int>{1});
+  REQUIRE(m2.getAtomWithIdx(1)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{1});
+  CHECK(element.excluded.empty());
+
+  m2.insertMol(*m1);
+  REQUIRE(m2.getAtomWithIdx(0)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{0});
+  CHECK(element.excluded == std::vector<unsigned int>{1});
+  REQUIRE(m2.getAtomWithIdx(2)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{2});
+  CHECK(element.excluded == std::vector<unsigned int>{3});
+  REQUIRE(m2.getAtomWithIdx(3)->getPropIfPresent(
+      common_properties::_CXJointRingIDs, element));
+  CHECK(element.joint == std::vector<unsigned int>{3});
+  CHECK(element.excluded.empty());
+}
+
+TEST_CASE("RWMol from a pickle honors the property flags") {
+  auto m = "CC"_smiles;
+  REQUIRE(m);
+  m->setProp("molProp", 42);
+  m->getAtomWithIdx(0)->setProp("atomProp", 7);
+  const unsigned int flags = PicklerOps::PropertyPickleOptions::AllProps;
+  std::string pickle;
+  MolPickler::pickleMol(*m, pickle, flags);
+  SECTION("RWMol") {
+    RWMol unpickled(pickle, flags);
+    CHECK(unpickled.getProp<int>("molProp") == 42);
+    CHECK(unpickled.getAtomWithIdx(0)->getProp<int>("atomProp") == 7);
+  }
+  SECTION("ROMol") {
+    ROMol unpickled(pickle, flags);
+    CHECK(unpickled.getProp<int>("molProp") == 42);
+    CHECK(unpickled.getAtomWithIdx(0)->getProp<int>("atomProp") == 7);
+  }
+}
+
+namespace {
+// Counts live instances so tests can see Atom copy, transfer, and free its
+// monomer info.
+class CountedMonomerInfo : public AtomMonomerInfo {
+ public:
+  static int live;
+  CountedMonomerInfo() : AtomMonomerInfo(AtomMonomerInfo::OTHER, "counted") {
+    ++live;
+  }
+  CountedMonomerInfo(const CountedMonomerInfo &other)
+      : AtomMonomerInfo(other) {
+    ++live;
+  }
+  ~CountedMonomerInfo() override { --live; }
+  AtomMonomerInfo *copy() const override {
+    return new CountedMonomerInfo(*this);
+  }
+};
+int CountedMonomerInfo::live = 0;
+}  // namespace
+
+TEST_CASE("Atom special members own the monomer info") {
+  CountedMonomerInfo::live = 0;
+  SECTION("move construction") {
+    Atom source(6);
+    source.setMonomerInfo(new CountedMonomerInfo());
+    Atom dest(std::move(source));
+    CHECK(source.getMonomerInfo() == nullptr);
+    REQUIRE(dest.getMonomerInfo() != nullptr);
+    CHECK(dest.getMonomerInfo()->getName() == "counted");
+    CHECK(CountedMonomerInfo::live == 1);
+  }
+  SECTION("move assignment") {
+    Atom source(6);
+    source.setMonomerInfo(new CountedMonomerInfo());
+    Atom dest(7);
+    dest.setMonomerInfo(new CountedMonomerInfo());
+    REQUIRE(CountedMonomerInfo::live == 2);
+    dest = std::move(source);
+    CHECK(source.getMonomerInfo() == nullptr);
+    CHECK(dest.getMonomerInfo() != nullptr);
+    CHECK(dest.getAtomicNum() == 6);
+    CHECK(CountedMonomerInfo::live == 1);
+  }
+  SECTION("copy assignment") {
+    Atom source(6);
+    source.setMonomerInfo(new CountedMonomerInfo());
+    Atom dest(7);
+    dest.setMonomerInfo(new CountedMonomerInfo());
+    dest = source;
+    CHECK(dest.getMonomerInfo() != nullptr);
+    CHECK(dest.getMonomerInfo() != source.getMonomerInfo());
+    CHECK(CountedMonomerInfo::live == 2);
+  }
+  CHECK(CountedMonomerInfo::live == 0);
+}
+
+TEST_CASE("Bond copy assignment matches copy construction") {
+  auto m = "C/C=C/C"_smiles;
+  REQUIRE(m);
+  const auto source = m->getBondWithIdx(1);
+  REQUIRE(source->getStereo() == Bond::STEREOE);
+  Bond copied(*source);
+  Bond assigned;
+  assigned = *source;
+  CHECK(assigned.getStereo() == copied.getStereo());
+  CHECK(assigned.getStereoAtoms() == copied.getStereoAtoms());
+  CHECK(!copied.hasOwningMol());
+  CHECK(!assigned.hasOwningMol());
+}
+
+TEST_CASE("getConformer error names the missing conformer id") {
+  auto m = "CC"_smiles;
+  REQUIRE(m);
+  m->addConformer(new Conformer(m->getNumAtoms()), true);
+  CHECK_THROWS_WITH(m->getConformer(42),
+                    Catch::Matchers::ContainsSubstring("ID: 42"));
 }

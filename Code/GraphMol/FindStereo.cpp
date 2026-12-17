@@ -48,6 +48,17 @@ bool isAtomPotentialNontetrahedralCenter(const Atom *atom) {
 
   return false;
 }
+
+bool isAtomPotentialTetrahedralChalcogenCenter(const Atom *atom) {
+  PRECONDITION(atom, "atom is null");
+
+  return (atom->getAtomicNum() == 16 || atom->getAtomicNum() == 34) &&
+         getAtomNonzeroDegree(atom) == 3 && atom->getTotalNumHs() == 0 &&
+         (atom->getValence(Atom::ValenceType::EXPLICIT) == 4 ||
+          (atom->getValence(Atom::ValenceType::EXPLICIT) == 3 &&
+           atom->getFormalCharge() == 1));
+}
+
 bool isAtomPotentialTetrahedralCenter(const Atom *atom) {
   PRECONDITION(atom, "atom is null");
   auto nzDegree = getAtomNonzeroDegree(atom);
@@ -87,10 +98,7 @@ bool isAtomPotentialTetrahedralCenter(const Atom *atom) {
         // but there are a few special cases we'll accept
         // sulfur or selenium with either a positive charge or a double
         // bond:
-        if ((atom->getAtomicNum() == 16 || atom->getAtomicNum() == 34) &&
-            (atom->getValence(Atom::ValenceType::EXPLICIT) == 4 ||
-             (atom->getValence(Atom::ValenceType::EXPLICIT) == 3 &&
-              atom->getFormalCharge() == 1))) {
+        if (isAtomPotentialTetrahedralChalcogenCenter(atom)) {
           legalCenter = true;
         } else if (atom->getAtomicNum() == 7) {
           // three-coordinate N additional requirements:
@@ -303,11 +311,14 @@ StereoInfo getStereoInfo(const Atom *atom) {
   int explicitUnknownStereo = 0;
   for (const auto &nbri : boost::make_iterator_range(mol.getAtomBonds(atom))) {
     const auto &bnd = mol[nbri];
-    if (bnd->getBondDir() == Bond::UNKNOWN) {
-      explicitUnknownStereo = 1;
-    } else if (!explicitUnknownStereo) {
-      bnd->getPropIfPresent<int>(common_properties::_UnknownStereo,
-                                 explicitUnknownStereo);
+    // a wiggly bond only marks the atom at its narrow (begin) end as unknown
+    if (bnd->getBeginAtom() == atom) {
+      if (bnd->getBondDir() == Bond::UNKNOWN) {
+        explicitUnknownStereo = 1;
+      } else if (!explicitUnknownStereo) {
+        bnd->getPropIfPresent<int>(common_properties::_UnknownStereo,
+                                   explicitUnknownStereo);
+      }
     }
     sinfo.controllingAtoms.push_back(bnd->getOtherAtomIdx(atom->getIdx()));
   }

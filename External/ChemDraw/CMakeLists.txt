@@ -128,7 +128,7 @@ if(RDK_BUILD_CHEMDRAW_SUPPORT)
   endif()
 
   if(TARGET ChemDraw_static)
-    target_link_libraries(ChemDraw_static PUBLIC expatpp)
+    target_link_libraries(ChemDraw_static PUBLIC expatpp EXPAT::EXPAT)
   endif()
 
   install(TARGETS ChemDraw DESTINATION ${RDKit_LibDir})
