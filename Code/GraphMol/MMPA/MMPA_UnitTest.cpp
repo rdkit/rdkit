@@ -30,6 +30,7 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
+#include <catch2/catch_all.hpp>
 #ifndef _MSC_VER
 #include <RDGeneral/test.h>
 #include <unistd.h>
@@ -152,8 +153,8 @@ std::string createCanonicalFromSmiles(std::string smiles) {
 // UNIT Test Set:
 //=========================================================================
 void test1() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "MMPA test1()\n" << std::endl;
+  ;
+  ;
 
   // DEBUG PRINT.      MolToSmiles() fails with new RDKit version
 
@@ -352,18 +353,18 @@ void test1() {
       }
     }
     std::cout << " -----------------------------------\n"
-              << "DO TEST_ASSERT():\n";
+              << "DO CHECK():\n";
     if (test_failed) {
       n_failed++;
     }
-    TEST_ASSERT(!test_failed);
+    CHECK(!test_failed);
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void test2() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "MMPA test2()\n" << std::endl;
+  ;
+  ;
 
   const char *smi[] = {
       "Cc1c(C(=O)NCCO)[n+](=O)c2ccccc2n1[O-] ZINC21984717",
@@ -495,7 +496,7 @@ void test2() {
     }
   }
   std::cout << " -----------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "\tDone" << std::endl;
+  ;
 }
 
 //====================================================================================================
@@ -593,8 +594,8 @@ void doTest(const char *smi, const char *fs[], unsigned fs_size) {
 }
 
 void test3() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "MMPA test3()\n" << std::endl;
+  ;
+  ;
 
   {  // test2:
     const char *smi = "Cc1c(C(=O)NCCO)[n+](=O)c2ccccc2n1[O-] ZINC21984717";
@@ -655,7 +656,7 @@ void test3() {
     };
     doTest(smi, fs, sizeof(fs) / sizeof(fs[0]));
   }
-  BOOST_LOG(rdInfoLog) << "\tDone" << std::endl;
+  ;
 }
 
 void testCase_1() {
@@ -668,9 +669,9 @@ void testCase_1() {
 }
 /*
 void test4() {
-    BOOST_LOG(rdInfoLog) << "-------------------------------------" <<
+    RDLog(rdInfoLog) << "-------------------------------------" <<
 std::endl;
-    BOOST_LOG(rdInfoLog) << "MMPA test4()\n" << std::endl;
+    RDLog(rdInfoLog) << "MMPA test4()\n" << std::endl;
 
     {
         const char* smi = "Cc1ccccc1NC(=O)[C:9](C)[NH+]1CCCC1 CASE-4-1";
@@ -685,7 +686,7 @@ std::endl;
         };
         doTest(smi, fs, sizeof(fs)/sizeof(fs[0]));
     }
-    BOOST_LOG(rdInfoLog) << "\tDone" << std::endl;
+    RDLog(rdInfoLog) << "\tDone" << std::endl;
 }
 */
 //====================================================================================================
@@ -701,7 +702,7 @@ void testGithub6900() {
 
 void testMorganCodeHashChargeShift() {
   auto m = "Cc1ccccc1"_smiles;
-  TEST_ASSERT(m);
+  REQUIRE(m);
 
   auto at = m->getAtomWithIdx(0);
   std::vector<unsigned long long> hashes;
@@ -712,7 +713,7 @@ void testMorganCodeHashChargeShift() {
 
   for (unsigned i = 0; i < hashes.size() - 1; ++i) {
     for (unsigned j = i + 1; j < hashes.size(); ++j) {
-      TEST_ASSERT(hashes[i] != hashes[j]);
+      CHECK(hashes[i] != hashes[j]);
     }
   }
 }
@@ -720,8 +721,8 @@ void testMorganCodeHashChargeShift() {
 void testGithub8569() {
   auto mol = "C\\C=C\\C=C\\C"_smiles;
   std::vector<std::pair<ROMOL_SPTR, ROMOL_SPTR>> res;
-  TEST_ASSERT(RDKit::MMPA::fragmentMol(*mol, res, 3));
-  TEST_ASSERT(res.size() == 4);
+  CHECK((RDKit::MMPA::fragmentMol(*mol, res, 3)));
+  CHECK(res.size() == 4);
   std::vector<std::pair<std::string, std::string>> resAsSmiles(res.size());
   std::transform(
       res.begin(), res.end(), resAsSmiles.begin(), [](const auto &pair) {
@@ -735,15 +736,15 @@ void testGithub8569() {
       {"null", "C/C=C/[*:1].C/C=C/[*:1]"},
   };
   for (unsigned int i = 0; i < resAsSmiles.size(); ++i) {
-    TEST_ASSERT(resAsSmiles[i].first == expected[i].first);
-    TEST_ASSERT(resAsSmiles[i].second == expected[i].second);
+    CHECK(resAsSmiles[i].first == expected[i].first);
+    CHECK(resAsSmiles[i].second == expected[i].second);
   }
 }
 
-int main() {
-  BOOST_LOG(rdInfoLog)
-      << "*******************************************************\n";
-  BOOST_LOG(rdInfoLog) << "MMPA Unit Test \n";
+TEST_CASE("MMPA MMPA_UnitTest") {
+
+  ;
+  ;
 
 // use maximum CPU resoures to increase time measuring accuracy and stability in
 // multi process environment
@@ -774,15 +775,12 @@ int main() {
       double sec = double(t1-T0) / 1000000.;
       printf("TOTAL Time elapsed %.4lf seconds\n", sec);
   */
-  BOOST_LOG(rdInfoLog)
-      << "*******************************************************\n";
+  ;
   if (0 != n_failed) {
     std::cout << n_failed << " TEST CASES FAILED \n";
-    TEST_ASSERT(0 != n_failed);
+    CHECK(0 != n_failed);
   } else {
     std::cout << " --- ALL TEST CASES PASSED --- \n";
   }
-  BOOST_LOG(rdInfoLog)
-      << "*******************************************************\n";
-  return 0;
+  ;
 }

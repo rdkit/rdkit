@@ -11,7 +11,7 @@ target_compile_definitions(MMPA PRIVATE RDKIT_MMPA_BUILD)
 rdkit_headers(MMPA.h
               DEST GraphMol/MMPA)
 
-rdkit_test(testMMPA MMPA_UnitTest.cpp LINK_LIBRARIES
+rdkit_catch_test(testMMPA MMPA_UnitTest.cpp LINK_LIBRARIES
   MMPA SmilesParse )
 
 
