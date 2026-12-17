@@ -244,23 +244,28 @@ bool EmbeddedFrag::subtreeHasRing(unsigned int atomIdx,
                                   unsigned int parentIdx) const {
   PRECONDITION(dp_mol, "");
 
-  const auto atom = dp_mol->getAtomWithIdx(atomIdx);
-
-  if (atom->getOwningMol().getRingInfo()->numAtomRings(atomIdx) > 0) {
-    return true;
-  }
-
-  for (const auto nbr : dp_mol->atomNeighbors(atom)) {
-    const auto nbrIdx = nbr->getIdx();
-
-    // Stay inside the unembedded subtree and do not walk back toward the
-    // branch point.
-    if (nbrIdx == parentIdx || d_eatoms.find(nbrIdx) != d_eatoms.end()) {
+  // The graph can contain cycles that ring perception excludes, for example
+  // cycles containing zero-order bonds. Visit each atom at most once.
+  boost::dynamic_bitset<> visited(dp_mol->getNumAtoms());
+  visited.set(parentIdx);
+  RDKit::INT_VECT stack{static_cast<int>(atomIdx)};
+  while (!stack.empty()) {
+    const auto current = stack.back();
+    stack.pop_back();
+    if (visited[current]) {
       continue;
     }
-
-    if (subtreeHasRing(nbrIdx, atomIdx)) {
+    visited.set(current);
+    if (dp_mol->getRingInfo()->numAtomRings(current) > 0) {
       return true;
+    }
+
+    for (const auto nbr :
+         dp_mol->atomNeighbors(dp_mol->getAtomWithIdx(current))) {
+      const auto nbrIdx = nbr->getIdx();
+      if (!visited[nbrIdx] && d_eatoms.find(nbrIdx) == d_eatoms.end()) {
+        stack.push_back(nbrIdx);
+      }
     }
   }
 
@@ -301,8 +306,7 @@ void EmbeddedFrag::updateNewNeighs(
       for (auto nbr : rankedNbrs) {
         auto key = std::make_pair(aid, static_cast<unsigned int>(nbr));
         auto depthIt = dp_branchDepths->find(key);
-        auto depth =
-            depthIt != dp_branchDepths->end() ? depthIt->second : 0;
+        auto depth = depthIt != dp_branchDepths->end() ? depthIt->second : 0;
         if (depth > distanceFromSeed && depth > 1) {
           continuationNbrs.push_back(nbr);
         } else {
@@ -310,8 +314,7 @@ void EmbeddedFrag::updateNewNeighs(
         }
       }
 
-      if (deg == 4 && continuationNbrs.size() == 2 &&
-          sideNbrs.size() == 1) {
+      if (deg == 4 && continuationNbrs.size() == 2 && sideNbrs.size() == 1) {
         // Balanced degree-4 intersection: the incoming path is not continued
         // straight. Instead, the two long branches become the new chain and
         // are placed in the left/right 90-degree slots.
@@ -1019,11 +1022,9 @@ void EmbeddedFrag::addNonRingAtom(unsigned int aid, unsigned int toAid) {
 
   // Detect a balanced branch point before adding aid; afterwards aid is no
   // longer present in the unembedded-neighbor list.
-  if (dp_branchDepths &&
-      getDepictDegree(dp_mol->getAtomWithIdx(toAid)) == 3 &&
+  if (dp_branchDepths && getDepictDegree(dp_mol->getAtomWithIdx(toAid)) == 3 &&
       d_eatoms[toAid].neighs.size() == 2 &&
       !d_eatoms[toAid].d_isBalancedBranchPoint) {
-
     unsigned int nbr1_id = d_eatoms[toAid].neighs[0];
     unsigned int nbr2_id = d_eatoms[toAid].neighs[1];
 
@@ -1637,28 +1638,21 @@ double _orientation(const RDGeom::Point2D &a, const RDGeom::Point2D &b,
 
 bool _pointOnSegment(const RDGeom::Point2D &a, const RDGeom::Point2D &b,
                      const RDGeom::Point2D &point) {
-  return std::abs(_orientation(a, b, point)) <=
-             SEGMENT_INTERSECTION_EPSILON &&
+  return std::abs(_orientation(a, b, point)) <= SEGMENT_INTERSECTION_EPSILON &&
          point.x >= std::min(a.x, b.x) - SEGMENT_INTERSECTION_EPSILON &&
          point.x <= std::max(a.x, b.x) + SEGMENT_INTERSECTION_EPSILON &&
          point.y >= std::min(a.y, b.y) - SEGMENT_INTERSECTION_EPSILON &&
          point.y <= std::max(a.y, b.y) + SEGMENT_INTERSECTION_EPSILON;
 }
 
-bool _segmentsIntersect(const RDGeom::Point2D &a,
-                        const RDGeom::Point2D &b,
-                        const RDGeom::Point2D &c,
-                        const RDGeom::Point2D &d) {
+bool _segmentsIntersect(const RDGeom::Point2D &a, const RDGeom::Point2D &b,
+                        const RDGeom::Point2D &c, const RDGeom::Point2D &d) {
   // Axis-aligned bounding boxes are a cheap, geometry-safe prefilter: two
   // intersecting segments must have overlapping projections on both axes.
-  if (std::max(a.x, b.x) + SEGMENT_INTERSECTION_EPSILON <
-          std::min(c.x, d.x) ||
-      std::max(c.x, d.x) + SEGMENT_INTERSECTION_EPSILON <
-          std::min(a.x, b.x) ||
-      std::max(a.y, b.y) + SEGMENT_INTERSECTION_EPSILON <
-          std::min(c.y, d.y) ||
-      std::max(c.y, d.y) + SEGMENT_INTERSECTION_EPSILON <
-          std::min(a.y, b.y)) {
+  if (std::max(a.x, b.x) + SEGMENT_INTERSECTION_EPSILON < std::min(c.x, d.x) ||
+      std::max(c.x, d.x) + SEGMENT_INTERSECTION_EPSILON < std::min(a.x, b.x) ||
+      std::max(a.y, b.y) + SEGMENT_INTERSECTION_EPSILON < std::min(c.y, d.y) ||
+      std::max(c.y, d.y) + SEGMENT_INTERSECTION_EPSILON < std::min(a.y, b.y)) {
     return false;
   }
 
@@ -1669,13 +1663,11 @@ bool _segmentsIntersect(const RDGeom::Point2D &a,
   const bool firstStraddles =
       (o1 > SEGMENT_INTERSECTION_EPSILON &&
        o2 < -SEGMENT_INTERSECTION_EPSILON) ||
-      (o1 < -SEGMENT_INTERSECTION_EPSILON &&
-       o2 > SEGMENT_INTERSECTION_EPSILON);
+      (o1 < -SEGMENT_INTERSECTION_EPSILON && o2 > SEGMENT_INTERSECTION_EPSILON);
   const bool secondStraddles =
       (o3 > SEGMENT_INTERSECTION_EPSILON &&
        o4 < -SEGMENT_INTERSECTION_EPSILON) ||
-      (o3 < -SEGMENT_INTERSECTION_EPSILON &&
-       o4 > SEGMENT_INTERSECTION_EPSILON);
+      (o3 < -SEGMENT_INTERSECTION_EPSILON && o4 > SEGMENT_INTERSECTION_EPSILON);
   if (firstStraddles && secondStraddles) {
     return true;
   }
@@ -2004,8 +1996,7 @@ std::vector<PAIR_I_I> EmbeddedFrag::findCollisions(
           if ((d_eatoms.find(beg2) != d_eatoms.end()) &&
               (d_eatoms.find(end2) != d_eatoms.end())) {
             if (_segmentsIntersect(d_eatoms[beg1].loc, d_eatoms[end1].loc,
-                                   d_eatoms[beg2].loc,
-                                   d_eatoms[end2].loc)) {
+                                   d_eatoms[beg2].loc, d_eatoms[end2].loc)) {
               // Choose the outermost endpoints of the crossed bonds. The
               // downstream getRotatableBonds() call deliberately skips the
               // two outer bonds on this path, so they will not themselves be
@@ -2303,8 +2294,8 @@ bool EmbeddedFrag::tryResolvingCollisionWithBondFlip(
     unsigned int collisionCount, double previousDensity,
     std::map<int, unsigned int> &doneBonds,
     std::vector<PAIR_I_I> &acceptedCollisions, const double *dmat) {
-  auto rotBonds = getRotatableBonds(*dp_mol, collidingAtoms.first,
-                                    collidingAtoms.second);
+  auto rotBonds =
+      getRotatableBonds(*dp_mol, collidingAtoms.first, collidingAtoms.second);
 
   for (auto ri : rotBonds) {
     auto doneBondsRiIt = doneBonds.find(ri);
@@ -2317,8 +2308,7 @@ bool EmbeddedFrag::tryResolvingCollisionWithBondFlip(
       }
 
       flipAboutBond(ri);
-      auto collisions =
-          this->findCollisions(dmat, true, true, collisionCount);
+      auto collisions = this->findCollisions(dmat, true, true, collisionCount);
       auto newDensity = this->totalDensity();
       if (collisions.size() < collisionCount) {
         doneBonds[ri] = NUM_BONDS_FLIPS;  // lock this rotatable bond
@@ -2379,8 +2369,7 @@ bool EmbeddedFrag::tryResolvingCollisionWithSpiroFlip(
     }
     // Flip the first ring
     flipAboutSpiroCenter(spiroAid);
-    auto collisions =
-        this->findCollisions(dmat, true, true, collisionCount);
+    auto collisions = this->findCollisions(dmat, true, true, collisionCount);
     auto newDensity = this->totalDensity();
 
     if (collisions.size() < collisionCount) {
@@ -2671,9 +2660,8 @@ bool EmbeddedFrag::openAngleByIncrement(unsigned int prevAtom,
   }
 
   const auto containsFixedAtom = [&](const auto &atoms) {
-    return std::any_of(atoms.begin(), atoms.end(), [&](auto aid) {
-      return d_eatoms.at(aid).df_fixed;
-    });
+    return std::any_of(atoms.begin(), atoms.end(),
+                       [&](auto aid) { return d_eatoms.at(aid).df_fixed; });
   };
   const auto side1Fixed = containsFixedAtom(atomsSide1);
   const auto side2Fixed = containsFixedAtom(atomsSide2);
@@ -2683,8 +2671,8 @@ bool EmbeddedFrag::openAngleByIncrement(unsigned int prevAtom,
 
   // Prefer the smaller side, unless that would move a coordinate-constrained
   // atom. The center is the pivot and is never moved.
-  bool rotateSide1 = side2Fixed ||
-                     (!side1Fixed && atomsSide1.size() < atomsSide2.size());
+  bool rotateSide1 =
+      side2Fixed || (!side1Fixed && atomsSide1.size() < atomsSide2.size());
   auto &atomsToMove = rotateSide1 ? atomsSide1 : atomsSide2;
 
   const auto vectorLength = [](const auto &v) {
@@ -2695,8 +2683,8 @@ bool EmbeddedFrag::openAngleByIncrement(unsigned int prevAtom,
     if (denominator < 1e-8) {
       return -1.0;
     }
-    const auto cosine = std::clamp((a.x * b.x + a.y * b.y) / denominator,
-                                   -1.0, 1.0);
+    const auto cosine =
+        std::clamp((a.x * b.x + a.y * b.y) / denominator, -1.0, 1.0);
     return std::acos(cosine);
   };
   const auto originalAngle = angleBetween(v1, v2);
