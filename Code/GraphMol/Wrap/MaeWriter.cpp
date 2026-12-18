@@ -96,8 +96,8 @@ struct wrap_maewriter {
             "  ARGUMENTS:\n\n"
             "    - props: a list or tuple of atom and mol property names\n\n")
         .def("write",
-             (void(LocalMaeWriter::*)(const ROMol &, int)) &
-                 LocalMaeWriter::write,
+             (void (LocalMaeWriter::*)(const ROMol &,
+                                       int))&LocalMaeWriter::write,
              (python::arg("self"), python::arg("mol"),
               python::arg("confId") = defaultConfId),
              "Writes a molecule to the output file.\n\n"
@@ -118,8 +118,6 @@ struct wrap_maewriter {
               python::arg("props_list") = std::vector<std::string>()),
              "returns the Maestro ct block text for a molecule")
         .staticmethod("GetText");
-    // the Python list -> std::vector<std::string> converter used by props_list
-    // is registered by rdchem (Mol.cpp), which is always loaded first
   };
 };
 }  // namespace RDKit
