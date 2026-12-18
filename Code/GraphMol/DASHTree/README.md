@@ -164,10 +164,9 @@ says how they were made.
 
 ```python
 from rdkit import Chem
-from rdkit.Chem import rdDASHTree
-from rdkit.Chem.DASHTree import GetDASHTree, GetAtomMatchSmarts
+from rdkit.Chem import DASHTree
 
-tree = GetDASHTree("charges.dash", ["result", "std"])
+tree = DASHTree.GetDASHTree("charges.dash", ["result", "std"])
 mol = Chem.AddHs(Chem.MolFromSmiles("CC(=O)Nc1ccc(O)cc1"))
 
 # charges, and the data DASH computes them from
@@ -184,7 +183,7 @@ mols = [mol, Chem.AddHs(Chem.MolFromSmiles("c1ccncc1"))]
 batch = DASHTree.GetPartialChargesBatch(tree, mols, numThreads=0)
 
 # the substructure an atom's descent matched, as SMARTS with the atom mapped as :1
-smarts = GetAtomMatchSmarts(tree, mol, 0)           # [#6X4H3+0:1]-[#6X3H0+0](~[#8X1H0+0])~[#7X3H1+0]~...
+smarts = DASHTree.GetAtomMatchSmarts(tree, mol, 0)           # [#6X4H3+0:1]-[#6X3H0+0](~[#8X1H0+0])~[#7X3H1+0]~...
 path = tree.GetAtomNodePath(mol, 0)                 # branch index, then node ids
 node = tree.GetNode(path[0], path[-1])              # GetValue('result'), iterable children
 ```
@@ -193,7 +192,7 @@ A tree with more columns works the same way. When you open it, name the columns
 you want. The tree reads only those:
 
 ```python
-props = GetDASHTree("dash_props_pruned_0.02", ["am1bcc", "am1bcc_std", "dual"])
+props = DASHTree.GetDASHTree("dash_props_pruned_0.02", ["am1bcc", "am1bcc_std", "dual"])
 dual = props.GetMolProperty(mol, "dual")            # one value per atom, no normalization
 
 # any per-atom property with a molecule-wide total normalizes like the charges do
