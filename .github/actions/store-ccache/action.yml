@@ -1,17 +1,22 @@
 name: Trim and store ccache
-description: Trim and save the shared ccache cache for a CI job.
+description: >-
+  Trim and save the shared ccache cache for a CI job. Only push builds save;
+  pull requests restore master's cache and add nothing to the repository's
+  cache storage.
 runs:
   using: composite
   steps:
     # JOB_START_TIMESTAMP should be set at the start of the job,
     # e.g. in ci-env:  echo "JOB_START_TIMESTAMP=$(date +%s)"
     - name: Trim ccache cache to this build's touched entries
+      if: github.event_name != 'pull_request'
       shell: bash
       run: |
         source ${CONDA}/etc/profile.d/conda.sh
         conda activate rdkit_build
         ccache --evict-older-than "$(( $(date +%s) - JOB_START_TIMESTAMP ))s"
     - name: Store ccache cache
+      if: github.event_name != 'pull_request'
       uses: actions/cache/save@v6
       with:
         path: ${{ env.CCACHE_DIR }}
