@@ -304,7 +304,6 @@ int minimize(unsigned int dim, double *pos, double gradTol,
     auto [fac, fae, sumDGrad, sumXi] = detail::hessianTimesDGrad(
         dim, invHessian.data(), dGrad.data(), xi.data(), hessDGrad.data());
 #else
-    bool haveNewDirection = false;
     double fac = 0, fae = 0, sumDGrad = 0, sumXi = 0;
     {
       // Scalar path: matrix-vector multiply followed by the dot products.
@@ -335,52 +334,47 @@ int minimize(unsigned int dim, double *pos, double gradTol,
       detail::updateInverseHessian(dim, invHessian.data(), xi.data(),
                                    hessDGrad.data(), dGrad.data(), fac, fad,
                                    fae);
+#else
+      // Scalar path: element (i, j) of the update is computed with the
+      // factors of row min(i, j), exactly as the upper-triangle-plus-mirror
+      // formulation does, so the matrix stays exactly symmetric and the
+      // results are unchanged. Writing each row contiguously avoids the
+      // cache-unfriendly column writes of the mirror step.
+      // While each updated row is still in cache we also accumulate its
+      // contribution to the new search direction (-invHessian * grad, see
+      // symmMatVecMul), which saves a full pass over the matrix.
+      for (unsigned int i = 0; i < dim; i++) {
+        scaledXi[i] = fac * xi[i];
+        scaledHessDGrad[i] = fad * hessDGrad[i];
+        scaledDGrad[i] = fae * dGrad[i];
+      }
+      std::fill(newXi.begin(), newXi.end(), 0.0);
+      for (unsigned int i = 0; i < dim; i++) {
+        double *row = &(invHessian[i * dim]);
+        const double xii = xi[i], hdgradi = hessDGrad[i], dgradi = dGrad[i];
+        for (unsigned int j = 0; j < i; ++j) {
+          row[j] += scaledXi[j] * xii - scaledHessDGrad[j] * hdgradi +
+                    scaledDGrad[j] * dgradi;
+        }
+        const double pxi = scaledXi[i], hdgi = scaledHessDGrad[i],
+                     dgi = scaledDGrad[i];
+        for (unsigned int j = i; j < dim; ++j) {
+          row[j] += pxi * xi[j] - hdgi * hessDGrad[j] + dgi * dGrad[j];
+        }
+        const double gradi = grad[i];
+        for (unsigned int j = 0; j < dim; ++j) {
+          newXi[j] -= row[j] * gradi;
+        }
+      }
+      xi.swap(newXi);
+#endif
     }
-
+#ifdef RDK_USE_HIGHWAY
     detail::newDirection(dim, invHessian.data(), grad.data(), xi.data());
 #else
-      {
-        // Scalar path: element (i, j) of the update is computed with the
-        // factors of row min(i, j), exactly as the upper-triangle-plus-mirror
-        // formulation does, so the matrix stays exactly symmetric and the
-        // results are unchanged. Writing each row contiguously avoids the
-        // cache-unfriendly column writes of the mirror step.
-        // While each updated row is still in cache we also accumulate its
-        // contribution to the new search direction (-invHessian * grad, see
-        // symmMatVecMul), which saves a full pass over the matrix.
-        for (unsigned int i = 0; i < dim; i++) {
-          scaledXi[i] = fac * xi[i];
-          scaledHessDGrad[i] = fad * hessDGrad[i];
-          scaledDGrad[i] = fae * dGrad[i];
-        }
-        std::fill(newXi.begin(), newXi.end(), 0.0);
-        for (unsigned int i = 0; i < dim; i++) {
-          double *row = &(invHessian[i * dim]);
-          const double xii = xi[i], hdgradi = hessDGrad[i], dgradi = dGrad[i];
-          for (unsigned int j = 0; j < i; ++j) {
-            row[j] += scaledXi[j] * xii - scaledHessDGrad[j] * hdgradi +
-                      scaledDGrad[j] * dgradi;
-          }
-          const double pxi = scaledXi[i], hdgi = scaledHessDGrad[i],
-                       dgi = scaledDGrad[i];
-          for (unsigned int j = i; j < dim; ++j) {
-            row[j] += pxi * xi[j] - hdgi * hessDGrad[j] + dgi * dGrad[j];
-          }
-          const double gradi = grad[i];
-          for (unsigned int j = 0; j < dim; ++j) {
-            newXi[j] -= row[j] * gradi;
-          }
-        }
-        xi.swap(newXi);
-        haveNewDirection = true;
-      }
-    }
-
-    if (!haveNewDirection) {
-      {
-        // xi = -invHessian * grad, see the comment on symmMatVecMul
-        symmMatVecMul(dim, invHessian.data(), grad.data(), xi.data(), true);
-      }
+    else {
+      // The scalar update already computed the new direction when it ran.
+      symmMatVecMul(dim, invHessian.data(), grad.data(), xi.data(), true);
     }
 #endif
     if (snapshotVect && snapshotFreq && !(iter % snapshotFreq)) {
