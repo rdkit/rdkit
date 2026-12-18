@@ -62,7 +62,8 @@ class RDKIT_GRAPHMOL_EXPORT AtomMonomerInfo {
   const std::string &getMonomerClass() const { return d_monomerClass; }
   void setMonomerClass(const std::string &val) { d_monomerClass = val; }
 
-  virtual AtomMonomerInfo *copy() const { return new AtomMonomerInfo(*this); }
+  //! Copies tagged PDBRESIDUE must have dynamic type AtomPDBResidueInfo.
+  virtual AtomMonomerInfo *copy() const;
 
  private:
   AtomMonomerType d_monomerType{UNKNOWN};

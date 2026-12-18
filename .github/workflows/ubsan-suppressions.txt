@@ -1,0 +1,2 @@
+# Catch2 outlier_variance divides by zero for some quickbench samples.
+float-divide-by-zero:catch2/benchmark/detail/catch_stats.cpp

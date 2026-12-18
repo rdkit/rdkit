@@ -10,6 +10,7 @@
 
 #include <catch2/catch_all.hpp>
 
+#include <RDGeneral/Exceptions.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/FileParsers/FileParsers.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
@@ -22,7 +23,10 @@
 #include <GraphMol/Descriptors/DCLV.h>
 #include <GraphMol/Descriptors/BCUT.h>
 #include <GraphMol/Descriptors/Property.h>
+#include <GraphMol/Descriptors/SAScore.h>
+#include <array>
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 #include <memory>
 #include <mutex>
@@ -658,6 +662,32 @@ TEST_CASE("DCLV") {
     CHECK(dclv.getPolarVolume(false, false) ==
           Catch::Approx(21.35).epsilon(0.05));  // N & O, no Hs
   }
+  SECTION("radii cover every atom") {
+    std::string sdfName =
+        pathName + "/Code/GraphMol/Descriptors/test_data/ethane.sdf";
+    auto m = v2::FileParsers::MolFromMolFile(sdfName);
+    REQUIRE(m);
+    REQUIRE(m->getNumAtoms() == 2);
+    // an empty vector asks for the default radii
+    CHECK(Descriptors::DoubleCubicLatticeVolume(*m, {}).getSurfaceArea() ==
+          Descriptors::DoubleCubicLatticeVolume(*m).getSurfaceArea());
+    CHECK_THROWS_AS(
+        Descriptors::DoubleCubicLatticeVolume(*m, std::vector<double>{1.7}),
+        ValueErrorException);
+    // entries past the last atom are ignored
+    CHECK(Descriptors::DoubleCubicLatticeVolume(
+              *m, std::vector<double>{1.7, 1.7, 10.0})
+              .getSurfaceArea() ==
+          Catch::Approx(Descriptors::DoubleCubicLatticeVolume(
+                            *m, std::vector<double>{1.7, 1.7})
+                            .getSurfaceArea()));
+  }
+  SECTION("empty molecule") {
+    RWMol m;
+    m.addConformer(new Conformer(0), true);
+    CHECK_THROWS_AS(Descriptors::DoubleCubicLatticeVolume(m),
+                    ValueErrorException);
+  }
   SECTION("Partial Test") {
     std::string sdfName =
         pathName + "/Code/GraphMol/Descriptors/test_data/ethane.sdf";
@@ -711,8 +741,98 @@ TEST_CASE("DCLV") {
     }
   }
 }
+
+TEST_CASE("DCLV dot density selection") {
+  const std::string path = std::string(getenv("RDBASE")) +
+                           "/Code/GraphMol/Descriptors/test_data/ethane.sdf";
+  auto mol = v2::FileParsers::MolFromMolFile(path);
+  REQUIRE(mol);
+  using DCLV = Descriptors::DoubleCubicLatticeVolume;
+  using DotDensity = DCLV::DotDensity;
+
+  auto checkDensity = [&](DCLV &actual, DotDensity density) {
+    DCLV reference(*mol);
+    reference.dotDensity = density;
+    const auto &actualAll = actual.getSurfacePoints(true);
+    const auto &referenceAll = reference.getSurfacePoints(true);
+    REQUIRE(actualAll.size() == mol->getNumAtoms());
+    for (const auto atom : mol->atoms()) {
+      const auto idx = atom->getIdx();
+      CHECK(actualAll.at(idx).size() == static_cast<unsigned int>(density));
+      CHECK(actualAll.at(idx).size() == referenceAll.at(idx).size());
+    }
+    const auto &actualSurface = actual.getSurfacePoints();
+    const auto &referenceSurface = reference.getSurfacePoints();
+    for (const auto atom : mol->atoms()) {
+      const auto idx = atom->getIdx();
+      CHECK(actualSurface.at(idx).size() == referenceSurface.at(idx).size());
+    }
+    CHECK(actual.getSurfaceArea() == Catch::Approx(reference.getSurfaceArea()));
+    CHECK(actual.getVolume() == Catch::Approx(reference.getVolume()));
+    CHECK(actual.getVDWVolume() == Catch::Approx(reference.getVDWVolume()));
+    CHECK(actual.getCompactness() == Catch::Approx(reference.getCompactness()));
+    CHECK(actual.getPackingDensity() ==
+          Catch::Approx(reference.getPackingDensity()));
+    boost::dynamic_bitset<> atoms(mol->getNumAtoms());
+    atoms.set(0);
+    CHECK(actual.getPartialSurfaceArea(atoms) ==
+          Catch::Approx(reference.getPartialSurfaceArea(atoms)));
+    CHECK(actual.getPartialVolume(atoms) ==
+          Catch::Approx(reference.getPartialVolume(atoms)));
+    CHECK(actual.getAtomSurfaceArea(0) ==
+          Catch::Approx(reference.getAtomSurfaceArea(0)));
+    CHECK(actual.getAtomVolume(0, 0.0) ==
+          Catch::Approx(reference.getAtomVolume(0, 0.0)));
+  };
+  SECTION("changing density invalidates cached results") {
+    const std::array<double (DCLV::*)(), 5> cachedGetters = {
+        &DCLV::getSurfaceArea, &DCLV::getVolume, &DCLV::getVDWVolume,
+        &DCLV::getCompactness, &DCLV::getPackingDensity};
+    for (const auto getter : cachedGetters) {
+      DCLV actual(*mol);
+      CHECK(actual.dotDensity == DotDensity::Dots320);
+      checkDensity(actual, DotDensity::Dots320);
+      for (const auto density : {DotDensity::Dots1280, DotDensity::Dots5120,
+                                 DotDensity::Dots1280, DotDensity::Dots320}) {
+        actual.dotDensity = density;
+        DCLV reference(*mol);
+        reference.dotDensity = density;
+        CHECK((actual.*getter)() == Catch::Approx((reference.*getter)()));
+        checkDensity(actual, density);
+      }
+    }
+  }
+
+  SECTION("point and atom calculations use the selected density") {
+    DCLV actual(*mol);
+    DCLV dense(*mol);
+    dense.dotDensity = DotDensity::Dots5120;
+    CHECK(actual.getSurfaceArea() != Catch::Approx(dense.getSurfaceArea()));
+    CHECK(actual.getVolume() != Catch::Approx(dense.getVolume()));
+    actual.getSurfacePoints(true);
+    actual.dotDensity = DotDensity::Dots5120;
+    CHECK(actual.getSurfacePoints(true).at(0).size() == 5120);
+    CHECK(actual.getAtomSurfaceArea(0) ==
+          Catch::Approx(dense.getAtomSurfaceArea(0)));
+    CHECK(actual.getSurfacePoints().size() == mol->getNumAtoms());
+    CHECK(actual.getAtomVolume(0, 0.0) ==
+          Catch::Approx(dense.getAtomVolume(0, 0.0)));
+    actual.dotDensity = DotDensity::Dots320;
+    CHECK(actual.getSurfacePoints(true).at(0).size() == 320);
+  }
+  SECTION("changing dot density affects surface area") {
+    auto mol = "[Xe][Xe] |(0.0,0.0,0.0;2.0,0.0,0.0)|"_smiles;
+    REQUIRE(mol);
+    DCLV actual(*mol, {2.16, 2.16});
+    CHECK(actual.getSurfaceArea() == Catch::Approx(197.08693).margin(1e-4));
+    actual.dotDensity = DotDensity::Dots1280;
+    CHECK(actual.getSurfaceArea() == Catch::Approx(202.0625899).margin(1e-4));
+    actual.dotDensity = DotDensity::Dots5120;
+    CHECK(actual.getSurfaceArea() == Catch::Approx(203.8045088).margin(1e-4));
+  }
+}
 #ifdef RDK_HAS_EIGEN3
-TEST_CASE("Github #7364: BCUT descriptors failing for moleucles with Hs") {
+TEST_CASE("Github #7364: BCUT descriptors failing for molecules with Hs") {
   SECTION("as reported") {
     auto m = "CCOC#CCC(C(=O)c1ccc(C)cc1)N1CCCC1"_smiles;
     REQUIRE(m);
@@ -1330,3 +1450,85 @@ TEST_CASE("computePropertiesForMols parallel vs serial", "[2D][Properties]") {
   }
 }
 #endif
+
+TEST_CASE("SA score") {
+  const auto tablePath =
+      std::string(getenv("RDBASE")) + "/Data/SA_Score/fpscores.bin";
+  const Descriptors::SAScoreFragmentTable table(tablePath);
+
+  SECTION("fragment table") {
+    CHECK(table.size() == 705292);
+    CHECK(table.score(0xFFFFFFFFu) ==
+          Descriptors::SAScoreFragmentTable::defaultScore);
+  }
+
+  SECTION("reference values") {
+    // from Contrib/SA_Score/sascorer.py run with the legacy stereo perception
+    // disabled; the last three differ from its default, legacy-stereo, scores
+    // of 2.784431, 2.858479 and 4.500455
+    const std::vector<std::pair<std::string, double>> data{
+        {"c1ccccc1", 1.000000},
+        {"CC(=O)Oc1ccccc1C(=O)O", 1.580040},
+        {"C[C@H](N)C(=O)O", 2.319603},
+        {"CC(N)C(=O)O", 2.319603},
+        {"CC(C)CCC[C@@H](C)[C@H]1CC[C@H]2[C@@H]3CC=C4C[C@@H](O)CC[C@]4(C)[C@H]"
+         "3CC[C@]12C",
+         4.163362},
+        {"C1CCC2(CC1)CCCCC2", 2.412221},
+        {"C1CCCCCCCCCCC1", 1.000000},
+        {"C1CC1C1CC1C1CC1", 3.114235},
+        {"CC1=C2C(=O)C(OC(C)=O)C3(C)C(O)CC4OCC4(OC(C)=O)C3C(OC(=O)c3ccccc3)C2("
+         "C)C(O)CC1OC(=O)C(O)C(NC(=O)c1ccccc1)c1ccccc1",
+         5.463623},
+        {"C1CC2CCC1CC2", 3.445060},
+        {"C1CC(C)C(C)C(C)C1", 3.031471},
+        {"C1CN2CN1CN1CCN(C1)C2", 5.468260},
+    };
+    for (const auto &[smiles, expected] : data) {
+      INFO(smiles);
+      const std::unique_ptr<ROMol> mol{SmilesToMol(smiles)};
+      REQUIRE(mol);
+      CHECK_THAT(Descriptors::calcSAScore(*mol, table),
+                 Catch::Matchers::WithinAbs(expected, 1e-4));
+    }
+  }
+
+  SECTION("Github #8251: no discontinuity above 8") {
+    // the old smoothing reported this as 4.36, i.e. easier to make than
+    // aspirin
+    const auto smiles =
+        "C[N+]12CCCC1c1ccc[n+](c1)[Zn+2]21[O]C(=O)C(=O)[O]1.O=C1[OH+][Zn+2]2(["
+        "OH+]C1=O)[OH+]C(=O)C(=O)[OH+]2";
+    const std::unique_ptr<ROMol> mol{SmilesToMol(smiles)};
+    REQUIRE(mol);
+    CHECK_THAT(Descriptors::calcSAScore(*mol, table),
+               Catch::Matchers::WithinAbs(8.025797, 1e-4));
+  }
+
+  SECTION("empty molecule") {
+    const ROMol empty;
+    CHECK_THROWS_AS(Descriptors::calcSAScore(empty, table),
+                    ValueErrorException);
+  }
+
+  SECTION("bad table") {
+    CHECK_THROWS_AS(Descriptors::SAScoreFragmentTable("no_such_file.bin"),
+                    BadFileException);
+    CHECK_THROWS_AS(Descriptors::SAScoreFragmentTable(
+                        std::string(getenv("RDBASE")) + "/Data/Crippen.txt"),
+                    ValueErrorException);
+
+    // a header promising more data than the file holds must not be trusted
+    const std::string truncatedPath = "sascore_truncated.bin";
+    {
+      std::ifstream src(tablePath, std::ios_base::binary);
+      std::vector<char> prefix(4096);
+      src.read(prefix.data(), prefix.size());
+      std::ofstream dest(truncatedPath, std::ios_base::binary);
+      dest.write(prefix.data(), prefix.size());
+    }
+    CHECK_THROWS_AS(Descriptors::SAScoreFragmentTable(truncatedPath),
+                    ValueErrorException);
+    std::remove(truncatedPath.c_str());
+  }
+}

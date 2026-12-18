@@ -9,6 +9,7 @@
 //
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/Atropisomers.h>
+#include <GraphMol/Rings.h>
 #include <RDGeneral/types.h>
 #include <sstream>
 #include <set>
@@ -82,33 +83,21 @@ bool ringsSharePathWithInteriorAtom(
   return false;
 }
 
-// Return all rings in the fused component containing bondIdx. A bond can be a
-// member of multiple rings, so start the traversal from every containing ring.
+// Return all rings in the fused component containing bondIdx.
 std::vector<unsigned int> getFusedRingSystem(RingInfo &ringInfo,
                                              unsigned int bondIdx) {
-  const auto bondRings = ringInfo.bondRings();
-  boost::dynamic_bitset<> visitedRings(bondRings.size());
-  std::vector<unsigned int> ringsToVisit;
-  const auto addRingToVisit = [&](unsigned int ringIdx) {
-    if (!visitedRings[ringIdx]) {
-      visitedRings.set(ringIdx);
-      ringsToVisit.push_back(ringIdx);
-    }
-  };
-  for (const auto ringIdx : ringInfo.bondMembers(bondIdx)) {
-    addRingToVisit(ringIdx);
+  VECT_INT_VECT bondRings;
+  for (const auto ring : ringInfo.bondRings()) {
+    bondRings.emplace_back(ring.begin(), ring.end());
   }
-
-  std::vector<unsigned int> result;
-  while (!ringsToVisit.empty()) {
-    const auto ringIdx = ringsToVisit.back();
-    ringsToVisit.pop_back();
-    result.push_back(ringIdx);
-    for (const auto neighborIdx : ringInfo.fusedRingNeighbors(ringIdx)) {
-      addRingToVisit(neighborIdx);
+  // all rings containing bondIdx are in the same system
+  const auto ringIdx = ringInfo.bondMembers(bondIdx).front();
+  for (const auto &fused : RingUtils::findFusedRingSystems(bondRings)) {
+    if (std::ranges::find(fused, ringIdx) != fused.end()) {
+      return {fused.begin(), fused.end()};
     }
   }
-  return result;
+  return {};
 }
 
 bool ringSystemHasBridgeWithInteriorAtom(
@@ -207,13 +196,17 @@ std::pair<bool, INT_VECT> countChiralNbrs(const ROMol &mol, int noNbrs) {
     if (bond->getBondDir() == Bond::BEGINWEDGE ||
         bond->getBondDir() == Bond::BEGINDASH ||
         bond->getBondDir() == Bond::UNKNOWN) {
+      // wiggly bonds are claimed up front in pickBondsToWedge(), so one can
+      // never become the wedge of the stereocenter at its wide end. Counting
+      // it as that atom's wedge would leave the atom with none at all.
       if (bond->getBeginAtom()->getChiralTag() == Atom::CHI_TETRAHEDRAL_CW ||
           bond->getBeginAtom()->getChiralTag() == Atom::CHI_TETRAHEDRAL_CCW) {
         nChiralNbrs[bond->getBeginAtomIdx()] = noNbrs + 1;
-      } else if (bond->getEndAtom()->getChiralTag() ==
-                     Atom::CHI_TETRAHEDRAL_CW ||
-                 bond->getEndAtom()->getChiralTag() ==
-                     Atom::CHI_TETRAHEDRAL_CCW) {
+      } else if (bond->getBondDir() != Bond::UNKNOWN &&
+                 (bond->getEndAtom()->getChiralTag() ==
+                      Atom::CHI_TETRAHEDRAL_CW ||
+                  bond->getEndAtom()->getChiralTag() ==
+                      Atom::CHI_TETRAHEDRAL_CCW)) {
         nChiralNbrs[bond->getEndAtomIdx()] = noNbrs + 1;
       }
     }
@@ -404,11 +397,11 @@ Bond::BondDir determineBondWedgeState(
     return bond->getBondDir();
   }
 
-  if (wbi->second->getType() ==
-      Chirality::WedgeInfoType::WedgeInfoTypeAtropisomer) {
-    return wbi->second->getDir();
-  } else {
+  if (wbi->second->getType() == Chirality::WedgeInfoType::WedgeInfoTypeChiral) {
     return determineBondWedgeState(bond, wbi->second->getIdx(), conf);
+  } else {
+    // atropisomers and wiggly bonds carry their direction directly
+    return wbi->second->getDir();
   }
 }
 
@@ -582,6 +575,21 @@ std::map<int, std::unique_ptr<Chirality::WedgeInfoBase>> pickBondsToWedge(
   if (!params) {
     params = &defaultWedgingParams;
   }
+  std::map<int, std::unique_ptr<Chirality::WedgeInfoBase>> wedgeInfo;
+
+  // Claim the wiggly bonds first. They are stereo annotations in their own
+  // right, so they have to be re-applied by wedgeMolBonds() and written out by
+  // the mol file writers just like wedges and dashes are. Claiming them up
+  // front also keeps pickBondToWedge() from handing one of them to a
+  // neighboring chiral atom, which would silently discard the annotation.
+  for (const auto bond : mol.bonds()) {
+    if (!detail::isWigglyBond(bond, bond->getBeginAtom())) {
+      continue;
+    }
+    wedgeInfo[bond->getIdx()] =
+        std::make_unique<Chirality::WedgeInfoWiggly>(bond->getBeginAtomIdx());
+  }
+
   std::vector<unsigned int> indices(mol.getNumAtoms());
   std::iota(indices.begin(), indices.end(), 0);
   static int noNbrs = 100;
@@ -592,7 +600,6 @@ std::map<int, std::unique_ptr<Chirality::WedgeInfoBase>> pickBondsToWedge(
                 return nChiralNbrs[i1] < nChiralNbrs[i2];
               });
   }
-  std::map<int, std::unique_ptr<Chirality::WedgeInfoBase>> wedgeInfo;
   for (auto idx : indices) {
     if (nChiralNbrs[idx] > noNbrs) {
       // std::cerr << " SKIPPING2: " << idx << std::endl;
@@ -694,7 +701,8 @@ void wedgeMolBonds(ROMol &mol, const Conformer *conf,
   // loop over the bonds we need to wedge:
   for (const auto &[wbi, wedgeInfo] : wedgeBonds) {
     if (wedgeInfo->getType() ==
-        Chirality::WedgeInfoType::WedgeInfoTypeAtropisomer) {
+            Chirality::WedgeInfoType::WedgeInfoTypeAtropisomer ||
+        wedgeInfo->getType() == Chirality::WedgeInfoType::WedgeInfoTypeWiggly) {
       mol.getBondWithIdx(wbi)->setBondDir(wedgeInfo->getDir());
     } else {  // chiral atom needs wedging
       auto bond = mol.getBondWithIdx(wbi);
