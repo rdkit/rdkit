@@ -417,7 +417,9 @@ void adjustHs(RWMol &mol,
 }
 
 // With atomsToAdjust initially clear, returns true if Kekulization may be
-// needed. A bond of type Bond::AROMATIC counts even if its aromatic flag is off.
+// needed. Unsanitized inputs can have aromatic bond order without the
+// aromatic flag. Those bonds still need Kekulization, but only the flags
+// determine which atoms need H adjustment.
 bool includeAromaticAtoms(const RWMol &mol,
                           boost::dynamic_bitset<> &atomsToAdjust) {
   bool hasAromaticType = false;

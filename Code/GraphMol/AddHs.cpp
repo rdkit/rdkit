@@ -1220,10 +1220,11 @@ void filter_sgroup_emptying_hydrogens(const ROMol &mol,
   }
 }
 
-bool canSkipHydrogenRemoval(const ROMol &mol, const RemoveHsParameters &ps,
-                            bool sanitizeAfterRemoval) {
-  // Without sanitization, removeHs() must refresh the property cache itself.
-  if (!sanitizeAfterRemoval || mol.getNumAtoms() == 0) {
+// Sanitization refreshes the property cache and clears computed properties.
+// We can go straight to it only when there are no H vertices to remove and
+// no isotope or substance group bookkeeping to do.
+bool canSanitizeDirectly(const ROMol &mol, const RemoveHsParameters &ps) {
+  if (mol.getNumAtoms() == 0) {
     return false;
   }
   // Isotope tracking clears stored _isotopicHs even when no H atoms remain.
@@ -1266,7 +1267,8 @@ void checkNotInBatchEdit(const ROMol &mol) {
 void removeHs(RWMol &mol, const RemoveHsParameters &ps, bool sanitize) {
   checkNotInBatchEdit(mol);
   const bool sanitizeAfterRemoval = sanitize && ps.removeNonimplicit;
-  if (canSkipHydrogenRemoval(mol, ps, sanitizeAfterRemoval)) {
+  // Without sanitization the full path must update the cache itself.
+  if (sanitizeAfterRemoval && canSanitizeDirectly(mol, ps)) {
     sanitizeMol(mol);
     correctChiralHydrogens(mol);
     return;
