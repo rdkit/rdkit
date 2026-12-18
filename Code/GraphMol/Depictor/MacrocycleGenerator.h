@@ -460,7 +460,7 @@ void trackEndpoint(
   \return AngleConstraint with computed target angle (position = SIZE_MAX if
   invalid)
 */
-AngleConstraint computeSharedEndpointConstraint(
+RDKIT_DEPICTOR_EXPORT AngleConstraint computeSharedEndpointConstraint(
     const std::vector<EndpointInfo> &endpoints, size_t pos);
 
 //! Identify all angle constraints for fused small rings in a macrocycle
