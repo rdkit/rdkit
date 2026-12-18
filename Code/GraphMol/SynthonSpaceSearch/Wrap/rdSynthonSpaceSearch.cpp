@@ -631,7 +631,9 @@ BOOST_PYTHON_MODULE(rdSynthonSpaceSearch) {
           "excludedVolume", &helpers::get_excludedVolume,
           &helpers::set_excludedVolume,
           "  Add an excluded volume to use in the shape search.  The volume"
-          " overlap and mean overlap over clashing atoms will be reported.")
+          " overlap and mean overlap over clashing atoms will be reported."
+          " You can replace or clear the volume between searches. Do not"
+          " modify the volume itself while a search is using it.")
       .def_readwrite(
           "maxExcludedVolume",
           &SynthonSpaceSearch::SynthonSpaceSearchParams::maxExcludedVolume,

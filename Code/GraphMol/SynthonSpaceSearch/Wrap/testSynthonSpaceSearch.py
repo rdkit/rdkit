@@ -360,8 +360,7 @@ class TestCase(unittest.TestCase):
     self.assertEqual(synthonspace2.GetNumProducts(), 12)
 
   def testExcludedVolumeOwnership(self):
-    mol = Chem.MolFromSmiles("CCO")
-    mol.AddConformer(Chem.Conformer(mol.GetNumAtoms()))
+    mol = Chem.MolFromSmiles("CCO |(0,0,0;1.51,0,0;2.01,1.30,0.25)|")
     volume = rdGaussianShape.ShapeInput(mol, -1, rdGaussianShape.ShapeInputOptions(),
                                         rdGaussianShape.ShapeOverlayOptions())
     params = rdSynthonSpaceSearch.SynthonSpaceSearchParams()
@@ -385,8 +384,7 @@ class TestCase(unittest.TestCase):
       return rdGaussianShape.ShapeInput(mol, -1, rdGaussianShape.ShapeInputOptions(),
                                         rdGaussianShape.ShapeOverlayOptions())
 
-    mol = Chem.MolFromSmiles("CCO")
-    mol.AddConformer(Chem.Conformer(mol.GetNumAtoms()))
+    mol = Chem.MolFromSmiles("CCO |(0,0,0;1.51,0,0;2.01,1.30,0.25)|")
     params = rdSynthonSpaceSearch.SynthonSpaceSearchParams()
     params.excludedVolume = makeVolume()
     previous = weakref.ref(params.excludedVolume)

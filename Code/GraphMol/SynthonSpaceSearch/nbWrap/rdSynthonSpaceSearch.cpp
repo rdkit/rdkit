@@ -586,7 +586,9 @@ use 7 threads.  Default=1.)DOC")
           nb::for_setter(nb::keep_alive<1, 2>()),
           nb::for_setter(nb::arg("value").none()),
           "  Add an excluded volume to use in the shape search.  The volume"
-          " overlap and mean overlap over clashing atoms will be reported.")
+          " overlap and mean overlap over clashing atoms will be reported."
+          " You can replace or clear the volume between searches. Do not"
+          " modify the volume itself while a search is using it.")
       .def_rw("maxExcludedVolume",
               &SynthonSpaceSearch::SynthonSpaceSearchParams::maxExcludedVolume,
               "Maximum allowed excluded volume for a hit to be accepted."
