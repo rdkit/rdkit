@@ -624,7 +624,8 @@ inline void restoreComputedProps(Dict &dict) {
       auto &names = rdvalue_cast<STR_VECT &>(item.val);
       std::ranges::sort(names);
       for (auto &entry : dict._data) {
-        setComputed(entry.val, std::ranges::binary_search(names, entry.key));
+        entry.val.setIsComputedValue(
+            std::ranges::binary_search(names, entry.key));
       }
       dict.clearVal(computedPropName);
       return;

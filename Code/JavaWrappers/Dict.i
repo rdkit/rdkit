@@ -45,7 +45,6 @@
 %ignore RDKit::Dict::begin;
 %ignore RDKit::Dict::end;
 %ignore RDKit::Dict::const_iterator;
-%ignore RDKit::detail::restoreComputedProps;
 %include <RDGeneral/Dict.h>
 
 

@@ -30,11 +30,6 @@
 namespace RDKit {
 using STR_VECT = std::vector<std::string>;
 
-class RDKIT_RDGENERAL_EXPORT Dict;
-namespace detail {
-void restoreComputedProps(Dict &dict);
-}  // namespace detail
-
 //! \brief The \c Dict class can be used to store objects of arbitrary
 //!        type keyed by \c strings.
 //!
@@ -100,10 +95,10 @@ class RDKIT_RDGENERAL_EXPORT Dict {
           copy_rdvalue(_data.back().val, opair.val);
         } else {
           // As with setProp(), overwriting a computed key keeps it computed.
-          const bool wasComputed = detail::isComputed(target->val);
+          const bool wasComputed = target->val.isComputedValue();
           copy_rdvalue(target->val, opair.val);
           if (wasComputed) {
-            detail::setComputed(target->val, true);
+            target->val.setIsComputedValue(true);
           }
         }
       }
@@ -383,13 +378,13 @@ class RDKIT_RDGENERAL_EXPORT Dict {
       it = std::prev(_data.end());
     } else {
       // Reassigning a computed property keeps it computed until erased.
-      computed |= detail::isComputed(it->val);
+      computed |= it->val.isComputedValue();
       it->cleanup();
       it->val = val;
     }
     _hasNonPodData |= it->val.needsCleanup();
     if (computed) {
-      detail::setComputed(it->val, true);
+      it->val.setIsComputedValue(true);
     }
   }
 
@@ -400,7 +395,7 @@ class RDKIT_RDGENERAL_EXPORT Dict {
   void clearComputed() {
     auto out = _data.begin();
     for (auto it = _data.begin(); it != _data.end(); ++it) {
-      if (detail::isComputed(it->val)) {
+      if (it->val.isComputedValue()) {
         it->cleanup();
       } else {
         if (out != it) {

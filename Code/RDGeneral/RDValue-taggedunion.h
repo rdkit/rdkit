@@ -213,10 +213,17 @@ inline std::vector<std::string> *valuePtrCast<std::vector<std::string>>(
 }  // namespace detail
 }  // namespace RDTypeTag
 
+struct RDValue;
+class RDKIT_RDGENERAL_EXPORT Dict;
+namespace detail {
+bool isComputed(const RDValue &value);
+void restoreComputedProps(Dict &dict);
+}  // namespace detail
+
 struct RDValue {
   RDTypeTag::detail::Value value;
   short type;
-  short reserved_tag = 0;  // property flags, see detail::setComputed below
+  short reserved_tag = 0;  // property flags
 
   inline RDValue() : value(0.0), type(RDTypeTag::EmptyTag) {}
   // Pod Style (Direct storage)
@@ -310,23 +317,28 @@ struct RDValue {
       inline void cleanup_rdvalue(RDValue &rdvalue) {
     rdvalue.destroy();
   }
+
+ private:
+  friend class Dict;
+  friend bool detail::isComputed(const RDValue &);
+  friend void detail::restoreComputedProps(Dict &);
+
+  static constexpr short computedFlag = 1;
+  bool isComputedValue() const { return reserved_tag & computedFlag; }
+
+  void setIsComputedValue(bool computed) {
+    if (computed) {
+      reserved_tag |= computedFlag;
+    } else {
+      reserved_tag &= ~computedFlag;
+    }
+  }
 };
 
 namespace detail {
-// Only bit 0 belongs to computed properties. Preserve the other bits when
-// restoring the computed property list from a pickle.
-inline constexpr short computedFlag = 1;
-
+// Read-only access for property writers and RDProps.
 inline bool isComputed(const RDValue &value) {
-  return value.reserved_tag & computedFlag;
-}
-
-inline void setComputed(RDValue &value, bool computed) {
-  if (computed) {
-    value.reserved_tag |= computedFlag;
-  } else {
-    value.reserved_tag &= ~computedFlag;
-  }
+  return value.isComputedValue();
 }
 }  // namespace detail
 
