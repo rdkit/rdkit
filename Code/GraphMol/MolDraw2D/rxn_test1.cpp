@@ -52,7 +52,7 @@ static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"rxn_test1_5.svg", 3590497359U},   {"rxn_test1_6.svg", 3289415410U},
     {"rxn_test1_7.svg", 1831465890U},   {"rxn_test2_1.svg", 3702350010U},
     {"rxn_test2_2_1.svg", 3044844617U}, {"rxn_test2_2_2.svg", 269990608U},
-    {"rxn_test2_2_3.svg", 2459428150U}, {"rxn_test2_2_4.svg", 2528579930U},
+    {"rxn_test2_2_3.svg", 610474012U},  {"rxn_test2_2_4.svg", 2528579930U},
     {"rxn_test3_1.svg", 2912956802U},   {"rxn_test4_1.svg", 1758099294U},
     {"rxn_test4_2.svg", 3493436271U},
 };
@@ -63,7 +63,7 @@ static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"rxn_test1_5.svg", 2222269077U},   {"rxn_test1_6.svg", 3393541140U},
     {"rxn_test1_7.svg", 2511680934U},   {"rxn_test2_1.svg", 408938601U},
     {"rxn_test2_2_1.svg", 2721276293U}, {"rxn_test2_2_2.svg", 2972357489U},
-    {"rxn_test2_2_3.svg", 223414416U},  {"rxn_test2_2_4.svg", 1685655058U},
+    {"rxn_test2_2_3.svg", 522393339U},  {"rxn_test2_2_4.svg", 1685655058U},
     {"rxn_test3_1.svg", 3042468072U},   {"rxn_test4_1.svg", 3101203372U},
     {"rxn_test4_2.svg", 2942016749U},
 };

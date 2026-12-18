@@ -9,6 +9,7 @@
 //
 
 #include <ranges>
+#include <cmath>
 #include <catch2/catch_all.hpp>
 #include <GraphMol/MolAlign/AlignMolecules.h>
 #include <GraphMol/RDKitBase.h>
@@ -25,6 +26,108 @@
 #include <GraphMol/test_fixtures.h>
 
 using namespace RDKit;
+
+TEST_CASE("legacy coordinate API defaults to branch-depth ordering") {
+  auto defaultMol = "CC(C)CCCC"_smiles;
+  REQUIRE(defaultMol);
+  auto enabledMol = std::make_unique<RWMol>(*defaultMol);
+  auto disabledMol = std::make_unique<RWMol>(*defaultMol);
+
+  RDDepict::compute2DCoords(*defaultMol);
+  RDDepict::compute2DCoords(*enabledMol, nullptr, false, true, 0, 0, 0, false,
+                            false, false, true);
+  RDDepict::compute2DCoords(*disabledMol, nullptr, false, true, 0, 0, 0, false,
+                            false, false, false);
+
+  const auto &defaultConf = defaultMol->getConformer();
+  const auto &enabledConf = enabledMol->getConformer();
+  for (auto aid = 0u; aid < defaultMol->getNumAtoms(); ++aid) {
+    CHECK((defaultConf.getAtomPos(aid) - enabledConf.getAtomPos(aid)).length() <
+          1e-4);
+  }
+  CHECK(disabledMol->getNumConformers() == 1);
+}
+
+TEST_CASE("balanced branch points require a degree-three junction") {
+  SECTION("a degree-two chain seed is not a branch point") {
+    auto mol = "CCCCCCC"_smiles;
+    REQUIRE(mol);
+    auto branchDepths = RDDepict::computeBranchDepths(*mol);
+    constexpr auto center = 3u;
+    RDDepict::EmbeddedFrag fragment(center, mol.get());
+    fragment.setBranchDepths(&branchDepths);
+    const auto &neighbors = fragment.GetEmbeddedAtoms().at(center).neighs;
+    REQUIRE(neighbors.size() == 2);
+    fragment.addNonRingAtom(neighbors.front(), center);
+    CHECK_FALSE(fragment.GetEmbeddedAtoms().at(center).d_isBalancedBranchPoint);
+  }
+
+  SECTION("a degree-three junction retains balanced continuations") {
+    auto mol = "CCC(CC)CC"_smiles;
+    REQUIRE(mol);
+    auto branchDepths = RDDepict::computeBranchDepths(*mol);
+    constexpr auto center = 2u;
+    RDDepict::EmbeddedFrag fragment(center, mol.get());
+    fragment.setBranchDepths(&branchDepths);
+    fragment.addNonRingAtom(1, center);
+    const auto &neighbors = fragment.GetEmbeddedAtoms().at(center).neighs;
+    REQUIRE(neighbors.size() == 2);
+    fragment.addNonRingAtom(neighbors.front(), center);
+    CHECK(fragment.GetEmbeddedAtoms().at(center).d_isBalancedBranchPoint);
+  }
+}
+
+TEST_CASE("branch prioritization handles cycles containing zero-order bonds") {
+  auto mol = "CC(C)C1CC1"_smiles;
+  REQUIRE(mol);
+  mol->getBondBetweenAtoms(3, 5)->setBondType(Bond::ZERO);
+  mol->getRingInfo()->reset();
+  MolOps::findSSSR(*mol);
+  REQUIRE(mol->getRingInfo()->numRings() == 0);
+
+  // The unplaced 3-4-5 cycle is not a perceived ring, but the branch walk
+  // still visits all of its bonds when sorting atom 1's remaining neighbors.
+  RDGeom::INT_POINT2D_MAP coordMap{{0, {0.0, 0.0}},
+                                   {1, {RDDepict::BOND_LEN, 0.0}}};
+  RDDepict::Compute2DCoordParameters params;
+  params.coordMap = &coordMap;
+  params.canonOrient = false;
+  params.forceRDKit = true;
+  params.useBranchDepthPrioritization = true;
+  REQUIRE(RDDepict::compute2DCoords(*mol, params) == 0);
+  REQUIRE(mol->getNumConformers() == 1);
+
+  const auto &conf = mol->getConformer();
+  for (const auto &pos : conf.getPositions()) {
+    CHECK(std::isfinite(pos.x));
+    CHECK(std::isfinite(pos.y));
+  }
+  for (const auto &[aid, expected] : coordMap) {
+    const auto &actual = conf.getAtomPos(aid);
+    CHECK(actual.x == Catch::Approx(expected.x).margin(1e-8));
+    CHECK(actual.y == Catch::Approx(expected.y).margin(1e-8));
+  }
+}
+
+TEST_CASE("terminal sulfonamide substituents keep their rank-based placement") {
+  auto mol = "CN1N=C(SC1=NC(C)=O)S(N)(=O)=O"_smiles;
+  REQUIRE(mol);
+
+  // Atom 10 is sulfur; its three unplaced neighbors are N, O, and O.
+  const RDKit::INT_VECT neighbors{11, 12, 13};
+  CHECK(RDDepict::setNbrOrderByBranchSize(10, neighbors, *mol) ==
+        RDDepict::setNbrOrder(10, neighbors, *mol));
+
+  RDDepict::Compute2DCoordParameters params;
+  params.useBranchDepthPrioritization = true;
+  RDDepict::compute2DCoords(*mol, params);
+  const auto &conf = mol->getConformer();
+  auto oxygen1 = conf.getAtomPos(12) - conf.getAtomPos(10);
+  auto oxygen2 = conf.getAtomPos(13) - conf.getAtomPos(10);
+  oxygen1.normalize();
+  oxygen2.normalize();
+  CHECK(oxygen1.dotProduct(oxygen2) < -0.9);
+}
 
 TEST_CASE("neighbor-aware ranking keeps bridged atoms distinct across orders") {
   SmilesParserParams smilesParams;
@@ -48,9 +151,8 @@ TEST_CASE("neighbor-aware ranking keeps bridged atoms distinct across orders") {
     CAPTURE(order);
     std::unique_ptr<ROMol> mol(MolOps::renumberAtoms(*base, order));
     const auto newIndex = [&order](unsigned int original) {
-      return static_cast<unsigned int>(
-          std::distance(order.begin(),
-                        std::find(order.begin(), order.end(), original)));
+      return static_cast<unsigned int>(std::distance(
+          order.begin(), std::find(order.begin(), order.end(), original)));
     };
     CHECK(RDDepict::getAtomDepictRank(mol->getAtomWithIdx(newIndex(0))) ==
           carbonRank);
@@ -63,8 +165,9 @@ TEST_CASE("neighbor-aware ranking keeps bridged atoms distinct across orders") {
     const auto &conf = mol->getConformer();
     // The ring carbon and N nearly coincide in the old layout for two of
     // these orders; the neighbor-aware seed-ring choice separates them.
-    CHECK((conf.getAtomPos(newIndex(0)) - conf.getAtomPos(newIndex(8)))
-              .length() > 0.25);
+    CHECK(
+        (conf.getAtomPos(newIndex(0)) - conf.getAtomPos(newIndex(8))).length() >
+        0.25);
   }
 }
 
@@ -2781,16 +2884,16 @@ TEST_CASE("complex spiro structure from MOL file - reasonable bond lengths") {
 }
 
 TEST_CASE("collision resolution catches crossings far from bond midpoints") {
-  auto smiles = GENERATE(
-      "COCC(Cn1ccnc1[N+](=O)[O-])OP(=O)(N1CC1(C)C)N1CC1(C)C",
-      "CCC(=O)O[C@H]1C[C@H](OC(C)=O)[C@@]2(C)[C@H]([C@H]1C)"
-      "[C@@H](OC(C)=O)[C@]13O[C@]1(C)C(=O)O[C@H]3/C=C(/C)C[C@H]"
-      "(OC(C)=O)[C@H]2OC(C)=O",
-      "Cc1c(C2=NC(=O)C(C)(C)N2Cc2ccccc2)nn(-c2ccc(Cl)cc2Cl)c1-"
-      "c1ccc(Cl)cc1",
-      "CCC12C=CC3=C4CCC(=O)C=C4CCC3C1CC[C@]2(C)O",
-      "CC(C)OC(=O)[C@H](C)N[P@](=O)(OC[C@H]1O[C@@](C#N)(n2ccc(N)nc2=O)"
-      "[C@](C)(O)[C@@H]1OC(=O)C(C)C)Oc1ccccc1");
+  auto smiles =
+      GENERATE("COCC(Cn1ccnc1[N+](=O)[O-])OP(=O)(N1CC1(C)C)N1CC1(C)C",
+               "CCC(=O)O[C@H]1C[C@H](OC(C)=O)[C@@]2(C)[C@H]([C@H]1C)"
+               "[C@@H](OC(C)=O)[C@]13O[C@]1(C)C(=O)O[C@H]3/C=C(/C)C[C@H]"
+               "(OC(C)=O)[C@H]2OC(C)=O",
+               "Cc1c(C2=NC(=O)C(C)(C)N2Cc2ccccc2)nn(-c2ccc(Cl)cc2Cl)c1-"
+               "c1ccc(Cl)cc1",
+               "CCC12C=CC3=C4CCC(=O)C=C4CCC3C1CC[C@]2(C)O",
+               "CC(C)OC(=O)[C@H](C)N[P@](=O)(OC[C@H]1O[C@@](C#N)(n2ccc(N)nc2=O)"
+               "[C@](C)(O)[C@@H]1OC(=O)C(C)C)Oc1ccccc1");
   CAPTURE(smiles);
 
   std::unique_ptr<RWMol> mol(SmilesToMol(smiles));
@@ -2806,8 +2909,7 @@ TEST_CASE("collision resolution catches crossings far from bond midpoints") {
 
   constexpr double epsilon = 1e-9;
   const auto orientation = [](const auto &a, const auto &b, const auto &c) {
-    return (b.x - a.x) * (c.y - a.y) -
-           (b.y - a.y) * (c.x - a.x);
+    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
   };
   const auto onSegment = [](const auto &a, const auto &b, const auto &point) {
     return point.x >= std::min(a.x, b.x) - epsilon &&
@@ -2821,10 +2923,8 @@ TEST_CASE("collision resolution catches crossings far from bond midpoints") {
     const auto o2 = orientation(a, b, d);
     const auto o3 = orientation(c, d, a);
     const auto o4 = orientation(c, d, b);
-    if (((o1 > epsilon && o2 < -epsilon) ||
-         (o1 < -epsilon && o2 > epsilon)) &&
-        ((o3 > epsilon && o4 < -epsilon) ||
-         (o3 < -epsilon && o4 > epsilon))) {
+    if (((o1 > epsilon && o2 < -epsilon) || (o1 < -epsilon && o2 > epsilon)) &&
+        ((o3 > epsilon && o4 < -epsilon) || (o3 < -epsilon && o4 > epsilon))) {
       return true;
     }
     return (std::abs(o1) <= epsilon && onSegment(a, b, c)) ||
@@ -2847,10 +2947,9 @@ TEST_CASE("collision resolution catches crossings far from bond midpoints") {
       if (beg1 == beg2 || beg1 == end2 || end1 == beg2 || end1 == end2) {
         continue;
       }
-      CHECK_FALSE(segmentsIntersect(conf.getAtomPos(beg1),
-                                    conf.getAtomPos(end1),
-                                    conf.getAtomPos(beg2),
-                                    conf.getAtomPos(end2)));
+      CHECK_FALSE(
+          segmentsIntersect(conf.getAtomPos(beg1), conf.getAtomPos(end1),
+                            conf.getAtomPos(beg2), conf.getAtomPos(end2)));
     }
   }
 }
@@ -2860,8 +2959,10 @@ TEST_CASE("findCollisions detects crossings far from bond midpoints") {
   REQUIRE(mol);
 
   RDGeom::INT_POINT2D_MAP coordinates{
-      {0, {-10.0, 0.0}}, {1, {1.0, 0.0}},
-      {2, {0.0, -1.0}},  {3, {0.0, 1.0}},
+      {0, {-10.0, 0.0}},
+      {1, {1.0, 0.0}},
+      {2, {0.0, -1.0}},
+      {3, {0.0, 1.0}},
   };
   RDDepict::EmbeddedFrag fragment(mol.get(), coordinates);
   const auto *dmat = MolOps::getDistanceMat(*mol);
@@ -2913,8 +3014,7 @@ TEST_CASE("path angle expansion ignores bonded atom collision candidates") {
 }
 
 TEST_CASE("path angle expansion preserves fixed coordinates") {
-  auto mol =
-      "COCC(Cn1ccnc1[N+](=O)[O-])OP(=O)(N1CC1(C)C)N1CC1(C)C"_smiles;
+  auto mol = "COCC(Cn1ccnc1[N+](=O)[O-])OP(=O)(N1CC1(C)C)N1CC1(C)C"_smiles;
   REQUIRE(mol);
 
   RDDepict::Compute2DCoordParameters params;
@@ -2973,7 +3073,8 @@ TEST_CASE("path angle expansion preserves bonds in bridged ring systems") {
     const auto controlLength =
         (controlConf.getAtomPos(begin) - controlConf.getAtomPos(end)).length();
     const auto expandedLength =
-        (expandedConf.getAtomPos(begin) - expandedConf.getAtomPos(end)).length();
+        (expandedConf.getAtomPos(begin) - expandedConf.getAtomPos(end))
+            .length();
     CAPTURE(begin, end);
     CHECK(expandedLength == Catch::Approx(controlLength).margin(1e-8));
   }
