@@ -3,7 +3,7 @@ include_directories(${RDKit_ExternalDir})
 if(RDK_BUILD_MINIMAL_LIB)
     set(MINIMAL_LIB_LIBRARIES "MolInterchange;Abbreviations;"
         "CIPLabeler;MolDraw2D;Depictor;"
-        "Descriptors;SubstructMatch;FileParsers;"
+        "Descriptors;SubstructMatch;MarvinParser;FileParsers;"
         "SmilesParse;GraphMol;RDGeometryLib;"
         "RDGeneral;RGroupDecomposition;Fingerprints")
     if(RDK_BUILD_INCHI_SUPPORT)
@@ -53,7 +53,7 @@ if(RDK_BUILD_CFFI_LIB)
         MolStandardize DistGeomHelpers ForceFieldHelpers DistGeometry
         ForceField Alignment
         MolInterchange Abbreviations CIPLabeler 
-        MolDraw2D Depictor Descriptors
+        MolDraw2D Depictor Descriptors MarvinParser
         SubstructMatch FileParsers SmilesParse GraphMol
         RDGeometryLib RDGeneral RGroupDecomposition Fingerprints)
     if(RDK_BUILD_INCHI_SUPPORT)
