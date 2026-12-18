@@ -37,8 +37,6 @@ Co5mos, İlker YILMAZ
 - The experimental `UNSAFE_RDVALUE` encoding has been retired. Its 64-bit
   representation had no space for computed-property flags. The former
   `RDValue-doublemagic.h` header now includes the standard tagged union.
-  Rebuild any code that used the experimental encoding with the same RDKit
-  headers as the library.
 
 ## Deprecated code (to be removed in a future release):
 - The C++ functions `RingUtils::makeRingNeighborMap()` and
