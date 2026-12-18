@@ -64,7 +64,7 @@ void test1() {
     CHECK(m->hasProp("prop1"));
     CHECK(m->getProp<int>("prop1") == 1);
     CHECK(m->hasProp("prop2"));
-    CHECK((((m->getProp<double>("prop2")) == Catch::Approx(3.14).margin(1e-4))));
+    CHECK_THAT(m->getProp<double>("prop2"), Catch::Matchers::WithinAbs(3.14, 1e-4));
     CHECK(m->hasProp("prop3"));
     CHECK(m->getProp<std::string>("prop3") == "foo");
     CHECK(m->getRingInfo()->isInitialized());
@@ -97,8 +97,8 @@ void test1() {
     CHECK(m->getAtomWithIdx(1)->getIsotope() == 0);
     CHECK(m->getAtomWithIdx(2)->getIsotope() == 35);
     CHECK(m->getAtomWithIdx(0)->hasProp(common_properties::_GasteigerCharge));
-    CHECK((((m->getAtomWithIdx(0)->getProp<double>(
-                        common_properties::_GasteigerCharge)) == Catch::Approx(-0.352).margin(1e-4))));
+    CHECK_THAT(m->getAtomWithIdx(0)->getProp<double>(
+                        common_properties::_GasteigerCharge), Catch::Matchers::WithinAbs(-0.352, 1e-4));
   }
 
   {
@@ -242,12 +242,12 @@ void test5() {
     CHECK(newMols.size() == 1);
     CHECK(newMols[0]->getAtomWithIdx(0)->hasProp(
         common_properties::_GasteigerCharge));
-    CHECK((((newMols[0]->getAtomWithIdx(0)->getProp<double>(
-                        common_properties::_GasteigerCharge)) == Catch::Approx(0.5).margin(1e-4))));
+    CHECK_THAT(newMols[0]->getAtomWithIdx(0)->getProp<double>(
+                        common_properties::_GasteigerCharge), Catch::Matchers::WithinAbs(0.5, 1e-4));
     CHECK(newMols[0]->getAtomWithIdx(1)->hasProp(
         common_properties::_GasteigerCharge));
-    CHECK((((newMols[0]->getAtomWithIdx(1)->getProp<double>(
-                        common_properties::_GasteigerCharge)) == Catch::Approx(-0.5).margin(1e-4))));
+    CHECK_THAT(newMols[0]->getAtomWithIdx(1)->getProp<double>(
+                        common_properties::_GasteigerCharge), Catch::Matchers::WithinAbs(-0.5, 1e-4));
   }
 }
 

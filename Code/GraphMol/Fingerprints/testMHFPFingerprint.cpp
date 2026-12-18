@@ -122,9 +122,9 @@ void testMHFPDistance() {
   auto fp_s = enc.Encode(s);
   auto fp_t = enc.Encode(t);
 
-  CHECK((MHFPFingerprints::MHFPEncoder::Distance(fp_s, fp_s)) == Catch::Approx(0.0).margin(1e-4));
+  CHECK_THAT(MHFPFingerprints::MHFPEncoder::Distance(fp_s, fp_s), Catch::Matchers::WithinAbs(0.0, 1e-4));
 
-  CHECK((MHFPFingerprints::MHFPEncoder::Distance(fp_s, fp_t)) == Catch::Approx(0.724121).margin(1e-4));
+  CHECK_THAT(MHFPFingerprints::MHFPEncoder::Distance(fp_s, fp_t), Catch::Matchers::WithinAbs(0.724121, 1e-4));
 
 }
 
@@ -140,7 +140,7 @@ void testOrderDependence() {
   auto fp_s = enc.Encode(*m1);
   auto fp_t = enc.Encode(*m2);
 
-  CHECK((MHFPFingerprints::MHFPEncoder::Distance(fp_s, fp_t)) == Catch::Approx(0.0).margin(1e-4));
+  CHECK_THAT(MHFPFingerprints::MHFPEncoder::Distance(fp_s, fp_t), Catch::Matchers::WithinAbs(0.0, 1e-4));
 
 }
 

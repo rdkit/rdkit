@@ -58,72 +58,72 @@ TEST_CASE("test2", "[Descriptors]") {
   mol = SmilesToMol("C");
   REQUIRE(mol);
   calcCrippenDescriptors(*mol, logp, mr);
-  CHECK(logp == Catch::Approx(0.6361).epsilon(0).margin(1e-4));
-  CHECK(mr == Catch::Approx(6.7310).epsilon(0).margin(1e-4));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(0.6361, 1e-4));
+  CHECK_THAT(mr, Catch::Matchers::WithinAbs(6.7310, 1e-4));
   // check singleton functions
   CHECK(calcClogP(*mol) == logp);
   CHECK(calcMR(*mol) == mr);
   // check that caching works:
   calcCrippenDescriptors(*mol, logp, mr);
-  CHECK(logp == Catch::Approx(0.6361).epsilon(0).margin(1e-4));
-  CHECK(mr == Catch::Approx(6.7310).epsilon(0).margin(1e-4));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(0.6361, 1e-4));
+  CHECK_THAT(mr, Catch::Matchers::WithinAbs(6.7310, 1e-4));
   calcCrippenDescriptors(*mol, logp, mr, true, true);
-  CHECK(logp == Catch::Approx(0.6361).epsilon(0).margin(1e-4));
-  CHECK(mr == Catch::Approx(6.7310).epsilon(0).margin(1e-4));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(0.6361, 1e-4));
+  CHECK_THAT(mr, Catch::Matchers::WithinAbs(6.7310, 1e-4));
 
   // check that things work when we don't add Hs:
   calcCrippenDescriptors(*mol, logp, mr, false, true);
-  CHECK(logp == Catch::Approx(0.1441).epsilon(0).margin(1e-4));
-  CHECK(mr == Catch::Approx(2.503).epsilon(0).margin(1e-4));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(0.1441, 1e-4));
+  CHECK_THAT(mr, Catch::Matchers::WithinAbs(2.503, 1e-4));
   delete mol;
 
   mol = SmilesToMol("C=C");
   REQUIRE(mol);
   calcCrippenDescriptors(*mol, logp, mr, true);
-  CHECK(logp == Catch::Approx(0.8022).epsilon(0).margin(1e-4));
-  CHECK(mr == Catch::Approx(11.2540).epsilon(0).margin(1e-4));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(0.8022, 1e-4));
+  CHECK_THAT(mr, Catch::Matchers::WithinAbs(11.2540, 1e-4));
   delete mol;
 
   mol = SmilesToMol("C#C");
   REQUIRE(mol);
   calcCrippenDescriptors(*mol, logp, mr);
-  CHECK(logp == Catch::Approx(0.2494).epsilon(0).margin(1e-4));
-  CHECK(mr == Catch::Approx(9.8900).epsilon(0).margin(1e-4));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(0.2494, 1e-4));
+  CHECK_THAT(mr, Catch::Matchers::WithinAbs(9.8900, 1e-4));
   delete mol;
 
   mol = SmilesToMol("CO");
   REQUIRE(mol);
   calcCrippenDescriptors(*mol, logp, mr);
-  CHECK(logp == Catch::Approx(-0.3915).epsilon(0).margin(1e-4));
-  CHECK(mr == Catch::Approx(8.1428).epsilon(0).margin(1e-4));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(-0.3915, 1e-4));
+  CHECK_THAT(mr, Catch::Matchers::WithinAbs(8.1428, 1e-4));
   delete mol;
 
   mol = SmilesToMol("C=O");
   REQUIRE(mol);
   calcCrippenDescriptors(*mol, logp, mr);
-  CHECK(logp == Catch::Approx(-0.1849).epsilon(0).margin(1e-4));
-  CHECK(mr == Catch::Approx(7.121).epsilon(0).margin(1e-4));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(-0.1849, 1e-4));
+  CHECK_THAT(mr, Catch::Matchers::WithinAbs(7.121, 1e-4));
   delete mol;
 
   mol = SmilesToMol("C#[O+]");
   REQUIRE(mol);
   calcCrippenDescriptors(*mol, logp, mr);
-  CHECK(logp == Catch::Approx(0.0059).epsilon(0).margin(1e-4));
-  CHECK(mr == Catch::Approx(5.6315).epsilon(0).margin(1e-4));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(0.0059, 1e-4));
+  CHECK_THAT(mr, Catch::Matchers::WithinAbs(5.6315, 1e-4));
   delete mol;
 
   mol = SmilesToMol("C(C)(C)C");
   REQUIRE(mol);
   calcCrippenDescriptors(*mol, logp, mr);
-  CHECK(logp == Catch::Approx(1.6623).epsilon(0).margin(1e-4));
-  CHECK(mr == Catch::Approx(20.512).epsilon(0).margin(1e-4));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(1.6623, 1e-4));
+  CHECK_THAT(mr, Catch::Matchers::WithinAbs(20.512, 1e-4));
   delete mol;
 
   mol = SmilesToMol("C(C)(C)(C)O");
   REQUIRE(mol);
   calcCrippenDescriptors(*mol, logp, mr);
-  CHECK(logp == Catch::Approx(0.7772).epsilon(0).margin(1e-4));
-  CHECK(mr == Catch::Approx(21.9718).epsilon(0).margin(1e-4));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(0.7772, 1e-4));
+  CHECK_THAT(mr, Catch::Matchers::WithinAbs(21.9718, 1e-4));
   delete mol;
 }
 
@@ -142,16 +142,16 @@ TEST_CASE("testIssue262", "[Descriptors]") {
   mol2 = new ROMol(pkl);
   REQUIRE(mol2);
   calcCrippenDescriptors(*mol2, logp, mr);
-  CHECK(logp == Catch::Approx(rlogp).epsilon(0).margin(1e-4));
-  CHECK(mr == Catch::Approx(rmr).epsilon(0).margin(1e-4));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(rlogp, 1e-4));
+  CHECK_THAT(mr, Catch::Matchers::WithinAbs(rmr, 1e-4));
 
   mol3 = new RWMol();
   REQUIRE(mol3);
   MolPickler::molFromPickle(pkl, mol3);
 
   calcCrippenDescriptors(*mol3, logp, mr);
-  CHECK(logp == Catch::Approx(rlogp).epsilon(0).margin(1e-4));
-  CHECK(mr == Catch::Approx(rmr).epsilon(0).margin(1e-4));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(rlogp, 1e-4));
+  CHECK_THAT(mr, Catch::Matchers::WithinAbs(rmr, 1e-4));
 
   delete mol;
   delete mol2;
@@ -165,23 +165,23 @@ TEST_CASE("test3", "[Descriptors]") {
   mol = SmilesToMol("C");
   REQUIRE(mol);
   amw = calcAMW(*mol);
-  CHECK(amw == Catch::Approx(16.043).epsilon(0).margin(.001));
+  CHECK_THAT(amw, Catch::Matchers::WithinAbs(16.043, .001));
   amw = calcAMW(*mol, true);
-  CHECK(amw == Catch::Approx(12.011).epsilon(0).margin(.001));
+  CHECK_THAT(amw, Catch::Matchers::WithinAbs(12.011, .001));
   mol2 = MolOps::addHs(*mol);
   amw = calcAMW(*mol2);
-  CHECK(amw == Catch::Approx(16.043).epsilon(0).margin(.001));
+  CHECK_THAT(amw, Catch::Matchers::WithinAbs(16.043, .001));
   amw = calcAMW(*mol2, true);
-  CHECK(amw == Catch::Approx(12.011).epsilon(0).margin(.001));
+  CHECK_THAT(amw, Catch::Matchers::WithinAbs(12.011, .001));
   delete mol;
   delete mol2;
 
   mol = SmilesToMol("[CH4]");
   REQUIRE(mol);
   amw = calcAMW(*mol);
-  CHECK(amw == Catch::Approx(16.043).epsilon(0).margin(.001));
+  CHECK_THAT(amw, Catch::Matchers::WithinAbs(16.043, .001));
   amw = calcAMW(*mol, true);
-  CHECK(amw == Catch::Approx(12.011).epsilon(0).margin(.001));
+  CHECK_THAT(amw, Catch::Matchers::WithinAbs(12.011, .001));
   delete mol;
 
   mol = SmilesToMol("C[2H]");
@@ -189,7 +189,7 @@ TEST_CASE("test3", "[Descriptors]") {
   amw = calcAMW(*mol);
   delete mol;
 
-  CHECK(amw == Catch::Approx(17.0).epsilon(0).margin(.1));
+  CHECK_THAT(amw, Catch::Matchers::WithinAbs(17.0, .1));
 }
 
 TEST_CASE("test3a", "[Descriptors]") {
@@ -199,55 +199,55 @@ TEST_CASE("test3a", "[Descriptors]") {
   mol = SmilesToMol("C");
   REQUIRE(mol);
   mw = calcExactMW(*mol);
-  CHECK(mw == Catch::Approx(16.031).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(16.031, .001));
   mw = calcExactMW(*mol, true);
-  CHECK(mw == Catch::Approx(12.000).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(12.000, .001));
   mol2 = MolOps::addHs(*mol);
   mw = calcExactMW(*mol2);
-  CHECK(mw == Catch::Approx(16.031).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(16.031, .001));
   mw = calcExactMW(*mol2, true);
-  CHECK(mw == Catch::Approx(12.000).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(12.000, .001));
   delete mol;
   delete mol2;
 
   mol = SmilesToMol("[CH4]");
   REQUIRE(mol);
   mw = calcExactMW(*mol);
-  CHECK(mw == Catch::Approx(16.031).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(16.031, .001));
   mw = calcExactMW(*mol, true);
-  CHECK(mw == Catch::Approx(12.000).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(12.000, .001));
   delete mol;
 
   mol = SmilesToMol("C[2H]");
   REQUIRE(mol);
   mw = calcExactMW(*mol);
-  CHECK(mw == Catch::Approx(17.037).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(17.037, .001));
   mw = calcExactMW(*mol, true);
-  CHECK(mw == Catch::Approx(12.000).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(12.000, .001));
   delete mol;
 
   mol = SmilesToMol("Cl");
   REQUIRE(mol);
   mw = calcAMW(*mol);
-  CHECK(mw == Catch::Approx(35.453 + 1.008).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(35.453 + 1.008, .001));
   mw = calcExactMW(*mol);
-  CHECK(mw == Catch::Approx(34.9688 + 1.0078).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(34.9688 + 1.0078, .001));
   delete mol;
 
   mol = SmilesToMol("[35ClH]");
   REQUIRE(mol);
   mw = calcAMW(*mol);
-  CHECK(mw == Catch::Approx(34.9688 + 1.008).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(34.9688 + 1.008, .001));
   mw = calcExactMW(*mol);
-  CHECK(mw == Catch::Approx(34.9688 + 1.0078).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(34.9688 + 1.0078, .001));
   delete mol;
 
   mol = SmilesToMol("[36ClH]");
   REQUIRE(mol);
   mw = calcAMW(*mol);
-  CHECK(mw == Catch::Approx(35.9683 + 1.008).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(35.9683 + 1.008, .001));
   mw = calcExactMW(*mol);
-  CHECK(mw == Catch::Approx(35.9683 + 1.0078).epsilon(0).margin(.001));
+  CHECK_THAT(mw, Catch::Matchers::WithinAbs(35.9683 + 1.0078, .001));
   delete mol;
 }
 
@@ -257,21 +257,21 @@ TEST_CASE("testLabute", "[Descriptors]") {
 
   mol = SmilesToMol("CO");
   asa = calcLabuteASA(*mol);
-  CHECK(asa == Catch::Approx(13.5335).epsilon(0).margin(.0001));
+  CHECK_THAT(asa, Catch::Matchers::WithinAbs(13.5335, .0001));
   asa = calcLabuteASA(*mol);
-  CHECK(asa == Catch::Approx(13.5335).epsilon(0).margin(.0001));
+  CHECK_THAT(asa, Catch::Matchers::WithinAbs(13.5335, .0001));
   asa = calcLabuteASA(*mol, true, true);
-  CHECK(asa == Catch::Approx(13.5335).epsilon(0).margin(.0001));
+  CHECK_THAT(asa, Catch::Matchers::WithinAbs(13.5335, .0001));
 
   delete mol;
   mol = SmilesToMol("OC(=O)c1ccncc1C(=O)O");
   asa = calcLabuteASA(*mol);
-  CHECK(asa == Catch::Approx(67.2924).epsilon(0).margin(.0001));
+  CHECK_THAT(asa, Catch::Matchers::WithinAbs(67.2924, .0001));
 
   delete mol;
   mol = SmilesToMol("C1CCC(c2cccnc2)NC1");
   asa = calcLabuteASA(*mol);
-  CHECK(asa == Catch::Approx(73.0198).epsilon(0).margin(.0001));
+  CHECK_THAT(asa, Catch::Matchers::WithinAbs(73.0198, .0001));
 
   delete mol;
 }
@@ -298,7 +298,7 @@ TEST_CASE("testTPSA", "[Descriptors]") {
     ROMol *mol = SmilesToMol(smiles);
     REQUIRE(mol);
     double nTPSA = calcTPSA(*mol);
-    if (nTPSA != Catch::Approx(oTPSA).epsilon(0).margin(.0001)) {
+    if (std::abs(nTPSA - oTPSA) > .0001) {
       std::cerr << " TPSA ERR: " << smiles << " " << oTPSA << " " << nTPSA
                 << std::endl;
       std::vector<double> contribs(mol->getNumAtoms());
@@ -307,13 +307,13 @@ TEST_CASE("testTPSA", "[Descriptors]") {
         std::cerr << "\t" << i << "\t" << contribs[i] << std::endl;
       }
     }
-    CHECK(nTPSA == Catch::Approx(oTPSA).epsilon(0).margin(.0001));
+    CHECK_THAT(nTPSA, Catch::Matchers::WithinAbs(oTPSA, .0001));
 
     // make sure that adding Hs doesn't affect the value
     // (this was issue 1969745)
     ROMol *mol2 = MolOps::addHs(*mol);
     double hTPSA = calcTPSA(*mol2);
-    CHECK(nTPSA == Catch::Approx(hTPSA).epsilon(0).margin(.0001));
+    CHECK_THAT(nTPSA, Catch::Matchers::WithinAbs(hTPSA, .0001));
 
     delete mol2;
     delete mol;
@@ -450,10 +450,10 @@ TEST_CASE("testVSADescriptors", "[Descriptors]") {
     for (unsigned int i = 0; i < vals.size(); ++i) {
       switch (i) {
         case 1:
-          CHECK(vals[i] == Catch::Approx(12.216).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(12.216, .001));
           break;
         default:
-          CHECK(vals[i] == Catch::Approx(0).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(0, .001));
       }
     }
     delete mol;
@@ -464,13 +464,13 @@ TEST_CASE("testVSADescriptors", "[Descriptors]") {
     for (unsigned int i = 0; i < vals.size(); ++i) {
       switch (i) {
         case 1:
-          CHECK(vals[i] == Catch::Approx(11.713).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(11.713, .001));
           break;
         case 4:
-          CHECK(vals[i] == Catch::Approx(6.924).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(6.924, .001));
           break;
         default:
-          CHECK(vals[i] == Catch::Approx(0).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(0, .001));
       }
     }
     delete mol;
@@ -481,16 +481,16 @@ TEST_CASE("testVSADescriptors", "[Descriptors]") {
     for (unsigned int i = 0; i < vals.size(); ++i) {
       switch (i) {
         case 3:
-          CHECK(vals[i] == Catch::Approx(5.817).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(5.817, .001));
           break;
         case 5:
-          CHECK(vals[i] == Catch::Approx(30.332).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(30.332, .001));
           break;
         case 9:
-          CHECK(vals[i] == Catch::Approx(4.390).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(4.390, .001));
           break;
         default:
-          CHECK(vals[i] == Catch::Approx(0).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(0, .001));
       }
     }
     delete mol;
@@ -506,13 +506,13 @@ TEST_CASE("testVSADescriptors", "[Descriptors]") {
     for (unsigned int i = 0; i < vals.size(); ++i) {
       switch (i) {
         case 0:
-          CHECK(vals[i] == Catch::Approx(5.106).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(5.106, .001));
           break;
         case 5:
-          CHECK(vals[i] == Catch::Approx(7.110).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(7.110, .001));
           break;
         default:
-          CHECK(vals[i] == Catch::Approx(0).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(0, .001));
       }
     }
     delete mol;
@@ -523,16 +523,16 @@ TEST_CASE("testVSADescriptors", "[Descriptors]") {
     for (unsigned int i = 0; i < vals.size(); ++i) {
       switch (i) {
         case 0:
-          CHECK(vals[i] == Catch::Approx(5.106).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(5.106, .001));
           break;
         case 4:
-          CHECK(vals[i] == Catch::Approx(6.924).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(6.924, .001));
           break;
         case 5:
-          CHECK(vals[i] == Catch::Approx(6.607).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(6.607, .001));
           break;
         default:
-          CHECK(vals[i] == Catch::Approx(0).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(0, .001));
       }
     }
     delete mol;
@@ -548,13 +548,13 @@ TEST_CASE("testVSADescriptors", "[Descriptors]") {
     for (unsigned int i = 0; i < vals.size(); ++i) {
       switch (i) {
         case 0:
-          CHECK(vals[i] == Catch::Approx(5.106).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(5.106, .001));
           break;
         case 7:
-          CHECK(vals[i] == Catch::Approx(7.110).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(7.110, .001));
           break;
         default:
-          CHECK(vals[i] == Catch::Approx(0).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(0, .001));
       }
     }
     delete mol;
@@ -565,16 +565,16 @@ TEST_CASE("testVSADescriptors", "[Descriptors]") {
     for (unsigned int i = 0; i < vals.size(); ++i) {
       switch (i) {
         case 0:
-          CHECK(vals[i] == Catch::Approx(5.106).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(5.106, .001));
           break;
         case 6:
-          CHECK(vals[i] == Catch::Approx(6.924).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(6.924, .001));
           break;
         case 7:
-          CHECK(vals[i] == Catch::Approx(6.607).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(6.607, .001));
           break;
         default:
-          CHECK(vals[i] == Catch::Approx(0).epsilon(0).margin(.001));
+          CHECK_THAT(vals[i], Catch::Matchers::WithinAbs(0, .001));
       }
     }
     delete mol;
@@ -754,13 +754,13 @@ TEST_CASE("testIssue3433771", "[Descriptors]") {
   mol = SmilesToMol("O=C(NC)n1cccc1");
   REQUIRE(mol);
   calcCrippenDescriptors(*mol, logp, mr);
-  CHECK(logp == Catch::Approx(0.6756).epsilon(0).margin(.001));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(0.6756, .001));
 
   delete mol;
   mol = SmilesToMol("O=C(n1cccc1)n1cccc1");
   REQUIRE(mol);
   calcCrippenDescriptors(*mol, logp, mr);
-  CHECK(logp == Catch::Approx(1.806).epsilon(0).margin(.001));
+  CHECK_THAT(logp, Catch::Matchers::WithinAbs(1.806, .001));
   delete mol;
 }
 
@@ -868,10 +868,10 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(0.0335).epsilon(0).margin(.001));
-    CHECK(logp[1] == Catch::Approx(-0.3396).epsilon(0).margin(.001));
-    CHECK(logp[2] == Catch::Approx(0.0335).epsilon(0).margin(.001));
-    CHECK(logp[3] == Catch::Approx(-0.2035).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(0.0335, .001));
+    CHECK_THAT(logp[1], Catch::Matchers::WithinAbs(-0.3396, .001));
+    CHECK_THAT(logp[2], Catch::Matchers::WithinAbs(0.0335, .001));
+    CHECK_THAT(logp[3], Catch::Matchers::WithinAbs(-0.2035, .001));
     delete mol;
   }
   {
@@ -882,7 +882,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(-0.2035).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(-0.2035, .001));
     delete mol;
   }
   {
@@ -893,7 +893,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(-0.2035).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(-0.2035, .001));
     delete mol;
   }
   {
@@ -904,7 +904,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(-0.2051).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(-0.2051, .001));
     delete mol;
   }
   {
@@ -915,7 +915,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(-0.2051).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(-0.2051, .001));
     delete mol;
   }
   {
@@ -926,7 +926,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(0.264).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(0.264, .001));
     delete mol;
   }
   {
@@ -937,7 +937,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(0.264).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(0.264, .001));
     delete mol;
   }
   {
@@ -948,7 +948,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(0.1551).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(0.1551, .001));
     delete mol;
   }
   {
@@ -959,7 +959,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(-0.3339).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(-0.3339, .001));
     delete mol;
   }
   {
@@ -970,7 +970,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(-0.0024).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(-0.0024, .001));
     delete mol;
   }
   {
@@ -981,7 +981,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(-0.2035).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(-0.2035, .001));
     delete mol;
   }
   {
@@ -992,7 +992,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(-0.2051).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(-0.2051, .001));
     delete mol;
   }
   {
@@ -1003,7 +1003,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(-0.2051).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(-0.2051, .001));
     delete mol;
   }
   {
@@ -1014,7 +1014,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(-0.0516).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(-0.0516, .001));
     delete mol;
   }
   {
@@ -1025,7 +1025,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(0.1193).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(0.1193, .001));
     delete mol;
   }
   {
@@ -1036,7 +1036,7 @@ TEST_CASE("testIssue252", "[Descriptors]") {
     std::vector<double> mr(mol->getNumAtoms());
 
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[0] == Catch::Approx(-0.0967).epsilon(0).margin(.001));
+    CHECK_THAT(logp[0], Catch::Matchers::WithinAbs(-0.0967, .001));
     delete mol;
   }
 }
@@ -1055,7 +1055,7 @@ TEST_CASE("testChiVs", "[Descriptors]") {
       mol = SmilesToMol(sdata[idx]);
       REQUIRE(mol);
       double v = calcChi0v(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
       delete mol;
     }
@@ -1073,7 +1073,7 @@ TEST_CASE("testChiVs", "[Descriptors]") {
       mol = SmilesToMol(sdata[idx]);
       REQUIRE(mol);
       double v = calcChi1v(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
       delete mol;
     }
@@ -1092,7 +1092,7 @@ TEST_CASE("testChiVs", "[Descriptors]") {
       mol = SmilesToMol(sdata[idx]);
       REQUIRE(mol);
       double v = calcChi2v(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
       delete mol;
     }
@@ -1112,7 +1112,7 @@ TEST_CASE("testChiVs", "[Descriptors]") {
       mol = SmilesToMol(sdata[idx]);
       REQUIRE(mol);
       double v = calcChi3v(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
       delete mol;
     }
@@ -1132,7 +1132,7 @@ TEST_CASE("testChiVs", "[Descriptors]") {
       mol = SmilesToMol(sdata[idx]);
       REQUIRE(mol);
       double v = calcChi4v(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
       delete mol;
     }
@@ -1153,7 +1153,7 @@ TEST_CASE("testChiNs", "[Descriptors]") {
       mol = SmilesToMol(sdata[idx]);
       REQUIRE(mol);
       double v = calcChi0n(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
       delete mol;
     }
@@ -1171,7 +1171,7 @@ TEST_CASE("testChiNs", "[Descriptors]") {
       mol = SmilesToMol(sdata[idx]);
       REQUIRE(mol);
       double v = calcChi1n(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
       delete mol;
     }
@@ -1190,7 +1190,7 @@ TEST_CASE("testChiNs", "[Descriptors]") {
       mol = SmilesToMol(sdata[idx]);
       REQUIRE(mol);
       double v = calcChi2n(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
       delete mol;
     }
@@ -1210,7 +1210,7 @@ TEST_CASE("testChiNs", "[Descriptors]") {
       mol = SmilesToMol(sdata[idx]);
       REQUIRE(mol);
       double v = calcChi3n(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
       delete mol;
     }
@@ -1230,7 +1230,7 @@ TEST_CASE("testChiNs", "[Descriptors]") {
       mol = SmilesToMol(sdata[idx]);
       REQUIRE(mol);
       double v = calcChi4n(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
       delete mol;
     }
@@ -1260,7 +1260,7 @@ TEST_CASE("testHallKierAlpha", "[Descriptors]") {
       mol = SmilesToMol(sdata[idx]);
       REQUIRE(mol);
       double v = calcHallKierAlpha(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
       delete mol;
     }
@@ -1279,7 +1279,7 @@ TEST_CASE("testKappa1", "[Descriptors]") {
       mol = SmilesToMol(sdata[idx]);
       REQUIRE(mol);
       double v = calcKappa1(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
       delete mol;
     }
@@ -1330,7 +1330,7 @@ TEST_CASE("testKappa2", "[Descriptors]") {
       MolOps::sanitizeMol(*mol, opThatFailed,
                           MolOps::SANITIZE_ALL ^ MolOps::SANITIZE_PROPERTIES);
       double v = calcKappa2(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
     }
   }
@@ -1356,7 +1356,7 @@ TEST_CASE("testKappa3", "[Descriptors]") {
       MolOps::sanitizeMol(*mol, opThatFailed,
                           MolOps::SANITIZE_ALL ^ MolOps::SANITIZE_PROPERTIES);
       double v = calcKappa3(*mol);
-      CHECK(v == Catch::Approx(ddata[idx]).epsilon(0).margin(0.002));
+      CHECK_THAT(v, Catch::Matchers::WithinAbs(ddata[idx], 0.002));
       ++idx;
     }
   }
@@ -1401,29 +1401,25 @@ TEST_CASE("testMiscCountDescriptors", "[Descriptors]") {
   {
     ROMol *mol;
     mol = SmilesToMol("OCCO");
-    CHECK(calcFractionCSP3(*mol) ==
-          Catch::Approx(1.0).epsilon(0).margin(0.001));
+    CHECK_THAT(calcFractionCSP3(*mol), Catch::Matchers::WithinAbs(1.0, 0.001));
     delete mol;
   }
   {
     ROMol *mol;
     mol = SmilesToMol("OO");
-    CHECK(calcFractionCSP3(*mol) ==
-          Catch::Approx(0.0).epsilon(0).margin(0.001));
+    CHECK_THAT(calcFractionCSP3(*mol), Catch::Matchers::WithinAbs(0.0, 0.001));
     delete mol;
   }
   {
     ROMol *mol;
     mol = SmilesToMol("OC=CO");
-    CHECK(calcFractionCSP3(*mol) ==
-          Catch::Approx(0.0).epsilon(0).margin(0.001));
+    CHECK_THAT(calcFractionCSP3(*mol), Catch::Matchers::WithinAbs(0.0, 0.001));
     delete mol;
   }
   {
     ROMol *mol;
     mol = SmilesToMol("CCC=C");
-    CHECK(calcFractionCSP3(*mol) ==
-          Catch::Approx(0.5).epsilon(0).margin(0.001));
+    CHECK_THAT(calcFractionCSP3(*mol), Catch::Matchers::WithinAbs(0.5, 0.001));
     delete mol;
   }
 }
@@ -1491,9 +1487,9 @@ TEST_CASE("testGitHubIssue56", "[Descriptors]") {
     mol = SmilesToMol("[H+]");
     double mw;
     mw = calcAMW(*mol);
-    CHECK(mw == Catch::Approx(1.008).epsilon(0).margin(0.001));
+    CHECK_THAT(mw, Catch::Matchers::WithinAbs(1.008, 0.001));
     mw = calcExactMW(*mol);
-    CHECK(mw == Catch::Approx(1.0078).epsilon(0).margin(0.001));
+    CHECK_THAT(mw, Catch::Matchers::WithinAbs(1.0078, 0.001));
     delete mol;
   }
   {
@@ -1501,9 +1497,9 @@ TEST_CASE("testGitHubIssue56", "[Descriptors]") {
     mol = SmilesToMol("[2H+]");
     double mw;
     mw = calcAMW(*mol);
-    CHECK(mw == Catch::Approx(2.014).epsilon(0).margin(0.001));
+    CHECK_THAT(mw, Catch::Matchers::WithinAbs(2.014, 0.001));
     mw = calcExactMW(*mol);
-    CHECK(mw == Catch::Approx(2.014).epsilon(0).margin(0.001));
+    CHECK_THAT(mw, Catch::Matchers::WithinAbs(2.014, 0.001));
     delete mol;
   }
   {
@@ -1511,9 +1507,9 @@ TEST_CASE("testGitHubIssue56", "[Descriptors]") {
     mol = SmilesToMol("[H]");
     double mw;
     mw = calcAMW(*mol);
-    CHECK(mw == Catch::Approx(1.008).epsilon(0).margin(0.001));
+    CHECK_THAT(mw, Catch::Matchers::WithinAbs(1.008, 0.001));
     mw = calcExactMW(*mol);
-    CHECK(mw == Catch::Approx(1.0078).epsilon(0).margin(0.001));
+    CHECK_THAT(mw, Catch::Matchers::WithinAbs(1.0078, 0.001));
     delete mol;
   }
   {
@@ -1521,9 +1517,9 @@ TEST_CASE("testGitHubIssue56", "[Descriptors]") {
     mol = SmilesToMol("[2H]");
     double mw;
     mw = calcAMW(*mol);
-    CHECK(mw == Catch::Approx(2.014).epsilon(0).margin(0.001));
+    CHECK_THAT(mw, Catch::Matchers::WithinAbs(2.014, 0.001));
     mw = calcExactMW(*mol);
-    CHECK(mw == Catch::Approx(2.014).epsilon(0).margin(0.001));
+    CHECK_THAT(mw, Catch::Matchers::WithinAbs(2.014, 0.001));
     delete mol;
   }
 }
@@ -1538,7 +1534,7 @@ TEST_CASE("testGitHubIssue92", "[Descriptors]") {
     std::vector<double> logp(mol->getNumAtoms());
     std::vector<double> mr(mol->getNumAtoms());
     getCrippenAtomContribs(*mol, logp, mr, true);
-    CHECK(logp[5] == Catch::Approx(0.2142).epsilon(0).margin(.001));
+    CHECK_THAT(logp[5], Catch::Matchers::WithinAbs(0.2142, .001));
     delete mol;
   }
 }
@@ -1561,7 +1557,7 @@ TEST_CASE("testGitHubIssue463", "[Descriptors]") {
     Descriptors::detail::hkDeltas(*nm, nhkds, true);
 
     for (unsigned int j = 0; j < mol->getNumAtoms(); ++j) {
-      CHECK(hkds[nVect[j]] == Catch::Approx(nhkds[j]).epsilon(0).margin(1e-4));
+      CHECK_THAT(hkds[nVect[j]], Catch::Matchers::WithinAbs(nhkds[j], 1e-4));
     }
 
     delete mol;
@@ -1583,7 +1579,7 @@ TEST_CASE("testGitHubIssue463", "[Descriptors]") {
     double cv = calcChi3v(*mol);
     double ncv = calcChi3v(*nm);
 
-    CHECK(cv == Catch::Approx(ncv).epsilon(0).margin(1e-4));
+    CHECK_THAT(cv, Catch::Matchers::WithinAbs(ncv, 1e-4));
 
     delete mol;
     delete nm;
@@ -1604,7 +1600,7 @@ TEST_CASE("testGitHubIssue463", "[Descriptors]") {
     double cv = calcChi3n(*mol);
     double ncv = calcChi3n(*nm);
 
-    CHECK(cv == Catch::Approx(ncv).epsilon(0).margin(1e-4));
+    CHECK_THAT(cv, Catch::Matchers::WithinAbs(ncv, 1e-4));
 
     delete mol;
     delete nm;
@@ -1619,10 +1615,9 @@ TEST_CASE("testGitHubIssue463", "[Descriptors]") {
     Descriptors::detail::hkDeltas(*mol, hkds, true);
 
     double cv = calcChi3v(*mol);
-    CHECK(hkds[0] == Catch::Approx(hkds[1]).epsilon(0).margin(1e-4));
-    CHECK(hkds[1] == Catch::Approx(hkds[2]).epsilon(0).margin(1e-4));
-    CHECK(cv ==
-          Catch::Approx(hkds[0] * hkds[0] * hkds[0]).epsilon(0).margin(1e-4));
+    CHECK_THAT(hkds[0], Catch::Matchers::WithinAbs(hkds[1], 1e-4));
+    CHECK_THAT(hkds[1], Catch::Matchers::WithinAbs(hkds[2], 1e-4));
+    CHECK_THAT(cv, Catch::Matchers::WithinAbs(hkds[0] * hkds[0] * hkds[0], 1e-4));
 
     delete mol;
   }
@@ -1701,37 +1696,25 @@ TEST_CASE("testGitHubIssue694", "[Descriptors]") {
     ROMol *mol = SmilesToMol("[35Cl]");
     REQUIRE(mol);
     double mw = calcExactMW(*mol);
-    CHECK(mw ==
-          Catch::Approx(PeriodicTable::getTable()->getMassForIsotope(17, 35))
-              .epsilon(0)
-              .margin(.000001));
+    CHECK_THAT(mw, Catch::Matchers::WithinAbs(PeriodicTable::getTable()->getMassForIsotope(17, 35), .000001));
     delete mol;
     mol = SmilesToMol("[35Cl-]");
     REQUIRE(mol);
     mw = calcExactMW(*mol);
-    CHECK(mw ==
-          Catch::Approx(PeriodicTable::getTable()->getMassForIsotope(17, 35) +
-                        constants::electronMass)
-              .epsilon(0)
-              .margin(.000001));
+    CHECK_THAT(mw, Catch::Matchers::WithinAbs(PeriodicTable::getTable()->getMassForIsotope(17, 35) +
+                        constants::electronMass, .000001));
     delete mol;
     mol = SmilesToMol("[35Cl+]");
     REQUIRE(mol);
     mw = calcExactMW(*mol);
-    CHECK(mw ==
-          Catch::Approx(PeriodicTable::getTable()->getMassForIsotope(17, 35) -
-                        constants::electronMass)
-              .epsilon(0)
-              .margin(.000001));
+    CHECK_THAT(mw, Catch::Matchers::WithinAbs(PeriodicTable::getTable()->getMassForIsotope(17, 35) -
+                        constants::electronMass, .000001));
     delete mol;
     mol = SmilesToMol("[35Cl+2]");
     REQUIRE(mol);
     mw = calcExactMW(*mol);
-    CHECK(mw ==
-          Catch::Approx(PeriodicTable::getTable()->getMassForIsotope(17, 35) -
-                        2 * constants::electronMass)
-              .epsilon(0)
-              .margin(.000001));
+    CHECK_THAT(mw, Catch::Matchers::WithinAbs(PeriodicTable::getTable()->getMassForIsotope(17, 35) -
+                        2 * constants::electronMass, .000001));
     delete mol;
   }
 }
@@ -1899,7 +1882,7 @@ TEST_CASE("testUSRDescriptor", "[Descriptors]") {
   std::vector<double> myUSR(12);
   USR(*mol, myUSR);
   for (unsigned int i = 0; i < myUSR.size(); ++i) {
-    CHECK(myUSR[i] == Catch::Approx(refUSR[i]).epsilon(0).margin(1e-4));
+    CHECK_THAT(myUSR[i], Catch::Matchers::WithinAbs(refUSR[i], 1e-4));
   }
   delete mol;
 }
@@ -1914,8 +1897,7 @@ void testUSRScore() {
   std::vector<double> d1(m1, m1 + sizeof(m1) / sizeof(double));
   std::vector<double> d2(m2, m2 + sizeof(m2) / sizeof(double));
   std::vector<double> weights(1, 1.0);
-  CHECK(calcUSRScore(d1, d2, weights) ==
-        Catch::Approx(0.812).epsilon(0).margin(0.001));
+  CHECK_THAT(calcUSRScore(d1, d2, weights), Catch::Matchers::WithinAbs(0.812, 0.001));
 }
 
 void testUSRCATDescriptor() {
@@ -1966,7 +1948,7 @@ void testUSRCATDescriptor() {
   std::vector<double> myUSR(12);
   USRCAT(*mol, myUSR, atomIds);
   for (unsigned int i = 0; i < myUSR.size(); ++i) {
-    CHECK(myUSR[i] == Catch::Approx(refUSR[i]).epsilon(0).margin(1e-4));
+    CHECK_THAT(myUSR[i], Catch::Matchers::WithinAbs(refUSR[i], 1e-4));
   }
 
   atomIds.resize(4);
@@ -1976,7 +1958,7 @@ void testUSRCATDescriptor() {
   atomIds[0] = hydrophobic;
   USRCAT(*mol, myUSR, atomIds);
   for (unsigned int i = 0; i < myUSR.size(); ++i) {
-    CHECK(myUSR[i] == Catch::Approx(refUSR[i]).epsilon(0).margin(1e-4));
+    CHECK_THAT(myUSR[i], Catch::Matchers::WithinAbs(refUSR[i], 1e-4));
   }
 }
 
@@ -2005,11 +1987,11 @@ TEST_CASE("testGithub1973", "[Descriptors]") {
       std::unique_ptr<ROMol> mol(SmilesToMol(smiles[i]));
       REQUIRE(mol);
       auto oTPSA = calcTPSA(*mol);
-      CHECK(oTPSA == Catch::Approx(orig_tpsa[i]).epsilon(0).margin(0.01));
+      CHECK_THAT(oTPSA, Catch::Matchers::WithinAbs(orig_tpsa[i], 0.01));
       auto nTPSA = calcTPSA(*mol, true, true);
       // std::cerr << smiles[i] << " " << new_tpsa[i] << " " << nTPSA <<
       // std::endl;
-      CHECK(nTPSA == Catch::Approx(new_tpsa[i]).epsilon(0).margin(0.01));
+      CHECK_THAT(nTPSA, Catch::Matchers::WithinAbs(new_tpsa[i], 0.01));
     }
   }
   {
@@ -2025,11 +2007,11 @@ TEST_CASE("testGithub1973", "[Descriptors]") {
       std::unique_ptr<ROMol> mol(SmilesToMol(smiles[i]));
       REQUIRE(mol);
       auto oTPSA = calcTPSA(*mol);
-      CHECK(oTPSA == Catch::Approx(orig_tpsa[i]).epsilon(0).margin(0.01));
+      CHECK_THAT(oTPSA, Catch::Matchers::WithinAbs(orig_tpsa[i], 0.01));
       auto nTPSA = calcTPSA(*mol, true, true);
       // std::cerr << smiles[i] << " " << new_tpsa[i] << " " << nTPSA <<
       // std::endl;
-      CHECK(nTPSA == Catch::Approx(new_tpsa[i]).epsilon(0).margin(0.01));
+      CHECK_THAT(nTPSA, Catch::Matchers::WithinAbs(new_tpsa[i], 0.01));
     }
   }
 }
@@ -2038,7 +2020,7 @@ TEST_CASE("testGithub2948", "[Descriptors]") {
   {
     ROMol m;
     auto asa = calcLabuteASA(m);
-    CHECK(asa == Catch::Approx(0).epsilon(0).margin(0.0001));
+    CHECK_THAT(asa, Catch::Matchers::WithinAbs(0, 0.0001));
   }
 }
 

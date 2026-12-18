@@ -369,7 +369,7 @@ TEST_CASE("tempTest", "[Depictor]") {
     trans.TransformPoint(pt3);
     dt = pt1.dotProduct(pt3);
     CAPTURE(i);
-    CHECK(dt == Catch::Approx(-1.0).margin(1.0e-3));
+    CHECK_THAT(dt, Catch::Matchers::WithinAbs(-1.0, 1.0e-3));
   }
 }
 
@@ -626,8 +626,8 @@ TEST_CASE("testBondLengthChange", "[Depictor]") {
     unsigned int cid1 = RDDepict::compute2DCoords(*m1, nullptr, true);
 
     const Conformer &conf = m1->getConformer(cid1);
-    CHECK(conf.getAtomPos(0).x == Catch::Approx(-0.75).margin(1e-4));
-    CHECK(conf.getAtomPos(1).x == Catch::Approx(0.75).margin(1e-4));
+    CHECK_THAT(conf.getAtomPos(0).x, Catch::Matchers::WithinAbs(-0.75, 1e-4));
+    CHECK_THAT(conf.getAtomPos(1).x, Catch::Matchers::WithinAbs(0.75, 1e-4));
 
     delete m1;
   }
@@ -638,8 +638,8 @@ TEST_CASE("testBondLengthChange", "[Depictor]") {
     unsigned int cid1 = RDDepict::compute2DCoords(*m1, nullptr, true);
 
     const Conformer &conf = m1->getConformer(cid1);
-    CHECK(conf.getAtomPos(0).x == Catch::Approx(-0.5).margin(1e-4));
-    CHECK(conf.getAtomPos(1).x == Catch::Approx(0.5).margin(1e-4));
+    CHECK_THAT(conf.getAtomPos(0).x, Catch::Matchers::WithinAbs(-0.5, 1e-4));
+    CHECK_THAT(conf.getAtomPos(1).x, Catch::Matchers::WithinAbs(0.5, 1e-4));
 
     delete m1;
   }
@@ -702,7 +702,7 @@ TEST_CASE("testIssue3487469", "[Depictor]") {
     RDGeom::Point3D v1 = p0 - p1, v2 = p2 - p1;
     v1.normalize();
     v2.normalize();
-    CHECK(v1.dotProduct(v2) == Catch::Approx(-0.5).margin(.01));
+    CHECK_THAT(v1.dotProduct(v2), Catch::Matchers::WithinAbs(-0.5, .01));
     delete m1;
   }
 }
@@ -887,13 +887,12 @@ TEST_CASE("testGitHubIssue1112", "[Depictor]") {
 
     RDDepict::compute2DCoords(*m);
     CHECK(m->getNumConformers() == 1);
-    CHECK(m->getConformer().getAtomPos(0).x == Catch::Approx(0).margin(1e-4));
-    CHECK(m->getConformer().getAtomPos(0).y == Catch::Approx(0).margin(1e-4));
-    CHECK(m->getConformer().getAtomPos(0).z == Catch::Approx(0).margin(1e-4));
-    CHECK(m->getConformer().getAtomPos(1).x == Catch::Approx(0).margin(1e-4));
-    CHECK(m->getConformer().getAtomPos(1).y ==
-          Catch::Approx(-1.5).margin(1e-4));
-    CHECK(m->getConformer().getAtomPos(1).z == Catch::Approx(0).margin(1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(0).x, Catch::Matchers::WithinAbs(0, 1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(0).y, Catch::Matchers::WithinAbs(0, 1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(0).z, Catch::Matchers::WithinAbs(0, 1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(1).x, Catch::Matchers::WithinAbs(0, 1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(1).y, Catch::Matchers::WithinAbs(-1.5, 1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(1).z, Catch::Matchers::WithinAbs(0, 1e-4));
 
     delete m;
   }
@@ -926,8 +925,8 @@ TEST_CASE("testGitHubIssue1286", "[Depictor]") {
       const RDGeom::Point3D &tp = tconf.getAtomPos(i);
       const RDGeom::Point3D &mp = mconf.getAtomPos(i);
       // std::cerr << i << ": " << tp << " | " << mp << std::endl;
-      CHECK(tp.x == Catch::Approx(mp.x).margin(1e-4));
-      CHECK(tp.y == Catch::Approx(mp.y).margin(1e-4));
+      CHECK_THAT(tp.x, Catch::Matchers::WithinAbs(mp.x, 1e-4));
+      CHECK_THAT(tp.y, Catch::Matchers::WithinAbs(mp.y, 1e-4));
     }
 
     delete templ;
@@ -962,8 +961,8 @@ TEST_CASE("testGitHubIssue1286", "[Depictor]") {
       const RDGeom::Point3D &tp = tconf.getAtomPos(mv[i].first);
       const RDGeom::Point3D &mp = mconf.getAtomPos(mv[i].second);
       // std::cerr << i << ": " << tp << " | " << mp << std::endl;
-      CHECK(tp.x == Catch::Approx(mp.x).margin(1e-4));
-      CHECK(tp.y == Catch::Approx(mp.y).margin(1e-4));
+      CHECK_THAT(tp.x, Catch::Matchers::WithinAbs(mp.x, 1e-4));
+      CHECK_THAT(tp.y, Catch::Matchers::WithinAbs(mp.y, 1e-4));
     }
 
     delete templ;
@@ -1046,9 +1045,9 @@ TEST_CASE("testGithub2027", "[Depictor]") {
     REQUIRE(mol);
     RDDepict::compute2DCoords(*mol, nullptr, true);
     const Conformer &conf = mol->getConformer();
-    CHECK(conf.getAtomPos(0).y == Catch::Approx(0.0).margin(1e-4));
-    CHECK(conf.getAtomPos(1).y == Catch::Approx(0.0).margin(1e-4));
-    CHECK(conf.getAtomPos(2).y == Catch::Approx(0.0).margin(1e-4));
+    CHECK_THAT(conf.getAtomPos(0).y, Catch::Matchers::WithinAbs(0.0, 1e-4));
+    CHECK_THAT(conf.getAtomPos(1).y, Catch::Matchers::WithinAbs(0.0, 1e-4));
+    CHECK_THAT(conf.getAtomPos(2).y, Catch::Matchers::WithinAbs(0.0, 1e-4));
   }
   {
     std::unique_ptr<RWMol> mol(SmilesToMol("C1=CC=CC2=CC3=CC=CC=C3C=C12"));
@@ -1594,31 +1593,31 @@ M  END)RES"_ctab;
           1.e-5);
     CHECK(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0, 1) >
           1.e-5);
-    CHECK(scalingFactor == Catch::Approx(1.875).margin(1.e-3));
+    CHECK_THAT(scalingFactor, Catch::Matchers::WithinAbs(1.875, 1.e-3));
     auto conformer2 = new Conformer(*conformer1);
     noradrenalineMJCopy->addConformer(conformer2, true);
     auto bond10_11Conf0 = conformer0.getAtomPos(11) - conformer0.getAtomPos(10);
-    CHECK(bond10_11Conf0.x == Catch::Approx(0.825).margin(1.e-3));
-    CHECK(bond10_11Conf0.y == Catch::Approx(0.0).margin(1.e-3));
+    CHECK_THAT(bond10_11Conf0.x, Catch::Matchers::WithinAbs(0.825, 1.e-3));
+    CHECK_THAT(bond10_11Conf0.y, Catch::Matchers::WithinAbs(0.0, 1.e-3));
     auto bond10_11Conf1 =
         conformer1->getAtomPos(11) - conformer1->getAtomPos(10);
-    CHECK(bond10_11Conf1.x == Catch::Approx(1.513).margin(1.e-3));
-    CHECK(bond10_11Conf1.y == Catch::Approx(-0.321).margin(1.e-3));
+    CHECK_THAT(bond10_11Conf1.x, Catch::Matchers::WithinAbs(1.513, 1.e-3));
+    CHECK_THAT(bond10_11Conf1.y, Catch::Matchers::WithinAbs(-0.321, 1.e-3));
     RDDepict::straightenDepiction(*noradrenalineMJCopy, 1);
     bond10_11Conf1 = conformer1->getAtomPos(11) - conformer1->getAtomPos(10);
-    CHECK(bond10_11Conf1.x == Catch::Approx(1.340).margin(1.e-3));
-    CHECK(bond10_11Conf1.y == Catch::Approx(-0.773).margin(1.e-3));
+    CHECK_THAT(bond10_11Conf1.x, Catch::Matchers::WithinAbs(1.340, 1.e-3));
+    CHECK_THAT(bond10_11Conf1.y, Catch::Matchers::WithinAbs(-0.773, 1.e-3));
     auto bond4_11Conf1 = conformer1->getAtomPos(11) - conformer1->getAtomPos(4);
-    CHECK(bond4_11Conf1.x == Catch::Approx(0.0).margin(1.e-3));
-    CHECK(bond4_11Conf1.y == Catch::Approx(1.547).margin(1.e-3));
+    CHECK_THAT(bond4_11Conf1.x, Catch::Matchers::WithinAbs(0.0, 1.e-3));
+    CHECK_THAT(bond4_11Conf1.y, Catch::Matchers::WithinAbs(1.547, 1.e-3));
     RDDepict::straightenDepiction(*noradrenalineMJCopy, 2, true);
     auto bond10_11Conf2 =
         conformer2->getAtomPos(11) - conformer2->getAtomPos(10);
-    CHECK(bond10_11Conf2.x == Catch::Approx(1.547).margin(1.e-3));
-    CHECK(bond10_11Conf2.y == Catch::Approx(0.0).margin(1.e-3));
+    CHECK_THAT(bond10_11Conf2.x, Catch::Matchers::WithinAbs(1.547, 1.e-3));
+    CHECK_THAT(bond10_11Conf2.y, Catch::Matchers::WithinAbs(0.0, 1.e-3));
     auto bond4_11Conf2 = conformer2->getAtomPos(11) - conformer2->getAtomPos(4);
-    CHECK(bond4_11Conf2.x == Catch::Approx(-0.773).margin(1.e-3));
-    CHECK(bond4_11Conf2.y == Catch::Approx(1.339).margin(1.e-3));
+    CHECK_THAT(bond4_11Conf2.x, Catch::Matchers::WithinAbs(-0.773, 1.e-3));
+    CHECK_THAT(bond4_11Conf2.y, Catch::Matchers::WithinAbs(1.339, 1.e-3));
   }
   {
     auto noradrenalineMJCopy =
@@ -1632,25 +1631,25 @@ M  END)RES"_ctab;
           1.e-5);
     CHECK(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0, 1) >
           1.e-5);
-    CHECK(scalingFactor == Catch::Approx(1.875).margin(1.e-3));
+    CHECK_THAT(scalingFactor, Catch::Matchers::WithinAbs(1.875, 1.e-3));
     auto conformer2 = new Conformer(*conformer1);
     noradrenalineMJCopy->addConformer(conformer2, true);
     auto bond10_11Conf0 = conformer0.getAtomPos(11) - conformer0.getAtomPos(10);
-    CHECK(bond10_11Conf0.x == Catch::Approx(0.825).margin(1.e-3));
-    CHECK(bond10_11Conf0.y == Catch::Approx(0.0).margin(1.e-3));
+    CHECK_THAT(bond10_11Conf0.x, Catch::Matchers::WithinAbs(0.825, 1.e-3));
+    CHECK_THAT(bond10_11Conf0.y, Catch::Matchers::WithinAbs(0.0, 1.e-3));
     auto bond10_11Conf1 =
         conformer1->getAtomPos(11) - conformer1->getAtomPos(10);
-    CHECK(bond10_11Conf1.x == Catch::Approx(0.321).margin(1.e-3));
-    CHECK(bond10_11Conf1.y == Catch::Approx(1.513).margin(1.e-3));
+    CHECK_THAT(bond10_11Conf1.x, Catch::Matchers::WithinAbs(0.321, 1.e-3));
+    CHECK_THAT(bond10_11Conf1.y, Catch::Matchers::WithinAbs(1.513, 1.e-3));
     RDDepict::straightenDepiction(*noradrenalineMJCopy, 1);
     bond10_11Conf1 = conformer1->getAtomPos(11) - conformer1->getAtomPos(10);
-    CHECK(bond10_11Conf1.x == Catch::Approx(0.0).margin(1.e-3));
-    CHECK(bond10_11Conf1.y == Catch::Approx(1.547).margin(1.e-3));
+    CHECK_THAT(bond10_11Conf1.x, Catch::Matchers::WithinAbs(0.0, 1.e-3));
+    CHECK_THAT(bond10_11Conf1.y, Catch::Matchers::WithinAbs(1.547, 1.e-3));
     RDDepict::straightenDepiction(*noradrenalineMJCopy, 2, true);
     auto bond10_11Conf2 =
         conformer2->getAtomPos(11) - conformer2->getAtomPos(10);
-    CHECK(bond10_11Conf2.x == Catch::Approx(bond10_11Conf1.x).margin(1.e-3));
-    CHECK(bond10_11Conf2.y == Catch::Approx(bond10_11Conf1.y).margin(1.e-3));
+    CHECK_THAT(bond10_11Conf2.x, Catch::Matchers::WithinAbs(bond10_11Conf1.x, 1.e-3));
+    CHECK_THAT(bond10_11Conf2.y, Catch::Matchers::WithinAbs(bond10_11Conf1.y, 1.e-3));
   }
   {
     auto noradrenalineMJCopy =
@@ -1664,36 +1663,36 @@ M  END)RES"_ctab;
           1.e-5);
     CHECK(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0, 1) >
           1.e-5);
-    CHECK(scalingFactor == Catch::Approx(3.0).margin(1.e-3));
+    CHECK_THAT(scalingFactor, Catch::Matchers::WithinAbs(3.0, 1.e-3));
     auto conformer2 = new Conformer(*conformer1);
     noradrenalineMJCopy->addConformer(conformer2, true);
     auto conformer3 = new Conformer(*conformer1);
     noradrenalineMJCopy->addConformer(conformer3, true);
     auto bond10_11Conf0 = conformer0.getAtomPos(11) - conformer0.getAtomPos(10);
-    CHECK(bond10_11Conf0.x == Catch::Approx(0.825).margin(1.e-3));
-    CHECK(bond10_11Conf0.y == Catch::Approx(0.0).margin(1.e-3));
+    CHECK_THAT(bond10_11Conf0.x, Catch::Matchers::WithinAbs(0.825, 1.e-3));
+    CHECK_THAT(bond10_11Conf0.y, Catch::Matchers::WithinAbs(0.0, 1.e-3));
     auto bond10_11Conf1 =
         conformer1->getAtomPos(11) - conformer1->getAtomPos(10);
-    CHECK(bond10_11Conf1.x == Catch::Approx(2.475).margin(1.e-3));
-    CHECK(bond10_11Conf1.y == Catch::Approx(0.0).margin(1.e-3));
+    CHECK_THAT(bond10_11Conf1.x, Catch::Matchers::WithinAbs(2.475, 1.e-3));
+    CHECK_THAT(bond10_11Conf1.y, Catch::Matchers::WithinAbs(0.0, 1.e-3));
     RDDepict::straightenDepiction(*noradrenalineMJCopy, 1);
     bond10_11Conf1 = conformer1->getAtomPos(11) - conformer1->getAtomPos(10);
-    CHECK(bond10_11Conf1.x == Catch::Approx(2.143).margin(1.e-3));
-    CHECK(bond10_11Conf1.y == Catch::Approx(-1.237).margin(1.e-3));
+    CHECK_THAT(bond10_11Conf1.x, Catch::Matchers::WithinAbs(2.143, 1.e-3));
+    CHECK_THAT(bond10_11Conf1.y, Catch::Matchers::WithinAbs(-1.237, 1.e-3));
     auto bond4_11Conf1 = conformer1->getAtomPos(11) - conformer1->getAtomPos(4);
-    CHECK(bond4_11Conf1.x == Catch::Approx(0.0).margin(1.e-3));
-    CHECK(bond4_11Conf1.y == Catch::Approx(2.475).margin(1.e-3));
+    CHECK_THAT(bond4_11Conf1.x, Catch::Matchers::WithinAbs(0.0, 1.e-3));
+    CHECK_THAT(bond4_11Conf1.y, Catch::Matchers::WithinAbs(2.475, 1.e-3));
     RDDepict::straightenDepiction(*noradrenalineMJCopy, 2, true);
     auto bond10_11Conf2 =
         conformer2->getAtomPos(11) - conformer2->getAtomPos(10);
     auto bond10_11Conf3 =
         conformer3->getAtomPos(11) - conformer3->getAtomPos(10);
-    CHECK(bond10_11Conf2.x == Catch::Approx(bond10_11Conf3.x).margin(1.e-3));
-    CHECK(bond10_11Conf2.y == Catch::Approx(bond10_11Conf3.y).margin(1.e-3));
+    CHECK_THAT(bond10_11Conf2.x, Catch::Matchers::WithinAbs(bond10_11Conf3.x, 1.e-3));
+    CHECK_THAT(bond10_11Conf2.y, Catch::Matchers::WithinAbs(bond10_11Conf3.y, 1.e-3));
     auto bond4_11Conf2 = conformer2->getAtomPos(11) - conformer2->getAtomPos(4);
     auto bond4_11Conf3 = conformer3->getAtomPos(11) - conformer3->getAtomPos(4);
-    CHECK(bond4_11Conf2.x == Catch::Approx(bond4_11Conf3.x).margin(1.e-3));
-    CHECK(bond4_11Conf2.y == Catch::Approx(bond4_11Conf3.y).margin(1.e-3));
+    CHECK_THAT(bond4_11Conf2.x, Catch::Matchers::WithinAbs(bond4_11Conf3.x, 1.e-3));
+    CHECK_THAT(bond4_11Conf2.y, Catch::Matchers::WithinAbs(bond4_11Conf3.y, 1.e-3));
   }
   {
     auto zeroCoordCTab = R"RES(

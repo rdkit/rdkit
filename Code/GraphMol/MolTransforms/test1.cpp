@@ -151,13 +151,13 @@ void testGetSetBondLength() {
   REQUIRE(m);
   Conformer &conf = m->getConformer();
   double dist = getBondLength(conf, 0, 19);
-  CHECK((((dist) == Catch::Approx(1.36).margin(1e-4))));
+  CHECK_THAT(dist, Catch::Matchers::WithinAbs(1.36, 1e-4));
   setBondLength(conf, 0, 19, 2.5);
   dist = getBondLength(conf, 0, 19);
-  CHECK((((dist) == Catch::Approx(2.5).margin(1e-4))));
+  CHECK_THAT(dist, Catch::Matchers::WithinAbs(2.5, 1e-4));
   setBondLength(conf, 19, 0, 3.0);
   dist = getBondLength(conf, 0, 19);
-  CHECK((((dist) == Catch::Approx(3.0).margin(1e-4))));
+  CHECK_THAT(dist, Catch::Matchers::WithinAbs(3.0, 1e-4));
   delete m;
 }
 
@@ -170,15 +170,15 @@ void testGetSetAngle() {
   REQUIRE(m);
   Conformer &conf = m->getConformer();
   double angle = getAngleDeg(conf, 0, 19, 21);
-  CHECK((((angle) == Catch::Approx(109.7).margin(0.05))));
+  CHECK_THAT(angle, Catch::Matchers::WithinAbs(109.7, 0.05));
   setAngleDeg(conf, 0, 19, 21, 125.0);
   angle = getAngleDeg(conf, 0, 19, 21);
-  CHECK((((angle) == Catch::Approx(125.0).margin(1e-4))));
+  CHECK_THAT(angle, Catch::Matchers::WithinAbs(125.0, 1e-4));
   setAngleRad(conf, 21, 19, 0, M_PI / 2.);
   angle = getAngleRad(conf, 0, 19, 21);
-  CHECK((((angle) == Catch::Approx(M_PI / 2.).margin(1e-4))));
+  CHECK_THAT(angle, Catch::Matchers::WithinAbs(M_PI / 2., 1e-4));
   angle = getAngleDeg(conf, 0, 19, 21);
-  CHECK((((angle) == Catch::Approx(90.0).margin(1e-4))));
+  CHECK_THAT(angle, Catch::Matchers::WithinAbs(90.0, 1e-4));
   delete m;
 }
 
@@ -191,18 +191,18 @@ void testGetSetDihedral() {
   REQUIRE(m);
   Conformer &conf = m->getConformer();
   double dihedral = getDihedralDeg(conf, 0, 19, 21, 24);
-  CHECK((((dihedral) == Catch::Approx(176.05).margin(0.05))));
+  CHECK_THAT(dihedral, Catch::Matchers::WithinAbs(176.05, 0.05));
   setDihedralDeg(conf, 8, 0, 19, 21, 65.0);
   dihedral = getDihedralDeg(conf, 8, 0, 19, 21);
-  CHECK((((dihedral) == Catch::Approx(65.0).margin(1e-4))));
+  CHECK_THAT(dihedral, Catch::Matchers::WithinAbs(65.0, 1e-4));
   setDihedralDeg(conf, 8, 0, 19, 21, -130.0);
   dihedral = getDihedralDeg(conf, 8, 0, 19, 21);
-  CHECK((((dihedral) == Catch::Approx(-130.0).margin(1e-4))));
+  CHECK_THAT(dihedral, Catch::Matchers::WithinAbs(-130.0, 1e-4));
   setDihedralRad(conf, 21, 19, 0, 8, -2. / 3. * M_PI);
   dihedral = getDihedralRad(conf, 8, 0, 19, 21);
-  CHECK((((dihedral) == Catch::Approx(-2. / 3. * M_PI).margin(1e-4))));
+  CHECK_THAT(dihedral, Catch::Matchers::WithinAbs(-2. / 3. * M_PI, 1e-4));
   dihedral = getDihedralDeg(conf, 8, 0, 19, 21);
-  CHECK((((dihedral) == Catch::Approx(-120.0).margin(1e-4))));
+  CHECK_THAT(dihedral, Catch::Matchers::WithinAbs(-120.0, 1e-4));
   delete m;
 }
 
@@ -215,18 +215,18 @@ void testGetSetDihedralThroughTripleBond() {
   Conformer &conf = m->getConformer();
   setDihedralDeg(conf, 6, 1, 2, 9, 0.0);
   double dihedral = getDihedralDeg(conf, 6, 1, 2, 9);
-  CHECK((((dihedral) == Catch::Approx(0.0).margin(1e-4))));
+  CHECK_THAT(dihedral, Catch::Matchers::WithinAbs(0.0, 1e-4));
   double dist = getBondLength(conf, 6, 9);
   setDihedralDeg(conf, 6, 1, 2, 9, 120.0);
   dihedral = getDihedralDeg(conf, 6, 1, 2, 9);
-  CHECK((((dihedral) == Catch::Approx(120.0).margin(1e-4))));
+  CHECK_THAT(dihedral, Catch::Matchers::WithinAbs(120.0, 1e-4));
   double dist2 = getBondLength(conf, 6, 7);
-  CHECK((((dist) == Catch::Approx(dist2).margin(0.05))));
+  CHECK_THAT(dist, Catch::Matchers::WithinAbs(dist2, 0.05));
   setDihedralDeg(conf, 6, 1, 2, 9, 180.0);
   dihedral = getDihedralDeg(conf, 6, 1, 2, 9);
-  CHECK((((dihedral) == Catch::Approx(180.0).margin(1e-4))));
+  CHECK_THAT(dihedral, Catch::Matchers::WithinAbs(180.0, 1e-4));
   double dist3 = getBondLength(conf, 6, 9);
-  CHECK((!((dist) == Catch::Approx(dist3).margin(0.3))));
+  CHECK_THAT(dist, !Catch::Matchers::WithinAbs(dist3, 0.3));
   bool exceptionRaised = false;
   try {
     setDihedralDeg(conf, 6, 0, 3, 9, 0.0);
@@ -313,19 +313,19 @@ void testGithub1908() {
     Conformer &conf = m->getConformer();
     double dist = getBondLength(conf, 0, 1);
     // std::cerr << " 1: " << dist << std::endl;
-    CHECK((((dist) == Catch::Approx(1.38).margin(.02))));
+    CHECK_THAT(dist, Catch::Matchers::WithinAbs(1.38, .02));
     dist = getBondLength(conf, 1, 2);
     // std::cerr << " 2: " << dist << std::endl;
-    CHECK((((dist) == Catch::Approx(1.38).margin(.02))));
+    CHECK_THAT(dist, Catch::Matchers::WithinAbs(1.38, .02));
 
     canonicalizeConformer(conf);
 
     dist = getBondLength(conf, 0, 1);
     // std::cerr << " 3: " << dist << std::endl;
-    CHECK((((dist) == Catch::Approx(1.38).margin(.02))));
+    CHECK_THAT(dist, Catch::Matchers::WithinAbs(1.38, .02));
     dist = getBondLength(conf, 1, 2);
     // std::cerr << " 4: " << dist << std::endl;
-    CHECK((((dist) == Catch::Approx(1.38).margin(.02))));
+    CHECK_THAT(dist, Catch::Matchers::WithinAbs(1.38, .02));
   }
   {  // a disc (benzene)
     std::string fName =
@@ -336,19 +336,19 @@ void testGithub1908() {
     Conformer &conf = m->getConformer();
     double dist = getBondLength(conf, 0, 1);
     // std::cerr << " 1: " << dist << std::endl;
-    CHECK((((dist) == Catch::Approx(1.38).margin(.02))));
+    CHECK_THAT(dist, Catch::Matchers::WithinAbs(1.38, .02));
     dist = getBondLength(conf, 1, 2);
     // std::cerr << " 2: " << dist << std::endl;
-    CHECK((((dist) == Catch::Approx(1.38).margin(.02))));
+    CHECK_THAT(dist, Catch::Matchers::WithinAbs(1.38, .02));
 
     canonicalizeConformer(conf);
 
     dist = getBondLength(conf, 0, 1);
     // std::cerr << " 3: " << dist << std::endl;
-    CHECK((((dist) == Catch::Approx(1.38).margin(.02))));
+    CHECK_THAT(dist, Catch::Matchers::WithinAbs(1.38, .02));
     dist = getBondLength(conf, 1, 2);
     // std::cerr << " 4: " << dist << std::endl;
-    CHECK((((dist) == Catch::Approx(1.38).margin(.02))));
+    CHECK_THAT(dist, Catch::Matchers::WithinAbs(1.38, .02));
   }
 }
 

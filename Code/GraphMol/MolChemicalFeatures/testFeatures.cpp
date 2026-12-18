@@ -145,7 +145,7 @@ void test2() {
   CHECK(featDef->getType() == "HDonor1");
   CHECK((featDef->getSmarts() == "[O,N]"));
   CHECK(featDef->getNumWeights() == 1);
-  CHECK((((*featDef->beginWeights()) == Catch::Approx(1.0).margin(1e-4))));
+  CHECK_THAT(*featDef->beginWeights(), Catch::Matchers::WithinAbs(1.0, 1e-4));
   delete featDef;
 
   inText =
@@ -162,7 +162,7 @@ void test2() {
   CHECK(featDef->getType() == "HDonor1");
   CHECK((featDef->getSmarts() == "[$([O,N])]"));
   CHECK(featDef->getNumWeights() == 1);
-  CHECK((((*featDef->beginWeights()) == Catch::Approx(1.0).margin(1e-4))));
+  CHECK_THAT(*featDef->beginWeights(), Catch::Matchers::WithinAbs(1.0, 1e-4));
   delete featDef;
 
   inText =
@@ -179,8 +179,8 @@ void test2() {
   CHECK(featDef->getType() == "HDonorPair");
   CHECK((featDef->getSmarts() == "[$([O,N])][$([O,N])]"));
   CHECK(featDef->getNumWeights() == 2);
-  CHECK((((*featDef->beginWeights()) == Catch::Approx(0.5).margin(1e-4))));
-  CHECK((((*++(featDef->beginWeights())) == Catch::Approx(0.5).margin(1e-4))));
+  CHECK_THAT(*featDef->beginWeights(), Catch::Matchers::WithinAbs(0.5, 1e-4));
+  CHECK_THAT(*++(featDef->beginWeights()), Catch::Matchers::WithinAbs(0.5, 1e-4));
   delete featDef;
 
   ok = false;
@@ -422,16 +422,16 @@ void test6() {
   featSPtr = *featSPtrs.begin();
   CHECK(featSPtr->getFamily() == "HBondDonor");
   CHECK(featSPtr->getType() == "HDonor1");
-  CHECK((((featSPtr->getPos().x) == Catch::Approx(0.0).margin(1e-4))));
-  CHECK((((featSPtr->getPos().y) == Catch::Approx(1.5).margin(1e-4))));
-  CHECK((((featSPtr->getPos().z) == Catch::Approx(0.0).margin(1e-4))));
+  CHECK_THAT(featSPtr->getPos().x, Catch::Matchers::WithinAbs(0.0, 1e-4));
+  CHECK_THAT(featSPtr->getPos().y, Catch::Matchers::WithinAbs(1.5, 1e-4));
+  CHECK_THAT(featSPtr->getPos().z, Catch::Matchers::WithinAbs(0.0, 1e-4));
 
   featSPtr = *(++featSPtrs.begin());
   CHECK(featSPtr->getFamily() == "ZnBinder");
   CHECK(featSPtr->getType() == "Carboxyl1");
-  CHECK((((featSPtr->getPos().x) == Catch::Approx(0.4).margin(1e-4))));
-  CHECK((((featSPtr->getPos().y) == Catch::Approx(0.5).margin(1e-4))));
-  CHECK((((featSPtr->getPos().z) == Catch::Approx(0.0).margin(1e-4))));
+  CHECK_THAT(featSPtr->getPos().x, Catch::Matchers::WithinAbs(0.4, 1e-4));
+  CHECK_THAT(featSPtr->getPos().y, Catch::Matchers::WithinAbs(0.5, 1e-4));
+  CHECK_THAT(featSPtr->getPos().z, Catch::Matchers::WithinAbs(0.0, 1e-4));
   delete testMol;
 
   delete factory;
@@ -502,7 +502,7 @@ void testIssue224() {
   CHECK(featDef->getType() == "HDonor1");
   CHECK((featDef->getSmarts() == "[O,N]"));
   CHECK(featDef->getNumWeights() == 1);
-  CHECK((((*featDef->beginWeights()) == Catch::Approx(1.0).margin(1e-4))));
+  CHECK_THAT(*featDef->beginWeights(), Catch::Matchers::WithinAbs(1.0, 1e-4));
   delete featDef;
 
   inText =
@@ -525,7 +525,7 @@ void testIssue224() {
   CHECK(featDef->getType() == "HDonor1");
   CHECK((featDef->getSmarts() == "[O,N]"));
   CHECK(featDef->getNumWeights() == 1);
-  CHECK((((*featDef->beginWeights()) == Catch::Approx(1.0).margin(1e-4))));
+  CHECK_THAT(*featDef->beginWeights(), Catch::Matchers::WithinAbs(1.0, 1e-4));
   delete featDef;
 
   // repeat those tests using some continuation lines
@@ -550,7 +550,7 @@ void testIssue224() {
   CHECK(featDef->getType() == "HDonor1");
   CHECK((featDef->getSmarts() == "[O,N]"));
   CHECK(featDef->getNumWeights() == 1);
-  CHECK((((*featDef->beginWeights()) == Catch::Approx(1.0).margin(1e-4))));
+  CHECK_THAT(*featDef->beginWeights(), Catch::Matchers::WithinAbs(1.0, 1e-4));
   delete featDef;
 
   inText =
@@ -575,7 +575,7 @@ void testIssue224() {
   CHECK(featDef->getType() == "HDonor1");
   CHECK((featDef->getSmarts() == "[O,N]"));
   CHECK(featDef->getNumWeights() == 1);
-  CHECK((((*featDef->beginWeights()) == Catch::Approx(1.0).margin(1e-4))));
+  CHECK_THAT(*featDef->beginWeights(), Catch::Matchers::WithinAbs(1.0, 1e-4));
   delete featDef;
 
   ;
@@ -897,9 +897,9 @@ void testGithub2077() {
     CHECK(featSPtr->getActiveConformer() == -1);
     CHECK(featSPtr->getFamily() == "HBondDonor");
     CHECK(featSPtr->getType() == "HDonor1");
-    CHECK((((featSPtr->getPos().x) == Catch::Approx(0.0).margin(1e-4))));
-    CHECK((((featSPtr->getPos().y) == Catch::Approx(1.5).margin(1e-4))));
-    CHECK((((featSPtr->getPos().z) == Catch::Approx(0.0).margin(1e-4))));
+    CHECK_THAT(featSPtr->getPos().x, Catch::Matchers::WithinAbs(0.0, 1e-4));
+    CHECK_THAT(featSPtr->getPos().y, Catch::Matchers::WithinAbs(1.5, 1e-4));
+    CHECK_THAT(featSPtr->getPos().z, Catch::Matchers::WithinAbs(0.0, 1e-4));
   }
   {
     featSPtrs = factory->getFeaturesForMol(*testMol, "", 1);
@@ -908,9 +908,9 @@ void testGithub2077() {
     CHECK(featSPtr->getActiveConformer() == 1);
     CHECK(featSPtr->getFamily() == "HBondDonor");
     CHECK(featSPtr->getType() == "HDonor1");
-    CHECK((((featSPtr->getPos().x) == Catch::Approx(1.0).margin(1e-4))));
-    CHECK((((featSPtr->getPos().y) == Catch::Approx(1.5).margin(1e-4))));
-    CHECK((((featSPtr->getPos().z) == Catch::Approx(0.0).margin(1e-4))));
+    CHECK_THAT(featSPtr->getPos().x, Catch::Matchers::WithinAbs(1.0, 1e-4));
+    CHECK_THAT(featSPtr->getPos().y, Catch::Matchers::WithinAbs(1.5, 1e-4));
+    CHECK_THAT(featSPtr->getPos().z, Catch::Matchers::WithinAbs(0.0, 1e-4));
   }
   delete testMol;
 

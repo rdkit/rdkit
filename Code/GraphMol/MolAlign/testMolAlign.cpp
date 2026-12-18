@@ -37,7 +37,8 @@ void test1MolAlign() {
   ROMol *m2 = MolFileToMol(fname2);
 
   double rmsd = MolAlign::alignMol(*m2, *m1);
-  CHECK((((rmsd) == Catch::Approx(0.6578).margin(1e-4)) || ((rmsd) == Catch::Approx(1.0345).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.6578, 1e-4) ||
+                       Catch::Matchers::WithinAbs(1.0345, 1e-4));
 
   std::string fname3 =
       rdbase + "/Code/GraphMol/MolAlign/test_data/1oir_trans.mol";
@@ -48,17 +49,19 @@ void test1MolAlign() {
   for (i = 0; i < nat; i++) {
     RDGeom::Point3D pt1 = conf1.getAtomPos(i);
     RDGeom::Point3D pt2 = conf2.getAtomPos(i);
-    CHECK((((pt1.x) == Catch::Approx(pt2.x).margin(0.001))));
-    CHECK((((pt1.y) == Catch::Approx(pt2.y).margin(0.001))));
-    CHECK((((pt1.z) == Catch::Approx(pt2.z).margin(0.001))));
+    CHECK_THAT(pt1.x, Catch::Matchers::WithinAbs(pt2.x, 0.001));
+    CHECK_THAT(pt1.y, Catch::Matchers::WithinAbs(pt2.y, 0.001));
+    CHECK_THAT(pt1.z, Catch::Matchers::WithinAbs(pt2.z, 0.001));
   }
   RDGeom::Transform3D trans;
   rmsd = MolAlign::getAlignmentTransform(*m1, *m2, trans);
-  CHECK((((rmsd) == Catch::Approx(0.6578).margin(1e-4)) || ((rmsd) == Catch::Approx(1.0345).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.6578, 1e-4) ||
+                       Catch::Matchers::WithinAbs(1.0345, 1e-4));
 
   // specify conformations
   rmsd = MolAlign::alignMol(*m1, *m2, 0, 0);
-  CHECK((((rmsd) == Catch::Approx(0.6578).margin(1e-4)) || ((rmsd) == Catch::Approx(1.0345).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.6578, 1e-4) ||
+                       Catch::Matchers::WithinAbs(1.0345, 1e-4));
 
   // provide an atom mapping
   delete m1;
@@ -82,12 +85,12 @@ void test1GetBestRMS() {
   // alignMol() would return this for the rms: 2.50561
   // But the best rms is: 2.43449
   double rmsdInPlace = MolAlign::CalcRMS(*prbCopy1, *ref);
-  CHECK((((rmsdInPlace) == Catch::Approx(2.6026).margin(1e-4))));
+  CHECK_THAT(rmsdInPlace, Catch::Matchers::WithinAbs(2.6026, 1e-4));
   double rmsd = MolAlign::getBestRMS(*prb, *ref);
-  CHECK((((rmsd) == Catch::Approx(2.43449).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(2.43449, 1e-4));
   double rmsdCopy = MolAlign::getBestAlignmentTransform(*prbCopy1, *ref,
                                                         bestTrans, bestMatch);
-  CHECK((((rmsd) == Catch::Approx(rmsdCopy).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(rmsdCopy, 1e-4));
   CHECK(bestMatch.size() == ref->getNumAtoms());
 
   SmilesParserParams params;
@@ -115,12 +118,12 @@ void test1GetBestRMS() {
                    return matchPruned;
                  });
   rmsdInPlace = MolAlign::CalcRMS(*prbCopy2, *ref, -1, -1, matchesPruned);
-  CHECK((((rmsdInPlace) == Catch::Approx(2.5672).margin(1e-4))));
+  CHECK_THAT(rmsdInPlace, Catch::Matchers::WithinAbs(2.5672, 1e-4));
   rmsd = MolAlign::getBestRMS(*prb, *ref, -1, -1, matchesPruned);
-  CHECK((((rmsd) == Catch::Approx(1.14329).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(1.14329, 1e-4));
   rmsdCopy = MolAlign::getBestAlignmentTransform(
       *prbCopy2, *ref, bestTrans, bestMatch, -1, -1, matchesPruned);
-  CHECK((((rmsd) == Catch::Approx(rmsdCopy).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(rmsdCopy, 1e-4));
   CHECK(bestMatch.size() == scaffoldMatch.size());
   RDNumeric::DoubleVector weights(scaffoldIndices.size(), 1.0);
   for (unsigned int i = 0; i < scaffoldIndices.size(); ++i) {
@@ -130,14 +133,14 @@ void test1GetBestRMS() {
   }
   rmsdInPlace =
       MolAlign::CalcRMS(*prbCopy3, *ref, -1, -1, matches, 1000, true, &weights);
-  CHECK((((rmsdInPlace) == Catch::Approx(17.7959).margin(1e-4))));
+  CHECK_THAT(rmsdInPlace, Catch::Matchers::WithinAbs(17.7959, 1e-4));
   rmsd =
       MolAlign::getBestRMS(*prb, *ref, -1, -1, matches, 1000, true, &weights);
-  CHECK((((rmsd) == Catch::Approx(10.9681).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(10.9681, 1e-4));
   rmsdCopy = MolAlign::getBestAlignmentTransform(*prbCopy3, *ref, bestTrans,
                                                  bestMatch, -1, -1, matches,
                                                  1000, true, &weights);
-  CHECK((((rmsd) == Catch::Approx(rmsdCopy).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(rmsdCopy, 1e-4));
   CHECK(bestMatch.size() == ref->getNumAtoms());
 }
 
@@ -160,7 +163,8 @@ void test1MolWithQueryAlign() {
   m2->replaceAtom(19, a2);
 
   double rmsd = MolAlign::alignMol(*m2, *m1);
-  CHECK((((rmsd) == Catch::Approx(0.6578).margin(1e-4)) || ((rmsd) == Catch::Approx(1.0345).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.6578, 1e-4) ||
+                       Catch::Matchers::WithinAbs(1.0345, 1e-4));
 
   std::string fname3 =
       rdbase + "/Code/GraphMol/MolAlign/test_data/1oir_trans.mol";
@@ -175,18 +179,20 @@ void test1MolWithQueryAlign() {
   for (i = 0; i < nat; i++) {
     RDGeom::Point3D pt1 = conf1.getAtomPos(i);
     RDGeom::Point3D pt2 = conf2.getAtomPos(i);
-    CHECK((((pt1.x) == Catch::Approx(pt2.x).margin(0.001))));
-    CHECK((((pt1.y) == Catch::Approx(pt2.y).margin(0.001))));
-    CHECK((((pt1.z) == Catch::Approx(pt2.z).margin(0.001))));
+    CHECK_THAT(pt1.x, Catch::Matchers::WithinAbs(pt2.x, 0.001));
+    CHECK_THAT(pt1.y, Catch::Matchers::WithinAbs(pt2.y, 0.001));
+    CHECK_THAT(pt1.z, Catch::Matchers::WithinAbs(pt2.z, 0.001));
   }
 
   RDGeom::Transform3D trans;
   rmsd = MolAlign::getAlignmentTransform(*m1, *m2, trans);
-  CHECK((((rmsd) == Catch::Approx(0.6578).margin(1e-4)) || ((rmsd) == Catch::Approx(1.0345).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.6578, 1e-4) ||
+                       Catch::Matchers::WithinAbs(1.0345, 1e-4));
 
   // specify conformations
   rmsd = MolAlign::alignMol(*m1, *m2, 0, 0);
-  CHECK((((rmsd) == Catch::Approx(0.6578).margin(1e-4)) || ((rmsd) == Catch::Approx(1.0345).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.6578, 1e-4) ||
+                       Catch::Matchers::WithinAbs(1.0345, 1e-4));
 
   // provide an atom mapping
   delete m1;
@@ -212,7 +218,7 @@ void test2AtomMap() {
   atomMap.push_back(std::pair<int, int>(9, 19));
   atomMap.push_back(std::pair<int, int>(16, 30));
   double rmsd = MolAlign::alignMol(*m2, *m1, 0, 0, &atomMap);
-  CHECK((((rmsd) == Catch::Approx(0.8525).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.8525, 1e-4));
   delete m1;
   delete m2;
 }
@@ -240,7 +246,7 @@ void test3Weights() {
   wts.setVal(4, 1.0);
   wts.setVal(5, 2.0);
   double rmsd = MolAlign::alignMol(*m2, *m1, 0, 0, &atomMap, &wts);
-  CHECK((((rmsd) == Catch::Approx(0.9513).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.9513, 1e-4));
   delete m1;
   delete m2;
 }
@@ -267,7 +273,7 @@ void testIssue241() {
   delete ff1;
   delete ff2;
 
-  CHECK((((rmsd) == Catch::Approx(0.0).margin(1e-4))));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.0, 1e-4));
 }
 
 TEST_CASE("MolAlign testMolAlign") {

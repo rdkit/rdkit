@@ -85,32 +85,32 @@ void testTrajectory2D() {
     CHECK(e);
   }
   for (unsigned int i = 0; i < np; ++i) {
-    CHECK((((std::round(traj.getSnapshot(0).getPoint2D(i).x)) == Catch::Approx(static_cast<double>(i * dim)).margin(1e-4))));
-    CHECK((((std::round(traj.getSnapshot(0).getPoint2D(i).y)) == Catch::Approx(static_cast<double>(i * dim + 1)).margin(1e-4))));
+    CHECK_THAT(std::round(traj.getSnapshot(0).getPoint2D(i).x), Catch::Matchers::WithinAbs(static_cast<double>(i * dim), 1e-4));
+    CHECK_THAT(std::round(traj.getSnapshot(0).getPoint2D(i).y), Catch::Matchers::WithinAbs(static_cast<double>(i * dim + 1), 1e-4));
     bool e = false;
     try {
-      CHECK((((std::round(traj.getSnapshot(0).getPoint3D(i).z)) == Catch::Approx(0.0).margin(1e-4))));
+      CHECK_THAT(std::round(traj.getSnapshot(0).getPoint3D(i).z), Catch::Matchers::WithinAbs(0.0, 1e-4));
     } catch (...) {
       e = true;
     }
     CHECK(!e);
   }
   for (unsigned int i = 0; i < ns; ++i) {
-    CHECK((((std::round(traj.getSnapshot(i).getEnergy())) == Catch::Approx(static_cast<double>(i)).margin(1e-4))));
+    CHECK_THAT(std::round(traj.getSnapshot(i).getEnergy()), Catch::Matchers::WithinAbs(static_cast<double>(i), 1e-4));
   }
   traj.removeSnapshot(0);
   CHECK(traj.size() == ns - 1);
   for (unsigned int i = 0; i < ns - 1; ++i) {
-    CHECK((((std::round(traj.getSnapshot(i).getEnergy())) == Catch::Approx(static_cast<double>(i + 1)).margin(1e-4))));
+    CHECK_THAT(std::round(traj.getSnapshot(i).getEnergy()), Catch::Matchers::WithinAbs(static_cast<double>(i + 1), 1e-4));
   }
   traj.insertSnapshot(0, Snapshot(c, 999.0));
   CHECK(traj.size() == ns);
   Snapshot copySnapshot(traj.getSnapshot(0));
   traj.addSnapshot(copySnapshot);
   CHECK(traj.size() == ns + 1);
-  CHECK((((std::round(traj.getSnapshot(0).getEnergy())) == Catch::Approx(999.0).margin(1e-4))));
-  CHECK((((std::round(traj.getSnapshot(1).getEnergy())) == Catch::Approx(1.0).margin(1e-4))));
-  CHECK((((std::round(traj.getSnapshot(traj.size() - 1).getEnergy())) == Catch::Approx(999.0).margin(1e-4))));
+  CHECK_THAT(std::round(traj.getSnapshot(0).getEnergy()), Catch::Matchers::WithinAbs(999.0, 1e-4));
+  CHECK_THAT(std::round(traj.getSnapshot(1).getEnergy()), Catch::Matchers::WithinAbs(1.0, 1e-4));
+  CHECK_THAT(std::round(traj.getSnapshot(traj.size() - 1).getEnergy()), Catch::Matchers::WithinAbs(999.0, 1e-4));
   Trajectory traj2(traj);
   ;
 }
@@ -151,9 +151,9 @@ void testTrajectory3D() {
     CHECK(e);
   }
   for (unsigned int i = 0; i < np; ++i) {
-    CHECK((((std::round(traj.getSnapshot(0).getPoint3D(i).x)) == Catch::Approx(static_cast<double>(i * dim)).margin(1e-4))));
-    CHECK((((std::round(traj.getSnapshot(0).getPoint3D(i).y)) == Catch::Approx(static_cast<double>(i * dim + 1)).margin(1e-4))));
-    CHECK((((std::round(traj.getSnapshot(0).getPoint3D(i).z)) == Catch::Approx(static_cast<double>(i * dim + 2)).margin(1e-4))));
+    CHECK_THAT(std::round(traj.getSnapshot(0).getPoint3D(i).x), Catch::Matchers::WithinAbs(static_cast<double>(i * dim), 1e-4));
+    CHECK_THAT(std::round(traj.getSnapshot(0).getPoint3D(i).y), Catch::Matchers::WithinAbs(static_cast<double>(i * dim + 1), 1e-4));
+    CHECK_THAT(std::round(traj.getSnapshot(0).getPoint3D(i).z), Catch::Matchers::WithinAbs(static_cast<double>(i * dim + 2), 1e-4));
     if (!i) {
       bool e = false;
       try {
@@ -165,21 +165,21 @@ void testTrajectory3D() {
     }
   }
   for (unsigned int i = 0; i < ns; ++i) {
-    CHECK((((std::round(traj.getSnapshot(i).getEnergy())) == Catch::Approx(static_cast<double>(i)).margin(1e-4))));
+    CHECK_THAT(std::round(traj.getSnapshot(i).getEnergy()), Catch::Matchers::WithinAbs(static_cast<double>(i), 1e-4));
   }
   traj.removeSnapshot(0);
   CHECK(traj.size() == ns - 1);
   for (unsigned int i = 0; i < ns - 1; ++i) {
-    CHECK((((std::round(traj.getSnapshot(i).getEnergy())) == Catch::Approx(static_cast<double>(i + 1)).margin(1e-4))));
+    CHECK_THAT(std::round(traj.getSnapshot(i).getEnergy()), Catch::Matchers::WithinAbs(static_cast<double>(i + 1), 1e-4));
   }
   traj.insertSnapshot(0, Snapshot(c, 999.0));
   CHECK(traj.size() == ns);
   Snapshot copySnapshot(traj.getSnapshot(0));
   traj.addSnapshot(copySnapshot);
   CHECK(traj.size() == ns + 1);
-  CHECK((((std::round(traj.getSnapshot(0).getEnergy())) == Catch::Approx(999.0).margin(1e-4))));
-  CHECK((((std::round(traj.getSnapshot(1).getEnergy())) == Catch::Approx(1.0).margin(1e-4))));
-  CHECK((((std::round(traj.getSnapshot(traj.size() - 1).getEnergy())) == Catch::Approx(999.0).margin(1e-4))));
+  CHECK_THAT(std::round(traj.getSnapshot(0).getEnergy()), Catch::Matchers::WithinAbs(999.0, 1e-4));
+  CHECK_THAT(std::round(traj.getSnapshot(1).getEnergy()), Catch::Matchers::WithinAbs(1.0, 1e-4));
+  CHECK_THAT(std::round(traj.getSnapshot(traj.size() - 1).getEnergy()), Catch::Matchers::WithinAbs(999.0, 1e-4));
   Trajectory traj2(traj);
   ;
 }
@@ -506,8 +506,8 @@ void testAddConformersFromAmberTrajectory() {
       traj.addConformersToMol(*mol);
       CHECK(mol->getNumConformers() == i + 1);
       CHECK(mol->getConformer(i).getNumAtoms() == 3);
-      CHECK((((mol->getConformer(i).getAtomPos(0).x) == Catch::Approx(0.1941767).margin(1e-4))));
-      CHECK((((mol->getConformer(i).getAtomPos(2).z) == Catch::Approx(-0.4088006).margin(1e-4))));
+      CHECK_THAT(mol->getConformer(i).getAtomPos(0).x, Catch::Matchers::WithinAbs(0.1941767, 1e-4));
+      CHECK_THAT(mol->getConformer(i).getAtomPos(2).z, Catch::Matchers::WithinAbs(-0.4088006, 1e-4));
     }
     mol->clearConformers();
     bool e = false;
@@ -551,8 +551,8 @@ void testAddConformersFromGromosTrajectory() {
       traj.addConformersToMol(*mol);
       CHECK(mol->getNumConformers() == i + 1);
       CHECK(mol->getConformer(i).getNumAtoms() == 3);
-      CHECK((((mol->getConformer(i).getAtomPos(0).x) == Catch::Approx(1.941767).margin(1e-4))));
-      CHECK((((mol->getConformer(i).getAtomPos(2).z) == Catch::Approx(-4.088006).margin(1e-4))));
+      CHECK_THAT(mol->getConformer(i).getAtomPos(0).x, Catch::Matchers::WithinAbs(1.941767, 1e-4));
+      CHECK_THAT(mol->getConformer(i).getAtomPos(2).z, Catch::Matchers::WithinAbs(-4.088006, 1e-4));
     }
     mol->clearConformers();
     bool e = false;

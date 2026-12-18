@@ -1508,7 +1508,7 @@ TEST_CASE("Testing isotope handling") {
     std::string smi = "C[13C](C)(C)C";
     RWMol *mol = SmilesToMol(smi);
     REQUIRE(mol);
-    CHECK(((mol->getAtomWithIdx(1)->getMass()) == Catch::Approx(13.0034).margin(1e-4)));
+    CHECK_THAT(mol->getAtomWithIdx(1)->getMass(), Catch::Matchers::WithinAbs(13.0034, 1e-4));
     smi = MolToSmiles(*mol, false);
     REQUIRE(smi == "CC(C)(C)C");
     smi = MolToSmiles(*mol, true);

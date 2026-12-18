@@ -145,7 +145,7 @@ void test2() {
     RDNumeric::DoubleVector *fp1 = ReducedGraphs::getErGFingerprint(*m1);
     RDNumeric::DoubleVector *fp2 = ReducedGraphs::getErGFingerprint(*m2);
 
-    CHECK((((RDNumeric::TanimotoSimilarity(*fp1, *fp2)) == Catch::Approx(1.0).margin(0.001))));
+    CHECK_THAT(RDNumeric::TanimotoSimilarity(*fp1, *fp2), Catch::Matchers::WithinAbs(1.0, 0.001));
 
     delete fp1;
     delete fp2;
@@ -163,7 +163,8 @@ void test2() {
     RDNumeric::DoubleVector *fp1 = ReducedGraphs::getErGFingerprint(*m1);
     RDNumeric::DoubleVector *fp2 = ReducedGraphs::getErGFingerprint(*m2);
 
-    CHECK((!((RDNumeric::TanimotoSimilarity(*fp1, *fp2)) == Catch::Approx(1.0).margin(0.001))));
+    CHECK_THAT(RDNumeric::TanimotoSimilarity(*fp1, *fp2),
+               !Catch::Matchers::WithinAbs(1.0, 0.001));
 
     delete fp1;
     delete fp2;

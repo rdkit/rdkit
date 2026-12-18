@@ -39,14 +39,14 @@ void test1() {
   CHECK(propVal == "conf 1");
 
   conf = m->getConformer(0);
-  CHECK((conf.getAtomPos(0).x) == Catch::Approx(-1.02).margin(1e-4));
-  CHECK((conf.getAtomPos(0).y) == Catch::Approx(0.96).margin(1e-4));
-  CHECK((conf.getAtomPos(0).z) == Catch::Approx(-0.04).margin(1e-4));
+  CHECK_THAT(conf.getAtomPos(0).x, Catch::Matchers::WithinAbs(-1.02, 1e-4));
+  CHECK_THAT(conf.getAtomPos(0).y, Catch::Matchers::WithinAbs(0.96, 1e-4));
+  CHECK_THAT(conf.getAtomPos(0).z, Catch::Matchers::WithinAbs(-0.04, 1e-4));
 
   conf = m->getConformer(1);
-  CHECK((conf.getAtomPos(0).x) == Catch::Approx(-2.02).margin(1e-4));
-  CHECK((conf.getAtomPos(0).y) == Catch::Approx(0.96).margin(1e-4));
-  CHECK((conf.getAtomPos(0).z) == Catch::Approx(-0.04).margin(1e-4));
+  CHECK_THAT(conf.getAtomPos(0).x, Catch::Matchers::WithinAbs(-2.02, 1e-4));
+  CHECK_THAT(conf.getAtomPos(0).y, Catch::Matchers::WithinAbs(0.96, 1e-4));
+  CHECK_THAT(conf.getAtomPos(0).z, Catch::Matchers::WithinAbs(-0.04, 1e-4));
 
   delete m;
   m = TPLFileToMol(fName, true, true);
@@ -55,9 +55,9 @@ void test1() {
   CHECK(m->getNumBonds() == 12);
   CHECK(m->getNumConformers() == 1);
   conf = m->getConformer(0);
-  CHECK((conf.getAtomPos(0).x) == Catch::Approx(-1.02).margin(1e-4));
-  CHECK((conf.getAtomPos(0).y) == Catch::Approx(0.96).margin(1e-4));
-  CHECK((conf.getAtomPos(0).z) == Catch::Approx(-0.04).margin(1e-4));
+  CHECK_THAT(conf.getAtomPos(0).x, Catch::Matchers::WithinAbs(-1.02, 1e-4));
+  CHECK_THAT(conf.getAtomPos(0).y, Catch::Matchers::WithinAbs(0.96, 1e-4));
+  CHECK_THAT(conf.getAtomPos(0).z, Catch::Matchers::WithinAbs(-0.04, 1e-4));
 
   delete m;
 }

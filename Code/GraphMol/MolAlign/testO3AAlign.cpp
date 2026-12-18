@@ -56,8 +56,8 @@ void testMMFFO3A() {
   delete refMol;
   // newMol->close();
   // std::cerr<<cumScore<<","<<sqrt(cumMsd)<<std::endl;
-  CHECK((((cumScore) == Catch::Approx(6941.8).margin(1))));
-  CHECK((((sqrt(cumMsd)) == Catch::Approx(.345).margin(.001))));
+  CHECK_THAT(cumScore, Catch::Matchers::WithinAbs(6941.8, 1));
+  CHECK_THAT(sqrt(cumMsd), Catch::Matchers::WithinAbs(.345, .001));
 }
 
 void testCrippenO3A() {
@@ -101,8 +101,8 @@ void testCrippenO3A() {
   delete refMol;
   // newMol->close();
   // std::cerr<<cumScore<<","<<sqrt(cumMsd)<<std::endl;
-  CHECK((((cumScore) == Catch::Approx(4918.1).margin(1))));
-  CHECK((((sqrt(cumMsd)) == Catch::Approx(.304).margin(.001))));
+  CHECK_THAT(cumScore, Catch::Matchers::WithinAbs(4918.1, 1));
+  CHECK_THAT(sqrt(cumMsd), Catch::Matchers::WithinAbs(.304, .001));
 }
 
 void testMMFFO3AMolHist() {
@@ -139,8 +139,8 @@ void testMMFFO3AMolHist() {
   delete refMol;
   // newMol->close();
   // std::cerr<<cumScore<<","<<sqrt(cumMsd)<<std::endl;
-  CHECK((((cumScore) == Catch::Approx(6941.8).margin(1))));
-  CHECK((((sqrt(cumMsd)) == Catch::Approx(.345).margin(.001))));
+  CHECK_THAT(cumScore, Catch::Matchers::WithinAbs(6941.8, 1));
+  CHECK_THAT(sqrt(cumMsd), Catch::Matchers::WithinAbs(.345, .001));
 }
 
 void testCrippenO3AMolHist() {
@@ -190,8 +190,8 @@ void testCrippenO3AMolHist() {
   delete refMol;
   // newMol->close();
   // std::cerr<<cumScore<<","<<sqrt(cumMsd)<<std::endl;
-  CHECK((((cumScore) == Catch::Approx(4918.1).margin(1))));
-  CHECK((((sqrt(cumMsd)) == Catch::Approx(.304).margin(.001))));
+  CHECK_THAT(cumScore, Catch::Matchers::WithinAbs(4918.1, 1));
+  CHECK_THAT(sqrt(cumMsd), Catch::Matchers::WithinAbs(.304, .001));
 }
 
 void testMMFFO3AConstraints() {
@@ -227,7 +227,7 @@ void testMMFFO3AConstraints() {
   double d =
       (m2.getConformer().getAtomPos(cIdx) - m1->getConformer().getAtomPos(cIdx))
           .length();
-  CHECK((((d) == Catch::Approx(0.0).margin(1))));
+  CHECK_THAT(d, Catch::Matchers::WithinAbs(0.0, 1));
   MatchVectType constraintMap;
   constraintMap.push_back(std::make_pair(cIdx, nIdx));
   o3a = new MolAlign::O3A(m3, *m1, &mp, &mp, MolAlign::O3A::MMFF94, -1, -1,
@@ -237,7 +237,7 @@ void testMMFFO3AConstraints() {
   delete o3a;
   d = (m3.getConformer().getAtomPos(cIdx) - m1->getConformer().getAtomPos(cIdx))
           .length();
-  CHECK((((d) == Catch::Approx(7.0).margin(1.0))));
+  CHECK_THAT(d, Catch::Matchers::WithinAbs(7.0, 1.0));
 }
 
 void testCrippenO3AConstraints() {
@@ -280,7 +280,7 @@ void testCrippenO3AConstraints() {
   double d =
       (m2.getConformer().getAtomPos(cIdx) - m1->getConformer().getAtomPos(cIdx))
           .length();
-  CHECK((((d) == Catch::Approx(0.0).margin(1))));
+  CHECK_THAT(d, Catch::Matchers::WithinAbs(0.0, 1));
   MatchVectType constraintMap;
   constraintMap.push_back(std::make_pair(cIdx, nIdx));
   o3a = new MolAlign::O3A(m3, *m1, &prbLogpContribs, &prbLogpContribs,
@@ -291,7 +291,7 @@ void testCrippenO3AConstraints() {
   delete o3a;
   d = (m3.getConformer().getAtomPos(cIdx) - m1->getConformer().getAtomPos(cIdx))
           .length();
-  CHECK((((d) == Catch::Approx(7.0).margin(1.0))));
+  CHECK_THAT(d, Catch::Matchers::WithinAbs(7.0, 1.0));
 }
 
 void testMMFFO3AConstraintsAndLocalOnly() {
@@ -353,7 +353,7 @@ void testMMFFO3AConstraintsAndLocalOnly() {
     double d = (prbMol->getConformer().getAtomPos(prbOIdx) -
                 refMol->getConformer().getAtomPos(refSIdx))
                    .length();
-    CHECK((((d) == Catch::Approx(distOS[i]).margin(0.1))));
+    CHECK_THAT(d, Catch::Matchers::WithinAbs(distOS[i], 0.1));
   }
   delete refMol;
   delete prbMol;
@@ -407,7 +407,7 @@ void testCrippenO3AConstraintsAndLocalOnly() {
     double d = (prbMol->getConformer().getAtomPos(prbOIdx) -
                 refMol->getConformer().getAtomPos(refSIdx))
                    .length();
-    CHECK((((d) == Catch::Approx(distOS[i]).margin(0.1))));
+    CHECK_THAT(d, Catch::Matchers::WithinAbs(distOS[i], 0.1));
   }
   delete prbMol;
   delete refMol;
@@ -433,8 +433,8 @@ void runblock_o3a_mmff(ROMol *refMol, const std::vector<ROMol *> &mols,
       MolAlign::O3A o3a(prbMol, *refMol, &prbMP, &refMP);
       double rmsd = o3a.align();
       double score = o3a.score();
-      CHECK((((rmsd) == Catch::Approx(rmsds[i]).margin(1e-4))));
-      CHECK((((score) == Catch::Approx(scores[i]).margin(1e-4))));
+      CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(rmsds[i], 1e-4));
+      CHECK_THAT(score, Catch::Matchers::WithinAbs(scores[i], 1e-4));
     }
   }
 }
@@ -472,8 +472,8 @@ void runblock_o3a_crippen(ROMol *refMol, const std::vector<ROMol *> &mols,
                         MolAlign::O3A::CRIPPEN);
       double rmsd = o3a.align();
       double score = o3a.score();
-      CHECK((((rmsd) == Catch::Approx(rmsds[i]).margin(1e-4))));
-      CHECK((((score) == Catch::Approx(scores[i]).margin(1e-4))));
+      CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(rmsds[i], 1e-4));
+      CHECK_THAT(score, Catch::Matchers::WithinAbs(scores[i], 1e-4));
     }
   }
 }
@@ -645,8 +645,8 @@ void testGetO3AForProbeConfs() {
     MolAlign::getO3AForProbeConfs(*prbMol, *refMol, &prbMP, &refMP, o3s);
     CHECK(o3s.size() == prbMol->getNumConformers());
     for (unsigned int i = 0; i < prbMol->getNumConformers(); ++i) {
-      CHECK((((oscores[i].first) == Catch::Approx(o3s[i]->align()).margin(1e-4))));
-      CHECK((((oscores[i].second) == Catch::Approx(o3s[i]->score()).margin(1e-4))));
+      CHECK_THAT(oscores[i].first, Catch::Matchers::WithinAbs(o3s[i]->align(), 1e-4));
+      CHECK_THAT(oscores[i].second, Catch::Matchers::WithinAbs(o3s[i]->score(), 1e-4));
     }
   }
 #ifdef RDK_TEST_MULTITHREADED
@@ -663,8 +663,8 @@ void testGetO3AForProbeConfs() {
     MolAlign::getO3AForProbeConfs(prbMol2, *refMol, &prbMP, &refMP, o3s, 4);
     CHECK(o3s.size() == prbMol2.getNumConformers());
     for (unsigned int i = 0; i < prbMol2.getNumConformers(); ++i) {
-      CHECK((((oscores[i % prbMol->getNumConformers()].first) == Catch::Approx(o3s[i]->align()).margin(1e-4))));
-      CHECK((((oscores[i % prbMol->getNumConformers()].second) == Catch::Approx(o3s[i]->score()).margin(1e-4))));
+      CHECK_THAT(oscores[i % prbMol->getNumConformers()].first, Catch::Matchers::WithinAbs(o3s[i]->align(), 1e-4));
+      CHECK_THAT(oscores[i % prbMol->getNumConformers()].second, Catch::Matchers::WithinAbs(o3s[i]->score(), 1e-4));
     }
   }
 
@@ -723,8 +723,8 @@ void testO3AMultiThreadBug() {
       MolAlign::getO3AForProbeConfs(prbMol2, *refMol, &prbMP, &refMP, o3s, 0);
       CHECK(o3s.size() == prbMol2.getNumConformers());
       for (unsigned int i = 0; i < prbMol2.getNumConformers(); ++i) {
-        CHECK((((oscores[i % prbMol.getNumConformers()].first) == Catch::Approx(o3s[i]->align()).margin(1e-4))));
-        CHECK((((oscores[i % prbMol.getNumConformers()].second) == Catch::Approx(o3s[i]->score()).margin(1e-4))));
+        CHECK_THAT(oscores[i % prbMol.getNumConformers()].first, Catch::Matchers::WithinAbs(o3s[i]->align(), 1e-4));
+        CHECK_THAT(oscores[i % prbMol.getNumConformers()].second, Catch::Matchers::WithinAbs(o3s[i]->score(), 1e-4));
       }
     }
   }

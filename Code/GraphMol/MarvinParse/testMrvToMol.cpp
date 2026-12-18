@@ -894,12 +894,9 @@ class MrvTests {
     const Conformer &conformer = mol->getConformer();
     const Conformer &readConformer = readMol->getConformer();
     for (size_t i = 0; i < numAtoms; i++) {
-      CHECK(conformer.getAtomPos(i).x ==
-            Catch::Approx(readConformer.getAtomPos(i).x).margin(1e-15));
-      CHECK(conformer.getAtomPos(i).y ==
-            Catch::Approx(readConformer.getAtomPos(i).y).margin(1e-15));
-      CHECK(conformer.getAtomPos(i).z ==
-            Catch::Approx(readConformer.getAtomPos(i).z).margin(1e-15));
+      CHECK_THAT(conformer.getAtomPos(i).x, Catch::Matchers::WithinAbs(readConformer.getAtomPos(i).x, 1e-15));
+      CHECK_THAT(conformer.getAtomPos(i).y, Catch::Matchers::WithinAbs(readConformer.getAtomPos(i).y, 1e-15));
+      CHECK_THAT(conformer.getAtomPos(i).z, Catch::Matchers::WithinAbs(readConformer.getAtomPos(i).z, 1e-15));
     }
   }
 

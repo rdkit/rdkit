@@ -1463,7 +1463,7 @@ TEST_CASE("test15Issue1882749", "[Reaction]") {
   CHECK(prods[0][0]->getAtomWithIdx(0)->getIsotope() == 15);
   std::cerr << " mass: " << prods[0][0]->getAtomWithIdx(0)->getMass()
             << std::endl;
-  CHECK(((prods[0][0]->getAtomWithIdx(0)->getMass()) == Catch::Approx(15.0001).margin(1e-4)));
+  CHECK_THAT(prods[0][0]->getAtomWithIdx(0)->getMass(), Catch::Matchers::WithinAbs(15.0001, 1e-4));
 
   delete rxn;
   smi = "[N;D3:1]-!@*>>[15N;-1:1]";
@@ -1481,7 +1481,7 @@ TEST_CASE("test15Issue1882749", "[Reaction]") {
   CHECK(prods[0][0]->getNumAtoms() == 4);
   CHECK(prods[0][0]->getAtomWithIdx(0)->getFormalCharge() == -1);
   CHECK(prods[0][0]->getAtomWithIdx(0)->getIsotope() == 15);
-  CHECK(((prods[0][0]->getAtomWithIdx(0)->getMass()) == Catch::Approx(15.0001).margin(1e-4)));
+  CHECK_THAT(prods[0][0]->getAtomWithIdx(0)->getMass(), Catch::Matchers::WithinAbs(15.0001, 1e-4));
 
   reacts.clear();
   smi = "CS(=O)C";
@@ -1527,7 +1527,7 @@ TEST_CASE("test15Issue1882749", "[Reaction]") {
   CHECK(prods[0].size() == 1);
   CHECK(prods[0][0]->getNumAtoms() == 3);
   CHECK(prods[0][0]->getAtomWithIdx(1)->getIsotope() == 13);
-  CHECK(((prods[0][0]->getAtomWithIdx(1)->getMass()) == Catch::Approx(13.00335).margin(1e-4)));
+  CHECK_THAT(prods[0][0]->getAtomWithIdx(1)->getMass(), Catch::Matchers::WithinAbs(13.00335, 1e-4));
 
   reacts.clear();
   smi = "CO";
@@ -1552,7 +1552,7 @@ TEST_CASE("test15Issue1882749", "[Reaction]") {
 
   MolOps::sanitizeMol(*(static_cast<RWMol *>(prods[0][0].get())));
   CHECK(prods[0][0]->getAtomWithIdx(1)->getIsotope() == 3);
-  CHECK(((prods[0][0]->getAtomWithIdx(1)->getMass()) == Catch::Approx(0.000).margin(1e-4)));
+  CHECK_THAT(prods[0][0]->getAtomWithIdx(1)->getMass(), Catch::Matchers::WithinAbs(0.000, 1e-4));
   CHECK(MolToSmiles(*prods[0][0], true) == "[3*]OC");
 
   delete rxn;
@@ -1824,7 +1824,7 @@ TEST_CASE("test18PropertyTransfer", "[Reaction]") {
   CHECK(prods[0].size() == 1);
   prod = prods[0][0];
   CHECK(prod->getNumAtoms() == 1);
-  CHECK(((prod->getAtomWithIdx(0)->getMass()) == Catch::Approx(12).margin(.1)));
+  CHECK_THAT(prod->getAtomWithIdx(0)->getMass(), Catch::Matchers::WithinAbs(12, .1));
 
   reacts.clear();
   smi = "[13CH4]";
@@ -1835,7 +1835,7 @@ TEST_CASE("test18PropertyTransfer", "[Reaction]") {
   CHECK(prods[0].size() == 1);
   prod = prods[0][0];
   CHECK(prod->getNumAtoms() == 1);
-  CHECK(((prod->getAtomWithIdx(0)->getMass()) == Catch::Approx(13).margin(.1)));
+  CHECK_THAT(prod->getAtomWithIdx(0)->getMass(), Catch::Matchers::WithinAbs(13, .1));
 
   delete rxn;
   smi = "[12C:1]>>[13C:1]";
@@ -1858,7 +1858,7 @@ TEST_CASE("test18PropertyTransfer", "[Reaction]") {
   prod = prods[0][0];
   CHECK(prod->getNumAtoms() == 1);
   CHECK(prod->getAtomWithIdx(0)->getIsotope() == 13);
-  CHECK(((prod->getAtomWithIdx(0)->getMass()) == Catch::Approx(13.003).margin(.001)));
+  CHECK_THAT(prod->getAtomWithIdx(0)->getMass(), Catch::Matchers::WithinAbs(13.003, .001));
 
   reacts.clear();
   smi = "[13CH4]";
@@ -1888,7 +1888,7 @@ TEST_CASE("test18PropertyTransfer", "[Reaction]") {
   prod = prods[0][0];
   CHECK(prod->getNumAtoms() == 1);
   CHECK(prod->getAtomWithIdx(0)->getIsotope() == 12);
-  CHECK(((prod->getAtomWithIdx(0)->getMass()) == Catch::Approx(12).margin(.001)));
+  CHECK_THAT(prod->getAtomWithIdx(0)->getMass(), Catch::Matchers::WithinAbs(12, .001));
 
   reacts.clear();
   smi = "C";
@@ -1918,7 +1918,7 @@ TEST_CASE("test18PropertyTransfer", "[Reaction]") {
   prod = prods[0][0];
   CHECK(prod->getNumAtoms() == 1);
   CHECK(prod->getAtomWithIdx(0)->getIsotope() == 12);
-  CHECK(((prod->getAtomWithIdx(0)->getMass()) == Catch::Approx(12).margin(.001)));
+  CHECK_THAT(prod->getAtomWithIdx(0)->getMass(), Catch::Matchers::WithinAbs(12, .001));
 
   reacts.clear();
   smi = "[13CH4]";
@@ -1930,7 +1930,7 @@ TEST_CASE("test18PropertyTransfer", "[Reaction]") {
   prod = prods[0][0];
   CHECK(prod->getNumAtoms() == 1);
   CHECK(prod->getAtomWithIdx(0)->getIsotope() == 12);
-  CHECK(((prod->getAtomWithIdx(0)->getMass()) == Catch::Approx(12).margin(.001)));
+  CHECK_THAT(prod->getAtomWithIdx(0)->getMass(), Catch::Matchers::WithinAbs(12, .001));
 
   delete rxn;
   smi = "[C:1](=[O:2])>>[C:1](=[S:2])";
@@ -1952,8 +1952,8 @@ TEST_CASE("test18PropertyTransfer", "[Reaction]") {
   CHECK(prods[0].size() == 1);
   prod = prods[0][0];
   CHECK(prod->getNumAtoms() == 2);
-  CHECK(((prod->getAtomWithIdx(0)->getMass()) == Catch::Approx(12).margin(.1)));
-  CHECK(((prod->getAtomWithIdx(1)->getMass()) == Catch::Approx(32).margin(.1)));
+  CHECK_THAT(prod->getAtomWithIdx(0)->getMass(), Catch::Matchers::WithinAbs(12, .1));
+  CHECK_THAT(prod->getAtomWithIdx(1)->getMass(), Catch::Matchers::WithinAbs(32, .1));
 
   // ------ ------ ------ ------ ------ ------ ------ ------ ------ ------ -----
   // now look at some other properties

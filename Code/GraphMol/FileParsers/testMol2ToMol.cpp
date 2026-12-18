@@ -69,9 +69,9 @@ void testGeneral(std::string rdbase) {
     // this was sf.net issue 2727976:
     CHECK(m->getNumConformers() == 1);
     CHECK(m->getConformer().is3D());
-    CHECK((m->getConformer().getAtomPos(0).x) == Catch::Approx(1.5019).margin(1e-4));
-    CHECK((m->getConformer().getAtomPos(0).y) == Catch::Approx(1.0435).margin(1e-4));
-    CHECK((m->getConformer().getAtomPos(0).z) == Catch::Approx(0.0000).margin(1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(0).x, Catch::Matchers::WithinAbs(1.5019, 1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(0).y, Catch::Matchers::WithinAbs(1.0435, 1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(0).z, Catch::Matchers::WithinAbs(0.0000, 1e-4));
 
     delete m;
   }

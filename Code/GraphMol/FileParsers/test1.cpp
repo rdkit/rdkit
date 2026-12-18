@@ -1074,13 +1074,13 @@ void testMolFileRGroups() {
   m->getAtomWithIdx(3)->getProp(common_properties::_MolFileRLabel, idx);
   CHECK(idx == 2);
   CHECK(m->getAtomWithIdx(3)->getAtomicNum() == 0);
-  CHECK((m->getAtomWithIdx(3)->getIsotope()) == Catch::Approx(2).margin(1e-4));
+  CHECK_THAT(m->getAtomWithIdx(3)->getIsotope(), Catch::Matchers::WithinAbs(2, 1e-4));
 
   CHECK(m->getAtomWithIdx(4)->hasProp(common_properties::_MolFileRLabel));
   m->getAtomWithIdx(4)->getProp(common_properties::_MolFileRLabel, idx);
   CHECK(idx == 1);
   CHECK(m->getAtomWithIdx(4)->getAtomicNum() == 0);
-  CHECK((m->getAtomWithIdx(4)->getIsotope()) == Catch::Approx(1).margin(1e-4));
+  CHECK_THAT(m->getAtomWithIdx(4)->getIsotope(), Catch::Matchers::WithinAbs(1, 1e-4));
 
   //  test sf.net issue 3316600:
   CHECK(m->getAtomWithIdx(3)->hasProp(common_properties::dummyLabel));
@@ -1127,13 +1127,13 @@ void testMolFileRGroups() {
   m->getAtomWithIdx(3)->getProp(common_properties::_MolFileRLabel, idx);
   CHECK(idx == 1);
   CHECK(m->getAtomWithIdx(3)->getAtomicNum() == 0);
-  CHECK((m->getAtomWithIdx(3)->getIsotope()) == Catch::Approx(1).margin(1e-4));
+  CHECK_THAT(m->getAtomWithIdx(3)->getIsotope(), Catch::Matchers::WithinAbs(1, 1e-4));
 
   CHECK(m->getAtomWithIdx(4)->hasProp(common_properties::_MolFileRLabel));
   m->getAtomWithIdx(4)->getProp(common_properties::_MolFileRLabel, idx);
   CHECK(idx == 1);
   CHECK(m->getAtomWithIdx(4)->getAtomicNum() == 0);
-  CHECK((m->getAtomWithIdx(4)->getIsotope()) == Catch::Approx(1).margin(1e-4));
+  CHECK_THAT(m->getAtomWithIdx(4)->getIsotope(), Catch::Matchers::WithinAbs(1, 1e-4));
 
   smi = "C1C(O)C1C";
   m2 = SmilesToMol(smi, false, false);
@@ -1165,12 +1165,12 @@ void testMolFileRGroups() {
   m->getAtomWithIdx(3)->getProp(common_properties::_MolFileRLabel, idx);
   CHECK(idx == 11);
   CHECK(m->getAtomWithIdx(3)->getAtomicNum() == 0);
-  CHECK((m->getAtomWithIdx(3)->getIsotope()) == Catch::Approx(11).margin(1e-4));
+  CHECK_THAT(m->getAtomWithIdx(3)->getIsotope(), Catch::Matchers::WithinAbs(11, 1e-4));
   CHECK(m->getAtomWithIdx(4)->hasProp(common_properties::_MolFileRLabel));
   m->getAtomWithIdx(4)->getProp(common_properties::_MolFileRLabel, idx);
   CHECK(idx == 503);
   CHECK(m->getAtomWithIdx(4)->getAtomicNum() == 0);
-  CHECK((m->getAtomWithIdx(4)->getIsotope()) == Catch::Approx(503).margin(1e-4));
+  CHECK_THAT(m->getAtomWithIdx(4)->getIsotope(), Catch::Matchers::WithinAbs(503, 1e-4));
 
   delete m;
 }
@@ -2423,12 +2423,12 @@ void test3V3K() {
     m->getAtomWithIdx(3)->getProp(common_properties::_MolFileRLabel, idx);
     CHECK(idx == 2);
     CHECK(m->getAtomWithIdx(3)->getAtomicNum() == 0);
-    CHECK((m->getAtomWithIdx(3)->getIsotope()) == Catch::Approx(2).margin(1e-4));
+    CHECK_THAT(m->getAtomWithIdx(3)->getIsotope(), Catch::Matchers::WithinAbs(2, 1e-4));
     CHECK(m->getAtomWithIdx(4)->hasProp(common_properties::_MolFileRLabel));
     m->getAtomWithIdx(4)->getProp(common_properties::_MolFileRLabel, idx);
     CHECK(idx == 1);
     CHECK(m->getAtomWithIdx(4)->getAtomicNum() == 0);
-    CHECK((m->getAtomWithIdx(4)->getIsotope()) == Catch::Approx(1).margin(1e-4));
+    CHECK_THAT(m->getAtomWithIdx(4)->getIsotope(), Catch::Matchers::WithinAbs(1, 1e-4));
     CHECK(m->getAtomWithIdx(3)->hasProp(common_properties::dummyLabel));
     m->getAtomWithIdx(3)->getProp(common_properties::dummyLabel, label);
     CHECK(label == "R2");
@@ -2446,12 +2446,12 @@ void test3V3K() {
     m->getAtomWithIdx(3)->getProp(common_properties::_MolFileRLabel, idx);
     CHECK(idx == 2);
     CHECK(m->getAtomWithIdx(3)->getAtomicNum() == 0);
-    CHECK((m->getAtomWithIdx(3)->getIsotope()) == Catch::Approx(2).margin(1e-4));
+    CHECK_THAT(m->getAtomWithIdx(3)->getIsotope(), Catch::Matchers::WithinAbs(2, 1e-4));
     CHECK(m->getAtomWithIdx(4)->hasProp(common_properties::_MolFileRLabel));
     m->getAtomWithIdx(4)->getProp(common_properties::_MolFileRLabel, idx);
     CHECK(idx == 1);
     CHECK(m->getAtomWithIdx(4)->getAtomicNum() == 0);
-    CHECK((m->getAtomWithIdx(4)->getIsotope()) == Catch::Approx(1).margin(1e-4));
+    CHECK_THAT(m->getAtomWithIdx(4)->getIsotope(), Catch::Matchers::WithinAbs(1, 1e-4));
     CHECK(m->getAtomWithIdx(3)->hasProp(common_properties::dummyLabel));
     m->getAtomWithIdx(3)->getProp(common_properties::dummyLabel, label);
     CHECK(label == "R2");
@@ -3554,13 +3554,13 @@ void testPDBFile() {
     CHECK(static_cast<AtomPDBResidueInfo *>(
                     m->getAtomWithIdx(0)->getMonomerInfo())
                     ->getResidueName() == "THR");
-    CHECK((static_cast<AtomPDBResidueInfo *>(
+    CHECK_THAT(static_cast<AtomPDBResidueInfo *>(
                         m->getAtomWithIdx(0)->getMonomerInfo())
-                        ->getTempFactor()) == Catch::Approx(13.79).margin(1e-4));
+                        ->getTempFactor(), Catch::Matchers::WithinAbs(13.79, 1e-4));
     CHECK(m->getNumConformers() == 1);
-    CHECK((m->getConformer().getAtomPos(0).x) == Catch::Approx(17.047).margin(1e-4));
-    CHECK((m->getConformer().getAtomPos(0).y) == Catch::Approx(14.099).margin(1e-4));
-    CHECK((m->getConformer().getAtomPos(0).z) == Catch::Approx(3.625).margin(1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(0).x, Catch::Matchers::WithinAbs(17.047, 1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(0).y, Catch::Matchers::WithinAbs(14.099, 1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(0).z, Catch::Matchers::WithinAbs(3.625, 1e-4));
 
     std::string pkl;
     MolPickler::pickleMol(*m, pkl);
@@ -3609,13 +3609,13 @@ void testPDBFile() {
     CHECK(static_cast<AtomPDBResidueInfo *>(
                     m->getAtomWithIdx(0)->getMonomerInfo())
                     ->getResidueName() == "THR");
-    CHECK((static_cast<AtomPDBResidueInfo *>(
+    CHECK_THAT(static_cast<AtomPDBResidueInfo *>(
                         m->getAtomWithIdx(0)->getMonomerInfo())
-                        ->getTempFactor()) == Catch::Approx(13.79).margin(1e-4));
+                        ->getTempFactor(), Catch::Matchers::WithinAbs(13.79, 1e-4));
     CHECK(m->getNumConformers() == 1);
-    CHECK((m->getConformer().getAtomPos(0).x) == Catch::Approx(17.047).margin(1e-4));
-    CHECK((m->getConformer().getAtomPos(0).y) == Catch::Approx(14.099).margin(1e-4));
-    CHECK((m->getConformer().getAtomPos(0).z) == Catch::Approx(3.625).margin(1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(0).x, Catch::Matchers::WithinAbs(17.047, 1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(0).y, Catch::Matchers::WithinAbs(14.099, 1e-4));
+    CHECK_THAT(m->getConformer().getAtomPos(0).z, Catch::Matchers::WithinAbs(3.625, 1e-4));
 
     // test adding hydrogens
     ROMol *nm = MolOps::addHs(*m, false, false, nullptr, true);
@@ -4153,12 +4153,12 @@ void testPDBResidues() {
 
     const ROMol *lig = res[std::string("8NH")].get();
     CHECK(lig->getNumConformers() == 1);
-    CHECK((lig->getConformer().getAtomPos(0).x) == Catch::Approx(23.517).margin(1e-4));
-    CHECK((lig->getConformer().getAtomPos(0).y) == Catch::Approx(5.263).margin(1e-4));
-    CHECK((lig->getConformer().getAtomPos(0).z) == Catch::Approx(4.399).margin(1e-4));
-    CHECK((lig->getConformer().getAtomPos(11).x) == Catch::Approx(27.589).margin(1e-4));
-    CHECK((lig->getConformer().getAtomPos(11).y) == Catch::Approx(-0.311).margin(1e-4));
-    CHECK((lig->getConformer().getAtomPos(11).z) == Catch::Approx(3.743).margin(1e-4));
+    CHECK_THAT(lig->getConformer().getAtomPos(0).x, Catch::Matchers::WithinAbs(23.517, 1e-4));
+    CHECK_THAT(lig->getConformer().getAtomPos(0).y, Catch::Matchers::WithinAbs(5.263, 1e-4));
+    CHECK_THAT(lig->getConformer().getAtomPos(0).z, Catch::Matchers::WithinAbs(4.399, 1e-4));
+    CHECK_THAT(lig->getConformer().getAtomPos(11).x, Catch::Matchers::WithinAbs(27.589, 1e-4));
+    CHECK_THAT(lig->getConformer().getAtomPos(11).y, Catch::Matchers::WithinAbs(-0.311, 1e-4));
+    CHECK_THAT(lig->getConformer().getAtomPos(11).z, Catch::Matchers::WithinAbs(3.743, 1e-4));
     delete m;
   }
   {
@@ -4179,12 +4179,12 @@ void testPDBResidues() {
 
     const ROMol *lig = res[std::string("8NH")].get();
     CHECK(lig->getNumConformers() == 1);
-    CHECK((lig->getConformer().getAtomPos(0).x) == Catch::Approx(23.517).margin(1e-4));
-    CHECK((lig->getConformer().getAtomPos(0).y) == Catch::Approx(5.263).margin(1e-4));
-    CHECK((lig->getConformer().getAtomPos(0).z) == Catch::Approx(4.399).margin(1e-4));
-    CHECK((lig->getConformer().getAtomPos(11).x) == Catch::Approx(27.589).margin(1e-4));
-    CHECK((lig->getConformer().getAtomPos(11).y) == Catch::Approx(-0.311).margin(1e-4));
-    CHECK((lig->getConformer().getAtomPos(11).z) == Catch::Approx(3.743).margin(1e-4));
+    CHECK_THAT(lig->getConformer().getAtomPos(0).x, Catch::Matchers::WithinAbs(23.517, 1e-4));
+    CHECK_THAT(lig->getConformer().getAtomPos(0).y, Catch::Matchers::WithinAbs(5.263, 1e-4));
+    CHECK_THAT(lig->getConformer().getAtomPos(0).z, Catch::Matchers::WithinAbs(4.399, 1e-4));
+    CHECK_THAT(lig->getConformer().getAtomPos(11).x, Catch::Matchers::WithinAbs(27.589, 1e-4));
+    CHECK_THAT(lig->getConformer().getAtomPos(11).y, Catch::Matchers::WithinAbs(-0.311, 1e-4));
+    CHECK_THAT(lig->getConformer().getAtomPos(11).z, Catch::Matchers::WithinAbs(3.743, 1e-4));
     delete m;
   }
   {

@@ -465,7 +465,7 @@ TEST_CASE("testInertialShapeFactor", "[Descriptors]") {
     auto pmi2 = RDKit::Descriptors::PMI2(*m);
     auto pmi3 = RDKit::Descriptors::PMI3(*m);
     auto isf = RDKit::Descriptors::inertialShapeFactor(*m);
-    CHECK(isf == Catch::Approx(pmi2 / (pmi1 * pmi3)).epsilon(0).margin(1e-4));
+    CHECK_THAT(isf, Catch::Matchers::WithinAbs(pmi2 / (pmi1 * pmi3), 1e-4));
   }
 }
 

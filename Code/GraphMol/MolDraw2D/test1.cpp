@@ -1586,8 +1586,8 @@ void testGithub774() {
       Point2D dcoords =
           drawer.getAtomCoords(std::make_pair(ocoords.x, ocoords.y));
       Point2D acoords = drawer.getDrawCoords(dcoords);
-      CHECK((((acoords.x) == Catch::Approx(1.0).margin(1e-4))));
-      CHECK((((acoords.y) == Catch::Approx(2.0).margin(1e-4))));
+      CHECK_THAT(acoords.x, Catch::Matchers::WithinAbs(1.0, 1e-4));
+      CHECK_THAT(acoords.y, Catch::Matchers::WithinAbs(2.0, 1e-4));
       check_file_hash(nameBase + ".svg");
     }
     // m->setProp("_Name","mol");

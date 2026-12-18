@@ -56,7 +56,7 @@ TEST_CASE("test1", "[Descriptors]") {
     auto bcut = Descriptors::BCUT2D(*m);
     CHECK(bcut.size() == expected[i].size());
     for (size_t j = 0; j < bcut.size(); ++j) {
-      CHECK(bcut[j] == Catch::Approx(expected[i][j]).epsilon(1e-6));
+      CHECK_THAT(bcut[j], Catch::Matchers::WithinAbs(expected[i][j], 1e-6));
     }
   }
 }
@@ -72,14 +72,14 @@ TEST_CASE("test2", "[Descriptors]") {
     REQUIRE(m.get());
     std::vector<double> bcuts = Descriptors::BCUT2D(*m);
     CHECK(bcuts.size() == 8);
-    CHECK(bcuts[0] == Catch::Approx(m->getProp<double>("bcut1")).epsilon(1e-6));
-    CHECK(bcuts[1] == Catch::Approx(m->getProp<double>("bcut2")).epsilon(1e-6));
-    CHECK(bcuts[2] == Catch::Approx(m->getProp<double>("bcut3")).epsilon(1e-6));
-    CHECK(bcuts[3] == Catch::Approx(m->getProp<double>("bcut4")).epsilon(1e-6));
-    CHECK(bcuts[4] == Catch::Approx(m->getProp<double>("bcut5")).epsilon(1e-6));
-    CHECK(bcuts[5] == Catch::Approx(m->getProp<double>("bcut6")).epsilon(1e-6));
-    CHECK(bcuts[6] == Catch::Approx(m->getProp<double>("bcut7")).epsilon(1e-6));
-    CHECK(bcuts[7] == Catch::Approx(m->getProp<double>("bcut8")).epsilon(1e-6));
+    CHECK_THAT(bcuts[0], Catch::Matchers::WithinAbs(m->getProp<double>("bcut1"), 1e-6));
+    CHECK_THAT(bcuts[1], Catch::Matchers::WithinAbs(m->getProp<double>("bcut2"), 1e-6));
+    CHECK_THAT(bcuts[2], Catch::Matchers::WithinAbs(m->getProp<double>("bcut3"), 1e-6));
+    CHECK_THAT(bcuts[3], Catch::Matchers::WithinAbs(m->getProp<double>("bcut4"), 1e-6));
+    CHECK_THAT(bcuts[4], Catch::Matchers::WithinAbs(m->getProp<double>("bcut5"), 1e-6));
+    CHECK_THAT(bcuts[5], Catch::Matchers::WithinAbs(m->getProp<double>("bcut6"), 1e-6));
+    CHECK_THAT(bcuts[6], Catch::Matchers::WithinAbs(m->getProp<double>("bcut7"), 1e-6));
+    CHECK_THAT(bcuts[7], Catch::Matchers::WithinAbs(m->getProp<double>("bcut8"), 1e-6));
   }
 }
 

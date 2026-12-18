@@ -885,24 +885,24 @@ TEST_CASE("testReplaceCorePositions", "[ChemTransforms]") {
   RDGeom::Point3D op, np;
   op = mol1->getConformer().getAtomPos(6);
   np = mol2->getConformer().getAtomPos(0);
-  CHECK(op.x == Catch::Approx(np.x).margin(1e-4));
-  CHECK(op.y == Catch::Approx(np.y).margin(1e-4));
-  CHECK(op.z == Catch::Approx(np.z).margin(1e-4));
+  CHECK_THAT(op.x, Catch::Matchers::WithinAbs(np.x, 1e-4));
+  CHECK_THAT(op.y, Catch::Matchers::WithinAbs(np.y, 1e-4));
+  CHECK_THAT(op.z, Catch::Matchers::WithinAbs(np.z, 1e-4));
   op = mol1->getConformer().getAtomPos(7);
   np = mol2->getConformer().getAtomPos(1);
-  CHECK(op.x == Catch::Approx(np.x).margin(1e-4));
-  CHECK(op.y == Catch::Approx(np.y).margin(1e-4));
-  CHECK(op.z == Catch::Approx(np.z).margin(1e-4));
+  CHECK_THAT(op.x, Catch::Matchers::WithinAbs(np.x, 1e-4));
+  CHECK_THAT(op.y, Catch::Matchers::WithinAbs(np.y, 1e-4));
+  CHECK_THAT(op.z, Catch::Matchers::WithinAbs(np.z, 1e-4));
   op = mol1->getConformer().getAtomPos(0);
   np = mol2->getConformer().getAtomPos(2);
-  CHECK(op.x == Catch::Approx(np.x).margin(1e-4));
-  CHECK(op.y == Catch::Approx(np.y).margin(1e-4));
-  CHECK(op.z == Catch::Approx(np.z).margin(1e-4));
+  CHECK_THAT(op.x, Catch::Matchers::WithinAbs(np.x, 1e-4));
+  CHECK_THAT(op.y, Catch::Matchers::WithinAbs(np.y, 1e-4));
+  CHECK_THAT(op.z, Catch::Matchers::WithinAbs(np.z, 1e-4));
   op = mol1->getConformer().getAtomPos(4);
   np = mol2->getConformer().getAtomPos(3);
-  CHECK(op.x == Catch::Approx(np.x).margin(1e-4));
-  CHECK(op.y == Catch::Approx(np.y).margin(1e-4));
-  CHECK(op.z == Catch::Approx(np.z).margin(1e-4));
+  CHECK_THAT(op.x, Catch::Matchers::WithinAbs(np.x, 1e-4));
+  CHECK_THAT(op.y, Catch::Matchers::WithinAbs(np.y, 1e-4));
+  CHECK_THAT(op.z, Catch::Matchers::WithinAbs(np.z, 1e-4));
   delete mol1;
   delete mol2;
   delete matcher1;
@@ -1129,14 +1129,14 @@ TEST_CASE("testIssue3453144", "[ChemTransforms]") {
   RDGeom::Point3D op, np;
   op = mol1->getConformer().getAtomPos(0);
   np = rs[0]->getConformer().getAtomPos(0);
-  CHECK(op.x == Catch::Approx(np.x).margin(1e-4));
-  CHECK(op.y == Catch::Approx(np.y).margin(1e-4));
-  CHECK(op.z == Catch::Approx(np.z).margin(1e-4));
+  CHECK_THAT(op.x, Catch::Matchers::WithinAbs(np.x, 1e-4));
+  CHECK_THAT(op.y, Catch::Matchers::WithinAbs(np.y, 1e-4));
+  CHECK_THAT(op.z, Catch::Matchers::WithinAbs(np.z, 1e-4));
   op = mol1->getConformer().getAtomPos(1);
   np = rs[0]->getConformer().getAtomPos(1);
-  CHECK(op.x == Catch::Approx(np.x).margin(1e-4));
-  CHECK(op.y == Catch::Approx(np.y).margin(1e-4));
-  CHECK(op.z == Catch::Approx(np.z).margin(1e-4));
+  CHECK_THAT(op.x, Catch::Matchers::WithinAbs(np.x, 1e-4));
+  CHECK_THAT(op.y, Catch::Matchers::WithinAbs(np.y, 1e-4));
+  CHECK_THAT(op.z, Catch::Matchers::WithinAbs(np.z, 1e-4));
   delete mol1;
   delete matcher1;
   delete replacement;
@@ -1198,36 +1198,18 @@ TEST_CASE("testCombineMols", "[ChemTransforms]") {
     REQUIRE(mol3);
     CHECK(mol3->getNumAtoms() == (mol1->getNumAtoms() + mol2->getNumAtoms()));
     REQUIRE(mol3->getNumConformers() == 1);
-    CHECK(mol3->getConformer().getAtomPos(0).x ==
-          Catch::Approx(mol3->getConformer().getAtomPos(3).x)
-              .epsilon(0)
-              .margin(1e-4));
-    CHECK(mol3->getConformer().getAtomPos(0).y ==
-          Catch::Approx(mol3->getConformer().getAtomPos(3).y)
-              .epsilon(0)
-              .margin(1e-4));
-    CHECK(mol3->getConformer().getAtomPos(0).z ==
-          Catch::Approx(mol3->getConformer().getAtomPos(3).z)
-              .epsilon(0)
-              .margin(1e-4));
+    CHECK_THAT(mol3->getConformer().getAtomPos(0).x, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).x, 1e-4));
+    CHECK_THAT(mol3->getConformer().getAtomPos(0).y, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).y, 1e-4));
+    CHECK_THAT(mol3->getConformer().getAtomPos(0).z, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).z, 1e-4));
 
     delete mol3;
     mol3 = combineMols(*mol1, *mol2, RDGeom::Point3D(1, 0, 0));
     REQUIRE(mol3);
     CHECK(mol3->getNumAtoms() == (mol1->getNumAtoms() + mol2->getNumAtoms()));
     REQUIRE(mol3->getNumConformers() == 1);
-    CHECK(mol3->getConformer().getAtomPos(0).x !=
-          Catch::Approx(mol3->getConformer().getAtomPos(3).x)
-              .epsilon(0)
-              .margin(1e-4));
-    CHECK(mol3->getConformer().getAtomPos(0).y ==
-          Catch::Approx(mol3->getConformer().getAtomPos(3).y)
-              .epsilon(0)
-              .margin(1e-4));
-    CHECK(mol3->getConformer().getAtomPos(0).z ==
-          Catch::Approx(mol3->getConformer().getAtomPos(3).z)
-              .epsilon(0)
-              .margin(1e-4));
+    CHECK_THAT(mol3->getConformer().getAtomPos(0).x, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).x, 1e-4));
+    CHECK_THAT(mol3->getConformer().getAtomPos(0).y, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).y, 1e-4));
+    CHECK_THAT(mol3->getConformer().getAtomPos(0).z, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).z, 1e-4));
     delete mol1;
     delete mol2;
     delete mol3;

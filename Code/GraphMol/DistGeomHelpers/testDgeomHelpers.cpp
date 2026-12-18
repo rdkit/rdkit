@@ -347,7 +347,7 @@ TEST_CASE("test3") {
 
     for (std::size_t i = 1; i < nat; i++) {
       for (std::size_t j = 0; j < i; j++) {
-        CHECK(((distMat.getVal(i, j)) == Catch::Approx(distMatNew.getVal(i, j)).margin(0.01)));
+        CHECK_THAT(distMat.getVal(i, j), Catch::Matchers::WithinAbs(distMatNew.getVal(i, j), 0.01));
       }
     }
   }
@@ -395,10 +395,10 @@ TEST_CASE("test6") {
   bm.reset(new DistGeom::BoundsMatrix(m->getNumAtoms()));
   REQUIRE(bm);
   DGeomHelpers::initBoundsMat(bm, 0.0, 1000.0);
-  CHECK(((bm->getLowerBound(0, 1)) == Catch::Approx(0.0).margin(1e-4)));
-  CHECK(((bm->getLowerBound(1, 0)) == Catch::Approx(0.0).margin(1e-4)));
-  CHECK(((bm->getUpperBound(0, 1)) == Catch::Approx(1000.0).margin(1e-4)));
-  CHECK(((bm->getUpperBound(1, 0)) == Catch::Approx(1000.0).margin(1e-4)));
+  CHECK_THAT(bm->getLowerBound(0, 1), Catch::Matchers::WithinAbs(0.0, 1e-4));
+  CHECK_THAT(bm->getLowerBound(1, 0), Catch::Matchers::WithinAbs(0.0, 1e-4));
+  CHECK_THAT(bm->getUpperBound(0, 1), Catch::Matchers::WithinAbs(1000.0, 1e-4));
+  CHECK_THAT(bm->getUpperBound(1, 0), Catch::Matchers::WithinAbs(1000.0, 1e-4));
 
   DGeomHelpers::setTopolBounds(*m, bm);
   CHECK(bm->getLowerBound(0, 1) > 0.0);
@@ -420,24 +420,24 @@ TEST_CASE("test15Dists") {
   SECTION("1") {
     std::string smiles = "c1ccccc1C";
     const auto mmat = _getBoundsMatrix(smiles);
-    CHECK(((mmat->getUpperBound(2, 6)) == Catch::Approx(4.32).margin(0.01)));
-    CHECK(((mmat->getLowerBound(2, 6)) == Catch::Approx(4.16).margin(0.01)));
+    CHECK_THAT(mmat->getUpperBound(2, 6), Catch::Matchers::WithinAbs(4.32, 0.01));
+    CHECK_THAT(mmat->getLowerBound(2, 6), Catch::Matchers::WithinAbs(4.16, 0.01));
   }
   SECTION("2") {
     const std::string smiles = "CC1=C(C(C)=CC=C2)C2=CC=C1";
     const auto mmat = _getBoundsMatrix(smiles);
-    CHECK(((mmat->getLowerBound(0, 4)) == Catch::Approx(2.31).margin(0.01)));
-    CHECK(((mmat->getUpperBound(0, 4)) == Catch::Approx(2.47).margin(0.01)));
-    CHECK(((mmat->getLowerBound(4, 11)) == Catch::Approx(4.11).margin(0.01)));
-    CHECK(((mmat->getUpperBound(4, 11)) == Catch::Approx(4.27).margin(0.01)));
+    CHECK_THAT(mmat->getLowerBound(0, 4), Catch::Matchers::WithinAbs(2.31, 0.01));
+    CHECK_THAT(mmat->getUpperBound(0, 4), Catch::Matchers::WithinAbs(2.47, 0.01));
+    CHECK_THAT(mmat->getLowerBound(4, 11), Catch::Matchers::WithinAbs(4.11, 0.01));
+    CHECK_THAT(mmat->getUpperBound(4, 11), Catch::Matchers::WithinAbs(4.27, 0.01));
   }
   SECTION("3") {
     const std::string smiles = "C/C=C/C=C/C";
     const auto mmat = _getBoundsMatrix(smiles);
-    CHECK(((mmat->getLowerBound(0, 4)) == Catch::Approx(4.1874).margin(1e-4)));
-    CHECK(((mmat->getUpperBound(0, 4)) == Catch::Approx(4.924).margin(1e-4)));
-    CHECK(((mmat->getLowerBound(1, 5)) == Catch::Approx(4.1874).margin(1e-4)));
-    CHECK(((mmat->getUpperBound(1, 5)) == Catch::Approx(4.924).margin(1e-4)));
+    CHECK_THAT(mmat->getLowerBound(0, 4), Catch::Matchers::WithinAbs(4.1874, 1e-4));
+    CHECK_THAT(mmat->getUpperBound(0, 4), Catch::Matchers::WithinAbs(4.924, 1e-4));
+    CHECK_THAT(mmat->getLowerBound(1, 5), Catch::Matchers::WithinAbs(4.1874, 1e-4));
+    CHECK_THAT(mmat->getUpperBound(1, 5), Catch::Matchers::WithinAbs(4.924, 1e-4));
   }
 }
 
@@ -546,8 +546,8 @@ TEST_CASE("testTriangleSmoothing") {
 TEST_CASE("testIssue251") {
   const auto m = "COC=O"_smiles;
   auto bm = _getBoundsMatrix(m);
-  CHECK(((bm->getLowerBound(0, 3)) == Catch::Approx(2.63).margin(0.01)));
-  CHECK(((bm->getUpperBound(0, 3)) == Catch::Approx(2.83).margin(0.01)));
+  CHECK_THAT(bm->getLowerBound(0, 3), Catch::Matchers::WithinAbs(2.63, 0.01));
+  CHECK_THAT(bm->getUpperBound(0, 3), Catch::Matchers::WithinAbs(2.83, 0.01));
 }
 
 TEST_CASE("testIssue284") {
@@ -977,7 +977,7 @@ std::string runblock(const std::vector<std::shared_ptr<RWMol>> &mols,
       }
       field->initialize();
       double eng = field->calcEnergy();
-      if (!((eng) == Catch::Approx(energies[i]).margin(1e-4))) {
+      if (std::abs(eng - energies[i]) > 1e-4) {
         return "Energy mismatch for molecule " + std::to_string(i) +
                " at iteration " + std::to_string(j) + ": " +
                std::to_string(energies[i]) + " != " + std::to_string(eng);
@@ -1036,7 +1036,7 @@ TEST_CASE("testMultiThread") {
     REQUIRE(field);
     field->initialize();
     double eng = field->calcEnergy();
-    CHECK(((eng) == Catch::Approx(energies[i]).margin(1e-4)));
+    CHECK_THAT(eng, Catch::Matchers::WithinAbs(energies[i], 1e-4));
   }
 
   std::vector<std::future<std::string>> tg;
@@ -1163,7 +1163,7 @@ TEST_CASE("testMultiThreadMultiConf") {
     ff2->initialize();
     double e2 = ff2->calcEnergy();
     const RDGeom::PointPtrVect &p2Vect = ff2->positions();
-    CHECK(((e1) == Catch::Approx(e2).margin(ENERGY_TOLERANCE)));
+    CHECK_THAT(e1, Catch::Matchers::WithinAbs(e2, ENERGY_TOLERANCE));
     CHECK(pVect.size() == p2Vect.size());
     double msd = 0.0;
     for (unsigned int i = 0; i < pVect.size(); ++i) {
@@ -1775,8 +1775,8 @@ TEST_CASE("testProvideBoundsMatrix") {
   REQUIRE(cid >= 0);
 
   const auto conf = m->getConformer(cid);
-  CHECK((((conf.getAtomPos(0) - conf.getAtomPos(1)).length()) == Catch::Approx(0.55).margin(0.1)));
-  CHECK((((conf.getAtomPos(0) - conf.getAtomPos(2)).length()) == Catch::Approx(2.0).margin(0.1)));
+  CHECK_THAT((conf.getAtomPos(0) - conf.getAtomPos(1)).length(), Catch::Matchers::WithinAbs(0.55, 0.1));
+  CHECK_THAT((conf.getAtomPos(0) - conf.getAtomPos(2)).length(), Catch::Matchers::WithinAbs(2.0, 0.1));
   boost::logging::enable_logs("rdApp.warning");
 }
 
