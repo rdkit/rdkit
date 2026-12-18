@@ -47,20 +47,13 @@ class RDProps {
   //! returns a list with the names of our \c properties
   STR_VECT getPropList(bool includePrivate = true,
                        bool includeComputed = true) const {
-    const STR_VECT &tmp = d_props.keys();
-    STR_VECT res, computed;
-    if (!includeComputed &&
-        getPropIfPresent(RDKit::detail::computedPropName, computed)) {
-      computed.emplace_back(RDKit::detail::computedPropName);
-    }
-
-    auto pos = tmp.begin();
-    while (pos != tmp.end()) {
-      if ((includePrivate || (*pos)[0] != '_') &&
-          std::find(computed.begin(), computed.end(), *pos) == computed.end()) {
-        res.push_back(*pos);
+    STR_VECT res;
+    res.reserve(d_props.size());
+    for (const auto &item : d_props) {
+      if ((includePrivate || !item.key.starts_with('_')) &&
+          (includeComputed || !detail::isComputed(item.val))) {
+        res.push_back(item.key);
       }
-      ++pos;
     }
     return res;
   }
@@ -72,24 +65,14 @@ class RDProps {
     replaced.
     \param val the value to be stored
     \param computed (optional) allows the \c property to be flagged
-    \c computed.
+    \c computed. Replacing its value preserves this flag until the property
+    is cleared.
   */
 
   //! \overload
   template <typename T>
   void setProp(const std::string_view key, T val, bool computed = false) const {
-    if(key.empty()) {
-      throw ValueErrorException("Cannot set property with empty key");
-    }
-    if (computed) {
-      STR_VECT compLst;
-      getPropIfPresent(RDKit::detail::computedPropName, compLst);
-      if (std::find(compLst.begin(), compLst.end(), key) == compLst.end()) {
-        compLst.emplace_back(key);
-        d_props.setVal(RDKit::detail::computedPropName, compLst);
-      }
-    }
-    d_props.setVal(key, val);
+    d_props.setValImpl(key, val, computed);
   }
 
   //! allows retrieval of a particular property value
@@ -135,34 +118,12 @@ class RDProps {
   /*!
     <b>Notes:</b>
     - if no \c property with name \c key exists, this will be a no-op.
-    - if the \c property is marked as \c computed, it will also be removed
-    from our list of \c computedProperties
   */
   //! \overload
-  void clearProp(const std::string_view key) const {
-    STR_VECT compLst;
-    if (getPropIfPresent(RDKit::detail::computedPropName, compLst)) {
-      auto svi = std::find(compLst.begin(), compLst.end(), key);
-      if (svi != compLst.end()) {
-        compLst.erase(svi);
-        d_props.setVal(RDKit::detail::computedPropName, compLst);
-      }
-    }
-    d_props.clearVal(key);
-  }
+  void clearProp(const std::string_view key) const { d_props.clearVal(key); }
 
   //! clears all of our \c computed \c properties
-  void clearComputedProps() const {
-    STR_VECT compLst;
-    if (getPropIfPresent(RDKit::detail::computedPropName, compLst) &&
-        !compLst.empty()) {
-      for (const auto &sv : compLst) {
-        d_props.clearVal(sv);
-      }
-      compLst.clear();
-      d_props.setVal(RDKit::detail::computedPropName, compLst);
-    }
-  }
+  void clearComputedProps() const { d_props.clearComputed(); }
 
   //! update the properties from another
   /*

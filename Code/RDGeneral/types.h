@@ -47,7 +47,7 @@
 namespace RDKit {
 
 namespace detail {
-// used in various places for computed properties
+// Reserved for the computed property list in binary pickles.
 inline constexpr std::string_view computedPropName = "__computedProps";
 }  // namespace detail
 

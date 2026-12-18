@@ -25,8 +25,18 @@ Co5mos, İlker YILMAZ
   function CalcNumBridgeheadAtoms() may now return different results for some
   molecules. To reflect this, the version number of that descriptor has been
   increased from 2.0 to 3.0.
+- RDKit no longer creates the private `__computedProps` property on molecules,
+  atoms, or bonds. Code that reads that list directly should compare the
+  property names returned by `GetPropNames()` with `includeComputed=True`
+  and `includeComputed=False`, using the same `includePrivate` setting.
+  Computed properties remain accessible by name. Pickles still use the
+  original list format for compatibility with earlier releases.
 
 ## Code removed in this release:
+
+- The experimental `UNSAFE_RDVALUE` encoding has been retired. Its 64-bit
+  representation had no space for computed-property flags. The former
+  `RDValue-doublemagic.h` header now includes the standard tagged union.
 
 ## Deprecated code (to be removed in a future release):
 - The C++ functions `RingUtils::makeRingNeighborMap()` and

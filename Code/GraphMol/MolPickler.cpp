@@ -123,20 +123,26 @@ void MolPickler::_pickleProperties(std::ostream &ss, const RDProps &props,
 namespace {
 
 template <typename SAVEAS, typename STOREAS, typename EXPLICIT>
-inline void unpickleExplicitProperties(std::istream &ss, RDProps &props,
-                                       int version,
-                                       const EXPLICIT &explicitProps) {
-  if (version >= 14000) {
-    std::uint8_t bprops;
-    streamRead(ss, bprops, version);
-    for (const auto &pr : explicitProps) {
-      if (bprops & pr.second) {
-        SAVEAS bv;
-        streamRead(ss, bv, version);
-        props.setProp(pr.first, static_cast<STOREAS>(bv));
-      }
+inline void unpickleTrackedProperties(std::istream &ss, RDProps &props,
+                                      int version,
+                                      const EXPLICIT &explicitProps) {
+  auto &dict = props.getDict();
+  const auto &handlers = MolPickler::getCustomPropHandlers();
+  if (version < 14000) {
+    streamReadProps<unsigned int>(ss, props, handlers, false);
+    return;
+  }
+  detail::readPropDict<std::uint16_t>(ss, dict, handlers);
+  std::uint8_t bprops;
+  streamRead(ss, bprops, version);
+  for (const auto &pr : explicitProps) {
+    if (bprops & pr.second) {
+      SAVEAS bv;
+      streamRead(ss, bv, version);
+      props.setProp(pr.first, static_cast<STOREAS>(bv));
     }
   }
+  detail::restoreComputedProps(dict);
 }
 
 template <typename SAVEAS, typename EXPLICIT>
@@ -226,16 +232,8 @@ bool pickleAtomProperties(std::ostream &ss, const RDProps &props,
 }
 
 void unpickleAtomProperties(std::istream &ss, RDProps &props, int version) {
-  const static PropTracker aprops;
-  if (version >= 14000) {
-    streamReadProps<std::uint16_t>(ss, props,
-                                   MolPickler::getCustomPropHandlers(), false);
-  } else {
-    streamReadProps<unsigned int>(ss, props,
-                                  MolPickler::getCustomPropHandlers(), false);
-  }
-  unpickleExplicitProperties<std::int16_t, int>(ss, props, version,
-                                                PropTracker::explicitAtomProps);
+  unpickleTrackedProperties<std::int16_t, int>(ss, props, version,
+                                               PropTracker::explicitAtomProps);
 }
 
 bool pickleBondProperties(std::ostream &ss, const RDProps &props,
@@ -254,16 +252,8 @@ bool pickleBondProperties(std::ostream &ss, const RDProps &props,
 }
 
 void unpickleBondProperties(std::istream &ss, RDProps &props, int version) {
-  const static PropTracker bprops;
-  if (version >= 14000) {
-    streamReadProps<std::uint16_t>(ss, props,
-                                   MolPickler::getCustomPropHandlers(), false);
-  } else {
-    streamReadProps<unsigned int>(ss, props,
-                                  MolPickler::getCustomPropHandlers(), false);
-  }
-  unpickleExplicitProperties<std::int8_t, int>(ss, props, version,
-                                               PropTracker::explicitBondProps);
+  unpickleTrackedProperties<std::int8_t, int>(ss, props, version,
+                                              PropTracker::explicitBondProps);
 }
 
 }  // namespace
