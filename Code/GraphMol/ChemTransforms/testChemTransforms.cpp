@@ -1201,13 +1201,13 @@ TEST_CASE("testCombineMols", "[ChemTransforms]") {
     CHECK_THAT(mol3->getConformer().getAtomPos(0).x, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).x, 1e-4));
     CHECK_THAT(mol3->getConformer().getAtomPos(0).y, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).y, 1e-4));
     CHECK_THAT(mol3->getConformer().getAtomPos(0).z, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).z, 1e-4));
-
+    
     delete mol3;
     mol3 = combineMols(*mol1, *mol2, RDGeom::Point3D(1, 0, 0));
     REQUIRE(mol3);
     CHECK(mol3->getNumAtoms() == (mol1->getNumAtoms() + mol2->getNumAtoms()));
     REQUIRE(mol3->getNumConformers() == 1);
-    CHECK_THAT(mol3->getConformer().getAtomPos(0).x, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).x, 1e-4));
+    CHECK_THAT(mol3->getConformer().getAtomPos(0).x, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).x - 1.0, 1e-4));
     CHECK_THAT(mol3->getConformer().getAtomPos(0).y, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).y, 1e-4));
     CHECK_THAT(mol3->getConformer().getAtomPos(0).z, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).z, 1e-4));
     delete mol1;

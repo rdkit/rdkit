@@ -1,4 +1,3 @@
-#include <catch2/catch_all.hpp>
 //
 //  Copyright (C) 2022-2023 Tad Hurst, Greg Landrum and other RDKit contributors
 //   @@ All Rights Reserved @@
@@ -8,6 +7,7 @@
 //  of the RDKit source tree.
 //
 
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/RDLog.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/Chirality.h>
@@ -894,9 +894,15 @@ class MrvTests {
     const Conformer &conformer = mol->getConformer();
     const Conformer &readConformer = readMol->getConformer();
     for (size_t i = 0; i < numAtoms; i++) {
-      CHECK_THAT(conformer.getAtomPos(i).x, Catch::Matchers::WithinAbs(readConformer.getAtomPos(i).x, 1e-15));
-      CHECK_THAT(conformer.getAtomPos(i).y, Catch::Matchers::WithinAbs(readConformer.getAtomPos(i).y, 1e-15));
-      CHECK_THAT(conformer.getAtomPos(i).z, Catch::Matchers::WithinAbs(readConformer.getAtomPos(i).z, 1e-15));
+      CHECK_THAT(
+          conformer.getAtomPos(i).x,
+          Catch::Matchers::WithinAbs(readConformer.getAtomPos(i).x, 1e-15));
+      CHECK_THAT(
+          conformer.getAtomPos(i).y,
+          Catch::Matchers::WithinAbs(readConformer.getAtomPos(i).y, 1e-15));
+      CHECK_THAT(
+          conformer.getAtomPos(i).z,
+          Catch::Matchers::WithinAbs(readConformer.getAtomPos(i).z, 1e-15));
     }
   }
 
