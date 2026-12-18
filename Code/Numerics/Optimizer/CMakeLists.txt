@@ -25,4 +25,5 @@ rdkit_catch_test(testOptimizer testOptimizer.cpp LINK_LIBRARIES Optimizer )
 if(RDK_USE_HIGHWAY AND TARGET testOptimizer)
   # lets the test run the kernels on every SIMD target the CPU supports
   target_link_libraries(testOptimizer PRIVATE hwy::hwy)
+  target_compile_definitions(testOptimizer PRIVATE RDK_USE_HIGHWAY)
 endif()

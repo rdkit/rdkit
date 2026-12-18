@@ -108,29 +108,36 @@ UpdateDots HessianTimesDGrad(unsigned int dim,
           hn::ReduceSum(d, sumDGrad), hn::ReduceSum(d, sumXi)};
 }
 
-void UpdateInverseHessian(unsigned int dim, double *HWY_RESTRICT invHessian,
-                          const double *HWY_RESTRICT xi,
-                          const double *HWY_RESTRICT hessDGrad,
-                          const double *HWY_RESTRICT dGrad, double fac,
-                          double fad, double fae) {
+// Update a contiguous part of one row and accumulate its contribution to
+// -H * grad while the updated elements are still in registers.
+HWY_INLINE void updateRow(D d, size_t begin, size_t end, size_t i, double *row,
+                          UpdateVectors broadcast, UpdateVectors columns,
+                          double grad, double *newXi) {
+  const V x = hn::Set(d, broadcast.xi[i]);
+  const V h = hn::Set(d, broadcast.hessDGrad[i]);
+  const V g = hn::Set(d, broadcast.dGrad[i]);
+  const V gradi = hn::Set(d, grad);
+  forEachChunk(d, begin, end, [&](size_t j, size_t count) HWY_ATTR {
+    V delta = hn::Mul(x, load(d, columns.xi + j, count));
+    delta = hn::NegMulAdd(h, load(d, columns.hessDGrad + j, count), delta);
+    delta = hn::MulAdd(g, load(d, columns.dGrad + j, count), delta);
+    const V updated = hn::Add(load(d, row + j, count), delta);
+    store(d, updated, row + j, count);
+    const V direction = load(d, newXi + j, count);
+    store(d, hn::NegMulAdd(updated, gradi, direction), newXi + j, count);
+  });
+}
+
+void UpdateInverseHessian(unsigned int dim, double *invHessian,
+                          UpdateVectors v, UpdateVectors scaled,
+                          const double *grad, double *newXi) {
   const D d;
-  // update the upper triangle (j >= i) and mirror it, which keeps the matrix
-  // exactly symmetric
+  std::fill_n(newXi, dim, 0.0);
   for (size_t i = 0; i < dim; ++i) {
-    const V pxi = hn::Set(d, fac * xi[i]);
-    const V hdgi = hn::Set(d, fad * hessDGrad[i]);
-    const V dgi = hn::Set(d, fae * dGrad[i]);
     double *row = invHessian + i * dim;
-    forEachChunk(d, i, dim, [&](size_t j, size_t count) HWY_ATTR {
-      V h = load(d, row + j, count);
-      h = hn::MulAdd(pxi, load(d, xi + j, count), h);
-      h = hn::NegMulAdd(hdgi, load(d, hessDGrad + j, count), h);
-      h = hn::MulAdd(dgi, load(d, dGrad + j, count), h);
-      store(d, h, row + j, count);
-    });
-    for (size_t j = i + 1; j < dim; ++j) {
-      invHessian[j * dim + i] = row[j];
-    }
+    // Scale the smaller index in both triangles for exact symmetry.
+    updateRow(d, 0, i, i, row, v, scaled, grad[i], newXi);
+    updateRow(d, i, dim, i, row, scaled, v, grad[i], newXi);
   }
 }
 
@@ -165,11 +172,10 @@ UpdateDots hessianTimesDGrad(unsigned int dim, const double *invHessian,
 }
 
 void updateInverseHessian(unsigned int dim, double *invHessian,
-                          const double *xi, const double *hessDGrad,
-                          const double *dGrad, double fac, double fad,
-                          double fae) {
+                          UpdateVectors v, UpdateVectors scaled,
+                          const double *grad, double *newXi) {
   HWY_DYNAMIC_DISPATCH(UpdateInverseHessian)
-  (dim, invHessian, xi, hessDGrad, dGrad, fac, fad, fae);
+  (dim, invHessian, v, scaled, grad, newXi);
 }
 
 void newDirection(unsigned int dim, const double *invHessian,

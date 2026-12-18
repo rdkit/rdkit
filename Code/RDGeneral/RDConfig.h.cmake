@@ -14,7 +14,6 @@
 #cmakedefine RDK_USE_BOOST_STACKTRACE
 
 #cmakedefine RDK_OPTIMIZE_POPCNT
-#cmakedefine RDK_USE_HIGHWAY
 
 #cmakedefine RDK_BUILD_THREADSAFE_SSS
 

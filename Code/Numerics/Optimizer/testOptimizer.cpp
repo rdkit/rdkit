@@ -250,9 +250,17 @@ void checkBFGSKernels() {
 
     const double fac = 0.7, fad = 0.2, fae = 1.3;
     auto updated = sym;
-    BFGSOpt::detail::updateInverseHessian(dim, updated.data(), a.data(),
-                                          b.data(), c.data(), fac, fad, fae);
+    std::vector<double> sa(dim), sb(dim), sc(dim);
     for (unsigned int i = 0; i < dim; ++i) {
+      sa[i] = fac * a[i];
+      sb[i] = fad * b[i];
+      sc[i] = fae * c[i];
+    }
+    BFGSOpt::detail::updateInverseHessian(
+        dim, updated.data(), {a.data(), b.data(), c.data()},
+        {sa.data(), sb.data(), sc.data()}, hd.data(), xi.data());
+    for (unsigned int i = 0; i < dim; ++i) {
+      CHECK_THAT(xi[i], near(-dot(&updated[i * dim], hd.data())));
       for (unsigned int j = 0; j < dim; ++j) {
         double expected = sym[i * dim + j] + fac * a[i] * a[j] -
                           fad * b[i] * b[j] + fae * c[i] * c[j];

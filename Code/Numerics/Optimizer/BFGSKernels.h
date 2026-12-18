@@ -41,15 +41,17 @@ RDKIT_OPTIMIZER_EXPORT UpdateDots hessianTimesDGrad(unsigned int dim,
                                                     const double *xi,
                                                     double *hessDGrad);
 
-//! Applies the BFGS update to the (symmetric) inverse Hessian
-/*!
-  invHessian += fac * xi xi^T - fad * hessDGrad hessDGrad^T
-              + fae * dGrad dGrad^T
-*/
+struct UpdateVectors {
+  const double *xi;
+  const double *hessDGrad;
+  const double *dGrad;
+};
+
+//! Update the symmetric inverse Hessian and compute newXi = -invHessian * grad.
+// scaled holds fac * xi, fad * hessDGrad and fae * dGrad, respectively.
 RDKIT_OPTIMIZER_EXPORT void updateInverseHessian(
-    unsigned int dim, double *invHessian, const double *xi,
-    const double *hessDGrad, const double *dGrad, double fac, double fad,
-    double fae);
+    unsigned int dim, double *invHessian, UpdateVectors v, UpdateVectors scaled,
+    const double *grad, double *newXi);
 
 //! Sets xi = -(invHessian * grad)
 RDKIT_OPTIMIZER_EXPORT void newDirection(unsigned int dim,
