@@ -1253,9 +1253,9 @@ TEST_CASE("in place operations") {
   }
   SECTION("disconnect organometallics") {
     auto m("[CH2-](->[K+])c1ccccc1"_smiles);
-    REQUIRE(m);
+    TEST_ASSERT(m);
     MolStandardize::disconnectOrganometallicsInPlace(*m);
-    CHECK(MolToSmiles(*m) == "[CH2-]c1ccccc1.[K+]");
+    TEST_ASSERT(MolToSmiles(*m) == "[CH2-]c1ccccc1.[K+]");
   }
 }
 

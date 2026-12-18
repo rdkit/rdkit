@@ -631,9 +631,9 @@ M  END
   REQUIRE(r1.size() == 2);
   REQUIRE(r1[1]->getAtomWithIdx(0)->getAtomicNum() == 1);
   auto conf = r1[1]->getConformer();
-  CHECK_THAT(conf.getAtomPos(0).x, !Catch::Matchers::WithinAbs(0.0, 1e-4));
-  CHECK_THAT(conf.getAtomPos(0).y, !Catch::Matchers::WithinAbs(0.0, 1e-4));
-  CHECK_THAT(conf.getAtomPos(0).z, Catch::Matchers::WithinAbs(0.0, 1e-4));
+  REQUIRE(!feq(conf.getAtomPos(0).x, 0.0));
+  REQUIRE(!feq(conf.getAtomPos(0).y, 0.0));
+  REQUIRE(feq(conf.getAtomPos(0).z, 0.0));
 }
 
 TEST_CASE("testSDFGRoupMultiCoreNoneShouldMatch", "[RGroupDecomp]") {

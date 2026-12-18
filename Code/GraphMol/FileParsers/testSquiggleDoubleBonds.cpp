@@ -47,6 +47,7 @@ class MolTest {
 };
 
 void testMolFiles(const MolTest *molFileTest) {
+  BOOST_LOG(rdInfoLog) << "testing marvin writing" << std::endl;
 
   std::string rdbase = getenv("RDBASE");
   std::string fName =
@@ -92,6 +93,7 @@ void testMolFiles(const MolTest *molFileTest) {
       CHECK(expectedStr == outMolStr);
     }
 
+    BOOST_LOG(rdInfoLog) << "done" << std::endl;
   } catch (const std::exception &e) {
     if (molFileTest->expectedResult != false) {
       throw;
