@@ -793,7 +793,8 @@ void EmbeddedFrag::embedFusedRings(const RDKit::VECT_INT_VECT &sssrRings,
 
     // If this ring is a macrocycle, generate its coordinates with fusion
     // constraints
-    if (fusedRings[nextId].size() > MACROCYCLE_SIZE_THRESHOLD) {
+    if (useDeNovoMacrocycleGeneration &&
+        fusedRings[nextId].size() > MACROCYCLE_SIZE_THRESHOLD) {
       // Build bitset of all atoms in fused system
       boost::dynamic_bitset<> ring_atoms(dp_mol->getNumAtoms());
       for (const auto &ring : fusedRings) {

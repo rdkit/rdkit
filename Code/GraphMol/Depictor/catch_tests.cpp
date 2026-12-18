@@ -104,6 +104,37 @@ TEST_CASE("bridged drawing fallback preserves SSSR topology") {
   CHECK(fragment.GetEmbeddedAtoms().size() == blockAtoms.size());
 }
 
+TEST_CASE("de novo flag controls fused macrocycle attachment") {
+  // Two 12-membered rings sharing one bond. Without de novo generation,
+  // both rings must retain their regular-polygon fallback geometry.
+  auto mol = "C1CCCCCC2CCCCCCCCCCC2CCCC1"_smiles;
+  REQUIRE(mol);
+  VECT_INT_VECT rings;
+  MolOps::findSSSR(*mol, rings, true);
+  REQUIRE(rings.size() == 2);
+  REQUIRE(rings[0].size() == 12);
+  REQUIRE(rings[1].size() == 12);
+  auto deNovo = GENERATE(false, true);
+  RDDepict::EmbeddedFrag fragment(mol.get(), rings, false, deNovo);
+  bool allRegular = true;
+  for (const auto &ring : rings) {
+    const auto expectedCosine = std::cos(M_PI - 2 * M_PI / ring.size());
+    for (size_t i = 0; i < ring.size(); ++i) {
+      const auto &point = fragment.GetEmbeddedAtom(ring[i]).loc;
+      const auto before =
+          fragment.GetEmbeddedAtom(ring[(i + ring.size() - 1) % ring.size()])
+              .loc -
+          point;
+      const auto after =
+          fragment.GetEmbeddedAtom(ring[(i + 1) % ring.size()]).loc - point;
+      const auto cosine =
+          before.dotProduct(after) / (before.length() * after.length());
+      allRegular = allRegular && std::abs(cosine - expectedCosine) < 1e-6;
+    }
+  }
+  CHECK(allRegular == !deNovo);
+}
+
 TEST_CASE(
     "github #4504: overlapping coordinates with 1,1-disubstituted "
     "cyclobutanes") {
