@@ -16,8 +16,10 @@
 #include <GraphMol/MolBundle.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/FileParsers/FileParsers.h>
+#include <GraphMol/MolOps.h>
 #include <GraphMol/Fingerprints/Fingerprints.h>
 #include <GraphMol/Fingerprints/MorganFingerprints.h>
+#include <GraphMol/Fingerprints/MACCS.h>
 #include <RDGeneral/Exceptions.h>
 #include <GraphMol/Fingerprints/RDKitFPGenerator.h>
 #include <GraphMol/Fingerprints/MorganGenerator.h>
@@ -943,5 +945,101 @@ TEST_CASE("toJSON") {
     auto jsonStr2 = generatorToJSON(*fpGenerator2);
     CHECK(jsonStr == jsonStr2);
     CHECK(*fp1 == *fp2);
+  }
+}
+TEST_CASE("MACCS ring and recursive keys match their SMARTS definitions") {
+  // the keys MACCS.cpp answers from ring systems or by matching the
+  // alternatives of a recursive SMARTS one at a time
+  const std::vector<std::tuple<unsigned int, std::string, unsigned int>> keys{
+      {8, "[!#6!#1]1~*~*~*~1", 0},
+      {11, "*1~*~*~*~1", 0},
+      {16, "[!#6!#1]1~*~*~1", 0},
+      {19, "*1~*~*~*~*~*~*~1", 0},
+      {22, "*1~*~*~1", 0},
+      {83, "[!#6!#1]1~*~*~*~*~1", 0},
+      {90,
+       "[$([!#6!#1!H0]~*~*~[CH2]~*),$([!#6!#1!H0R]1@[R]@[R]@[CH2R]1),$([!#6!#"
+       "1!H0]~[R]1@[R]@[CH2R]1)]",
+       0},
+      {91,
+       "[$([!#6!#1!H0]~*~*~*~[CH2]~*),$([!#6!#1!H0R]1@[R]@[R]@[R]@[CH2R]1),$(["
+       "!#6!#1!H0]~[R]1@[R]@[R]@[CH2R]1),$([!#6!#1!H0]~*~[R]1@[R]@[CH2R]1)]",
+       0},
+      {96, "*1~*~*~*~*~1", 0},
+      {98, "[!#6!#1]1~*~*~*~*~*~1", 0},
+      {101,
+       "[$([R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1),$([R]1@[R]@[R]@[R]@[R]@[R]@[R]@"
+       "[R]@[R]@1),$([R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1),$([R]1@[R]@["
+       "R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1),$([R]1@[R]@[R]@[R]@[R]@[R]@[R]@["
+       "R]@[R]@[R]@[R]@[R]@1),$([R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@["
+       "R]@[R]@1),$([R]1@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@[R]@1"
+       ")]",
+       0},
+      {116, "[$([CH3]~*~*~[CH2]~*),$([CH3]~*1~*~[CH2]1)]", 0},
+      {128,
+       "[$(*~[CH2]~*~*~*~[CH2]~*),$([R]1@[CH2R]@[R]@[R]@[R]@[CH2R]1),$(*~[CH2]"
+       "~[R]1@[R]@[R]@[CH2R]1),$(*~[CH2]~*~[R]1@[R]@[CH2R]1)]",
+       0},
+      {129,
+       "[$(*~[CH2]~*~*~[CH2]~*),$([R]1@[CH2]@[R]@[R]@[CH2R]1),$(*~[CH2]~[R]1@["
+       "R]@[CH2R]1)]",
+       0},
+      {145, "*1~*~*~*~*~*~1", 1},
+      {147, "[$(*~[CH2]~[CH2]~*),$([R]1@[CH2R]@[CH2R]1)]", 0},
+      {163, "*1~*~*~*~*~*~1", 0},
+  };
+  const std::vector<std::string> smiles{
+      "C1CC1",
+      "C1CCC1",
+      "C1CNC1",
+      "C1CC1C1CC1",
+      "C1CC2(C1)CC2",
+      "C1CC12CC2",
+      "C1CCC2(CC1)CCCCC2",
+      "C1CC2CCC1C2",
+      "C1CC2CCC1CC2",
+      "C1C2CC3CC1CC(C2)C3",
+      "C12C3C4C1C5C2C3C45",
+      "C12C3C1C4C2C34",
+      "c1ccccc1",
+      "c1ccccc1.c1ccccc1",
+      "c1ccc(cc1)-c1ccccc1",
+      "C1CCOCC1",
+      "c1ccc2ccccc2c1",
+      "c1ccc2[nH]ccc2c1",
+      "c1cc2ccc3cccc4ccc(c1)c2c34",
+      "C1CCCCCC1",
+      "C1CCNCCC1",
+      "C1CCCCCCC1",
+      "C1CCCCCCCCCCCCC1",
+      "C1CCCCCCCCCCCCCC1",
+      "O=C1CCCCCCCCCCCCCCCCCCCCC1",
+      "C1CCC2(CC1)CCC1(CC2)CCCCCCC1",
+      "OCCC1CCCC1",
+      "NCC1CCC1",
+      "CC1CC1C",
+      "C1CC[NH2]->[Pt]<-[NH2]1",
+      "CCO.C1CC1",
+  };
+  for (const auto &smi : smiles) {
+    std::unique_ptr<RWMol> sssrMol(SmilesToMol(smi));
+    REQUIRE(sssrMol);
+    // the same molecule with the rings found by fastFindRings
+    RWMol fastMol(*sssrMol);
+    fastMol.getRingInfo()->reset();
+    MolOps::fastFindRings(fastMol);
+    for (const auto mol : {static_cast<ROMol *>(sssrMol.get()),
+                           static_cast<ROMol *>(&fastMol)}) {
+      std::unique_ptr<ExplicitBitVect> fp(
+          MACCSFingerprints::getFingerprintAsBitVect(*mol));
+      for (const auto &[bit, sma, minCount] : keys) {
+        INFO(smi << " bit " << bit);
+        std::unique_ptr<RWMol> query(SmartsToMol(sma));
+        REQUIRE(query);
+        std::vector<MatchVectType> matches;
+        const auto count = SubstructMatch(*mol, *query, matches, true, true);
+        CHECK((*fp)[bit] == (count > minCount));
+      }
+    }
   }
 }
