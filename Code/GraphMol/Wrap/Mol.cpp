@@ -322,9 +322,7 @@ struct mol_wrapper {
                        "query conformer ID")
         .def_readwrite("tol2", &RDKit::AtomCoordsMatchFunctor::d_tol2,
                        "squared distance tolerance");
-    // atomProperties and bondProperties are assigned from Python lists.
-    // Don't rely on another module (e.g. the MaeWriter wrapper, which is only
-    // built with MaeParser support) having registered this converter.
+    // Load the vector<string> converter for use in other imports
     iterable_converter().from_python<std::vector<std::string>>();
     python::class_<RDKit::SubstructMatchParameters, boost::noncopyable>(
         "SubstructMatchParameters",
@@ -951,8 +949,7 @@ struct mol_wrapper {
              "specified properties.\n")
 
         .def("GetRingInfo", &ROMol::getRingInfo,
-             python::return_internal_reference<1>(),
-             python::args("self"),
+             python::return_internal_reference<1>(), python::args("self"),
              "Returns the number of molecule's RingInfo object.\n\n");
     python::register_ptr_to_python<std::shared_ptr<ROMol>>();
 
