@@ -33,11 +33,6 @@ using STR_VECT = std::vector<std::string>;
 class RDKIT_RDGENERAL_EXPORT Dict;
 namespace detail {
 void restoreComputedProps(Dict &dict);
-// Keep the flag with the value so it follows dictionary copies and erases.
-inline constexpr short computedFlag = 1;
-inline bool isComputed(const RDValue &value) {
-  return value.reserved_tag & computedFlag;
-}
 }  // namespace detail
 
 //! \brief The \c Dict class can be used to store objects of arbitrary
@@ -108,7 +103,7 @@ class RDKIT_RDGENERAL_EXPORT Dict {
           const bool wasComputed = detail::isComputed(target->val);
           copy_rdvalue(target->val, opair.val);
           if (wasComputed) {
-            target->val.reserved_tag |= detail::computedFlag;
+            detail::setComputed(target->val, true);
           }
         }
       }
@@ -394,7 +389,7 @@ class RDKIT_RDGENERAL_EXPORT Dict {
     }
     _hasNonPodData |= it->val.needsCleanup();
     if (computed) {
-      it->val.reserved_tag |= detail::computedFlag;
+      detail::setComputed(it->val, true);
     }
   }
 

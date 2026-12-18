@@ -216,7 +216,7 @@ inline std::vector<std::string> *valuePtrCast<std::vector<std::string>>(
 struct RDValue {
   RDTypeTag::detail::Value value;
   short type;
-  short reserved_tag = 0;  // property flags, see Dict.h
+  short reserved_tag = 0;  // property flags, see detail::setComputed below
 
   inline RDValue() : value(0.0), type(RDTypeTag::EmptyTag) {}
   // Pod Style (Direct storage)
@@ -311,6 +311,24 @@ struct RDValue {
     rdvalue.destroy();
   }
 };
+
+namespace detail {
+// Only bit 0 belongs to computed properties. Preserve the other bits when
+// restoring the computed property list from a pickle.
+inline constexpr short computedFlag = 1;
+
+inline bool isComputed(const RDValue &value) {
+  return value.reserved_tag & computedFlag;
+}
+
+inline void setComputed(RDValue &value, bool computed) {
+  if (computed) {
+    value.reserved_tag |= computedFlag;
+  } else {
+    value.reserved_tag &= ~computedFlag;
+  }
+}
+}  // namespace detail
 
 /////////////////////////////////////////////////////////////////////////////////////
 // Given two RDValue::Values - copy the appropriate structure

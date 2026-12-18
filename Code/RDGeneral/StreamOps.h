@@ -624,9 +624,7 @@ inline void restoreComputedProps(Dict &dict) {
       auto &names = rdvalue_cast<STR_VECT &>(item.val);
       std::ranges::sort(names);
       for (auto &entry : dict._data) {
-        if (std::ranges::binary_search(names, entry.key)) {
-          entry.val.reserved_tag |= computedFlag;
-        }
+        setComputed(entry.val, std::ranges::binary_search(names, entry.key));
       }
       dict.clearVal(computedPropName);
       return;

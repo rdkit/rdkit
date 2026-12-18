@@ -287,6 +287,18 @@ TEST_CASE("testStringToDouble") {
 		    std::bad_any_cast);
 }
 
+TEST_CASE("Restoring computed names replaces stale flags") {
+  RDProps props;
+  props.setProp("keep", 1, true);
+  props.setProp("discard", 2);
+  props.setProp(detail::computedPropName, STR_VECT{"discard"});
+  detail::restoreComputedProps(props.getDict());
+  props.clearComputedProps();
+  CHECK(props.hasProp("keep"));
+  CHECK_FALSE(props.hasProp("discard"));
+  CHECK_FALSE(props.hasProp(detail::computedPropName));
+}
+
 TEST_CASE("Computed property metadata is confined to the stream") {
   std::stringstream ss;
   SECTION("Read an unsorted legacy list preceding its values") {

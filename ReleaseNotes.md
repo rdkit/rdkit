@@ -26,7 +26,11 @@ Co5mos, İlker YILMAZ
   molecules. To reflect this, the version number of that descriptor has been
   increased from 2.0 to 3.0.
 - RDKit no longer creates the private `__computedProps` property on molecules,
-  atoms, or bonds. Computed properties themselves remain accessible as before.
+  atoms, or bonds. Code that reads that list directly should compare the
+  property names returned by `GetPropNames()` with `includeComputed=True`
+  and `includeComputed=False`, using the same `includePrivate` setting.
+  Computed properties remain accessible by name. Pickles still use the
+  original list format for compatibility with earlier releases.
 
 ## Code removed in this release:
 
