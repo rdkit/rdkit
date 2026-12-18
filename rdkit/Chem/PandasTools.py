@@ -127,6 +127,7 @@ and also disable escaping of HTML where needed.
 '''
 
 import logging
+import math
 import sys
 from base64 import b64encode
 
@@ -450,7 +451,7 @@ def WriteSDF(df, out, molColName='ROMol', idName=None, properties=None, allNumer
   if allNumeric:
     properties.extend([
       dt for dt in df.dtypes.keys()
-      if not pd.api.types.is_string_dtype(df.dtypes[dt]) and (np.issubdtype(df.dtypes[dt], np.floating) or np.issubdtype(df.dtypes[dt], np.integer))
+      if pd.api.types.is_float_dtype(df.dtypes[dt]) or pd.api.types.is_integer_dtype(df.dtypes[dt])
     ])
 
   if molColName in properties:
@@ -469,11 +470,9 @@ def WriteSDF(df, out, molColName='ROMol', idName=None, properties=None, allNumer
         mol.SetProp('_Name', str(row[1][idName]))
     for p in properties:
       cell_value = row[1][p]
-      # Make sure float does not get formatted in E notation
+      # Preserve float precision without using E notation.
       if np.issubdtype(type(cell_value), np.floating):
-        s = '{:f}'.format(cell_value).rstrip("0")  # "f" will show 7.0 as 7.00000
-        if s[-1] == ".":
-          s += "0"  # put the "0" back on if it's something like "7."
+        s = np.format_float_positional(cell_value, trim='0')
         mol.SetProp(p, s)
       else:
         mol.SetProp(p, str(cell_value))
@@ -514,12 +513,26 @@ def SaveSMILESFromFrame(frame, outFile, molCol='ROMol', NamesCol='', isomericSmi
     w.close()
 
 
+def _is_finite_number(value):
+  '''Finite real numbers, including numpy scalars. Missing and non-numeric values are not.'''
+  if isinstance(value, np.generic):
+    try:
+      value = value.item()
+    except (ValueError, AttributeError):
+      return False
+  try:
+    return math.isfinite(value)
+  except (TypeError, ValueError):
+    return False
+
+
 def SaveXlsxFromFrame(frame, outFile, molCol='ROMol', size=(300, 300), dpi=XLSX_DEFAULT_DPI, formats=None):
   """
       Saves pandas DataFrame as a xlsx file with embedded images.
       molCol can be either a single column label or a list of column labels.
       It maps numpy data types to excel cell types:
       int, float -> number
+      non-finite float (NaN/Inf) -> string ('nan', 'inf', '-inf')
       datetime -> datetime
       object -> string (limited to 32k character - xlsx limitations)
 
@@ -585,8 +598,12 @@ def SaveXlsxFromFrame(frame, outFile, molCol='ROMol', size=(300, 300), dpi=XLSX_
         worksheet.write_string(row_idx_actual, col_idx,
                                str(row[col])[:32000], cell_formats['write_string'])
       elif ('float' in str(dataTypes[col])) or ('int' in str(dataTypes[col])):
-        if (row[col] != np.nan) or (row[col] != np.inf):
+        # write_number rejects NaN/Inf. WriteSDF keeps those as text, so do the same.
+        if _is_finite_number(row[col]):
           worksheet.write_number(row_idx_actual, col_idx, row[col], cell_formats['write_number'])
+        else:
+          worksheet.write_string(row_idx_actual, col_idx,
+                                 str(row[col])[:32000], cell_formats['write_string'])
       elif 'datetime' in str(dataTypes[col]):
         worksheet.write_datetime(row_idx_actual, col_idx, row[col], cell_formats['write_datetime'])
     if have_img:

@@ -1,3 +1,11 @@
+# Copyright (C) 2009-2026 Greg Landrum and other RDKit contributors
+#   All rights reserved.
+#
+#  This file is part of the RDKit.
+#  The contents are covered by the terms of the BSD license
+#  which is included in the file license.txt, found at the root
+#  of the RDKit source tree.
+
 import gc
 from os import environ
 from pathlib import Path
@@ -473,6 +481,15 @@ class TestCase(unittest.TestCase):
     self.assertEqual(rdMD.CalcNumBridgeheadAtoms(m, atoms=sa), 2)
     self.assertEqual(len(sa), 2)
     self.assertEqual(sorted(sa), [6, 9])
+
+  def testSAScore(self):
+    aspirin = Chem.MolFromSmiles('CC(=O)Oc1ccccc1C(=O)O')
+    self.assertAlmostEqual(rdMD.CalcSAScore(aspirin), 1.580040, 4)
+    # the new stereo perception finds a third, dependent, stereocenter here
+    trimethylcyclohexane = Chem.MolFromSmiles('C1CC(C)C(C)C(C)C1')
+    self.assertAlmostEqual(rdMD.CalcSAScore(trimethylcyclohexane), 3.031471, 4)
+    with self.assertRaises(ValueError):
+      rdMD.CalcSAScore(Chem.Mol())
 
   def testNumRotatableBonds(self):
     for s in [
@@ -964,7 +981,111 @@ class TestCase(unittest.TestCase):
         self.assertTrue(len(all_pts[i]) == 320)
         self.assertTrue(len(all_pts[i]) >= len(pts[i]))
 
-        
+  
+  def testPortedDescriptors(self):
+    m = Chem.MolFromSmiles('c1ccccc1C(=O)NCC[NH3+]')
+    estate = rdMD.CalcEStateIndices(m)
+    self.assertEqual(len(estate), m.GetNumAtoms())
+    self.assertAlmostEqual(rdMD.CalcMaxEStateIndex(m), max(estate))
+    self.assertAlmostEqual(rdMD.CalcMinEStateIndex(m), min(estate))
+    self.assertAlmostEqual(rdMD.CalcMaxAbsEStateIndex(m), max(abs(x) for x in estate))
+    self.assertAlmostEqual(rdMD.CalcMinAbsEStateIndex(m), min(abs(x) for x in estate))
+    
+    estateStruct = rdMD.CalcEStates(m)
+    self.assertAlmostEqual(estateStruct.maxEState, max(estate))
+    self.assertAlmostEqual(estateStruct.minEState, min(estate))
+    self.assertAlmostEqual(estateStruct.maxAbsEState, max(abs(x) for x in estate))
+    self.assertAlmostEqual(estateStruct.minAbsEState, min(abs(x) for x in estate))
+    
+    self.assertEqual(len(rdMD.CalcEState_VSA(m)), 11)
+    self.assertEqual(len(rdMD.CalcVSA_EState(m)), 10)
+    self.assertEqual(len(rdMD.CalcEState_VSA(m, bins=[0.0, 1.0])), 3)
+    self.assertAlmostEqual(sum(rdMD.CalcVSA_EState(m, bins=[5.0])), sum(estate))
+
+    self.assertAlmostEqual(rdMD.CalcChi0(Chem.MolFromSmiles('CC')), 2.0)
+    self.assertAlmostEqual(rdMD.CalcChi1(Chem.MolFromSmiles('CC')), 1.0)
+    self.assertGreater(rdMD.CalcBalabanJ(m), 0)
+    self.assertGreater(rdMD.CalcBertzCT(m), rdMD.CalcBertzCT(m, cutoff=1) - 1e-8)
+    if hasattr(rdMD, "CalcIpc"):
+      self.assertAlmostEqual(rdMD.CalcIpc(m, avg=True), rdMD.CalcAvgIpc(m))
+
+    self.assertAlmostEqual(rdMD.CalcHeavyAtomMolWt(Chem.MolFromSmiles('CC')), 24.022, places=3)
+    self.assertEqual(rdMD.CalcNumValenceElectrons(Chem.MolFromSmiles('CC')), 14)
+    self.assertEqual(rdMD.CalcNumRadicalElectrons(Chem.MolFromSmiles('C[CH]')), 2)
+    self.assertGreater(rdMD.CalcMaxPartialCharge(m), rdMD.CalcMinPartialCharge(m))
+    self.assertEqual(rdMD.CalcMaxPartialCharge(Chem.Mol()), -500)
+    self.assertGreaterEqual(rdMD.CalcMaxAbsPartialCharge(m), rdMD.CalcMinAbsPartialCharge(m))
+    self.assertGreater(rdMD.CalcFpDensityMorgan(m, 2), rdMD.CalcFpDensityMorgan(m, 1))
+
+    names = rdMD.GetFragmentDescriptorNames()
+    self.assertEqual(len(names), 85)
+    self.assertEqual(len(rdMD.GetFragmentDescriptorSmarts()), 85)
+    counts = rdMD.CalcFragmentDescriptors(m)
+    self.assertEqual(counts[names.index('fr_amide')], 1)
+    self.assertEqual(rdMD.CalcFragmentDescriptor(m, 'fr_benzene'), 1)
+    with self.assertRaises(KeyError):
+      rdMD.CalcFragmentDescriptor(m, 'fr_nonsense')
+
+    props = rdMD.CalcQEDProperties(m)
+    self.assertEqual(len(props), 8)
+    self.assertAlmostEqual(rdMD.CalcQED(m), rdMD.CalcQED(m, qedProperties=props))
+    self.assertNotAlmostEqual(rdMD.CalcQED(m), rdMD.CalcQED(m, weights=[1.0] * 8))
+    with self.assertRaises(ValueError):
+      rdMD.CalcQED(m, weights=[1.0])
+    self.assertAlmostEqual(
+      rdMD.CalcQED(Chem.MolFromSmiles('N=C(CCSCc1csc(N=C(N)N)n1)NS(N)(=O)=O')), 0.253, places=3)
+
+    self.assertAlmostEqual(rdMD.CalcSPS(m) * m.GetNumHeavyAtoms(), rdMD.CalcSPS(m, normalize=False))
+    for nm in ('EStateIndices', 'MaxEStateIndex', 'EState_VSA', 'VSA_EState', 'Chi0', 'Chi1',
+               'BalabanJ', 'BertzCT', 'Ipc', 'AvgIpc', 'HeavyAtomMolWt', 'NumValenceElectrons',
+               'NumRadicalElectrons', 'MaxPartialCharge', 'FpDensityMorgan',
+               'FragmentDescriptors', 'QED', 'SPS'):
+      self.assertTrue(getattr(rdMD, f'_Calc{nm}_version'))
+
+  def testDCLVDotDensity(self):
+      fname = Path(environ["RDBASE"]) / 'Code' / 'GraphMol' / 'Descriptors' / 'test_data' / 'ethane.sdf'
+      mol = Chem.MolFromMolFile(str(fname))
+      dclv = rdMD.DoubleCubicLatticeVolume(mol)
+      self.assertEqual(dclv.dotDensity, rdMD.DCLVDotDensity.Dots320)
+      self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 320)
+      coarse_area = dclv.GetSurfaceArea()
+      dclv.dotDensity = rdMD.DCLVDotDensity.Dots1280
+      self.assertEqual(dclv.dotDensity, rdMD.DCLVDotDensity.Dots1280)
+      self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 1280)
+      medium_area = dclv.GetSurfaceArea()
+      self.assertNotEqual(medium_area, coarse_area)
+      dclv.dotDensity = rdMD.DCLVDotDensity.Dots5120
+      self.assertEqual(dclv.dotDensity, rdMD.DCLVDotDensity.Dots5120)
+      self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 5120)
+      self.assertNotEqual(dclv.GetSurfaceArea(), coarse_area)
+      with self.assertRaises((TypeError, ValueError)):
+        dclv.dotDensity = "invalid"
+      dclv.dotDensity = rdMD.DCLVDotDensity.Dots1280
+      self.assertAlmostEqual(dclv.GetSurfaceArea(), medium_area)
+      self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 1280)
+      dclv.dotDensity = rdMD.DCLVDotDensity.Dots320
+      self.assertAlmostEqual(dclv.GetSurfaceArea(), coarse_area)
+  
+  def testDCLVRadiiLength(self):
+    fname = str(Path(environ["RDBASE"]) / 'Code' / 'GraphMol' / 'Descriptors' / 'test_data' /
+                'ethane.sdf')
+    mol = Chem.MolFromMolFile(fname)
+    self.assertEqual(mol.GetNumAtoms(), 2)
+    expected = rdMD.DoubleCubicLatticeVolume(mol, [1.7, 1.7]).GetSurfaceArea()
+    # an empty list asks for the default radii, as leaving the argument out does
+    self.assertAlmostEqual(rdMD.DoubleCubicLatticeVolume(mol, []).GetSurfaceArea(), expected)
+    with self.assertRaisesRegex(ValueError,
+                                'radii must be empty or have at least one entry per atom'):
+      rdMD.DoubleCubicLatticeVolume(mol, [1.7])
+    # entries past the last atom are ignored
+    self.assertAlmostEqual(
+      rdMD.DoubleCubicLatticeVolume(mol, [1.7, 1.7, 10.0]).GetSurfaceArea(), expected)
+
+  def testDCLVEmptyMolecule(self):
+    mol = Chem.RWMol()
+    mol.AddConformer(Chem.Conformer(0), assignId=True)
+    with self.assertRaisesRegex(ValueError, 'Empty molecule'):
+      rdMD.DoubleCubicLatticeVolume(mol)
 
 
 if __name__ == '__main__':

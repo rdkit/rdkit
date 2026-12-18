@@ -63,11 +63,21 @@ using namespace RDKit;
 SASAOpts::SASAOpts()
     : algorithm(SASAOpts::LeeRichards),
       classifier(SASAOpts::Protor),
-      probeRadius(FREESASA_DEF_PROBE_RADIUS) {}
+      probeRadius(FREESASA_DEF_PROBE_RADIUS),
+      shrakeRupleyNumPoints(FREESASA_DEF_SR_N),
+      leeRichardsNumSlices(FREESASA_DEF_LR_N) {}
 SASAOpts::SASAOpts(SASAOpts::Algorithm alg, SASAOpts::Classifier cls)
-    : algorithm(alg), classifier(cls), probeRadius(FREESASA_DEF_PROBE_RADIUS) {}
+    : algorithm(alg),
+      classifier(cls),
+      probeRadius(FREESASA_DEF_PROBE_RADIUS),
+      shrakeRupleyNumPoints(FREESASA_DEF_SR_N),
+      leeRichardsNumSlices(FREESASA_DEF_LR_N) {}
 SASAOpts::SASAOpts(SASAOpts::Algorithm alg, SASAOpts::Classifier cls, double pr)
-    : algorithm(alg), classifier(cls), probeRadius(pr) {}
+    : algorithm(alg),
+      classifier(cls),
+      probeRadius(pr),
+      shrakeRupleyNumPoints(FREESASA_DEF_SR_N),
+      leeRichardsNumSlices(FREESASA_DEF_LR_N) {}
 
 bool classifyAtoms(ROMol &mol, std::vector<double> &radii,
                    const SASAOpts &opts) {
@@ -132,16 +142,26 @@ double internalCalcSASA(const ROMol &mol, const std::vector<double> &radii,
                         int confIdx, const SASAOpts &opts) {
   PRECONDITION(mol.getNumConformers(), "No conformers in molecule");
   PRECONDITION(mol.getNumAtoms(), "Empty molecule");
+  PRECONDITION(radii.size() >= mol.getNumAtoms(),
+               "radii must have at least one entry per atom");
 
   freesasa_parameters params = freesasa_default_parameters;
   params.n_threads = 1;
   params.probe_radius = opts.probeRadius;
   switch (opts.algorithm) {
     case SASAOpts::LeeRichards:
+      if (opts.leeRichardsNumSlices <= 0) {
+        throw ValueErrorException("leeRichardsNumSlices must be positive");
+      }
       params.alg = FREESASA_LEE_RICHARDS;
+      params.lee_richards_n_slices = opts.leeRichardsNumSlices;
       break;
     case SASAOpts::ShrakeRupley:
+      if (opts.shrakeRupleyNumPoints <= 0) {
+        throw ValueErrorException("shrakeRupleyNumPoints must be positive");
+      }
       params.alg = FREESASA_SHRAKE_RUPLEY;
+      params.shrake_rupley_n_points = opts.shrakeRupleyNumPoints;
       break;
     default:
       throw ValueErrorException("Unknown freesasa algorithm");
@@ -180,6 +200,9 @@ double internalCalcSASA(const ROMol &mol, const std::vector<double> &radii,
 double calcSASA(const RDKit::ROMol &mol, const std::vector<double> &radii,
                 int confIdx, const RDKit::QueryAtom *query,
                 const SASAOpts &opts) {
+  if (radii.size() < mol.getNumAtoms()) {
+    throw ValueErrorException("radii must have at least one entry per atom");
+  }
   double result = internalCalcSASA(mol, radii, confIdx, opts);
   if (query) {
     result = 0.0f;

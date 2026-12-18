@@ -17,6 +17,7 @@
 #include <cstring>
 #include <vector>
 #include <algorithm>
+#include <RDGeneral/RDConfig.h>
 #include "BFGSKernels.h"
 
 namespace BFGSOpt {
@@ -155,6 +156,35 @@ void linearSearch(unsigned int dim, double *oldPt, double oldVal, double *grad,
   }
 }
 
+/*!
+   Computes res = mat * vect (or res = -mat * vect if negate is set) for a
+   dense, exactly symmetric dim x dim matrix.
+
+   Because mat is symmetric, res[i] = sum_j mat[j][i] * vect[j], so we can
+   walk the matrix one row at a time and update every element of res. The
+   terms contributing to each res[i] are accumulated in the same order
+   (j = 0, 1, ...) as in a conventional row-by-row dot product, so the result
+   is bit-for-bit identical, but the inner loop has no serial dependency and
+   reads memory contiguously.
+*/
+inline void symmMatVecMul(unsigned int dim, const double *mat,
+                          const double *vect, double *res, bool negate) {
+  std::fill(res, res + dim, 0.0);
+  for (unsigned int j = 0; j < dim; ++j) {
+    const double *row = mat + static_cast<std::size_t>(j) * dim;
+    const double vj = vect[j];
+    if (negate) {
+      for (unsigned int i = 0; i < dim; ++i) {
+        res[i] -= row[i] * vj;
+      }
+    } else {
+      for (unsigned int i = 0; i < dim; ++i) {
+        res[i] += row[i] * vj;
+      }
+    }
+  }
+}
+
 //! Do a BFGS minimization of a function.
 /*!
    See Numerical Recipes in C, Section 10.7 for a description of the algorithm.
@@ -195,6 +225,13 @@ int minimize(unsigned int dim, double *pos, double gradTol,
   std::vector<double> hessDGrad(dim);
   std::vector<double> xi(dim);
   std::vector<double> invHessian(dim * dim, 0);
+#ifndef RDK_USE_HIGHWAY
+  // scratch space for the scalar inverse Hessian update
+  std::vector<double> scaledXi(dim);
+  std::vector<double> scaledHessDGrad(dim);
+  std::vector<double> scaledDGrad(dim);
+  std::vector<double> newXi(dim);
+#endif
   std::unique_ptr<double[]> newPos(new double[dim]);
   snapshotFreq = std::min(snapshotFreq, maxIts);
 
@@ -263,8 +300,30 @@ int minimize(unsigned int dim, double *pos, double gradTol,
     }
 
     // BFGS inverse Hessian update.
+#ifdef RDK_USE_HIGHWAY
     auto [fac, fae, sumDGrad, sumXi] = detail::hessianTimesDGrad(
         dim, invHessian.data(), dGrad.data(), xi.data(), hessDGrad.data());
+#else
+    bool haveNewDirection = false;
+    double fac = 0, fae = 0, sumDGrad = 0, sumXi = 0;
+    {
+      // Scalar path: matrix-vector multiply followed by the dot products.
+      // The inverse Hessian is exactly symmetric, so we can sweep it row by
+      // row (accumulating into all elements of hessDGrad at once) instead of
+      // computing one long dot product per row. Each element of hessDGrad
+      // still sees its terms added in the same order, so the result is
+      // bit-for-bit identical, but the inner loop is now free of a serial
+      // dependency chain and can be vectorized.
+      symmMatVecMul(dim, invHessian.data(), dGrad.data(), hessDGrad.data(),
+                    false);
+      for (unsigned int i = 0; i < dim; i++) {
+        fac += dGrad[i] * xi[i];
+        fae += dGrad[i] * hessDGrad[i];
+        sumDGrad += dGrad[i] * dGrad[i];
+        sumXi += xi[i] * xi[i];
+      }
+    }
+#endif
     if (fac > sqrt(EPS * sumDGrad * sumXi)) {
       fac = 1.0 / fac;
       double fad = 1.0 / fae;
@@ -272,12 +331,58 @@ int minimize(unsigned int dim, double *pos, double gradTol,
         dGrad[i] = fac * xi[i] - fad * hessDGrad[i];
       }
 
+#ifdef RDK_USE_HIGHWAY
       detail::updateInverseHessian(dim, invHessian.data(), xi.data(),
                                    hessDGrad.data(), dGrad.data(), fac, fad,
                                    fae);
     }
 
     detail::newDirection(dim, invHessian.data(), grad.data(), xi.data());
+#else
+      {
+        // Scalar path: element (i, j) of the update is computed with the
+        // factors of row min(i, j), exactly as the upper-triangle-plus-mirror
+        // formulation does, so the matrix stays exactly symmetric and the
+        // results are unchanged. Writing each row contiguously avoids the
+        // cache-unfriendly column writes of the mirror step.
+        // While each updated row is still in cache we also accumulate its
+        // contribution to the new search direction (-invHessian * grad, see
+        // symmMatVecMul), which saves a full pass over the matrix.
+        for (unsigned int i = 0; i < dim; i++) {
+          scaledXi[i] = fac * xi[i];
+          scaledHessDGrad[i] = fad * hessDGrad[i];
+          scaledDGrad[i] = fae * dGrad[i];
+        }
+        std::fill(newXi.begin(), newXi.end(), 0.0);
+        for (unsigned int i = 0; i < dim; i++) {
+          double *row = &(invHessian[i * dim]);
+          const double xii = xi[i], hdgradi = hessDGrad[i], dgradi = dGrad[i];
+          for (unsigned int j = 0; j < i; ++j) {
+            row[j] += scaledXi[j] * xii - scaledHessDGrad[j] * hdgradi +
+                      scaledDGrad[j] * dgradi;
+          }
+          const double pxi = scaledXi[i], hdgi = scaledHessDGrad[i],
+                       dgi = scaledDGrad[i];
+          for (unsigned int j = i; j < dim; ++j) {
+            row[j] += pxi * xi[j] - hdgi * hessDGrad[j] + dgi * dGrad[j];
+          }
+          const double gradi = grad[i];
+          for (unsigned int j = 0; j < dim; ++j) {
+            newXi[j] -= row[j] * gradi;
+          }
+        }
+        xi.swap(newXi);
+        haveNewDirection = true;
+      }
+    }
+
+    if (!haveNewDirection) {
+      {
+        // xi = -invHessian * grad, see the comment on symmMatVecMul
+        symmMatVecMul(dim, invHessian.data(), grad.data(), xi.data(), true);
+      }
+    }
+#endif
     if (snapshotVect && snapshotFreq && !(iter % snapshotFreq)) {
       RDKit::Snapshot s(boost::shared_array<double>(newPos.release()), fp);
       snapshotVect->push_back(s);

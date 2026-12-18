@@ -252,18 +252,18 @@ class TestCase(unittest.TestCase):
     shrakerupley = 5000.340175
 
     sasa = rdFreeSASA.CalcSASA(mol, radii=radii)
-    self.assertTrue((sasa - leeRichards) < 1e-5)
+    self.assertTrue(abs(sasa - leeRichards) < 1e-5)
 
     opts = rdFreeSASA.SASAOpts(rdFreeSASA.ShrakeRupley, rdFreeSASA.Protor)
     sasa = rdFreeSASA.CalcSASA(mol, radii=radii, opts=opts)
-    self.assertTrue((sasa - shrakerupley) < 1e-5)
+    self.assertTrue(abs(sasa - shrakerupley) < 1e-5)
 
     apolar = rdFreeSASA.CalcSASA(mol, radii, query=rdFreeSASA.MakeFreeSasaAPolarAtomQuery(),
                                  opts=opts)
     polar = rdFreeSASA.CalcSASA(mol, radii, query=rdFreeSASA.MakeFreeSasaPolarAtomQuery(),
                                 opts=opts)
 
-    self.assertTrue((polar + apolar - 5000.340175) < 1e-5)
+    self.assertTrue(abs(polar + apolar - 5000.340175) < 1e-5)
 
   def test_opts(self):
     fname = os.path.join(os.environ["RDBASE"], "External", "FreeSASA", "test_data", "1d3z.pdb")
@@ -288,6 +288,41 @@ class TestCase(unittest.TestCase):
       opts.algorithm = alg
       sasa = rdFreeSASA.CalcSASA(mol, radii=radii, opts=opts)
       self.assertTrue(abs(sasa - res) < 1e-5)
+
+  def test_radii_length(self):
+    fname = os.path.join(os.environ["RDBASE"], "External", "FreeSASA", "test_data", "1d3z.pdb")
+    mol = Chem.MolFromPDBFile(fname)
+    radii = list(rdFreeSASA.classifyAtoms(mol))
+    for bad in (radii[:10], []):
+      with self.subTest(length=len(bad)):
+        with self.assertRaisesRegex(ValueError, 'radii must have at least one entry per atom'):
+          rdFreeSASA.CalcSASA(mol, bad)
+    # entries past the last atom are ignored
+    self.assertEqual(rdFreeSASA.CalcSASA(mol, radii + [10.0]), rdFreeSASA.CalcSASA(mol, radii))
+
+  def test_resolution(self):
+    fname = os.path.join(os.environ["RDBASE"], "External", "FreeSASA", "test_data", "1d3z.pdb")
+    mol = Chem.MolFromPDBFile(fname)
+    radii = rdFreeSASA.classifyAtoms(mol)
+    opts = rdFreeSASA.SASAOpts()
+    self.assertEqual(opts.shrakeRupleyNumPoints, 100)
+    self.assertEqual(opts.leeRichardsNumSlices, 20)
+
+    opts.algorithm = rdFreeSASA.ShrakeRupley
+    opts.shrakeRupleyNumPoints = 1000
+    sasa = rdFreeSASA.CalcSASA(mol, radii=radii, opts=opts)
+    self.assertTrue(abs(sasa - 4993.916324) < 1e-5)
+    opts.shrakeRupleyNumPoints = 0
+    with self.assertRaises(ValueError):
+      rdFreeSASA.CalcSASA(mol, radii=radii, opts=opts)
+
+    opts.algorithm = rdFreeSASA.LeeRichards
+    opts.leeRichardsNumSlices = 40
+    sasa = rdFreeSASA.CalcSASA(mol, radii=radii, opts=opts)
+    self.assertTrue(abs(sasa - 4998.810558) < 1e-5)
+    opts.leeRichardsNumSlices = 0
+    with self.assertRaises(ValueError):
+      rdFreeSASA.CalcSASA(mol, radii=radii, opts=opts)
 
 
 if __name__ == '__main__':
