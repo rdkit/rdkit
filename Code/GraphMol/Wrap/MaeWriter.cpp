@@ -118,8 +118,8 @@ struct wrap_maewriter {
               python::arg("props_list") = std::vector<std::string>()),
              "returns the Maestro ct block text for a molecule")
         .staticmethod("GetText");
-
-    iterable_converter().from_python<std::vector<std::string>>();
+    // the Python list -> std::vector<std::string> converter used by props_list
+    // is registered by rdchem (Mol.cpp), which is always loaded first
   };
 };
 }  // namespace RDKit

@@ -322,6 +322,10 @@ struct mol_wrapper {
                        "query conformer ID")
         .def_readwrite("tol2", &RDKit::AtomCoordsMatchFunctor::d_tol2,
                        "squared distance tolerance");
+    // atomProperties and bondProperties are assigned from Python lists.
+    // Don't rely on another module (e.g. the MaeWriter wrapper, which is only
+    // built with MaeParser support) having registered this converter.
+    iterable_converter().from_python<std::vector<std::string>>();
     python::class_<RDKit::SubstructMatchParameters, boost::noncopyable>(
         "SubstructMatchParameters",
         "Parameters controlling substructure matching")
