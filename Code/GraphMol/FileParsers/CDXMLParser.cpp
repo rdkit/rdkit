@@ -531,9 +531,6 @@ double getChemDraw3DAngstromsPerPoint(const ROMol &mol, const Conformer &conf) {
     const double actual = (conf.getAtomPos(bond->getBeginAtomIdx()) -
                            conf.getAtomPos(bond->getEndAtomIdx()))
                               .length();
-    if (expected <= 0.0 || actual <= 0.0) {
-      continue;
-    }
     num += actual * expected;
     den += actual * actual;
   }
