@@ -17,5 +17,5 @@ if(RDK_BUILD_NANOBIND_WRAPPERS)
   add_subdirectory(nbWrap)
 endif()
 
-rdkit_test(testStructChecker  testStructChecker.cpp 
+rdkit_catch_test(testStructChecker  testStructChecker.cpp
            LINK_LIBRARIES StructChecker SmilesParse )

@@ -5,7 +5,7 @@ target_compile_definitions(MolTransforms PRIVATE RDKIT_MOLTRANSFORMS_BUILD)
 
 rdkit_headers(MolTransforms.h DEST GraphMol/MolTransforms)
 
-rdkit_test(testMolTransforms test1.cpp
+rdkit_catch_test(testMolTransforms test1.cpp
            LINK_LIBRARIES MolTransforms
            FileParsers SmilesParse )
 

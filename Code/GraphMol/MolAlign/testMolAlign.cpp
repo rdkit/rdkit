@@ -7,6 +7,7 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/test.h>
 #include "AlignMolecules.h"
 #include "O3AAlignMolecules.h"
@@ -36,7 +37,8 @@ void test1MolAlign() {
   ROMol *m2 = MolFileToMol(fname2);
 
   double rmsd = MolAlign::alignMol(*m2, *m1);
-  TEST_ASSERT(RDKit::feq(rmsd, 0.6578) || RDKit::feq(rmsd, 1.0345));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.6578, 1e-4) ||
+                       Catch::Matchers::WithinAbs(1.0345, 1e-4));
 
   std::string fname3 =
       rdbase + "/Code/GraphMol/MolAlign/test_data/1oir_trans.mol";
@@ -47,17 +49,19 @@ void test1MolAlign() {
   for (i = 0; i < nat; i++) {
     RDGeom::Point3D pt1 = conf1.getAtomPos(i);
     RDGeom::Point3D pt2 = conf2.getAtomPos(i);
-    TEST_ASSERT(RDKit::feq(pt1.x, pt2.x, 0.001));
-    TEST_ASSERT(RDKit::feq(pt1.y, pt2.y, 0.001));
-    TEST_ASSERT(RDKit::feq(pt1.z, pt2.z, 0.001));
+    CHECK_THAT(pt1.x, Catch::Matchers::WithinAbs(pt2.x, 0.001));
+    CHECK_THAT(pt1.y, Catch::Matchers::WithinAbs(pt2.y, 0.001));
+    CHECK_THAT(pt1.z, Catch::Matchers::WithinAbs(pt2.z, 0.001));
   }
   RDGeom::Transform3D trans;
   rmsd = MolAlign::getAlignmentTransform(*m1, *m2, trans);
-  TEST_ASSERT(RDKit::feq(rmsd, 0.6578) || RDKit::feq(rmsd, 1.0345));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.6578, 1e-4) ||
+                       Catch::Matchers::WithinAbs(1.0345, 1e-4));
 
   // specify conformations
   rmsd = MolAlign::alignMol(*m1, *m2, 0, 0);
-  TEST_ASSERT(RDKit::feq(rmsd, 0.6578) || RDKit::feq(rmsd, 1.0345));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.6578, 1e-4) ||
+                       Catch::Matchers::WithinAbs(1.0345, 1e-4));
 
   // provide an atom mapping
   delete m1;
@@ -81,13 +85,13 @@ void test1GetBestRMS() {
   // alignMol() would return this for the rms: 2.50561
   // But the best rms is: 2.43449
   double rmsdInPlace = MolAlign::CalcRMS(*prbCopy1, *ref);
-  TEST_ASSERT(RDKit::feq(rmsdInPlace, 2.6026));
+  CHECK_THAT(rmsdInPlace, Catch::Matchers::WithinAbs(2.6026, 1e-4));
   double rmsd = MolAlign::getBestRMS(*prb, *ref);
-  TEST_ASSERT(RDKit::feq(rmsd, 2.43449));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(2.43449, 1e-4));
   double rmsdCopy = MolAlign::getBestAlignmentTransform(*prbCopy1, *ref,
                                                         bestTrans, bestMatch);
-  TEST_ASSERT(RDKit::feq(rmsd, rmsdCopy));
-  TEST_ASSERT(bestMatch.size() == ref->getNumAtoms());
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(rmsdCopy, 1e-4));
+  CHECK(bestMatch.size() == ref->getNumAtoms());
 
   SmilesParserParams params;
   params.removeHs = false;
@@ -95,13 +99,13 @@ void test1GetBestRMS() {
       "N1C([H])([H])C([H])([H])C([H])([H])[N+]([H])([H])C([H])([H])C1([H])[H]",
       params));
   MatchVectType scaffoldMatch;
-  TEST_ASSERT(SubstructMatch(*ref, *scaffold, scaffoldMatch));
+  CHECK((SubstructMatch(*ref, *scaffold, scaffoldMatch)));
   boost::dynamic_bitset<> scaffoldIndices(ref->getNumAtoms());
   for (const auto &pair : scaffoldMatch) {
     scaffoldIndices.set(pair.second);
   }
   std::vector<MatchVectType> matches;
-  TEST_ASSERT(SubstructMatch(*ref, *prb, matches, false));
+  CHECK((SubstructMatch(*ref, *prb, matches, false)));
   std::vector<MatchVectType> matchesPruned(matches.size());
   std::transform(matches.begin(), matches.end(), matchesPruned.begin(),
                  [&scaffoldIndices](const auto &match) {
@@ -114,13 +118,13 @@ void test1GetBestRMS() {
                    return matchPruned;
                  });
   rmsdInPlace = MolAlign::CalcRMS(*prbCopy2, *ref, -1, -1, matchesPruned);
-  TEST_ASSERT(RDKit::feq(rmsdInPlace, 2.5672));
+  CHECK_THAT(rmsdInPlace, Catch::Matchers::WithinAbs(2.5672, 1e-4));
   rmsd = MolAlign::getBestRMS(*prb, *ref, -1, -1, matchesPruned);
-  TEST_ASSERT(RDKit::feq(rmsd, 1.14329));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(1.14329, 1e-4));
   rmsdCopy = MolAlign::getBestAlignmentTransform(
       *prbCopy2, *ref, bestTrans, bestMatch, -1, -1, matchesPruned);
-  TEST_ASSERT(RDKit::feq(rmsd, rmsdCopy));
-  TEST_ASSERT(bestMatch.size() == scaffoldMatch.size());
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(rmsdCopy, 1e-4));
+  CHECK(bestMatch.size() == scaffoldMatch.size());
   RDNumeric::DoubleVector weights(scaffoldIndices.size(), 1.0);
   for (unsigned int i = 0; i < scaffoldIndices.size(); ++i) {
     if (scaffoldIndices.test(i)) {
@@ -129,15 +133,15 @@ void test1GetBestRMS() {
   }
   rmsdInPlace =
       MolAlign::CalcRMS(*prbCopy3, *ref, -1, -1, matches, 1000, true, &weights);
-  TEST_ASSERT(RDKit::feq(rmsdInPlace, 17.7959));
+  CHECK_THAT(rmsdInPlace, Catch::Matchers::WithinAbs(17.7959, 1e-4));
   rmsd =
       MolAlign::getBestRMS(*prb, *ref, -1, -1, matches, 1000, true, &weights);
-  TEST_ASSERT(RDKit::feq(rmsd, 10.9681));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(10.9681, 1e-4));
   rmsdCopy = MolAlign::getBestAlignmentTransform(*prbCopy3, *ref, bestTrans,
                                                  bestMatch, -1, -1, matches,
                                                  1000, true, &weights);
-  TEST_ASSERT(RDKit::feq(rmsd, rmsdCopy));
-  TEST_ASSERT(bestMatch.size() == ref->getNumAtoms());
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(rmsdCopy, 1e-4));
+  CHECK(bestMatch.size() == ref->getNumAtoms());
 }
 
 void test1MolWithQueryAlign() {
@@ -159,7 +163,8 @@ void test1MolWithQueryAlign() {
   m2->replaceAtom(19, a2);
 
   double rmsd = MolAlign::alignMol(*m2, *m1);
-  TEST_ASSERT(RDKit::feq(rmsd, 0.6578) || RDKit::feq(rmsd, 1.0345));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.6578, 1e-4) ||
+                       Catch::Matchers::WithinAbs(1.0345, 1e-4));
 
   std::string fname3 =
       rdbase + "/Code/GraphMol/MolAlign/test_data/1oir_trans.mol";
@@ -174,18 +179,20 @@ void test1MolWithQueryAlign() {
   for (i = 0; i < nat; i++) {
     RDGeom::Point3D pt1 = conf1.getAtomPos(i);
     RDGeom::Point3D pt2 = conf2.getAtomPos(i);
-    TEST_ASSERT(RDKit::feq(pt1.x, pt2.x, 0.001));
-    TEST_ASSERT(RDKit::feq(pt1.y, pt2.y, 0.001));
-    TEST_ASSERT(RDKit::feq(pt1.z, pt2.z, 0.001));
+    CHECK_THAT(pt1.x, Catch::Matchers::WithinAbs(pt2.x, 0.001));
+    CHECK_THAT(pt1.y, Catch::Matchers::WithinAbs(pt2.y, 0.001));
+    CHECK_THAT(pt1.z, Catch::Matchers::WithinAbs(pt2.z, 0.001));
   }
 
   RDGeom::Transform3D trans;
   rmsd = MolAlign::getAlignmentTransform(*m1, *m2, trans);
-  TEST_ASSERT(RDKit::feq(rmsd, 0.6578) || RDKit::feq(rmsd, 1.0345));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.6578, 1e-4) ||
+                       Catch::Matchers::WithinAbs(1.0345, 1e-4));
 
   // specify conformations
   rmsd = MolAlign::alignMol(*m1, *m2, 0, 0);
-  TEST_ASSERT(RDKit::feq(rmsd, 0.6578) || RDKit::feq(rmsd, 1.0345));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.6578, 1e-4) ||
+                       Catch::Matchers::WithinAbs(1.0345, 1e-4));
 
   // provide an atom mapping
   delete m1;
@@ -211,7 +218,7 @@ void test2AtomMap() {
   atomMap.push_back(std::pair<int, int>(9, 19));
   atomMap.push_back(std::pair<int, int>(16, 30));
   double rmsd = MolAlign::alignMol(*m2, *m1, 0, 0, &atomMap);
-  TEST_ASSERT(RDKit::feq(rmsd, 0.8525));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.8525, 1e-4));
   delete m1;
   delete m2;
 }
@@ -239,7 +246,7 @@ void test3Weights() {
   wts.setVal(4, 1.0);
   wts.setVal(5, 2.0);
   double rmsd = MolAlign::alignMol(*m2, *m1, 0, 0, &atomMap, &wts);
-  TEST_ASSERT(RDKit::feq(rmsd, 0.9513));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.9513, 1e-4));
   delete m1;
   delete m2;
 }
@@ -266,10 +273,11 @@ void testIssue241() {
   delete ff1;
   delete ff2;
 
-  TEST_ASSERT(RDKit::feq(rmsd, 0.0));
+  CHECK_THAT(rmsd, Catch::Matchers::WithinAbs(0.0, 1e-4));
 }
 
-int main() {
+TEST_CASE("MolAlign testMolAlign") {
+
   std::cout << "***********************************************************\n";
   std::cout << "Testing MolAlign\n";
 

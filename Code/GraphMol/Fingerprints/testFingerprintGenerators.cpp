@@ -11,7 +11,7 @@
 
 #include <RDGeneral/RDLog.h>
 #include <GraphMol/RDKitBase.h>
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <GraphMol/Fingerprints/AtomPairs.h>
 #include <GraphMol/Fingerprints/MorganFingerprints.h>
 #include <GraphMol/Fingerprints/Fingerprints.h>
@@ -45,8 +45,6 @@ std::string smis[] = {
     "12)C(C62)C7C9%13"};
 
 void testAtomPairFP() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test atom-pair fp generator" << std::endl;
 
   ROMol *mol;
   SparseIntVect<std::uint32_t> *fp;
@@ -57,40 +55,36 @@ void testAtomPairFP() {
 
   mol = SmilesToMol("CCC");
   fp = atomPairGenerator->getSparseCountFingerprint(*mol);
-  TEST_ASSERT(fp->getTotalVal() == 3);
-  TEST_ASSERT(fp->getNonzeroElements().size() == 2);
+  CHECK(fp->getTotalVal() == 3);
+  CHECK(fp->getNonzeroElements().size() == 2);
 
   c1 = AtomPair::getAtomCode(mol->getAtomWithIdx(0), 0, false);
   c2 = AtomPair::getAtomCode(mol->getAtomWithIdx(1), 0, false);
   c3 = AtomPair::getAtomCode(mol->getAtomWithIdx(2), 0, false);
-  TEST_ASSERT(fp->getVal(AtomPair::getAtomPairCode(c1, c2, 1, false)) == 2);
-  TEST_ASSERT(fp->getVal(AtomPair::getAtomPairCode(c1, c3, 2, false)) == 1);
+  CHECK(fp->getVal(AtomPair::getAtomPairCode(c1, c2, 1, false)) == 2);
+  CHECK(fp->getVal(AtomPair::getAtomPairCode(c1, c3, 2, false)) == 1);
 
   delete mol;
   delete fp;
   mol = SmilesToMol("CC=O.Cl");
   fp = atomPairGenerator->getSparseCountFingerprint(*mol);
-  TEST_ASSERT(fp->getTotalVal() == 3);
-  TEST_ASSERT(fp->getNonzeroElements().size() == 3);
+  CHECK(fp->getTotalVal() == 3);
+  CHECK(fp->getNonzeroElements().size() == 3);
 
   c1 = AtomPair::getAtomCode(mol->getAtomWithIdx(0), 0, false);
   c2 = AtomPair::getAtomCode(mol->getAtomWithIdx(1), 0, false);
   c3 = AtomPair::getAtomCode(mol->getAtomWithIdx(2), 0, false);
-  TEST_ASSERT(fp->getVal(AtomPair::getAtomPairCode(c1, c2, 1, false)) == 1);
-  TEST_ASSERT(fp->getVal(AtomPair::getAtomPairCode(c1, c3, 2, false)) == 1);
-  TEST_ASSERT(fp->getVal(AtomPair::getAtomPairCode(c2, c3, 1, false)) == 1);
+  CHECK(fp->getVal(AtomPair::getAtomPairCode(c1, c2, 1, false)) == 1);
+  CHECK(fp->getVal(AtomPair::getAtomPairCode(c1, c3, 2, false)) == 1);
+  CHECK(fp->getVal(AtomPair::getAtomPairCode(c2, c3, 1, false)) == 1);
 
   delete mol;
   delete fp;
   delete atomPairGenerator;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testAtomPairArgs() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog)
-      << "Test atom-pair fp generator with different arguments" << std::endl;
 
   ROMol *mol;
   SparseIntVect<std::uint32_t> *fp;
@@ -101,28 +95,28 @@ void testAtomPairArgs() {
 
   mol = SmilesToMol("CCC");
   fp = atomPairGenerator->getSparseCountFingerprint(*mol);
-  TEST_ASSERT(fp->getTotalVal() == 1);
-  TEST_ASSERT(fp->getNonzeroElements().size() == 1);
+  CHECK(fp->getTotalVal() == 1);
+  CHECK(fp->getNonzeroElements().size() == 1);
 
   c1 = AtomPair::getAtomCode(mol->getAtomWithIdx(0), 0, false);
   c2 = AtomPair::getAtomCode(mol->getAtomWithIdx(1), 0, false);
   c3 = AtomPair::getAtomCode(mol->getAtomWithIdx(2), 0, false);
-  TEST_ASSERT(fp->getVal(AtomPair::getAtomPairCode(c1, c2, 1, false)) == 0);
-  TEST_ASSERT(fp->getVal(AtomPair::getAtomPairCode(c1, c3, 2, false)) == 1);
+  CHECK(fp->getVal(AtomPair::getAtomPairCode(c1, c2, 1, false)) == 0);
+  CHECK(fp->getVal(AtomPair::getAtomPairCode(c1, c3, 2, false)) == 1);
 
   delete fp;
   delete atomPairGenerator;
 
   atomPairGenerator = AtomPair::getAtomPairGenerator<std::uint32_t>(1, 1);
   fp = atomPairGenerator->getSparseCountFingerprint(*mol);
-  TEST_ASSERT(fp->getTotalVal() == 2);
-  TEST_ASSERT(fp->getNonzeroElements().size() == 1);
+  CHECK(fp->getTotalVal() == 2);
+  CHECK(fp->getNonzeroElements().size() == 1);
 
   c1 = AtomPair::getAtomCode(mol->getAtomWithIdx(0), 0, false);
   c2 = AtomPair::getAtomCode(mol->getAtomWithIdx(1), 0, false);
   c3 = AtomPair::getAtomCode(mol->getAtomWithIdx(2), 0, false);
-  TEST_ASSERT(fp->getVal(AtomPair::getAtomPairCode(c1, c2, 1, false)) == 2);
-  TEST_ASSERT(fp->getVal(AtomPair::getAtomPairCode(c1, c3, 2, false)) == 0);
+  CHECK(fp->getVal(AtomPair::getAtomPairCode(c1, c2, 1, false)) == 2);
+  CHECK(fp->getVal(AtomPair::getAtomPairCode(c1, c3, 2, false)) == 0);
 
   delete fp;
   delete atomPairGenerator;
@@ -131,41 +125,35 @@ void testAtomPairArgs() {
       AtomPair::getAtomPairGenerator<std::uint32_t>(1, 30, true);
   atomPairGenerator->getOptions()->df_countSimulation = false;
   fp = atomPairGenerator->getSparseCountFingerprint(*mol);
-  TEST_ASSERT(fp->getTotalVal() == 3);
-  TEST_ASSERT(fp->getNonzeroElements().size() == 2);
+  CHECK(fp->getTotalVal() == 3);
+  CHECK(fp->getNonzeroElements().size() == 2);
 
   c1 = AtomPair::getAtomCode(mol->getAtomWithIdx(0), 0, true);
   c2 = AtomPair::getAtomCode(mol->getAtomWithIdx(1), 0, true);
   c3 = AtomPair::getAtomCode(mol->getAtomWithIdx(2), 0, true);
-  TEST_ASSERT(fp->getVal(AtomPair::getAtomPairCode(c1, c2, 1, true)) == 2);
-  TEST_ASSERT(fp->getVal(AtomPair::getAtomPairCode(c1, c3, 2, true)) == 1);
+  CHECK(fp->getVal(AtomPair::getAtomPairCode(c1, c2, 1, true)) == 2);
+  CHECK(fp->getVal(AtomPair::getAtomPairCode(c1, c3, 2, true)) == 1);
 
   delete fp;
 
   atomPairGenerator->getOptions()->df_includeChirality = false;
   fp = atomPairGenerator->getSparseCountFingerprint(*mol);
-  TEST_ASSERT(fp->getTotalVal() == 3);
-  TEST_ASSERT(fp->getNonzeroElements().size() == 2);
+  CHECK(fp->getTotalVal() == 3);
+  CHECK(fp->getNonzeroElements().size() == 2);
 
   c1 = AtomPair::getAtomCode(mol->getAtomWithIdx(0), 0, false);
   c2 = AtomPair::getAtomCode(mol->getAtomWithIdx(1), 0, false);
   c3 = AtomPair::getAtomCode(mol->getAtomWithIdx(2), 0, false);
-  TEST_ASSERT(fp->getVal(AtomPair::getAtomPairCode(c1, c2, 1, false)) == 2);
-  TEST_ASSERT(fp->getVal(AtomPair::getAtomPairCode(c1, c3, 2, false)) == 1);
+  CHECK(fp->getVal(AtomPair::getAtomPairCode(c1, c2, 1, false)) == 2);
+  CHECK(fp->getVal(AtomPair::getAtomPairCode(c1, c3, 2, false)) == 1);
 
   delete mol;
   delete fp;
   delete atomPairGenerator;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testAtomPairOld() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test compatibility between atom pair "
-                           "implementation for FingerprintGenerator"
-                           " and old atom pairs implementation"
-                        << std::endl;
   {
     ROMol *mol;
     SparseIntVect<std::int32_t> *fp1, *fp2;
@@ -184,8 +172,8 @@ void testAtomPairOld() {
         fp2->setVal(static_cast<std::int32_t>(it.first), it.second);
       }
 
-      TEST_ASSERT(DiceSimilarity(*fp1, *fp2) == 1.0);
-      TEST_ASSERT(*fp1 == *fp2);
+      CHECK(DiceSimilarity(*fp1, *fp2) == 1.0);
+      CHECK(*fp1 == *fp2);
 
       delete mol;
       delete fp1;
@@ -195,17 +183,12 @@ void testAtomPairOld() {
 
     delete atomPairGenerator;
 
-    BOOST_LOG(rdErrorLog) << "  done" << std::endl;
   }
 }
 
 // todo this test needs to be updated since the fingerprint size logic is
 // changed, count simulation no longer makes fingerprints larger
 void testAtomPairNonSparseBitvector() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test consistency between different output types "
-                           "for folded atom pair fingerprint"
-                        << std::endl;
   {
     ROMol *mol;
     SparseIntVect<std::uint32_t> *fp1;
@@ -224,7 +207,7 @@ void testAtomPairNonSparseBitvector() {
       for (unsigned int i = 0; i < defaultCountBounds.size(); ++i) {
         bool isSet = static_cast<bool>(
             fp2->getBit(it.first * defaultCountBounds.size() + i));
-        TEST_ASSERT(isSet ==
+        CHECK(isSet ==
                     (it.second >= static_cast<long>(defaultCountBounds[i])));
       }
     }
@@ -242,7 +225,7 @@ void testAtomPairNonSparseBitvector() {
       for (unsigned int i = 0; i < defaultCountBounds.size(); ++i) {
         bool isSet = static_cast<bool>(
             fp2->getBit(it.first * defaultCountBounds.size() + i));
-        TEST_ASSERT(isSet ==
+        CHECK(isSet ==
                     (it.second >= static_cast<long>(defaultCountBounds[i])));
       }
     }
@@ -252,15 +235,12 @@ void testAtomPairNonSparseBitvector() {
     delete fp2;
     delete atomPairGenerator;
 
-    BOOST_LOG(rdErrorLog) << "  done" << std::endl;
   }
 }
 
 void testAtomPairOutput() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test atom-pair additional output" << std::endl;
   auto mol = "CCC"_smiles;
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   AdditionalOutput additionalOutput;
 
   auto atomPairGenerator = AtomPair::getAtomPairGenerator<std::uint32_t>();
@@ -273,40 +253,37 @@ void testAtomPairOutput() {
   auto c2 = AtomPair::getAtomCode(mol->getAtomWithIdx(1), 0, false);
   auto c3 = AtomPair::getAtomCode(mol->getAtomWithIdx(2), 0, false);
   auto v = additionalOutput.atomToBits->at(0);
-  TEST_ASSERT(std::find(v.begin(), v.end(),
+  CHECK(std::find(v.begin(), v.end(),
                         (AtomPair::getAtomPairCode(c1, c2, 1, false))) !=
               v.end());
-  TEST_ASSERT(std::find(v.begin(), v.end(),
+  CHECK(std::find(v.begin(), v.end(),
                         (AtomPair::getAtomPairCode(c1, c3, 2, false))) !=
               v.end());
   v = additionalOutput.atomToBits->at(1);
-  TEST_ASSERT(std::find(v.begin(), v.end(),
+  CHECK(std::find(v.begin(), v.end(),
                         (AtomPair::getAtomPairCode(c1, c2, 1, false))) !=
               v.end());
-  TEST_ASSERT(std::find(v.begin(), v.end(),
+  CHECK(std::find(v.begin(), v.end(),
                         (AtomPair::getAtomPairCode(c2, c3, 1, false))) !=
               v.end());
   v = additionalOutput.atomToBits->at(2);
-  TEST_ASSERT(std::find(v.begin(), v.end(),
+  CHECK(std::find(v.begin(), v.end(),
                         (AtomPair::getAtomPairCode(c1, c3, 2, false))) !=
               v.end());
-  TEST_ASSERT(std::find(v.begin(), v.end(),
+  CHECK(std::find(v.begin(), v.end(),
                         (AtomPair::getAtomPairCode(c2, c3, 1, false))) !=
               v.end());
-  TEST_ASSERT(additionalOutput.atomCounts->at(0) == 2);
-  TEST_ASSERT(additionalOutput.atomCounts->at(1) == 2);
-  TEST_ASSERT(additionalOutput.atomCounts->at(2) == 2);
+  CHECK(additionalOutput.atomCounts->at(0) == 2);
+  CHECK(additionalOutput.atomCounts->at(1) == 2);
+  CHECK(additionalOutput.atomCounts->at(2) == 2);
 
   delete fp;
   delete atomPairGenerator;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 // Old version test name testHashedAtomPairs
 void testFoldedAtomPairs() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test Folded Atom Pairs." << std::endl;
 
   {
     FingerprintGenerator<std::uint32_t> *generator =
@@ -318,8 +295,8 @@ void testFoldedAtomPairs() {
     fp1 = generator->getCountFingerprint(*mol);
     SparseIntVect<std::uint32_t> *fp2;
     fp2 = generator->getCountFingerprint(*mol);
-    TEST_ASSERT(DiceSimilarity(*fp1, *fp2) == 1.0);
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(DiceSimilarity(*fp1, *fp2) == 1.0);
+    CHECK(*fp1 == *fp2);
 
     delete mol;
     delete fp2;
@@ -346,8 +323,8 @@ void testFoldedAtomPairs() {
     fp1 = generator1->getCountFingerprint(*mol);
     SparseIntVect<std::uint32_t> *fp2;
     fp2 = generator3->getCountFingerprint(*mol);
-    TEST_ASSERT(DiceSimilarity(*fp1, *fp2) == 1.0);
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(DiceSimilarity(*fp1, *fp2) == 1.0);
+    CHECK(*fp1 == *fp2);
 
     delete fp2;
     fp2 = generator2->getCountFingerprint(*mol);
@@ -361,12 +338,9 @@ void testFoldedAtomPairs() {
     delete generator3;
   }
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testRootedAtomPairs() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test Rooted Atom Pairs." << std::endl;
 
   FingerprintGenerator<std::uint32_t> *generator =
       AtomPair::getAtomPairGenerator<std::uint32_t>();
@@ -377,18 +351,18 @@ void testRootedAtomPairs() {
   mol = SmilesToMol("OCCCCC");
   fp1 = generator->getSparseCountFingerprint(*mol);
   SparseIntVect<std::uint32_t>::StorageType nz1 = fp1->getNonzeroElements();
-  TEST_ASSERT(nz1.size() > 0);
+  CHECK(nz1.size() > 0);
 
   roots.push_back(0);
   fp2 = generator->getSparseCountFingerprint(*mol, &roots);
   SparseIntVect<std::uint32_t>::StorageType nz2 = fp2->getNonzeroElements();
-  TEST_ASSERT(nz2.size() > 0);
-  TEST_ASSERT(nz2.size() < nz1.size());
+  CHECK(nz2.size() > 0);
+  CHECK(nz2.size() < nz1.size());
 
   for (SparseIntVect<std::uint32_t>::StorageType::const_iterator bIt =
            nz2.begin();
        bIt != nz2.end(); ++bIt) {
-    TEST_ASSERT(bIt->second <= fp2->getVal(bIt->first));
+    CHECK(bIt->second <= fp2->getVal(bIt->first));
   }
 
   delete mol;
@@ -396,13 +370,9 @@ void testRootedAtomPairs() {
   delete fp2;
   delete generator;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testIgnoreAtomPairs() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test ignoring atoms in Atom Pairs."
-                        << std::endl;
 
   FingerprintGenerator<std::uint32_t> *generator =
       AtomPair::getAtomPairGenerator<std::uint32_t>(1, 5, false, true, nullptr,
@@ -416,17 +386,17 @@ void testIgnoreAtomPairs() {
     mol = SmilesToMol("OCCCCC");
     fp1 = generator->getSparseCountFingerprint(*mol);
     SparseIntVect<std::uint32_t>::StorageType nz1 = fp1->getNonzeroElements();
-    TEST_ASSERT(nz1.size() > 0);
+    CHECK(nz1.size() > 0);
 
     roots.push_back(0);
     fp2 = generator->getSparseCountFingerprint(*mol, nullptr, &roots);
     SparseIntVect<std::uint32_t>::StorageType nz2 = fp2->getNonzeroElements();
-    TEST_ASSERT(nz2.size() == nz1.size() - 5);
+    CHECK(nz2.size() == nz1.size() - 5);
 
     for (SparseIntVect<std::uint32_t>::StorageType::const_iterator bIt =
              nz2.begin();
          bIt != nz2.end(); ++bIt) {
-      TEST_ASSERT(bIt->second <= fp2->getVal(bIt->first));
+      CHECK(bIt->second <= fp2->getVal(bIt->first));
     }
 
     delete mol;
@@ -442,7 +412,7 @@ void testIgnoreAtomPairs() {
     roots.push_back(0);
     fp2 = generator->getSparseCountFingerprint(*mol, &roots, &roots);
     SparseIntVect<std::uint32_t>::StorageType nz2 = fp2->getNonzeroElements();
-    TEST_ASSERT(nz2.size() == 0);
+    CHECK(nz2.size() == 0);
 
     delete mol;
     delete fp2;
@@ -456,17 +426,17 @@ void testIgnoreAtomPairs() {
     mol = SmilesToMol("OCCCCC");
     fp1 = generator->getCountFingerprint(*mol);
     SparseIntVect<std::uint32_t>::StorageType nz1 = fp1->getNonzeroElements();
-    TEST_ASSERT(nz1.size() > 0);
+    CHECK(nz1.size() > 0);
 
     roots.push_back(0);
     fp2 = generator->getCountFingerprint(*mol, nullptr, &roots);
     SparseIntVect<std::uint32_t>::StorageType nz2 = fp2->getNonzeroElements();
-    TEST_ASSERT(nz2.size() < nz1.size());
+    CHECK(nz2.size() < nz1.size());
 
     for (SparseIntVect<std::uint32_t>::StorageType::const_iterator bIt =
              nz2.begin();
          bIt != nz2.end(); ++bIt) {
-      TEST_ASSERT(bIt->second <= fp2->getVal(bIt->first));
+      CHECK(bIt->second <= fp2->getVal(bIt->first));
     }
 
     delete mol;
@@ -475,13 +445,9 @@ void testIgnoreAtomPairs() {
   }
   delete generator;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testChiralPairs() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test Atom Pairs including info about chirality."
-                        << std::endl;
 
   FingerprintGenerator<std::uint32_t> *generator =
       AtomPair::getAtomPairGenerator<std::uint32_t>(1, 5, false, true, nullptr,
@@ -492,45 +458,45 @@ void testChiralPairs() {
   ROMol *m1, *m2, *m3;
 
   m1 = SmilesToMol("CC[CH](F)Cl");
-  TEST_ASSERT(m1);
+  REQUIRE(m1);
   m2 = SmilesToMol("CC[C@H](F)Cl");
-  TEST_ASSERT(m1);
+  REQUIRE(m1);
   m3 = SmilesToMol("CC[C@@H](F)Cl");
-  TEST_ASSERT(m1);
+  REQUIRE(m1);
 
   {
     SparseIntVect<std::uint32_t> *fp1, *fp2, *fp3;
     fp1 = generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp1->getTotalVal() == 10);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 10);
+    CHECK(fp1->getTotalVal() == 10);
+    CHECK(fp1->getNonzeroElements().size() == 10);
     fp2 = generator->getSparseCountFingerprint(*m2);
-    TEST_ASSERT(fp2->getTotalVal() == 10);
-    TEST_ASSERT(fp2->getNonzeroElements().size() == 10);
+    CHECK(fp2->getTotalVal() == 10);
+    CHECK(fp2->getNonzeroElements().size() == 10);
     fp3 = generator->getSparseCountFingerprint(*m3);
-    TEST_ASSERT(fp3->getTotalVal() == 10);
-    TEST_ASSERT(fp3->getNonzeroElements().size() == 10);
+    CHECK(fp3->getTotalVal() == 10);
+    CHECK(fp3->getNonzeroElements().size() == 10);
 
-    TEST_ASSERT((*fp1) == (*fp2));
-    TEST_ASSERT((*fp1) == (*fp3));
-    TEST_ASSERT((*fp2) == (*fp3));
+    CHECK((*fp1) == (*fp2));
+    CHECK((*fp1) == (*fp3));
+    CHECK((*fp2) == (*fp3));
 
     delete fp1;
     delete fp2;
     delete fp3;
 
     fp1 = generatorChirality->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp1->getTotalVal() == 10);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 10);
+    CHECK(fp1->getTotalVal() == 10);
+    CHECK(fp1->getNonzeroElements().size() == 10);
     fp2 = generatorChirality->getSparseCountFingerprint(*m2);
-    TEST_ASSERT(fp2->getTotalVal() == 10);
-    TEST_ASSERT(fp2->getNonzeroElements().size() == 10);
+    CHECK(fp2->getTotalVal() == 10);
+    CHECK(fp2->getNonzeroElements().size() == 10);
     fp3 = generatorChirality->getSparseCountFingerprint(*m3);
-    TEST_ASSERT(fp3->getTotalVal() == 10);
-    TEST_ASSERT(fp3->getNonzeroElements().size() == 10);
+    CHECK(fp3->getTotalVal() == 10);
+    CHECK(fp3->getNonzeroElements().size() == 10);
 
-    TEST_ASSERT((*fp1) != (*fp2));
-    TEST_ASSERT((*fp1) != (*fp3));
-    TEST_ASSERT((*fp2) != (*fp3));
+    CHECK((*fp1) != (*fp2));
+    CHECK((*fp1) != (*fp3));
+    CHECK((*fp2) != (*fp3));
 
     delete fp1;
     delete fp2;
@@ -540,36 +506,36 @@ void testChiralPairs() {
   {
     SparseIntVect<std::uint32_t> *fp1, *fp2, *fp3;
     fp1 = generator->getCountFingerprint(*m1);
-    TEST_ASSERT(fp1->getTotalVal() == 10);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 10);
+    CHECK(fp1->getTotalVal() == 10);
+    CHECK(fp1->getNonzeroElements().size() == 10);
     fp2 = generator->getCountFingerprint(*m2);
-    TEST_ASSERT(fp2->getTotalVal() == 10);
-    TEST_ASSERT(fp2->getNonzeroElements().size() == 10);
+    CHECK(fp2->getTotalVal() == 10);
+    CHECK(fp2->getNonzeroElements().size() == 10);
     fp3 = generator->getCountFingerprint(*m3);
-    TEST_ASSERT(fp3->getTotalVal() == 10);
-    TEST_ASSERT(fp3->getNonzeroElements().size() == 10);
+    CHECK(fp3->getTotalVal() == 10);
+    CHECK(fp3->getNonzeroElements().size() == 10);
 
-    TEST_ASSERT((*fp1) == (*fp2));
-    TEST_ASSERT((*fp1) == (*fp3));
-    TEST_ASSERT((*fp2) == (*fp3));
+    CHECK((*fp1) == (*fp2));
+    CHECK((*fp1) == (*fp3));
+    CHECK((*fp2) == (*fp3));
 
     delete fp1;
     delete fp2;
     delete fp3;
 
     fp1 = generatorChirality->getCountFingerprint(*m1);
-    TEST_ASSERT(fp1->getTotalVal() == 10);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 10);
+    CHECK(fp1->getTotalVal() == 10);
+    CHECK(fp1->getNonzeroElements().size() == 10);
     fp2 = generatorChirality->getCountFingerprint(*m2);
-    TEST_ASSERT(fp2->getTotalVal() == 10);
-    TEST_ASSERT(fp2->getNonzeroElements().size() == 10);
+    CHECK(fp2->getTotalVal() == 10);
+    CHECK(fp2->getNonzeroElements().size() == 10);
     fp3 = generatorChirality->getCountFingerprint(*m3);
-    TEST_ASSERT(fp3->getTotalVal() == 10);
-    TEST_ASSERT(fp3->getNonzeroElements().size() == 10);
+    CHECK(fp3->getTotalVal() == 10);
+    CHECK(fp3->getNonzeroElements().size() == 10);
 
-    TEST_ASSERT((*fp1) != (*fp2));
-    TEST_ASSERT((*fp1) != (*fp3));
-    TEST_ASSERT((*fp2) != (*fp3));
+    CHECK((*fp1) != (*fp2));
+    CHECK((*fp1) != (*fp3));
+    CHECK((*fp2) != (*fp3));
 
     delete fp1;
     delete fp2;
@@ -581,12 +547,9 @@ void testChiralPairs() {
   delete m3;
   delete generator;
   delete generatorChirality;
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testMorganFPOld() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test morgan fp generator" << std::endl;
 
   ROMol *mol;
   SparseIntVect<std::uint32_t> *fp, *fpOld;
@@ -599,8 +562,8 @@ void testMorganFPOld() {
     mol = SmilesToMol(sm);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
     fpOld = MorganFingerprints::getFingerprint(*mol, radius);
-    TEST_ASSERT(DiceSimilarity(*fp, *fpOld) == 1.0);
-    TEST_ASSERT(*fp == *fpOld);
+    CHECK(DiceSimilarity(*fp, *fpOld) == 1.0);
+    CHECK(*fp == *fpOld);
 
     delete mol;
     delete fp;
@@ -609,12 +572,9 @@ void testMorganFPOld() {
 
   delete morganGenerator;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testMorganFP() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test Morgan Fingerprints." << std::endl;
 
   {
     ROMol *mol;
@@ -624,32 +584,32 @@ void testMorganFP() {
     mol = SmilesToMol("CCCCC");
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(0);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 2);
+    CHECK(fp->getNonzeroElements().size() == 2);
     delete fp;
 
     fp = morganGenerator->getCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 2);
+    CHECK(fp->getNonzeroElements().size() == 2);
     delete fp;
     delete morganGenerator;
 
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(1);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 5);
+    CHECK(fp->getNonzeroElements().size() == 5);
     delete fp;
     fp = morganGenerator->getCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 5);
+    CHECK(fp->getNonzeroElements().size() == 5);
     delete fp;
     delete morganGenerator;
 
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(2);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 7);
+    CHECK(fp->getNonzeroElements().size() == 7);
     delete fp;
     delete morganGenerator;
 
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(3);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 7);
+    CHECK(fp->getNonzeroElements().size() == 7);
     delete fp;
     delete morganGenerator;
 
@@ -663,25 +623,25 @@ void testMorganFP() {
     mol = SmilesToMol("O=C(O)CC1CC1");
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(0);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 6);
+    CHECK(fp->getNonzeroElements().size() == 6);
     delete fp;
     delete morganGenerator;
 
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(1);
     fp = MorganFingerprints::getFingerprint(*mol, 1);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 12);
+    CHECK(fp->getNonzeroElements().size() == 12);
     delete fp;
     delete morganGenerator;
 
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(2);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 16);
+    CHECK(fp->getNonzeroElements().size() == 16);
     delete fp;
     delete morganGenerator;
 
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(3);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 17);
+    CHECK(fp->getNonzeroElements().size() == 17);
     delete fp;
     delete morganGenerator;
 
@@ -700,9 +660,9 @@ void testMorganFP() {
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(0);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
     fp2 = morganGenerator->getSparseCountFingerprint(*mol2);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 6);
-    TEST_ASSERT(fp2->getNonzeroElements().size() == 6);
-    TEST_ASSERT(*fp == *fp2);
+    CHECK(fp->getNonzeroElements().size() == 6);
+    CHECK(fp2->getNonzeroElements().size() == 6);
+    CHECK(*fp == *fp2);
     delete fp;
     delete fp2;
     delete morganGenerator;
@@ -710,9 +670,9 @@ void testMorganFP() {
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(1);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
     fp2 = morganGenerator->getSparseCountFingerprint(*mol2);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 12);
-    TEST_ASSERT(fp2->getNonzeroElements().size() == 12);
-    TEST_ASSERT(*fp == *fp2);
+    CHECK(fp->getNonzeroElements().size() == 12);
+    CHECK(fp2->getNonzeroElements().size() == 12);
+    CHECK(*fp == *fp2);
     delete fp;
     delete fp2;
     delete morganGenerator;
@@ -720,9 +680,9 @@ void testMorganFP() {
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(2);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
     fp2 = morganGenerator->getSparseCountFingerprint(*mol2);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 16);
-    TEST_ASSERT(fp2->getNonzeroElements().size() == 16);
-    TEST_ASSERT(*fp == *fp2);
+    CHECK(fp->getNonzeroElements().size() == 16);
+    CHECK(fp2->getNonzeroElements().size() == 16);
+    CHECK(*fp == *fp2);
     delete fp;
     delete fp2;
     delete morganGenerator;
@@ -730,9 +690,9 @@ void testMorganFP() {
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(3);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
     fp2 = morganGenerator->getSparseCountFingerprint(*mol2);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 17);
-    TEST_ASSERT(fp2->getNonzeroElements().size() == 17);
-    TEST_ASSERT(*fp == *fp2);
+    CHECK(fp->getNonzeroElements().size() == 17);
+    CHECK(fp2->getNonzeroElements().size() == 17);
+    CHECK(*fp == *fp2);
     delete fp;
     delete fp2;
     delete morganGenerator;
@@ -750,11 +710,11 @@ void testMorganFP() {
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(2);
     mol = SmilesToMol("OCCCCO");
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 7);
+    CHECK(fp->getNonzeroElements().size() == 7);
     SparseIntVect<std::uint32_t>::StorageType::const_iterator iter;
     for (iter = fp->getNonzeroElements().begin();
          iter != fp->getNonzeroElements().end(); ++iter) {
-      TEST_ASSERT(iter->second == 2 || iter->second == 4);
+      CHECK((iter->second == 2 || iter->second == 4));
     }
 
     delete fp;
@@ -771,13 +731,13 @@ void testMorganFP() {
     mol = SmilesToMol("CC(F)(Cl)C(F)(Cl)C");
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(0);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 4);
+    CHECK(fp->getNonzeroElements().size() == 4);
     delete fp;
     delete morganGenerator;
 
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(1);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 8);
+    CHECK(fp->getNonzeroElements().size() == 8);
     delete mol;
     delete fp;
     delete morganGenerator;
@@ -785,38 +745,34 @@ void testMorganFP() {
     mol = SmilesToMol("CC(F)(Cl)[C@](F)(Cl)C");
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(0);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 4);
+    CHECK(fp->getNonzeroElements().size() == 4);
     delete fp;
     delete morganGenerator;
     morganGenerator = MorganFingerprint::getMorganGenerator<std::uint32_t>(1);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 8);
+    CHECK(fp->getNonzeroElements().size() == 8);
     delete fp;
     delete morganGenerator;
 
     morganGenerator =
         MorganFingerprint::getMorganGenerator<std::uint32_t>(0, true, true);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 4);
+    CHECK(fp->getNonzeroElements().size() == 4);
     delete fp;
     delete morganGenerator;
 
     morganGenerator =
         MorganFingerprint::getMorganGenerator<std::uint32_t>(1, true, true);
     fp = morganGenerator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 9);
+    CHECK(fp->getNonzeroElements().size() == 9);
     delete fp;
     delete morganGenerator;
     delete mol;
   }
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testMorganFPFromAtoms() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog)
-      << "    Test Morgan Fingerprints using fromAtoms argument." << std::endl;
 
   FingerprintGenerator<std::uint32_t> *radius0Generator =
       MorganFingerprint::getMorganGenerator<std::uint32_t>(0);
@@ -834,20 +790,20 @@ void testMorganFPFromAtoms() {
 
     mol = SmilesToMol("CCCCC");
     fp = radius0Generator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 2);
+    CHECK(fp->getNonzeroElements().size() == 2);
     delete fp;
 
     fp = radius0Generator->getSparseCountFingerprint(*mol, &atoms);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 1);
+    CHECK(fp->getNonzeroElements().size() == 1);
     delete fp;
 
     fp = radius1Generator->getSparseCountFingerprint(*mol, &atoms);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 2);
+    CHECK(fp->getNonzeroElements().size() == 2);
     delete fp;
 
     // tests issue 3415636
     fp = radius2Generator->getSparseCountFingerprint(*mol, &atoms);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 3);
+    CHECK(fp->getNonzeroElements().size() == 3);
     delete fp;
 
     delete mol;
@@ -860,11 +816,11 @@ void testMorganFPFromAtoms() {
 
     mol = SmilesToMol("CCCCC");
     fp = radius0Generator->getSparseCountFingerprint(*mol, &atoms);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 0);
+    CHECK(fp->getNonzeroElements().size() == 0);
     delete fp;
 
     fp = radius1Generator->getSparseCountFingerprint(*mol, &atoms);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 0);
+    CHECK(fp->getNonzeroElements().size() == 0);
     delete fp;
 
     delete mol;
@@ -879,20 +835,20 @@ void testMorganFPFromAtoms() {
     mol = SmilesToMol("C(CC)CO");
 
     fp = radius0Generator->getSparseCountFingerprint(*mol, &atoms);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 1);
+    CHECK(fp->getNonzeroElements().size() == 1);
     delete fp;
 
     fp = radius1Generator->getSparseCountFingerprint(*mol, &atoms);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 2);
+    CHECK(fp->getNonzeroElements().size() == 2);
     delete fp;
 
     fp = radius2Generator->getSparseCountFingerprint(*mol, &atoms);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 3);
+    CHECK(fp->getNonzeroElements().size() == 3);
     delete fp;
 
     // tests issue 3415636
     fp = radius3Generator->getSparseCountFingerprint(*mol, &atoms);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 3);
+    CHECK(fp->getNonzeroElements().size() == 3);
     delete fp;
 
     delete mol;
@@ -903,13 +859,9 @@ void testMorganFPFromAtoms() {
   delete radius2Generator;
   delete radius3Generator;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testMorganFPBitVect() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test Morgan Fingerprints as bit vects."
-                        << std::endl;
 
   {
     ROMol *mol;
@@ -925,16 +877,16 @@ void testMorganFPBitVect() {
 
     mol = SmilesToMol("CCCCC");
     fp = radius0Generator->getFingerprint(*mol);
-    TEST_ASSERT(fp->getNumOnBits() == 2);
+    CHECK(fp->getNumOnBits() == 2);
     delete fp;
     fp = radius1Generator->getFingerprint(*mol);
-    TEST_ASSERT(fp->getNumOnBits() == 5);
+    CHECK(fp->getNumOnBits() == 5);
     delete fp;
     fp = radius2Generator->getFingerprint(*mol);
-    TEST_ASSERT(fp->getNumOnBits() == 7);
+    CHECK(fp->getNumOnBits() == 7);
     delete fp;
     fp = radius3Generator->getFingerprint(*mol);
-    TEST_ASSERT(fp->getNumOnBits() == 7);
+    CHECK(fp->getNumOnBits() == 7);
     delete fp;
 
     delete mol;
@@ -944,27 +896,23 @@ void testMorganFPBitVect() {
     delete radius3Generator;
   }
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testMorganFPFeatureInvs() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog)
-      << "    Test Morgan Fingerprints with feature invariants." << std::endl;
 
   {
     ROMol *mol;
     mol = SmilesToMol("Cc1ccccc1");
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     auto *invGen = new MorganFingerprint::MorganFeatureAtomInvGenerator();
     std::vector<std::uint32_t> *invars = invGen->getAtomInvariants(*mol);
-    TEST_ASSERT((*invars)[0] == 0);
-    TEST_ASSERT((*invars)[1] != 0);
-    TEST_ASSERT((*invars)[1] == (*invars)[2]);
-    TEST_ASSERT((*invars)[1] == (*invars)[3]);
-    TEST_ASSERT((*invars)[1] == (*invars)[4]);
-    TEST_ASSERT((*invars)[1] == (*invars)[5]);
-    TEST_ASSERT((*invars)[1] == (*invars)[6]);
+    CHECK((*invars)[0] == 0);
+    CHECK((*invars)[1] != 0);
+    CHECK((*invars)[1] == (*invars)[2]);
+    CHECK((*invars)[1] == (*invars)[3]);
+    CHECK((*invars)[1] == (*invars)[4]);
+    CHECK((*invars)[1] == (*invars)[5]);
+    CHECK((*invars)[1] == (*invars)[6]);
     delete mol;
     delete invGen;
     delete invars;
@@ -972,13 +920,13 @@ void testMorganFPFeatureInvs() {
   {
     ROMol *mol;
     mol = SmilesToMol("FCCCl");
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     auto *invGen = new MorganFingerprint::MorganFeatureAtomInvGenerator();
     std::vector<std::uint32_t> *invars = invGen->getAtomInvariants(*mol);
-    TEST_ASSERT((*invars)[1] == (*invars)[2]);
-    TEST_ASSERT((*invars)[1] == 0);
-    TEST_ASSERT((*invars)[0] == (*invars)[3]);
-    TEST_ASSERT((*invars)[0] != 0);
+    CHECK((*invars)[1] == (*invars)[2]);
+    CHECK((*invars)[1] == 0);
+    CHECK((*invars)[0] == (*invars)[3]);
+    CHECK((*invars)[0] != 0);
     delete mol;
     delete invGen;
     delete invars;
@@ -987,7 +935,7 @@ void testMorganFPFeatureInvs() {
   {
     ROMol *mol;
     mol = SmilesToMol("Cc1ncccc1O");
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     std::vector<const ROMol *> patterns(2);
 
     RWMol *p;
@@ -999,24 +947,20 @@ void testMorganFPFeatureInvs() {
         new MorganFingerprint::MorganFeatureAtomInvGenerator(&patterns);
 
     std::vector<std::uint32_t> *invars = invGen->getAtomInvariants(*mol);
-    TEST_ASSERT((*invars)[0] != 0);
-    TEST_ASSERT((*invars)[1] != 0);
-    TEST_ASSERT((*invars)[0] != (*invars)[1]);
-    TEST_ASSERT((*invars)[1] == (*invars)[2]);
-    TEST_ASSERT((*invars)[0] == (*invars)[7]);
+    CHECK((*invars)[0] != 0);
+    CHECK((*invars)[1] != 0);
+    CHECK((*invars)[0] != (*invars)[1]);
+    CHECK((*invars)[1] == (*invars)[2]);
+    CHECK((*invars)[0] == (*invars)[7]);
     delete mol;
     delete invGen;
     delete invars;
     delete patterns[0];
     delete patterns[1];
   }
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testMorganFPOptions() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test additional Morgan fingerprints options."
-                        << std::endl;
 
   {
     ROMol *m1, *m2;
@@ -1032,9 +976,9 @@ void testMorganFPOptions() {
     invars[2] = 1;
 
     m1 = SmilesToMol("CCC");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     m2 = SmilesToMol("CC=C");
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
 
     fp1 =
         generator->getFingerprint(*m1, nullptr, nullptr, -1, nullptr, &invars);
@@ -1043,7 +987,7 @@ void testMorganFPOptions() {
     invars[2] = 1;
     fp2 =
         generator->getFingerprint(*m2, nullptr, nullptr, -1, nullptr, &invars);
-    TEST_ASSERT((*fp1) != (*fp2));
+    CHECK((*fp1) != (*fp2));
     delete fp1;
     delete fp2;
 
@@ -1057,7 +1001,7 @@ void testMorganFPOptions() {
     invars[2] = 1;
     fp2 = generatorNoBoundType->getFingerprint(*m2, nullptr, nullptr, -1,
                                                nullptr, &invars);
-    TEST_ASSERT((*fp1) == (*fp2));
+    CHECK((*fp1) == (*fp2));
     delete fp1;
     delete fp2;
 
@@ -1076,18 +1020,18 @@ void testMorganFPOptions() {
         MorganFingerprint::getMorganGenerator<std::uint32_t>(2, true, true);
 
     m1 = SmilesToMol("C[C@H](F)Cl");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     m2 = SmilesToMol("C[C@@H](F)Cl");
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
     m3 = SmilesToMol("CC(F)Cl");
-    TEST_ASSERT(m3);
+    REQUIRE(m3);
 
     fp1 = generator->getFingerprint(*m1);
     fp2 = generator->getFingerprint(*m2);
     fp3 = generator->getFingerprint(*m3);
-    TEST_ASSERT((*fp1) == (*fp2));
-    TEST_ASSERT((*fp1) == (*fp3));
-    TEST_ASSERT((*fp2) == (*fp3));
+    CHECK((*fp1) == (*fp2));
+    CHECK((*fp1) == (*fp3));
+    CHECK((*fp2) == (*fp3));
     delete fp1;
     delete fp2;
     delete fp3;
@@ -1095,9 +1039,9 @@ void testMorganFPOptions() {
     fp1 = generatorChirality->getFingerprint(*m1);
     fp2 = generatorChirality->getFingerprint(*m2);
     fp3 = generatorChirality->getFingerprint(*m3);
-    TEST_ASSERT((*fp1) != (*fp2));
-    TEST_ASSERT((*fp1) != (*fp3));
-    TEST_ASSERT((*fp2) != (*fp3));
+    CHECK((*fp1) != (*fp2));
+    CHECK((*fp1) != (*fp3));
+    CHECK((*fp2) != (*fp3));
     delete fp1;
     delete fp2;
     delete fp3;
@@ -1109,15 +1053,9 @@ void testMorganFPOptions() {
     delete generatorChirality;
   }
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testGitHubIssue695() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test GitHub Issue 695: Include cis/trans "
-                           "stereochemistry when useChirality=true with the "
-                           "morgan fingerprints"
-                        << std::endl;
 
   FingerprintGenerator<std::uint32_t> *generator =
       MorganFingerprint::getMorganGenerator<std::uint32_t>(1);
@@ -1125,34 +1063,34 @@ void testGitHubIssue695() {
       MorganFingerprint::getMorganGenerator<std::uint32_t>(1, true, true);
   {
     ROMol *m1 = SmilesToMol("CC=CC");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     SparseIntVect<std::uint32_t> *fp;
     SparseIntVect<std::uint32_t>::StorageType::const_iterator iter;
 
     fp = generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 4);
+    REQUIRE(fp);
+    CHECK(fp->getNonzeroElements().size() == 4);
     iter = fp->getNonzeroElements().find(736731344);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(2246703798);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(2246728737);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(3545353036);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     delete fp;
 
     fp = generatorChirality->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 4);
+    REQUIRE(fp);
+    CHECK(fp->getNonzeroElements().size() == 4);
     iter = fp->getNonzeroElements().find(736731344);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(2246703798);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(2246728737);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(3545353036);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
 
     delete fp;
 
@@ -1160,69 +1098,69 @@ void testGitHubIssue695() {
   }
   {
     ROMol *m1 = SmilesToMol("C/C=C/C");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     SparseIntVect<std::uint32_t> *fp;
     SparseIntVect<std::uint32_t>::StorageType::const_iterator iter;
 
     fp = generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 4);
+    REQUIRE(fp);
+    CHECK(fp->getNonzeroElements().size() == 4);
     iter = fp->getNonzeroElements().find(736731344);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(2246703798);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(2246728737);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(3545353036);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     delete fp;
 
     fp = generatorChirality->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 4);
+    REQUIRE(fp);
+    CHECK(fp->getNonzeroElements().size() == 4);
 
     iter = fp->getNonzeroElements().find(736735794);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(2246703798);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(2246728737);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(3545353036);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     delete fp;
 
     delete m1;
   }
   {
     ROMol *m1 = SmilesToMol("C/C=C\\C");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     SparseIntVect<std::uint32_t> *fp;
     SparseIntVect<std::uint32_t>::StorageType::const_iterator iter;
 
     fp = generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 4);
+    REQUIRE(fp);
+    CHECK(fp->getNonzeroElements().size() == 4);
     iter = fp->getNonzeroElements().find(736731344);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(2246703798);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(2246728737);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(3545353036);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     delete fp;
 
     fp = generatorChirality->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 4);
+    REQUIRE(fp);
+    CHECK(fp->getNonzeroElements().size() == 4);
     iter = fp->getNonzeroElements().find(736735858);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(2246703798);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(2246728737);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     iter = fp->getNonzeroElements().find(3545353036);
-    TEST_ASSERT(iter != fp->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp->getNonzeroElements().end() && iter->second == 2));
     delete fp;
 
     delete m1;
@@ -1230,19 +1168,14 @@ void testGitHubIssue695() {
   delete generator;
   delete generatorChirality;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testGitHubIssue874() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog)
-      << "    Single atoms setting radius 1 bits in Morgan fingerprints  "
-      << std::endl;
   {
     std::string smiles = "Cl";
     ROMol *m1 = SmilesToMol(smiles);
-    TEST_ASSERT(m1);
-    TEST_ASSERT(m1->getNumAtoms() == 1);
+    REQUIRE(m1);
+    CHECK(m1->getNumAtoms() == 1);
     FingerprintGenerator<std::uint32_t> *radius0Generator =
         MorganFingerprint::getMorganGenerator<std::uint32_t>(0);
     FingerprintGenerator<std::uint32_t> *radius1Generator =
@@ -1250,23 +1183,19 @@ void testGitHubIssue874() {
 
     SparseIntVect<std::uint32_t> *fp;
     fp = radius0Generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 1);
+    CHECK(fp->getNonzeroElements().size() == 1);
     delete fp;
     fp = radius1Generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp->getNonzeroElements().size() == 1);
+    CHECK(fp->getNonzeroElements().size() == 1);
     delete fp;
 
     delete m1;
     delete radius0Generator;
     delete radius1Generator;
   }
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testInvariantGenerators() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test different invariant generator combinations"
-                        << std::endl;
 
   ROMol *mol;
   SparseIntVect<std::uint32_t> *fp;
@@ -1284,7 +1213,7 @@ void testInvariantGenerators() {
 
   mol = SmilesToMol("CCCCC");
   fp = morganGenerator->getSparseCountFingerprint(*mol);
-  TEST_ASSERT(fp->getNonzeroElements().size() == 7);
+  CHECK(fp->getNonzeroElements().size() == 7);
 
   delete mol;
   delete fp;
@@ -1301,7 +1230,7 @@ void testInvariantGenerators() {
 
   mol = SmilesToMol("CCCCC");
   fp = morganGenerator->getSparseCountFingerprint(*mol);
-  TEST_ASSERT(fp->getNonzeroElements().size() == 7);
+  CHECK(fp->getNonzeroElements().size() == 7);
 
   delete mol;
   delete fp;
@@ -1319,7 +1248,7 @@ void testInvariantGenerators() {
 
   mol = SmilesToMol("CCCCC");
   fp = morganGenerator->getSparseCountFingerprint(*mol);
-  TEST_ASSERT(fp->getNonzeroElements().size() == 5);
+  CHECK(fp->getNonzeroElements().size() == 5);
 
   delete mol;
   delete fp;
@@ -1336,7 +1265,7 @@ void testInvariantGenerators() {
 
   mol = SmilesToMol("CCCCC");
   fp = morganGenerator->getSparseCountFingerprint(*mol);
-  TEST_ASSERT(fp->getNonzeroElements().size() == 7);
+  CHECK(fp->getNonzeroElements().size() == 7);
 
   delete mol;
   delete fp;
@@ -1355,7 +1284,7 @@ void testInvariantGenerators() {
   mol = SmilesToMol("CCC");
   fp = atomPairGenerator->getSparseCountFingerprint(*mol);
 
-  TEST_ASSERT(fp->getNonzeroElements().size() == 2);
+  CHECK(fp->getNonzeroElements().size() == 2);
 
   delete mol;
   delete fp;
@@ -1373,7 +1302,7 @@ void testInvariantGenerators() {
   mol = SmilesToMol("CCC");
   fp = atomPairGenerator->getSparseCountFingerprint(*mol);
 
-  TEST_ASSERT(fp->getNonzeroElements().size() == 2);
+  CHECK(fp->getNonzeroElements().size() == 2);
 
   delete mol;
   delete fp;
@@ -1381,12 +1310,9 @@ void testInvariantGenerators() {
   delete atomInvariantsGenerator;
   delete bondInvariantsGenerator;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testCustomInvariants() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test invariant overriding" << std::endl;
 
   ROMol *mol;
   SparseIntVect<std::uint32_t> *fp1, *fp2;
@@ -1408,8 +1334,8 @@ void testCustomInvariants() {
   fp1 = morganGenerator->getSparseCountFingerprint(*mol);
   fp2 = defaultMorganGenerator->getSparseCountFingerprint(
       *mol, nullptr, nullptr, -1, nullptr, customInvariants);
-  TEST_ASSERT(DiceSimilarity(*fp1, *fp2) == 1.0);
-  TEST_ASSERT(*fp1 == *fp2);
+  CHECK(DiceSimilarity(*fp1, *fp2) == 1.0);
+  CHECK(*fp1 == *fp2);
 
   delete mol;
   delete fp1;
@@ -1419,12 +1345,9 @@ void testCustomInvariants() {
   delete atomInvariantsGenerator;
   delete customInvariants;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testRDKitFP() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test RDKit fp generator" << std::endl;
 
   ROMol *mol;
   SparseIntVect<std::uint64_t> *fp, *fpTemp, *fpOld;
@@ -1461,8 +1384,8 @@ void testRDKitFP() {
       fpOld->setVal(it.first, it.second);
     }
 
-    TEST_ASSERT(DiceSimilarity(*fp, *fpOld) == 1.0);
-    TEST_ASSERT(*fp == *fpOld);
+    CHECK(DiceSimilarity(*fp, *fpOld) == 1.0);
+    CHECK(*fp == *fpOld);
 
     delete mol;
     delete fp;
@@ -1470,35 +1393,32 @@ void testRDKitFP() {
     delete fpTemp;
   }
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testRDKFPUnfolded() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test unfolded version of RDKFP   " << std::endl;
   {
     FingerprintGenerator<std::uint64_t> *generator =
         RDKitFP::getRDKitFPGenerator<std::uint64_t>();
     ROMol *m1 = SmilesToMol("c1ccccc1N");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     SparseIntVect<std::uint64_t> *fp1;
     SparseIntVect<std::uint64_t>::StorageType::const_iterator iter;
 
     fp1 = generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp1);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 38);
+    REQUIRE(fp1);
+    CHECK(fp1->getNonzeroElements().size() == 38);
     iter = fp1->getNonzeroElements().find(374073638);
-    TEST_ASSERT(iter != fp1->getNonzeroElements().end() && iter->second == 6);
+    CHECK((iter != fp1->getNonzeroElements().end() && iter->second == 6));
     iter = fp1->getNonzeroElements().find(464351883);
-    TEST_ASSERT(iter != fp1->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp1->getNonzeroElements().end() && iter->second == 2));
     iter = fp1->getNonzeroElements().find(1949583554);
-    TEST_ASSERT(iter != fp1->getNonzeroElements().end() && iter->second == 6);
+    CHECK((iter != fp1->getNonzeroElements().end() && iter->second == 6));
     iter = fp1->getNonzeroElements().find(4105342207);
-    TEST_ASSERT(iter != fp1->getNonzeroElements().end() && iter->second == 1);
+    CHECK((iter != fp1->getNonzeroElements().end() && iter->second == 1));
     iter = fp1->getNonzeroElements().find(794080973);
-    TEST_ASSERT(iter != fp1->getNonzeroElements().end() && iter->second == 1);
+    CHECK((iter != fp1->getNonzeroElements().end() && iter->second == 1));
     iter = fp1->getNonzeroElements().find(3826517238);
-    TEST_ASSERT(iter != fp1->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp1->getNonzeroElements().end() && iter->second == 2));
 
     delete m1;
     delete fp1;
@@ -1508,13 +1428,13 @@ void testRDKFPUnfolded() {
     FingerprintGenerator<std::uint64_t> *generator =
         RDKitFP::getRDKitFPGenerator<std::uint64_t>();
     ROMol *m1 = SmilesToMol("Cl");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     SparseIntVect<std::uint64_t> *fp1;
     SparseIntVect<std::uint64_t>::StorageType::const_iterator iter;
 
     fp1 = generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp1);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 0);
+    REQUIRE(fp1);
+    CHECK(fp1->getNonzeroElements().size() == 0);
 
     delete m1;
     delete fp1;
@@ -1525,7 +1445,7 @@ void testRDKFPUnfolded() {
     FingerprintGenerator<std::uint64_t> *generator =
         RDKitFP::getRDKitFPGenerator<std::uint64_t>();
     ROMol *m1 = SmilesToMol("CCCO");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     SparseIntVect<std::uint64_t> *fp1;
     SparseIntVect<std::uint64_t>::StorageType::const_iterator iter;
     std::map<std::uint64_t, std::vector<std::vector<int>>> bitInfo;
@@ -1534,46 +1454,44 @@ void testRDKFPUnfolded() {
 
     fp1 = getUnfoldedRDKFingerprintMol(*m1, 1, 7, true, true, true, nullptr,
                                        nullptr, nullptr, &bitInfo);
-    TEST_ASSERT(fp1);
+    REQUIRE(fp1);
 
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 5);
+    CHECK(fp1->getNonzeroElements().size() == 5);
     iter = fp1->getNonzeroElements().find(1524090560);
-    TEST_ASSERT(iter != fp1->getNonzeroElements().end() && iter->second == 1);
+    CHECK((iter != fp1->getNonzeroElements().end() && iter->second == 1));
     iter = fp1->getNonzeroElements().find(1940446997);
-    TEST_ASSERT(iter != fp1->getNonzeroElements().end() && iter->second == 1);
+    CHECK((iter != fp1->getNonzeroElements().end() && iter->second == 1));
     iter = fp1->getNonzeroElements().find(3977409745);
-    TEST_ASSERT(iter != fp1->getNonzeroElements().end() && iter->second == 1);
+    CHECK((iter != fp1->getNonzeroElements().end() && iter->second == 1));
     iter = fp1->getNonzeroElements().find(4274652475);
-    TEST_ASSERT(iter != fp1->getNonzeroElements().end() && iter->second == 1);
+    CHECK((iter != fp1->getNonzeroElements().end() && iter->second == 1));
     iter = fp1->getNonzeroElements().find(4275705116);
-    TEST_ASSERT(iter != fp1->getNonzeroElements().end() && iter->second == 2);
+    CHECK((iter != fp1->getNonzeroElements().end() && iter->second == 2));
 
     iter2 = bitInfo.find(4275705116);
-    TEST_ASSERT(iter2 != bitInfo.end() && iter2->second[0][0] == 0);
-    TEST_ASSERT(iter2 != bitInfo.end() && iter2->second.size() == 2 &&
-                iter2->second[1][0] == 1);
+    CHECK((iter2 != bitInfo.end() && iter2->second[0][0] == 0));
+    CHECK((iter2 != bitInfo.end() && iter2->second.size() == 2 &&
+                iter2->second[1][0] == 1));
     iter2 = bitInfo.find(4274652475);
-    TEST_ASSERT(iter2 != bitInfo.end() && iter2->second[0][0] == 2);
+    CHECK((iter2 != bitInfo.end() && iter2->second[0][0] == 2));
     iter2 = bitInfo.find(3977409745);
-    TEST_ASSERT(iter2 != bitInfo.end() && iter2->second[0].size() == 3 &&
-                iter2->second[0][0] == 0);
-    TEST_ASSERT(iter2 != bitInfo.end() && iter2->second[0].size() == 3 &&
-                iter2->second[0][1] == 1);
-    TEST_ASSERT(iter2 != bitInfo.end() && iter2->second[0].size() == 3 &&
-                iter2->second[0][2] == 2);
+    CHECK((iter2 != bitInfo.end() && iter2->second[0].size() == 3 &&
+                iter2->second[0][0] == 0));
+    CHECK((iter2 != bitInfo.end() && iter2->second[0].size() == 3 &&
+                iter2->second[0][1] == 1));
+    CHECK((iter2 != bitInfo.end() && iter2->second[0].size() == 3 &&
+                iter2->second[0][2] == 2));
     iter2 = bitInfo.find(1524090560);
-    TEST_ASSERT(iter2 != bitInfo.end() && iter2->second[0].size() == 2 &&
-                iter2->second[0][0] == 1);
-    TEST_ASSERT(iter2 != bitInfo.end() && iter2->second[0].size() == 2 &&
-                iter2->second[0][1] == 2);
+    CHECK((iter2 != bitInfo.end() && iter2->second[0].size() == 2 &&
+                iter2->second[0][0] == 1));
+    CHECK((iter2 != bitInfo.end() && iter2->second[0].size() == 2 &&
+                iter2->second[0][1] == 2));
 
     delete m1;
   }*/
 }
 
 void testTopologicalTorsionFPOld() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test topological torsion fp generator" << std::endl;
 
   ROMol *mol;
   SparseIntVect<std::int64_t> *fpSigned;
@@ -1593,8 +1511,8 @@ void testTopologicalTorsionFPOld() {
       fpOld->setVal(static_cast<std::uint64_t>(it.first), it.second);
     }
 
-    TEST_ASSERT(DiceSimilarity(*fp, *fpOld) == 1.0);
-    TEST_ASSERT(*fp == *fpOld);
+    CHECK(DiceSimilarity(*fp, *fpOld) == 1.0);
+    CHECK(*fp == *fpOld);
 
     delete mol;
     delete fp;
@@ -1604,12 +1522,9 @@ void testTopologicalTorsionFPOld() {
 
   delete fpGenerator;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testTorsions() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test Topological Torsions." << std::endl;
 
   ROMol *mol;
   SparseIntVect<std::uint64_t> *fp;
@@ -1618,34 +1533,31 @@ void testTorsions() {
 
   mol = SmilesToMol("CCCC");
   fp = generator->getSparseCountFingerprint(*mol);
-  TEST_ASSERT(fp->getTotalVal() == 1);
-  TEST_ASSERT(fp->getNonzeroElements().size() == 1);
+  CHECK(fp->getTotalVal() == 1);
+  CHECK(fp->getNonzeroElements().size() == 1);
 
   delete mol;
   delete fp;
   mol = SmilesToMol("CCCCO.Cl");
   fp = generator->getSparseCountFingerprint(*mol);
-  TEST_ASSERT(fp->getTotalVal() == 2);
-  TEST_ASSERT(fp->getNonzeroElements().size() == 2);
+  CHECK(fp->getTotalVal() == 2);
+  CHECK(fp->getNonzeroElements().size() == 2);
 
   delete fp;
   delete generator;
   generator = TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>(
       false, 3);
   fp = generator->getSparseCountFingerprint(*mol);
-  TEST_ASSERT(fp->getTotalVal() == 3);
-  TEST_ASSERT(fp->getNonzeroElements().size() == 3);
+  CHECK(fp->getTotalVal() == 3);
+  CHECK(fp->getNonzeroElements().size() == 3);
 
   delete mol;
   delete fp;
   delete generator;
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 // previous version test name: testHashedTorsions
 void testFoldedTorsions() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test Folded torsions." << std::endl;
 
   {
     FingerprintGenerator<std::uint64_t> *generator =
@@ -1656,8 +1568,8 @@ void testFoldedTorsions() {
     fp1 = generator->getCountFingerprint(*mol);
     SparseIntVect<std::uint32_t> *fp2;
     fp2 = generator->getCountFingerprint(*mol);
-    TEST_ASSERT(DiceSimilarity(*fp1, *fp2) == 1.0);
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(DiceSimilarity(*fp1, *fp2) == 1.0);
+    CHECK(*fp1 == *fp2);
 
     delete mol;
     delete fp2;
@@ -1681,8 +1593,8 @@ void testFoldedTorsions() {
     fp1 = generator->getCountFingerprint(*mol);
     SparseIntVect<std::uint32_t> *fp2;
     fp2 = generator->getCountFingerprint(*mol);
-    TEST_ASSERT(DiceSimilarity(*fp1, *fp2) == 1.0);
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(DiceSimilarity(*fp1, *fp2) == 1.0);
+    CHECK(*fp1 == *fp2);
 
     delete mol;
     delete fp2;
@@ -1696,12 +1608,9 @@ void testFoldedTorsions() {
     delete generator;
   }
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testBulkTorsions() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test Bulk Topological Torsions." << std::endl;
 
   FingerprintGenerator<std::uint64_t> *generator =
       TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>();
@@ -1712,17 +1621,14 @@ void testBulkTorsions() {
     ROMol *mol = suppl.next();
     SparseIntVect<std::uint64_t> *fp;
     fp = generator->getSparseCountFingerprint(*mol);
-    TEST_ASSERT(fp->getTotalVal() > 1);
+    CHECK(fp->getTotalVal() > 1);
     delete mol;
     delete fp;
   }
   delete generator;
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testRootedTorsions() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test Rooted Topological Torsions." << std::endl;
 
   ROMol *mol;
   SparseIntVect<std::uint64_t> *fp1, *fp2;
@@ -1735,30 +1641,26 @@ void testRootedTorsions() {
 
   fp1 = generator->getSparseCountFingerprint(*mol);
   SparseIntVect<std::uint64_t>::StorageType nz1 = fp1->getNonzeroElements();
-  TEST_ASSERT(nz1.size() > 0);
+  CHECK(nz1.size() > 0);
 
   fp2 = generator->getSparseCountFingerprint(*mol, &roots);
   SparseIntVect<std::uint64_t>::StorageType nz2 = fp2->getNonzeroElements();
-  TEST_ASSERT(nz2.size() > 0);
-  TEST_ASSERT(nz2.size() < nz1.size());
+  CHECK(nz2.size() > 0);
+  CHECK(nz2.size() < nz1.size());
 
   for (SparseIntVect<std::uint64_t>::StorageType::const_iterator bIt =
            nz2.begin();
        bIt != nz2.end(); ++bIt) {
-    TEST_ASSERT(bIt->second <= fp2->getVal(bIt->first));
+    CHECK(bIt->second <= fp2->getVal(bIt->first));
   }
 
   delete mol;
   delete fp1;
   delete fp2;
   delete generator;
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testIgnoreTorsions() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test ignoring atoms in Topological Torsions."
-                        << std::endl;
 
   FingerprintGenerator<std::uint64_t> *generator =
       TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>();
@@ -1772,16 +1674,16 @@ void testIgnoreTorsions() {
 
     fp1 = generator->getSparseCountFingerprint(*mol);
     SparseIntVect<std::uint64_t>::StorageType nz1 = fp1->getNonzeroElements();
-    TEST_ASSERT(nz1.size() == 2);
+    CHECK(nz1.size() == 2);
 
     fp2 = generator->getSparseCountFingerprint(*mol, &roots);
     SparseIntVect<std::uint64_t>::StorageType nz2 = fp2->getNonzeroElements();
-    TEST_ASSERT(nz2.size() == 1);
+    CHECK(nz2.size() == 1);
 
     for (SparseIntVect<std::uint64_t>::StorageType::const_iterator bIt =
              nz2.begin();
          bIt != nz2.end(); ++bIt) {
-      TEST_ASSERT(bIt->second <= fp2->getVal(bIt->first));
+      CHECK(bIt->second <= fp2->getVal(bIt->first));
     }
 
     delete mol;
@@ -1798,7 +1700,7 @@ void testIgnoreTorsions() {
 
     fp2 = generator->getSparseCountFingerprint(*mol, nullptr, &roots);
     SparseIntVect<std::uint64_t>::StorageType nz2 = fp2->getNonzeroElements();
-    TEST_ASSERT(nz2.size() == 0);
+    CHECK(nz2.size() == 0);
 
     delete mol;
     delete fp2;
@@ -1814,33 +1716,30 @@ void testIgnoreTorsions() {
 
     fp2 = generator->getSparseCountFingerprint(*mol, &roots, &roots);
     SparseIntVect<std::uint64_t>::StorageType nz2 = fp2->getNonzeroElements();
-    TEST_ASSERT(nz2.size() == 0);
+    CHECK(nz2.size() == 0);
 
     delete mol;
     delete fp2;
   }
   delete generator;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testPairsAndTorsionsOptions() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "testing atom pair and torsions options" << std::endl;
   {
     FingerprintGenerator<std::uint32_t> *generator =
         AtomPair::getAtomPairGenerator<std::uint32_t>();
     std::string smi = "C1=CC=CC=C1";
     RWMol *m1 = SmilesToMol(smi);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     smi = "C1=CC=CC=N1";
     RWMol *m2 = SmilesToMol(smi);
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
     SparseIntVect<std::uint32_t> *fp1 =
         generator->getSparseCountFingerprint(*m1);
     SparseIntVect<std::uint32_t> *fp2 =
         generator->getSparseCountFingerprint(*m2);
-    TEST_ASSERT(*fp1 != *fp2);
+    CHECK(*fp1 != *fp2);
     delete fp1;
     delete fp2;
 
@@ -1850,7 +1749,7 @@ void testPairsAndTorsionsOptions() {
     fp2 = generator->getSparseCountFingerprint(*m2, nullptr, nullptr, -1,
                                                nullptr, &invars);
 
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(*fp1 == *fp2);
     delete m1;
     delete m2;
     delete fp1;
@@ -1863,14 +1762,14 @@ void testPairsAndTorsionsOptions() {
                                                       nullptr, true, 1024);
     std::string smi = "C1=CC=CC=C1";
     RWMol *m1 = SmilesToMol(smi);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     smi = "C1=CC=CC=N1";
     RWMol *m2 = SmilesToMol(smi);
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
     SparseIntVect<std::uint32_t> *fp1, *fp2;
     fp1 = generator->getCountFingerprint(*m1);
     fp2 = generator->getCountFingerprint(*m2);
-    TEST_ASSERT(*fp1 != *fp2);
+    CHECK(*fp1 != *fp2);
     delete fp1;
     delete fp2;
 
@@ -1880,7 +1779,7 @@ void testPairsAndTorsionsOptions() {
     fp2 = generator->getCountFingerprint(*m2, nullptr, nullptr, -1, nullptr,
                                          &invars);
 
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(*fp1 == *fp2);
     delete m1;
     delete m2;
     delete fp1;
@@ -1893,14 +1792,14 @@ void testPairsAndTorsionsOptions() {
                                                       nullptr, true, 1024);
     std::string smi = "C1=CC=CC=C1";
     RWMol *m1 = SmilesToMol(smi);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     smi = "C1=CC=CC=N1";
     RWMol *m2 = SmilesToMol(smi);
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
     ExplicitBitVect *fp1, *fp2;
     fp1 = generator->getFingerprint(*m1);
     fp2 = generator->getFingerprint(*m2);
-    TEST_ASSERT(*fp1 != *fp2);
+    CHECK(*fp1 != *fp2);
     delete fp1;
     delete fp2;
 
@@ -1910,7 +1809,7 @@ void testPairsAndTorsionsOptions() {
     fp2 =
         generator->getFingerprint(*m2, nullptr, nullptr, -1, nullptr, &invars);
 
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(*fp1 == *fp2);
     delete m1;
     delete m2;
     delete fp1;
@@ -1922,14 +1821,14 @@ void testPairsAndTorsionsOptions() {
         TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>();
     std::string smi = "C1=CC=CC=C1";
     RWMol *m1 = SmilesToMol(smi);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     smi = "C1=CC=CC=N1";
     RWMol *m2 = SmilesToMol(smi);
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
     SparseIntVect<std::uint64_t> *fp1, *fp2;
     fp1 = generator->getSparseCountFingerprint(*m1);
     fp2 = generator->getSparseCountFingerprint(*m2);
-    TEST_ASSERT(*fp1 != *fp2);
+    CHECK(*fp1 != *fp2);
     delete fp1;
     delete fp2;
     UINT_VECT invars(6, 1);
@@ -1938,7 +1837,7 @@ void testPairsAndTorsionsOptions() {
     fp2 = generator->getSparseCountFingerprint(*m2, nullptr, nullptr, -1,
                                                nullptr, &invars);
 
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(*fp1 == *fp2);
     delete m1;
     delete m2;
     delete fp1;
@@ -1951,14 +1850,14 @@ void testPairsAndTorsionsOptions() {
         TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>();
     std::string smi = "C1=CC=CC=C1";
     RWMol *m1 = SmilesToMol(smi);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     smi = "C1=CC=CC=N1";
     RWMol *m2 = SmilesToMol(smi);
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
     SparseIntVect<std::uint32_t> *fp1, *fp2;
     fp1 = generator->getCountFingerprint(*m1);
     fp2 = generator->getCountFingerprint(*m2);
-    TEST_ASSERT(*fp1 != *fp2);
+    CHECK(*fp1 != *fp2);
     delete fp1;
     delete fp2;
 
@@ -1968,7 +1867,7 @@ void testPairsAndTorsionsOptions() {
     fp2 = generator->getCountFingerprint(*m2, nullptr, nullptr, -1, nullptr,
                                          &invars);
 
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(*fp1 == *fp2);
     delete m1;
     delete m2;
     delete fp1;
@@ -1980,14 +1879,14 @@ void testPairsAndTorsionsOptions() {
         TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>();
     std::string smi = "C1=CC=CC=C1";
     RWMol *m1 = SmilesToMol(smi);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     smi = "C1=CC=CC=N1";
     RWMol *m2 = SmilesToMol(smi);
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
     ExplicitBitVect *fp1, *fp2;
     fp1 = generator->getFingerprint(*m1);
     fp2 = generator->getFingerprint(*m2);
-    TEST_ASSERT(*fp1 != *fp2);
+    CHECK(*fp1 != *fp2);
     delete fp1;
     delete fp2;
 
@@ -1997,7 +1896,7 @@ void testPairsAndTorsionsOptions() {
     fp2 =
         generator->getFingerprint(*m2, nullptr, nullptr, -1, nullptr, &invars);
 
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(*fp1 == *fp2);
     delete m1;
     delete m2;
     delete fp1;
@@ -2011,14 +1910,14 @@ void testPairsAndTorsionsOptions() {
             false, 4, nullptr, true, 1024, {1, 2, 4, 8});
     std::string smi = "C1=CC=CC=C1";
     RWMol *m1 = SmilesToMol(smi);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     smi = "C1=CC=CC=N1";
     RWMol *m2 = SmilesToMol(smi);
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
     SparseIntVect<std::uint32_t> *fp1 = generator->getCountFingerprint(*m1);
     SparseIntVect<std::uint32_t> *fp2 = generator->getCountFingerprint(*m2);
 
-    TEST_ASSERT(*fp1 != *fp2);
+    CHECK(*fp1 != *fp2);
     delete fp1;
     delete fp2;
 
@@ -2027,7 +1926,7 @@ void testPairsAndTorsionsOptions() {
                                          &invars);
     fp2 = generator->getCountFingerprint(*m2, nullptr, nullptr, -1, nullptr,
                                          &invars);
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(*fp1 == *fp2);
     delete m1;
     delete m2;
     delete fp1;
@@ -2040,14 +1939,14 @@ void testPairsAndTorsionsOptions() {
             false, 4, nullptr, true, 1024, {1, 2, 4, 8});
     std::string smi = "C1=CC=CC=C1";
     RWMol *m1 = SmilesToMol(smi);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     smi = "C1=CC=CC=N1";
     RWMol *m2 = SmilesToMol(smi);
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
     ExplicitBitVect *fp1 = generator->getFingerprint(*m1);
     ExplicitBitVect *fp2 = generator->getFingerprint(*m2);
 
-    TEST_ASSERT(*fp1 != *fp2);
+    CHECK(*fp1 != *fp2);
     delete fp1;
     delete fp2;
 
@@ -2056,7 +1955,7 @@ void testPairsAndTorsionsOptions() {
         generator->getFingerprint(*m1, nullptr, nullptr, -1, nullptr, &invars);
     fp2 =
         generator->getFingerprint(*m2, nullptr, nullptr, -1, nullptr, &invars);
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(*fp1 == *fp2);
     delete m1;
     delete m2;
     delete fp1;
@@ -2064,14 +1963,9 @@ void testPairsAndTorsionsOptions() {
     delete generator;
   }
 
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
 }
 
 void testChiralTorsions() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog)
-      << "    Test Topological Torsions including info about chirality."
-      << std::endl;
   // Folded size 4096 is causing a collision for this test hence the unusual
   // 4000 size
   FingerprintGenerator<std::uint64_t> *generator =
@@ -2084,45 +1978,45 @@ void testChiralTorsions() {
   ROMol *m1, *m2, *m3;
 
   m1 = SmilesToMol("CC[CH](F)Cl");
-  TEST_ASSERT(m1);
+  REQUIRE(m1);
   m2 = SmilesToMol("CC[C@H](F)Cl");
-  TEST_ASSERT(m1);
+  REQUIRE(m1);
   m3 = SmilesToMol("CC[C@@H](F)Cl");
-  TEST_ASSERT(m1);
+  REQUIRE(m1);
 
   {
     SparseIntVect<std::uint64_t> *fp1, *fp2, *fp3;
     fp1 = generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp1->getTotalVal() == 2);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 2);
+    CHECK(fp1->getTotalVal() == 2);
+    CHECK(fp1->getNonzeroElements().size() == 2);
     fp2 = generator->getSparseCountFingerprint(*m2);
-    TEST_ASSERT(fp2->getTotalVal() == 2);
-    TEST_ASSERT(fp2->getNonzeroElements().size() == 2);
+    CHECK(fp2->getTotalVal() == 2);
+    CHECK(fp2->getNonzeroElements().size() == 2);
     fp3 = generator->getSparseCountFingerprint(*m3);
-    TEST_ASSERT(fp3->getTotalVal() == 2);
-    TEST_ASSERT(fp3->getNonzeroElements().size() == 2);
+    CHECK(fp3->getTotalVal() == 2);
+    CHECK(fp3->getNonzeroElements().size() == 2);
 
-    TEST_ASSERT((*fp1) == (*fp2));
-    TEST_ASSERT((*fp1) == (*fp3));
-    TEST_ASSERT((*fp2) == (*fp3));
+    CHECK((*fp1) == (*fp2));
+    CHECK((*fp1) == (*fp3));
+    CHECK((*fp2) == (*fp3));
 
     delete fp1;
     delete fp2;
     delete fp3;
 
     fp1 = generatorChirality->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp1->getTotalVal() == 2);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 2);
+    CHECK(fp1->getTotalVal() == 2);
+    CHECK(fp1->getNonzeroElements().size() == 2);
     fp2 = generatorChirality->getSparseCountFingerprint(*m2);
-    TEST_ASSERT(fp2->getTotalVal() == 2);
-    TEST_ASSERT(fp2->getNonzeroElements().size() == 2);
+    CHECK(fp2->getTotalVal() == 2);
+    CHECK(fp2->getNonzeroElements().size() == 2);
     fp3 = generatorChirality->getSparseCountFingerprint(*m3);
-    TEST_ASSERT(fp3->getTotalVal() == 2);
-    TEST_ASSERT(fp3->getNonzeroElements().size() == 2);
+    CHECK(fp3->getTotalVal() == 2);
+    CHECK(fp3->getNonzeroElements().size() == 2);
 
-    TEST_ASSERT((*fp1) != (*fp2));
-    TEST_ASSERT((*fp1) != (*fp3));
-    TEST_ASSERT((*fp2) != (*fp3));
+    CHECK((*fp1) != (*fp2));
+    CHECK((*fp1) != (*fp3));
+    CHECK((*fp2) != (*fp3));
 
     delete fp1;
     delete fp2;
@@ -2132,36 +2026,36 @@ void testChiralTorsions() {
   {
     SparseIntVect<std::uint32_t> *fp1, *fp2, *fp3;
     fp1 = generator->getCountFingerprint(*m1);
-    TEST_ASSERT(fp1->getTotalVal() == 2);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 2);
+    CHECK(fp1->getTotalVal() == 2);
+    CHECK(fp1->getNonzeroElements().size() == 2);
     fp2 = generator->getCountFingerprint(*m2);
-    TEST_ASSERT(fp2->getTotalVal() == 2);
-    TEST_ASSERT(fp2->getNonzeroElements().size() == 2);
+    CHECK(fp2->getTotalVal() == 2);
+    CHECK(fp2->getNonzeroElements().size() == 2);
     fp3 = generator->getCountFingerprint(*m3);
-    TEST_ASSERT(fp3->getTotalVal() == 2);
-    TEST_ASSERT(fp3->getNonzeroElements().size() == 2);
+    CHECK(fp3->getTotalVal() == 2);
+    CHECK(fp3->getNonzeroElements().size() == 2);
 
-    TEST_ASSERT((*fp1) == (*fp2));
-    TEST_ASSERT((*fp1) == (*fp3));
-    TEST_ASSERT((*fp2) == (*fp3));
+    CHECK((*fp1) == (*fp2));
+    CHECK((*fp1) == (*fp3));
+    CHECK((*fp2) == (*fp3));
 
     delete fp1;
     delete fp2;
     delete fp3;
 
     fp1 = generatorChirality->getCountFingerprint(*m1);
-    TEST_ASSERT(fp1->getTotalVal() == 2);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 2);
+    CHECK(fp1->getTotalVal() == 2);
+    CHECK(fp1->getNonzeroElements().size() == 2);
     fp2 = generatorChirality->getCountFingerprint(*m2);
-    TEST_ASSERT(fp2->getTotalVal() == 2);
-    TEST_ASSERT(fp2->getNonzeroElements().size() == 2);
+    CHECK(fp2->getTotalVal() == 2);
+    CHECK(fp2->getNonzeroElements().size() == 2);
     fp3 = generatorChirality->getCountFingerprint(*m3);
-    TEST_ASSERT(fp3->getTotalVal() == 2);
-    TEST_ASSERT(fp3->getNonzeroElements().size() == 2);
+    CHECK(fp3->getTotalVal() == 2);
+    CHECK(fp3->getNonzeroElements().size() == 2);
 
-    TEST_ASSERT((*fp1) != (*fp2));
-    TEST_ASSERT((*fp1) != (*fp3));
-    TEST_ASSERT((*fp2) != (*fp3));
+    CHECK((*fp1) != (*fp2));
+    CHECK((*fp1) != (*fp3));
+    CHECK((*fp2) != (*fp3));
 
     delete fp1;
     delete fp2;
@@ -2173,27 +2067,22 @@ void testChiralTorsions() {
   delete m3;
   delete generator;
   delete generatorChirality;
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testGitHubIssue25() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog)
-      << "    Test GitHub Issue 25: fingerprint backwards compatibility."
-      << std::endl;
 
   {
     FingerprintGenerator<std::uint64_t> *generator =
         TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>();
     ROMol *m1 = SmilesToMol("CCCCO");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     SparseIntVect<std::uint64_t> *fp1;
     fp1 = generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp1);
-    TEST_ASSERT(fp1->getTotalVal() == 2);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 2);
-    TEST_ASSERT((*fp1)[4437590048LL] == 1);
-    TEST_ASSERT((*fp1)[12893306913LL] == 1);
+    REQUIRE(fp1);
+    CHECK(fp1->getTotalVal() == 2);
+    CHECK(fp1->getNonzeroElements().size() == 2);
+    CHECK((*fp1)[4437590048LL] == 1);
+    CHECK((*fp1)[12893306913LL] == 1);
     delete fp1;
     delete m1;
     delete generator;
@@ -2203,14 +2092,14 @@ void testGitHubIssue25() {
         TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>(
             false, 4, nullptr, true, 1000, {1, 2, 4, 8});
     ROMol *m1 = SmilesToMol("CCCCO");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     SparseIntVect<std::uint32_t> *fp1;
     fp1 = generator->getCountFingerprint(*m1);
-    TEST_ASSERT(fp1);
-    TEST_ASSERT(fp1->getTotalVal() == 2);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 2);
-    TEST_ASSERT((*fp1)[24] == 1);
-    TEST_ASSERT((*fp1)[288] == 1);
+    REQUIRE(fp1);
+    CHECK(fp1->getTotalVal() == 2);
+    CHECK(fp1->getNonzeroElements().size() == 2);
+    CHECK((*fp1)[24] == 1);
+    CHECK((*fp1)[288] == 1);
     delete fp1;
     delete m1;
     delete generator;
@@ -2220,15 +2109,15 @@ void testGitHubIssue25() {
     FingerprintGenerator<std::uint32_t> *generator =
         AtomPair::getAtomPairGenerator<std::uint32_t>();
     ROMol *m1 = SmilesToMol("CCO");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     SparseIntVect<std::uint32_t> *fp1;
     fp1 = generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp1);
-    TEST_ASSERT(fp1->getTotalVal() == 3);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 3);
-    TEST_ASSERT((*fp1)[558113] == 1);
-    TEST_ASSERT((*fp1)[1590306] == 1);
-    TEST_ASSERT((*fp1)[1590337] == 1);
+    REQUIRE(fp1);
+    CHECK(fp1->getTotalVal() == 3);
+    CHECK(fp1->getNonzeroElements().size() == 3);
+    CHECK((*fp1)[558113] == 1);
+    CHECK((*fp1)[1590306] == 1);
+    CHECK((*fp1)[1590337] == 1);
     delete fp1;
     delete m1;
     delete generator;
@@ -2237,49 +2126,44 @@ void testGitHubIssue25() {
     FingerprintGenerator<std::uint32_t> *generator =
         AtomPair::getAtomPairGenerator<std::uint32_t>();
     ROMol *m1 = SmilesToMol("CCO");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     SparseIntVect<std::uint32_t> *fp1;
     fp1 = generator->getCountFingerprint(*m1);
-    TEST_ASSERT(fp1);
-    TEST_ASSERT(fp1->getTotalVal() == 3);
-    TEST_ASSERT(fp1->getNonzeroElements().size() == 3);
-    TEST_ASSERT((*fp1)[1375] == 1);
-    TEST_ASSERT((*fp1)[1423] == 1);
-    TEST_ASSERT((*fp1)[1503] == 1);
+    REQUIRE(fp1);
+    CHECK(fp1->getTotalVal() == 3);
+    CHECK(fp1->getNonzeroElements().size() == 3);
+    CHECK((*fp1)[1375] == 1);
+    CHECK((*fp1)[1423] == 1);
+    CHECK((*fp1)[1503] == 1);
     delete fp1;
     delete m1;
     delete generator;
   }
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testGitHubIssue334() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test GitHub Issue 334: explicit Hs in SMILES "
-                           "modifies atom pair (and topological torsion) FP."
-                        << std::endl;
 
   {
     FingerprintGenerator<std::uint32_t> *generator =
         AtomPair::getAtomPairGenerator<std::uint32_t>();
     ROMol *m1 = SmilesToMol("N#C");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     SparseIntVect<std::uint32_t> *fp1;
     fp1 = generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp1);
+    REQUIRE(fp1);
     delete m1;
 
     m1 = SmilesToMol("N#[CH]");
     SparseIntVect<std::uint32_t> *fp2;
     fp2 = generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp2);
+    REQUIRE(fp2);
     delete m1;
 
-    TEST_ASSERT(fp1->getTotalVal() == fp2->getTotalVal());
-    TEST_ASSERT(fp1->getNonzeroElements().size() ==
+    CHECK(fp1->getTotalVal() == fp2->getTotalVal());
+    CHECK(fp1->getNonzeroElements().size() ==
                 fp2->getNonzeroElements().size());
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(*fp1 == *fp2);
     delete fp1;
     delete fp2;
     delete generator;
@@ -2288,34 +2172,29 @@ void testGitHubIssue334() {
     FingerprintGenerator<std::uint64_t> *generator =
         TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>();
     ROMol *m1 = SmilesToMol("N#C");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     SparseIntVect<std::uint64_t> *fp1;
     fp1 = generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp1);
+    REQUIRE(fp1);
     delete m1;
 
     m1 = SmilesToMol("N#[CH]");
     SparseIntVect<std::uint64_t> *fp2;
     fp2 = generator->getSparseCountFingerprint(*m1);
-    TEST_ASSERT(fp2);
+    REQUIRE(fp2);
     delete m1;
 
-    TEST_ASSERT(fp1->getTotalVal() == fp2->getTotalVal());
-    TEST_ASSERT(fp1->getNonzeroElements().size() ==
+    CHECK(fp1->getTotalVal() == fp2->getTotalVal());
+    CHECK(fp1->getNonzeroElements().size() ==
                 fp2->getNonzeroElements().size());
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(*fp1 == *fp2);
     delete fp1;
     delete fp2;
     delete generator;
   }
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testGitHubIssue811() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test GitHub Issue 811: rooted atom fingerprint "
-                           "non identical for the same molecules #811"
-                        << std::endl;
   {
     FingerprintGenerator<std::uint64_t> *generator =
         TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>(false,
@@ -2324,9 +2203,9 @@ void testGitHubIssue811() {
     dirName += "/Code/GraphMol/Fingerprints/testData/";
 
     ROMol *m1 = MolFileToMol(dirName + "github811a.mol");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     ROMol *m2 = MolFileToMol(dirName + "github811b.mol");
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
 
     SparseIntVect<std::uint64_t> *fp1, *fp2;
 
@@ -2335,12 +2214,12 @@ void testGitHubIssue811() {
 
     fp1 = generator->getSparseCountFingerprint(*m1, &roots);
     SparseIntVect<std::uint64_t>::StorageType nz1 = fp1->getNonzeroElements();
-    TEST_ASSERT(nz1.size() == 4);
+    CHECK(nz1.size() == 4);
     fp2 = generator->getSparseCountFingerprint(*m1, &roots);
     SparseIntVect<std::uint64_t>::StorageType nz2 = fp2->getNonzeroElements();
-    TEST_ASSERT(nz2.size() == 4);
+    CHECK(nz2.size() == 4);
 
-    TEST_ASSERT(*fp1 == *fp2);
+    CHECK(*fp1 == *fp2);
 
     delete fp1;
     delete fp2;
@@ -2352,24 +2231,20 @@ void testGitHubIssue811() {
     FingerprintGenerator<std::uint64_t> *generator =
         TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>();
     ROMol *m1 = SmilesToMol("C1CC1");
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
 
     SparseIntVect<std::uint64_t> *fp1;
 
     fp1 = generator->getSparseCountFingerprint(*m1);
     SparseIntVect<std::uint64_t>::StorageType nz1 = fp1->getNonzeroElements();
-    TEST_ASSERT(nz1.size() == 1);
+    CHECK(nz1.size() == 1);
     delete fp1;
     delete m1;
     delete generator;
   }
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testBulkFP() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog)
-      << "    Test convenience and bulk fp calculation functions" << std::endl;
 
   std::vector<std::pair<FingerprintGenerator<std::uint64_t> *, FPType>>
       testPairs;
@@ -2405,7 +2280,7 @@ void testBulkFP() {
     }
 
     for (unsigned long i = 0; i < results->size(); ++i) {
-      TEST_ASSERT(*((*results)[i]) == *compareRes[i]);
+      CHECK(*((*results)[i]) == *compareRes[i]);
 
       delete (*results)[i];
       delete compareRes[i];
@@ -2418,20 +2293,20 @@ void testBulkFP() {
         getSparseCountFP(mol, it.second));
     std::unique_ptr<SparseIntVect<std::uint64_t>> expectedSparseCount(
         it.first->getSparseCountFingerprint(mol));
-    TEST_ASSERT(*sparseCount == *expectedSparseCount);
+    CHECK(*sparseCount == *expectedSparseCount);
     std::unique_ptr<SparseBitVect> sparse(getSparseFP(mol, it.second));
     std::unique_ptr<SparseBitVect> expectedSparse(
         it.first->getSparseFingerprint(mol));
-    TEST_ASSERT(*sparse == *expectedSparse);
+    CHECK(*sparse == *expectedSparse);
     std::unique_ptr<SparseIntVect<std::uint32_t>> count(
         getCountFP(mol, it.second));
     std::unique_ptr<SparseIntVect<std::uint32_t>> expectedCount(
         it.first->getCountFingerprint(mol));
-    TEST_ASSERT(*count == *expectedCount);
+    CHECK(*count == *expectedCount);
     std::unique_ptr<ExplicitBitVect> bits(getFP(mol, it.second));
     std::unique_ptr<ExplicitBitVect> expectedBits(
         it.first->getFingerprint(mol));
-    TEST_ASSERT(*bits == *expectedBits);
+    CHECK(*bits == *expectedBits);
   }
 
   for (auto &&m : molVect) {
@@ -2441,12 +2316,9 @@ void testBulkFP() {
     delete t.first;
   }
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testAtomPairFPDifference() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test GitHub Issue #6958" << std::endl;
   auto zinc36905137 = "Nc1nncc(-c2ccc(OC(F)F)cc2)n1"_smiles;
   const unsigned int minLength = 1;
   const unsigned int maxLength = 30;
@@ -2458,7 +2330,7 @@ void testAtomPairFPDifference() {
       AtomPair::getAtomPairGenerator<std::uint32_t>(minLength, maxLength));
   std::unique_ptr<SparseIntVect<std::uint32_t>> fpFromGenerator(
       atomPairGenerator->getSparseCountFingerprint(*zinc36905137, &fromAtoms));
-  TEST_ASSERT(fpFromFreeFunc->size() == fpFromGenerator->size());
+  CHECK(fpFromFreeFunc->size() == fpFromGenerator->size());
   const auto &fpFromFreeFuncNonZero = fpFromFreeFunc->getNonzeroElements();
   std::vector<std::pair<std::uint32_t, int>> fpFromFreeFuncAsVectOfPairs(
       fpFromFreeFuncNonZero.begin(), fpFromFreeFuncNonZero.end());
@@ -2474,20 +2346,13 @@ void testAtomPairFPDifference() {
       const auto &fpFromFreeFuncPair = fpFromFreeFuncAsVectOfPairs.at(i);
       const auto &fpFromGeneratorPair = fpFromGeneratorAsVectOfPairs.at(i);
       if (fpFromFreeFuncPair != fpFromGeneratorPair) {
-        BOOST_LOG(rdErrorLog)
-            << "fpFromFreeFuncPair (" << fpFromFreeFuncPair.first << ", "
-            << fpFromFreeFuncPair.second << ")"
-            << "\nfpFromGeneratorPair (" << fpFromGeneratorPair.first << ", "
-            << fpFromGeneratorPair.second << ")" << std::endl;
       }
     }
   }
-  TEST_ASSERT(fpFromFreeFuncAsVectOfPairs == fpFromGeneratorAsVectOfPairs);
+  CHECK(fpFromFreeFuncAsVectOfPairs == fpFromGeneratorAsVectOfPairs);
 }
 
-int main(int argc, char *argv[]) {
-  (void)argc;
-  (void)argv;
+TEST_CASE("Fingerprint generator tests") {
   RDLog::InitLogs();
 #if 1
   testAtomPairFP();
@@ -2525,6 +2390,4 @@ int main(int argc, char *argv[]) {
   testGitHubIssue811();
   testBulkFP();
   testAtomPairFPDifference();
-
-  return 0;
 }

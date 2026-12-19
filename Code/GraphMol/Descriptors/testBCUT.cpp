@@ -8,26 +8,17 @@
 //  of the RDKit source tree.
 //
 
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
-#include <RDGeneral/RDLog.h>
 #include <vector>
 
 #include <GraphMol/Descriptors/BCUT.h>
 using namespace RDKit;
 
-// from knuth.
-bool feq(float a, float b, float epsilon = 1e-6) {
-  return fabs(a - b) <= ((fabs(a) < fabs(b) ? fabs(b) : fabs(a)) * epsilon);
-}
-
-void test1() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Basic BCUT tests." << std::endl;
-
+TEST_CASE("test1", "[Descriptors]") {
   std::vector<std::string> vec = {"c1ccccc1S", "c1cscc1",    "CC(=S)C",
                                   "CSC",       "CS(=O)C",    "CP(C)C",
                                   "CP=O",      "CP(C)(C)=O", "C[PH](C)=O"};
@@ -63,18 +54,14 @@ void test1() {
   for (size_t i = 0; i < vec.size(); ++i) {
     std::unique_ptr<ROMol> m(SmilesToMol(vec[i]));
     auto bcut = Descriptors::BCUT2D(*m);
-    TEST_ASSERT(bcut.size() == expected[i].size());
+    CHECK(bcut.size() == expected[i].size());
     for (size_t j = 0; j < bcut.size(); ++j) {
-      TEST_ASSERT(feq(bcut[j], expected[i][j]));
+      CHECK_THAT(bcut[j], Catch::Matchers::WithinAbs(expected[i][j], 1e-6));
     }
   }
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
-void test2() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Larger BCUT tests." << std::endl;
-
+TEST_CASE("test2", "[Descriptors]") {
   std::string pathName = getenv("RDBASE");
   std::string sdfName =
       pathName + "/Code/GraphMol/Descriptors/test_data/bace_200_bcut.sdf";
@@ -82,30 +69,22 @@ void test2() {
   RDKit::SDMolSupplier reader(sdfName, true, false);
   while (!reader.atEnd()) {
     std::unique_ptr<RDKit::ROMol> m(reader.next());
-    TEST_ASSERT(m.get());
+    REQUIRE(m.get());
     std::vector<double> bcuts = Descriptors::BCUT2D(*m);
-    TEST_ASSERT(bcuts.size() == 8);
-    TEST_ASSERT(feq(bcuts[0], m->getProp<double>("bcut1")));
-    TEST_ASSERT(feq(bcuts[1], m->getProp<double>("bcut2")));
-    TEST_ASSERT(feq(bcuts[2], m->getProp<double>("bcut3")));
-    TEST_ASSERT(feq(bcuts[3], m->getProp<double>("bcut4")));
-    TEST_ASSERT(feq(bcuts[4], m->getProp<double>("bcut5")));
-    TEST_ASSERT(feq(bcuts[5], m->getProp<double>("bcut6")));
-    TEST_ASSERT(feq(bcuts[6], m->getProp<double>("bcut7")));
-    TEST_ASSERT(feq(bcuts[7], m->getProp<double>("bcut8")));
+    CHECK(bcuts.size() == 8);
+    CHECK_THAT(bcuts[0], Catch::Matchers::WithinAbs(m->getProp<double>("bcut1"), 1e-6));
+    CHECK_THAT(bcuts[1], Catch::Matchers::WithinAbs(m->getProp<double>("bcut2"), 1e-6));
+    CHECK_THAT(bcuts[2], Catch::Matchers::WithinAbs(m->getProp<double>("bcut3"), 1e-6));
+    CHECK_THAT(bcuts[3], Catch::Matchers::WithinAbs(m->getProp<double>("bcut4"), 1e-6));
+    CHECK_THAT(bcuts[4], Catch::Matchers::WithinAbs(m->getProp<double>("bcut5"), 1e-6));
+    CHECK_THAT(bcuts[5], Catch::Matchers::WithinAbs(m->getProp<double>("bcut6"), 1e-6));
+    CHECK_THAT(bcuts[6], Catch::Matchers::WithinAbs(m->getProp<double>("bcut7"), 1e-6));
+    CHECK_THAT(bcuts[7], Catch::Matchers::WithinAbs(m->getProp<double>("bcut8"), 1e-6));
   }
 }
 
-void test3() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test empty molecule BCUT." << std::endl;
+TEST_CASE("test3", "[Descriptors]") {
   RWMol m;
   std::vector<double> bcuts = Descriptors::BCUT2D(m);
-  TEST_ASSERT(bcuts == std::vector<double>(8, 0.0));
-}
-int main() {
-  RDLog::InitLogs();
-  test1();
-  test2();
-  test3();
+  CHECK(bcuts == std::vector<double>(8, 0.0));
 }

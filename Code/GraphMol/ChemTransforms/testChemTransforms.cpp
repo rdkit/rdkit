@@ -7,8 +7,7 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
-#include <RDGeneral/test.h>
-#include <RDGeneral/RDLog.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/utils.h>
 #include <GraphMol/RDKitBase.h>
 #include <string>
@@ -23,29 +22,26 @@
 
 using namespace RDKit;
 
-void testDeleteSubstruct() {
+TEST_CASE("testDeleteSubstruct", "[ChemTransforms]") {
   ROMol *mol1 = nullptr, *mol2 = nullptr, *matcher1 = nullptr,
         *matcher2 = nullptr, *matcher3 = nullptr;
   std::string smi, sma;
 
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing deleteSubstruct" << std::endl;
-
   // a lot of the seemingly repetitive stuff is here for Issue96
   smi = "CCC(=O).C=O";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
-  TEST_ASSERT(mol1->getNumAtoms() == 6)
+  REQUIRE(mol1);
+  CHECK(mol1->getNumAtoms() == 6);
   sma = "C=O";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   mol2 = deleteSubstructs(*mol1, *matcher1, 0);
   delete mol1;
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 2)
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 2);
   mol1 = deleteSubstructs(*mol2, *matcher1, 0);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 2)
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 2);
   delete matcher1;
   delete mol1;
   delete mol2;
@@ -57,26 +53,26 @@ void testDeleteSubstruct() {
   sma = "[O;H2,H1&-,X0&-2]";
   matcher3 = SmartsToMol(sma);
   mol1 = SmilesToMol("CCO.Cl");
-  TEST_ASSERT(mol1);
-  TEST_ASSERT(mol1->getNumAtoms() == 4);
+  REQUIRE(mol1);
+  CHECK(mol1->getNumAtoms() == 4);
   mol2 = deleteSubstructs(*mol1, *matcher1, true);
   delete mol1;
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 3);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 3);
   mol1 = deleteSubstructs(*mol2, *matcher2, true);
   delete mol1;
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 3);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 3);
   mol1 = deleteSubstructs(*mol2, *matcher3, true);
   delete mol1;
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 3);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 3);
   delete mol2;
   delete matcher3;
 
   mol1 = SmilesToMol("CC(=O)[O-].[Na+]");
-  TEST_ASSERT(mol1);
-  TEST_ASSERT(mol1->getNumAtoms() == 5);
+  REQUIRE(mol1);
+  CHECK(mol1->getNumAtoms() == 5);
 
   delete matcher1;
   matcher1 = SmartsToMol("[Cl;H1&X1,-]");
@@ -85,15 +81,15 @@ void testDeleteSubstruct() {
 
   mol2 = deleteSubstructs(*mol1, *matcher1, true);
   delete mol1;
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 5);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 5);
   mol1 = deleteSubstructs(*mol2, *matcher2, true);
   delete mol2;
-  TEST_ASSERT(mol1);
-  TEST_ASSERT(mol1->getNumAtoms() == 4);
+  REQUIRE(mol1);
+  CHECK(mol1->getNumAtoms() == 4);
   mol2 = deleteSubstructs(*mol1, *matcher1, true);
-  TEST_ASSERT(mol1);
-  TEST_ASSERT(mol1->getNumAtoms() == 4);
+  REQUIRE(mol1);
+  CHECK(mol1->getNumAtoms() == 4);
   delete mol2;
   delete mol1;
   delete matcher1;
@@ -106,14 +102,14 @@ void testDeleteSubstruct() {
   mol2 = deleteSubstructs(*mol1, *matcher1, false, true);
   std::string smi1 = MolToSmiles(*mol2, true);
   std::cerr << "1 smi: " << smi1 << std::endl;
-  TEST_ASSERT(smi1 == "CC");
+  CHECK(smi1 == "CC");
   delete mol2;
 
   // still matches with non-chiral
   mol2 = deleteSubstructs(*mol1, *matcher1, false, false);
   smi1 = MolToSmiles(*mol2, true);
   std::cerr << "1 smi: " << smi1 << std::endl;
-  TEST_ASSERT(smi1 == "CC");
+  CHECK(smi1 == "CC");
   delete mol2;
   delete matcher1;
 
@@ -121,135 +117,130 @@ void testDeleteSubstruct() {
   mol2 = deleteSubstructs(*mol1, *matcher1, false, true);
   smi1 = MolToSmiles(*mol2, true);
   std::cerr << "2 smi: " << smi1 << std::endl;
-  TEST_ASSERT(smi1 == "CCO[C@H](N)P");
+  CHECK(smi1 == "CCO[C@H](N)P");
   delete mol2;
 
   // still matches with non-chiral
   mol2 = deleteSubstructs(*mol1, *matcher1, false, false);
   smi1 = MolToSmiles(*mol2, true);
   std::cerr << "2 smi: " << smi1 << std::endl;
-  TEST_ASSERT(smi1 == "CC");
+  CHECK(smi1 == "CC");
   delete mol2;
   delete mol1;
   delete matcher1;
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testReplaceSubstructs() {
+TEST_CASE("testReplaceSubstructs", "[ChemTransforms]") {
   ROMol *mol1 = nullptr, *matcher1 = nullptr, *frag = nullptr;
   std::string smi, sma;
   std::vector<ROMOL_SPTR> vect;
 
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing replaceSubstruct" << std::endl;
-
   smi = "CCCC";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
 
   sma = "C(=O)O";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
 
   smi = "N";
   frag = SmilesToMol(smi);
-  TEST_ASSERT(frag);
+  REQUIRE(frag);
 
   vect = replaceSubstructs(*mol1, *matcher1, *frag);
-  TEST_ASSERT(vect.size() == 1);
-  TEST_ASSERT(mol1->getNumAtoms() == 4);
-  TEST_ASSERT(vect[0]->getNumAtoms() == 4);
+  REQUIRE(vect.size() == 1);
+  CHECK(mol1->getNumAtoms() == 4);
+  CHECK(vect[0]->getNumAtoms() == 4);
 
   delete mol1;
   smi = "CCCC(=O)O";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   vect = replaceSubstructs(*mol1, *matcher1, *frag);
-  TEST_ASSERT(vect.size() == 1);
-  TEST_ASSERT(mol1->getNumAtoms() == 6);
-  TEST_ASSERT(vect[0]->getNumAtoms() == 4);
+  REQUIRE(vect.size() == 1);
+  CHECK(mol1->getNumAtoms() == 6);
+  CHECK(vect[0]->getNumAtoms() == 4);
 
   vect = replaceSubstructs(*mol1, *matcher1, *frag, true);
-  TEST_ASSERT(vect.size() == 1);
-  TEST_ASSERT(mol1->getNumAtoms() == 6);
-  TEST_ASSERT(vect[0]->getNumAtoms() == 4);
+  REQUIRE(vect.size() == 1);
+  CHECK(mol1->getNumAtoms() == 6);
+  CHECK(vect[0]->getNumAtoms() == 4);
 
   delete mol1;
   smi = "OC(=O)CCCC(=O)O";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   vect = replaceSubstructs(*mol1, *matcher1, *frag);
-  TEST_ASSERT(vect.size() == 2);
-  TEST_ASSERT(mol1->getNumAtoms() == 9);
-  TEST_ASSERT(vect[0]->getNumAtoms() == 7);
-  TEST_ASSERT(vect[1]->getNumAtoms() == 7);
+  REQUIRE(vect.size() == 2);
+  CHECK(mol1->getNumAtoms() == 9);
+  CHECK(vect[0]->getNumAtoms() == 7);
+  CHECK(vect[1]->getNumAtoms() == 7);
 
   // use replaceAll when a single replacement is available:
   vect = replaceSubstructs(*mol1, *matcher1, *frag, true);
-  TEST_ASSERT(vect.size() == 1);
-  TEST_ASSERT(mol1->getNumAtoms() == 9);
-  TEST_ASSERT(vect[0]->getNumAtoms() == 5);
+  REQUIRE(vect.size() == 1);
+  CHECK(mol1->getNumAtoms() == 9);
+  CHECK(vect[0]->getNumAtoms() == 5);
 
   delete matcher1;
   sma = "C=O";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
 
   delete mol1;
   smi = "CC(=O)C";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   vect = replaceSubstructs(*mol1, *matcher1, *frag);
-  TEST_ASSERT(vect.size() == 1);
-  TEST_ASSERT(mol1->getNumAtoms() == 4);
-  TEST_ASSERT(vect[0]->getNumAtoms() == 3);
+  REQUIRE(vect.size() == 1);
+  CHECK(mol1->getNumAtoms() == 4);
+  CHECK(vect[0]->getNumAtoms() == 3);
 
   delete mol1;
   smi = "C1C(=O)C1";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   vect = replaceSubstructs(*mol1, *matcher1, *frag);
-  TEST_ASSERT(vect.size() == 1);
-  TEST_ASSERT(mol1->getNumAtoms() == 4);
-  TEST_ASSERT(vect[0]->getNumAtoms() == 3);
-  TEST_ASSERT(vect[0]->getNumBonds() == 3);
+  REQUIRE(vect.size() == 1);
+  CHECK(mol1->getNumAtoms() == 4);
+  CHECK(vect[0]->getNumAtoms() == 3);
+  CHECK(vect[0]->getNumBonds() == 3);
 
   // test chirality
   delete mol1;
   delete matcher1;
   sma = "P([C@H](N)O)";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
 
   // test stereo matching
   smi = "CCP([C@H](N)O)CC";
   mol1 = SmilesToMol(smi);
   vect = replaceSubstructs(*mol1, *matcher1, *frag, false, 0, true);
-  TEST_ASSERT(vect.size() == 1);
+  REQUIRE(vect.size() == 1);
   std::string smi1 = MolToSmiles(*vect[0], true);
-  TEST_ASSERT(smi1 == "CCNCC");
+  CHECK(smi1 == "CCNCC");
 
   // should also match when matching non-chiral
   vect = replaceSubstructs(*mol1, *matcher1, *frag, false, 0, false);
-  TEST_ASSERT(vect.size() == 1);
+  REQUIRE(vect.size() == 1);
   smi1 = MolToSmiles(*vect[0], true);
-  TEST_ASSERT(smi1 == "CCNCC");
+  CHECK(smi1 == "CCNCC");
   delete mol1;
 
   smi = "CCP([C@@H](N)O)CC";
   mol1 = SmilesToMol(smi);
   vect = replaceSubstructs(*mol1, *matcher1, *frag, false, 0, true);
-  TEST_ASSERT(vect.size() == 1);
+  REQUIRE(vect.size() == 1);
   smi1 = MolToSmiles(*vect[0], true);
   std::cerr << "replaceSub smi1:" << smi1 << std::endl;
   ;
   // no change
-  TEST_ASSERT(smi1 == "CCP(CC)[C@@H](N)O");
+  CHECK(smi1 == "CCP(CC)[C@@H](N)O");
 
   // should also match when matching non-chiral
   vect = replaceSubstructs(*mol1, *matcher1, *frag, false, 0, false);
-  TEST_ASSERT(vect.size() == 1);
+  REQUIRE(vect.size() == 1);
   smi1 = MolToSmiles(*vect[0], true);
   std::cerr << "replaceSub smi1:" << smi1 << std::endl;
   delete mol1;
@@ -257,107 +248,97 @@ void testReplaceSubstructs() {
   delete matcher1;
 
   // no change
-  TEST_ASSERT(smi1 == "CCNCC");
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK(smi1 == "CCNCC");
 }
 
-void testReplaceSubstructs2() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "More testing of replaceSubstruct" << std::endl;
-
+TEST_CASE("testReplaceSubstructs2", "[ChemTransforms]") {
   {
     std::string smi = "CCC(=O)O";
     ROMol *mol1 = SmilesToMol(smi);
-    TEST_ASSERT(mol1);
+    REQUIRE(mol1);
 
     std::string sma = "[$(O-C(=O))]";
     ROMol *matcher1 = SmartsToMol(sma);
-    TEST_ASSERT(matcher1);
+    REQUIRE(matcher1);
 
     std::string repl = "NC";
     ROMol *frag = SmilesToMol(repl);
-    TEST_ASSERT(frag);
+    REQUIRE(frag);
 
     std::vector<ROMOL_SPTR> vect = replaceSubstructs(*mol1, *matcher1, *frag);
-    TEST_ASSERT(vect.size() == 1);
-    TEST_ASSERT(mol1->getNumAtoms() == 5);
+    REQUIRE(vect.size() == 1);
+    CHECK(mol1->getNumAtoms() == 5);
 
-    TEST_ASSERT(vect[0]->getNumAtoms() == 6);
+    CHECK(vect[0]->getNumAtoms() == 6);
     std::string csmi1 = MolToSmiles(*vect[0], true);
 
     repl = "CN";
     delete frag;
     frag = SmilesToMol(repl);
-    TEST_ASSERT(frag);
+    REQUIRE(frag);
     vect = replaceSubstructs(*mol1, *matcher1, *frag, true, 1);
-    TEST_ASSERT(vect.size() == 1);
-    TEST_ASSERT(mol1->getNumAtoms() == 5);
-    TEST_ASSERT(vect[0]->getNumAtoms() == 6);
+    REQUIRE(vect.size() == 1);
+    CHECK(mol1->getNumAtoms() == 5);
+    CHECK(vect[0]->getNumAtoms() == 6);
     std::string csmi2 = MolToSmiles(*vect[0], true);
-    TEST_ASSERT(csmi2 == csmi1);
+    CHECK(csmi2 == csmi1);
     delete mol1;
     delete frag;
     delete matcher1;
   }
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testReplaceSidechains() {
+TEST_CASE("testReplaceSidechains", "[ChemTransforms]") {
   ROMol *mol1 = nullptr, *mol2 = nullptr, *matcher1 = nullptr;
   std::string smi, sma;
 
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing replaceSidechains" << std::endl;
-
   smi = "ClC1CC(F)C1";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
 
   sma = "C1CCC1";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
 
   mol2 = replaceSidechains(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 6);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 6);
   delete mol2;
   delete mol1;
 
   smi = "ClC1C(F)C1";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   mol2 = replaceSidechains(*mol1, *matcher1);
-  TEST_ASSERT(!mol2);
+  CHECK(!mol2);
   delete mol1;
   delete mol2;
 
   delete matcher1;
   sma = "C=O";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
 
   smi = "CC=O";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   mol2 = replaceSidechains(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 3);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 3);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(smi == "[1*]C=O");
+  CHECK(smi == "[1*]C=O");
   delete mol1;
   delete mol2;
 
   smi = "CC(C)=O";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   mol2 = replaceSidechains(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 4);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 4);
   smi = MolToSmiles(*mol2, true);
   // there's no way to guarantee the order here:
-  TEST_ASSERT(smi == "[1*]C([2*])=O" || smi == "[2*]C([1*])=O");
+  CHECK((smi == "[1*]C([2*])=O" || smi == "[2*]C([1*])=O"));
 
   delete mol1;
   delete mol2;
@@ -365,295 +346,287 @@ void testReplaceSidechains() {
 
   sma = "P([C@H](N)O)";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   smi = "CCP([C@H](N)O)CC";
   mol1 = SmilesToMol(smi);
   mol2 = replaceSidechains(*mol1, *matcher1, true);
-  TEST_ASSERT(mol2);
+  REQUIRE(mol2);
   smi = MolToSmiles(*mol2, true);
   std::cerr << "sidechains chiral=true smi1;;; " << smi << std::endl;
   delete mol2;
 
   mol2 = replaceSidechains(*mol1, *matcher1, true);
-  TEST_ASSERT(mol2);
+  REQUIRE(mol2);
   smi = MolToSmiles(*mol2, true);
   std::cerr << "sidechains chiral=false smi1;;; " << smi << std::endl;
 
   delete mol1;
   delete mol2;
   delete matcher1;
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testReplaceCore() {
+TEST_CASE("testReplaceCore", "[ChemTransforms]") {
   ROMol *mol1 = nullptr, *mol2 = nullptr, *matcher1 = nullptr;
   std::string smi, sma;
 
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing replaceCore" << std::endl;
-
   smi = "ClC1CC(F)C1";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   sma = "C1CC1";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(!mol2);
+  CHECK(!mol2);
   delete mol1;
   delete mol2;
   delete matcher1;
 
   smi = "ClC1CC(F)C1";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   sma = "C1CCC1";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 4);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 4);
   smi = MolToSmiles(*mol2, true);
   // there's no way to guarantee the order here:
-  TEST_ASSERT(smi == "[1*]Cl.[2*]F" || smi == "[2*]Cl.[1*]F");
+  CHECK((smi == "[1*]Cl.[2*]F" || smi == "[2*]Cl.[1*]F"));
   delete mol1;
   delete mol2;
   delete matcher1;
 
   smi = "CCC=O";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   sma = "C=O";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 3);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 3);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(smi == "[1*]CC");
+  CHECK(smi == "[1*]CC");
   delete mol1;
   delete mol2;
   delete matcher1;
 
   smi = "C1C(=O)CC1";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   sma = "C=O";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 5);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 5);
   smi = MolToSmiles(*mol2, true);
   // there's no way to guarantee the order here:
-  TEST_ASSERT(smi == "[1*]CCC[2*]" || smi == "[1*]CCC[2*]");
+  CHECK((smi == "[1*]CCC[2*]" || smi == "[1*]CCC[2*]"));
   delete mol1;
   delete mol2;
   delete matcher1;
 
   smi = "CNC";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   sma = "N";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 4);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 4);
   smi = MolToSmiles(*mol2, true);
   // there's no way to guarantee the order here:
-  TEST_ASSERT(smi == "[1*]C.[2*]C" || smi == "[2*]C.[1*]C");
+  CHECK((smi == "[1*]C.[2*]C" || smi == "[2*]C.[1*]C"));
   delete mol1;
   delete mol2;
   delete matcher1;
 
   smi = "OC1CCC1";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   sma = "[CH2][CH2][CH2]";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
+  REQUIRE(mol2);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(mol2->getNumAtoms() == 4);
+  CHECK(mol2->getNumAtoms() == 4);
   smi = MolToSmiles(*mol2, true);
   // there's no way to guarantee the order here:
-  TEST_ASSERT(smi == "[2*]C([1*])O" || smi == "[1*]C([2*])O");
+  CHECK((smi == "[2*]C([1*])O" || smi == "[1*]C([2*])O"));
   delete mol1;
   delete mol2;
   delete matcher1;
 
   smi = "C/C=C/CN/C=C/O";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   sma = "N";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 9);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 9);
   smi = MolToSmiles(*mol2, true);
   // there's no way to guarantee the order here:
-  TEST_ASSERT(smi == "[1*]C/C=C/C.[2*]/C=C/O" ||
-              smi == "[1*]/C=C/O.[2*]C/C=C/C");
+  CHECK((smi == "[1*]C/C=C/C.[2*]/C=C/O" || smi == "[1*]/C=C/O.[2*]C/C=C/C"));
   delete mol1;
   delete mol2;
   delete matcher1;
 
   smi = "C[C@](F)(Cl)N";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   sma = "N";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 5);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 5);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(smi == "[1*][C@@](C)(F)Cl");
+  CHECK(smi == "[1*][C@@](C)(F)Cl");
   delete mol1;
   delete mol2;
 
   smi = "C[C@](F)(N)Cl";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 5);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 5);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(smi == "[1*][C@](C)(F)Cl");
+  CHECK(smi == "[1*][C@](C)(F)Cl");
   delete mol1;
   delete mol2;
 
   smi = "N[C@](C)(F)Cl";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 5);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 5);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(smi == "[1*][C@](C)(F)Cl");
+  CHECK(smi == "[1*][C@](C)(F)Cl");
   delete mol1;
   delete mol2;
   delete matcher1;
 
   smi = "C[C@@](F)(Cl)N";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   sma = "N";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 5);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 5);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(smi == "[1*][C@](C)(F)Cl");
+  CHECK(smi == "[1*][C@](C)(F)Cl");
   delete mol1;
   delete mol2;
 
   smi = "C[C@@](F)(N)Cl";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 5);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 5);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(smi == "[1*][C@@](C)(F)Cl");
+  CHECK(smi == "[1*][C@@](C)(F)Cl");
   smi = "C[C@@](N)(Cl)F";
   delete mol1;
   delete mol2;
 
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 5);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 5);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(smi == "[1*][C@@](C)(F)Cl");
+  CHECK(smi == "[1*][C@@](C)(F)Cl");
   delete mol1;
   delete mol2;
   delete matcher1;
 
   smi = "C[C@H](F)N";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   sma = "N";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 4);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 4);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(smi == "[1*][C@H](C)F");
+  CHECK(smi == "[1*][C@H](C)F");
   delete mol1;
   delete mol2;
 
   smi = "C[C@H](N)F";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 4);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 4);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(smi == "[1*][C@@H](C)F");
+  CHECK(smi == "[1*][C@@H](C)F");
   delete mol1;
   delete mol2;
 
   smi = "N[C@H](C)F";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 4);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 4);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(smi == "[1*][C@H](C)F");
+  CHECK(smi == "[1*][C@H](C)F");
   delete mol1;
   delete mol2;
 
   smi = "F[C@H](C)N";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 4);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 4);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(smi == "[1*][C@@H](C)F");
+  CHECK(smi == "[1*][C@@H](C)F");
   delete mol1;
   delete mol2;
 
   smi = "N[C@H]1CCCO1";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 6);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 6);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(smi == "[1*][C@H]1CCCO1");
+  CHECK(smi == "[1*][C@H]1CCCO1");
   delete mol1;
   delete mol2;
   delete matcher1;
 
   smi = "ClC1CC(F)C1";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   sma = "*C1CC(*)C1";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   mol2 = replaceCore(*mol1, *matcher1, false);
-  TEST_ASSERT(mol2);
+  REQUIRE(mol2);
   smi = MolToSmiles(*mol2, true);
-  TEST_ASSERT(mol2->getNumAtoms() == 4);
+  CHECK(mol2->getNumAtoms() == 4);
   smi = MolToSmiles(*mol2, true);
   // there's no way to guarantee the order here:
-  TEST_ASSERT(smi == "[1*]F.[2*]Cl" || smi == "[1*]Cl.[2*]F");
+  CHECK((smi == "[1*]F.[2*]Cl" || smi == "[1*]Cl.[2*]F"));
 
   delete mol1;
   delete mol2;
   delete matcher1;
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 struct CoreTest {
@@ -666,7 +639,7 @@ struct CoreTest {
   const char *expected;
 };
 
-void testReplaceCore2() {
+TEST_CASE("testReplaceCore2", "[ChemTransforms]") {
   const CoreTest tests[] = {
       {"C1O[C@@]1(OC)NC", "C1O[C@]1(*)*", false, false, false, false,
        "[1*]OC.[2*]NC"},
@@ -734,12 +707,14 @@ void testReplaceCore2() {
   for (size_t i = 0; i < num_tests; ++i) {
     ROMOL_SPTR mol(SmilesToMol(tests[i].smiles));
     ROMOL_SPTR smarts(SmartsToMol(tests[i].smarts));
+    REQUIRE(mol);
+    REQUIRE(smarts);
     ROMOL_SPTR res(replaceCore(*mol.get(), *smarts.get(),
                                tests[i].replaceDummies, tests[i].labelByIndex,
                                tests[i].requireDummyMatch,
                                tests[i].useChirality));
     if (tests[i].expected) {
-      TEST_ASSERT(res.get());
+      REQUIRE(res.get());
       std::string smi = MolToSmiles(*res.get(), true);
       if (smi != tests[i].expected) {
         std::cerr << i << " " << tests[i].smiles << " " << tests[i].smarts
@@ -750,9 +725,9 @@ void testReplaceCore2() {
                   << " expected:" << tests[i].expected << " got => " << smi
                   << std::endl;
       }
-      TEST_ASSERT(smi == tests[i].expected);
+      CHECK(smi == tests[i].expected);
     } else {
-      TEST_ASSERT(!res.get());
+      CHECK(!res.get());
     }
 
     MatchVectType matchV;
@@ -761,13 +736,13 @@ void testReplaceCore2() {
     const bool recursionPossible = true;
     bool matchFound = SubstructMatch(*mol.get(), *smarts.get(), matchV,
                                      recursionPossible, tests[i].useChirality);
-    TEST_ASSERT(matchFound);
+    REQUIRE(matchFound);
     res = ROMOL_SPTR(replaceCore(*mol.get(), *smarts.get(), matchV,
                                  tests[i].replaceDummies, tests[i].labelByIndex,
                                  tests[i].requireDummyMatch));
 
     if (tests[i].expected) {
-      TEST_ASSERT(res.get());
+      REQUIRE(res.get());
       std::string smi = MolToSmiles(*res.get(), true);
       if (smi != tests[i].expected) {
         std::cerr << i << " " << tests[i].smiles << " " << tests[i].smarts
@@ -778,31 +753,28 @@ void testReplaceCore2() {
                   << " expected:" << tests[i].expected << " got => " << smi
                   << std::endl;
       }
-      TEST_ASSERT(smi == tests[i].expected);
+      CHECK(smi == tests[i].expected);
     } else {
-      TEST_ASSERT(!res.get());
+      CHECK(!res.get());
     }
   }
 }
 
-void testReplaceCoreLabels() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing replaceCore with labels" << std::endl;
-
+TEST_CASE("testReplaceCoreLabels", "[ChemTransforms]") {
   {
     std::string sma = "n1cocc1";
     ROMol *matcher = SmartsToMol(sma);
-    TEST_ASSERT(matcher);
+    REQUIRE(matcher);
 
     std::string smi = "n1c(CC)oc(C)c1";
     ROMol *mol1 = SmilesToMol(smi);
-    TEST_ASSERT(mol1);
+    REQUIRE(mol1);
 
     ROMol *mol2 = replaceCore(*mol1, *matcher, true, true);
-    TEST_ASSERT(mol2);
-    TEST_ASSERT(mol2->getNumAtoms() == 5);
+    REQUIRE(mol2);
+    CHECK(mol2->getNumAtoms() == 5);
     smi = MolToSmiles(*mol2, true);
-    TEST_ASSERT(smi == "[1*]CC.[3*]C");
+    CHECK(smi == "[1*]CC.[3*]C");
 
     delete mol1;
     delete mol2;
@@ -812,16 +784,16 @@ void testReplaceCoreLabels() {
   {
     std::string sma = "n1cocc1";
     ROMol *matcher = SmartsToMol(sma);
-    TEST_ASSERT(matcher);
+    REQUIRE(matcher);
 
     std::string smi = "n1c(C)oc(CC)c1";
     ROMol *mol1 = SmilesToMol(smi);
-    TEST_ASSERT(mol1);
+    REQUIRE(mol1);
 
     ROMol *mol2 = replaceCore(*mol1, *matcher, true, true);
-    TEST_ASSERT(mol2);
+    REQUIRE(mol2);
     smi = MolToSmiles(*mol2, true);
-    TEST_ASSERT(smi == "[1*]C.[3*]CC");
+    CHECK(smi == "[1*]C.[3*]CC");
 
     delete mol1;
     delete mol2;
@@ -831,16 +803,16 @@ void testReplaceCoreLabels() {
   {
     std::string sma = "n1cocc1";
     ROMol *matcher = SmartsToMol(sma);
-    TEST_ASSERT(matcher);
+    REQUIRE(matcher);
 
     std::string smi = "CCC1=C(OC)N=C(C)O1";
     ROMol *mol1 = SmilesToMol(smi);
-    TEST_ASSERT(mol1);
+    REQUIRE(mol1);
 
     ROMol *mol2 = replaceCore(*mol1, *matcher, true, true);
-    TEST_ASSERT(mol2);
+    REQUIRE(mol2);
     smi = MolToSmiles(*mol2, true);
-    TEST_ASSERT(smi == "[1*]C.[3*]CC.[4*]OC");
+    CHECK(smi == "[1*]C.[3*]CC.[4*]OC");
 
     delete mol1;
     delete mol2;
@@ -850,111 +822,93 @@ void testReplaceCoreLabels() {
   {
     std::string sma = "n1cocc1";
     ROMol *matcher = SmartsToMol(sma);
-    TEST_ASSERT(matcher);
+    REQUIRE(matcher);
 
     std::string smi = "C1=C(OC)N=CO1";
     ROMol *mol1 = SmilesToMol(smi);
-    TEST_ASSERT(mol1);
+    REQUIRE(mol1);
 
     ROMol *mol2 = replaceCore(*mol1, *matcher, true, true);
-    TEST_ASSERT(mol2);
+    REQUIRE(mol2);
     smi = MolToSmiles(*mol2, true);
-    TEST_ASSERT(smi == "[4*]OC");
+    CHECK(smi == "[4*]OC");
 
     delete mol1;
     delete mol2;
     delete matcher;
   }
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testReplaceCoreCrash() {
+TEST_CASE("testReplaceCoreCrash", "[ChemTransforms]") {
   ROMol *mol1 = nullptr, *mol2 = nullptr, *matcher1 = nullptr;
   std::string smi, sma;
-
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing a former crash in replaceCore" << std::endl;
 
   std::string pathName = getenv("RDBASE");
   pathName += "/Code/GraphMol/ChemTransforms/testData/oldcrash.mol";
   mol1 = MolFileToMol(pathName);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
 
   sma = "N";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
 
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 6);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 6);
   smi = MolToSmiles(*mol2, true);
   delete mol1;
   delete mol2;
   delete matcher1;
 
   // there's no way to guarantee the order here:
-  TEST_ASSERT(smi == "[1*]CC.[2*]CC" || smi == "[2*]CC.[1*]CC");
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((smi == "[1*]CC.[2*]CC" || smi == "[2*]CC.[1*]CC"));
 }
 
-void testReplaceCorePositions() {
+TEST_CASE("testReplaceCorePositions", "[ChemTransforms]") {
   ROMol *mol1 = nullptr, *mol2 = nullptr, *matcher1 = nullptr;
   std::string smi, sma;
-
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing that atom positions are correctly copied by replaceCore"
-      << std::endl;
 
   std::string pathName = getenv("RDBASE");
   pathName += "/Code/GraphMol/ChemTransforms/testData/core_location.mol";
   mol1 = MolFileToMol(pathName);
-  TEST_ASSERT(mol1);
-  TEST_ASSERT(mol1->getNumAtoms() == 8);
+  REQUIRE(mol1);
+  CHECK(mol1->getNumAtoms() == 8);
 
   sma = "c1ccccc1";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
 
   mol2 = replaceCore(*mol1, *matcher1);
-  TEST_ASSERT(mol2);
-  TEST_ASSERT(mol2->getNumAtoms() == 4);
+  REQUIRE(mol2);
+  CHECK(mol2->getNumAtoms() == 4);
 
   RDGeom::Point3D op, np;
   op = mol1->getConformer().getAtomPos(6);
   np = mol2->getConformer().getAtomPos(0);
-  TEST_ASSERT(feq(op.x, np.x));
-  TEST_ASSERT(feq(op.y, np.y));
-  TEST_ASSERT(feq(op.z, np.z));
+  CHECK_THAT(op.x, Catch::Matchers::WithinAbs(np.x, 1e-4));
+  CHECK_THAT(op.y, Catch::Matchers::WithinAbs(np.y, 1e-4));
+  CHECK_THAT(op.z, Catch::Matchers::WithinAbs(np.z, 1e-4));
   op = mol1->getConformer().getAtomPos(7);
   np = mol2->getConformer().getAtomPos(1);
-  TEST_ASSERT(feq(op.x, np.x));
-  TEST_ASSERT(feq(op.y, np.y));
-  TEST_ASSERT(feq(op.z, np.z));
+  CHECK_THAT(op.x, Catch::Matchers::WithinAbs(np.x, 1e-4));
+  CHECK_THAT(op.y, Catch::Matchers::WithinAbs(np.y, 1e-4));
+  CHECK_THAT(op.z, Catch::Matchers::WithinAbs(np.z, 1e-4));
   op = mol1->getConformer().getAtomPos(0);
   np = mol2->getConformer().getAtomPos(2);
-  TEST_ASSERT(feq(op.x, np.x));
-  TEST_ASSERT(feq(op.y, np.y));
-  TEST_ASSERT(feq(op.z, np.z));
+  CHECK_THAT(op.x, Catch::Matchers::WithinAbs(np.x, 1e-4));
+  CHECK_THAT(op.y, Catch::Matchers::WithinAbs(np.y, 1e-4));
+  CHECK_THAT(op.z, Catch::Matchers::WithinAbs(np.z, 1e-4));
   op = mol1->getConformer().getAtomPos(4);
   np = mol2->getConformer().getAtomPos(3);
-  TEST_ASSERT(feq(op.x, np.x));
-  TEST_ASSERT(feq(op.y, np.y));
-  TEST_ASSERT(feq(op.z, np.z));
+  CHECK_THAT(op.x, Catch::Matchers::WithinAbs(np.x, 1e-4));
+  CHECK_THAT(op.y, Catch::Matchers::WithinAbs(np.y, 1e-4));
+  CHECK_THAT(op.z, Catch::Matchers::WithinAbs(np.z, 1e-4));
   delete mol1;
   delete mol2;
   delete matcher1;
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testReplaceCoreMatchVectMultipleMappingToCore() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing replaceCore with a matchvect with multiple "
-                          "dummy target atoms mapping to single core atom"
-                       << std::endl;
-
+TEST_CASE("testReplaceCoreMatchVectMultipleMappingToCore", "[ChemTransforms]") {
   std::unique_ptr<RWMol> core, mol;
 
   // 2 dummies in core map to single N in molecule
@@ -964,7 +918,7 @@ void testReplaceCoreMatchVectMultipleMappingToCore() {
 
   ROMOL_SPTR result(replaceCore(*mol.get(), *core.get(), mapping, false));
   std::string smi = MolToSmiles(*result.get(), true);
-  TEST_ASSERT("[1*]N[2*]" == smi);
+  CHECK("[1*]N[2*]" == smi);
 
   // 3 dummies in core map to single N in molecule
   core = "C1([*:1])C([*:2])C([*:3])C1"_smiles;
@@ -972,13 +926,10 @@ void testReplaceCoreMatchVectMultipleMappingToCore() {
   mapping.assign({{0, 4}, {1, 3}, {2, 2}, {3, 3}, {4, 1}, {5, 3}, {6, 0}});
   result.reset(replaceCore(*mol.get(), *core.get(), mapping, false));
   smi = MolToSmiles(*result.get(), true);
-  TEST_ASSERT("[1*]N([2*])[3*]" == smi);
+  CHECK("[1*]N([2*])[3*]" == smi);
 }
 
-void testReplaceCoreMatchVect() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing replaceCore with a matchvect" << std::endl;
-
+TEST_CASE("testReplaceCoreMatchVect", "[ChemTransforms]") {
   std::map<std::string, int> expected;
   expected["[1*]N.[2*]O.[3*]P"] = 1;
   expected["[1*]N.[2*]P.[3*]O"] = 1;
@@ -996,7 +947,7 @@ void testReplaceCoreMatchVect() {
   const bool uniquify = false;
   unsigned int matchCount =
       SubstructMatch(*mol.get(), *query.get(), matches, uniquify);
-  TEST_ASSERT(matchCount);
+  CHECK(matchCount);
 
   std::map<std::string, int> results;
   const bool replaceDummies = false;
@@ -1007,61 +958,34 @@ void testReplaceCoreMatchVect() {
     results[smi] = results[smi] + 1;
   }
 
-  TEST_ASSERT(expected == results);
+  CHECK(expected == results);
 
   {
     MatchVectType fake;
     fake.push_back(std::make_pair(1, 100));
-    try {
-      ROMOL_SPTR res(
-          replaceCore(*mol.get(), *query.get(), fake, replaceDummies));
-      TEST_ASSERT(0);
-    } catch (...) {
-      BOOST_LOG(rdInfoLog) << "-- caught error";
-    }
+    CHECK_THROWS(replaceCore(*mol.get(), *query.get(), fake, replaceDummies));
   }
 
   {
     MatchVectType fake;
     fake.push_back(std::make_pair(100, 1));
-    try {
-      ROMOL_SPTR res(
-          replaceCore(*mol.get(), *query.get(), fake, replaceDummies));
-      TEST_ASSERT(0);
-    } catch (...) {
-      BOOST_LOG(rdInfoLog) << "-- caught error";
-    }
+    CHECK_THROWS(replaceCore(*mol.get(), *query.get(), fake, replaceDummies));
   }
 
   {
     MatchVectType fake;
     fake.push_back(std::make_pair(1, -10));
-    try {
-      ROMOL_SPTR res(
-          replaceCore(*mol.get(), *query.get(), fake, replaceDummies));
-      TEST_ASSERT(0);
-    } catch (...) {
-      BOOST_LOG(rdInfoLog) << "-- caught error";
-    }
+    CHECK_THROWS(replaceCore(*mol.get(), *query.get(), fake, replaceDummies));
   }
 
   {
     MatchVectType fake;
     fake.push_back(std::make_pair(-10, 1));
-    try {
-      ROMOL_SPTR res(
-          replaceCore(*mol.get(), *query.get(), fake, replaceDummies));
-      TEST_ASSERT(0);
-    } catch (...) {
-      BOOST_LOG(rdInfoLog) << "-- caught error";
-    }
+    CHECK_THROWS(replaceCore(*mol.get(), *query.get(), fake, replaceDummies));
   }
 }
 
-void testMurckoDecomp() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing murcko decomposition" << std::endl;
-
+TEST_CASE("testMurckoDecomp", "[ChemTransforms]") {
   const char *testMolecules[][2] = {
       {"C1CC1CCC1CC(C)C1", "C1CC1CCC1CCC1"},
       {"CC1CCC1", "C1CCC1"},
@@ -1102,57 +1026,52 @@ void testMurckoDecomp() {
     }
     ROMol *mol = SmilesToMol(smi);
     ROMol *nMol = MurckoDecompose(*mol);
-    TEST_ASSERT(nMol);
+    REQUIRE(nMol);
     delete mol;
     if (tgt != "") {
-      TEST_ASSERT(nMol->getNumAtoms());
+      CHECK(nMol->getNumAtoms());
       MolOps::sanitizeMol(static_cast<RWMol &>(*nMol));
       smi = MolToSmiles(*nMol, true);
       mol = SmilesToMol(tgt);
-      TEST_ASSERT(mol);
+      REQUIRE(mol);
       tgt = MolToSmiles(*mol, true);
       delete mol;
-      TEST_ASSERT(smi == tgt);
+      CHECK(smi == tgt);
     } else {
-      TEST_ASSERT(nMol->getNumAtoms() == 0);
+      CHECK(nMol->getNumAtoms() == 0);
     }
     delete nMol;
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testReplaceCoreRequireDummies() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing replaceCore requiring dummy atoms"
-                       << std::endl;
-
+TEST_CASE("testReplaceCoreRequireDummies", "[ChemTransforms]") {
   {
     std::string sma = "n1c(*)oc(*)c1";
     ROMol *matcher = SmartsToMol(sma);
-    TEST_ASSERT(matcher);
+    REQUIRE(matcher);
 
     std::string smi = "n1c(CC)oc(C)c1";
     ROMol *mol1 = SmilesToMol(smi);
-    TEST_ASSERT(mol1);
+    REQUIRE(mol1);
 
     bool replaceDummies = false;
     bool labelByIndex = true;
     bool requireDummyMatch = false;
     ROMol *mol2 = replaceCore(*mol1, *matcher, replaceDummies, labelByIndex,
                               requireDummyMatch);
-    TEST_ASSERT(mol2);
-    TEST_ASSERT(mol2->getNumAtoms() == 5);
+    REQUIRE(mol2);
+    CHECK(mol2->getNumAtoms() == 5);
     smi = MolToSmiles(*mol2, true);
     // If dummies existed and were replaced
     //  use THEIR atom indices
-    TEST_ASSERT(smi == "[2*]CC.[5*]C");
+    CHECK(smi == "[2*]CC.[5*]C");
 
     delete mol1;
     delete mol2;
 
     smi = "n1c(CC)oc(C)c1C";
     mol1 = SmilesToMol(smi);
-    TEST_ASSERT(mol1);
+    REQUIRE(mol1);
 
     replaceDummies = false;
     labelByIndex = true;
@@ -1160,12 +1079,12 @@ void testReplaceCoreRequireDummies() {
     mol2 = replaceCore(*mol1, *matcher, replaceDummies, labelByIndex,
                        requireDummyMatch);
 
-    TEST_ASSERT(!mol2);
+    CHECK(!mol2);
     delete mol1;
 
     smi = "n1c(CC)occ1C";
     mol1 = SmilesToMol(smi);
-    TEST_ASSERT(mol1);
+    REQUIRE(mol1);
 
     replaceDummies = false;
     labelByIndex = true;
@@ -1173,110 +1092,95 @@ void testReplaceCoreRequireDummies() {
     mol2 = replaceCore(*mol1, *matcher, replaceDummies, labelByIndex,
                        requireDummyMatch);
 
-    TEST_ASSERT(!mol2);
+    CHECK(!mol2);
     delete mol1;
 
     delete matcher;
   }
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testIssue3453144() {
+TEST_CASE("testIssue3453144", "[ChemTransforms]") {
   ROMol *mol1 = nullptr, *matcher1 = nullptr, *replacement = nullptr;
   std::string smi, sma;
-
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing that atom positions are correctly copied by replaceSubstructs"
-      << std::endl;
 
   std::string pathName = getenv("RDBASE");
   pathName += "/Code/GraphMol/ChemTransforms/testData/ethanol.mol";
   mol1 = MolFileToMol(pathName);
-  TEST_ASSERT(mol1);
-  TEST_ASSERT(mol1->getNumAtoms() == 3);
+  REQUIRE(mol1);
+  CHECK(mol1->getNumAtoms() == 3);
 
   sma = "O";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
 
   smi = "N";
   replacement = SmilesToMol(smi);
-  TEST_ASSERT(replacement);
+  REQUIRE(replacement);
 
   std::vector<ROMOL_SPTR> rs;
   rs = replaceSubstructs(*mol1, *matcher1, *replacement);
-  TEST_ASSERT(rs.size() == 1);
+  REQUIRE(rs.size() == 1);
 
-  TEST_ASSERT(rs[0]->getNumAtoms() == 3);
-  TEST_ASSERT(rs[0]->getAtomWithIdx(2)->getAtomicNum() == 7);
+  CHECK(rs[0]->getNumAtoms() == 3);
+  CHECK(rs[0]->getAtomWithIdx(2)->getAtomicNum() == 7);
 
-  TEST_ASSERT(rs[0]->getNumConformers() == mol1->getNumConformers());
+  CHECK(rs[0]->getNumConformers() == mol1->getNumConformers());
 
   RDGeom::Point3D op, np;
   op = mol1->getConformer().getAtomPos(0);
   np = rs[0]->getConformer().getAtomPos(0);
-  TEST_ASSERT(feq(op.x, np.x));
-  TEST_ASSERT(feq(op.y, np.y));
-  TEST_ASSERT(feq(op.z, np.z));
+  CHECK_THAT(op.x, Catch::Matchers::WithinAbs(np.x, 1e-4));
+  CHECK_THAT(op.y, Catch::Matchers::WithinAbs(np.y, 1e-4));
+  CHECK_THAT(op.z, Catch::Matchers::WithinAbs(np.z, 1e-4));
   op = mol1->getConformer().getAtomPos(1);
   np = rs[0]->getConformer().getAtomPos(1);
-  TEST_ASSERT(feq(op.x, np.x));
-  TEST_ASSERT(feq(op.y, np.y));
-  TEST_ASSERT(feq(op.z, np.z));
+  CHECK_THAT(op.x, Catch::Matchers::WithinAbs(np.x, 1e-4));
+  CHECK_THAT(op.y, Catch::Matchers::WithinAbs(np.y, 1e-4));
+  CHECK_THAT(op.z, Catch::Matchers::WithinAbs(np.z, 1e-4));
   delete mol1;
   delete matcher1;
   delete replacement;
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testIssue3537675() {
+TEST_CASE("testIssue3537675", "[ChemTransforms]") {
   std::string smi, sma;
-
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing handling of substituted non-carbon aromatic atoms"
-      << std::endl;
 
   {
     std::string smi = "c1cccp1C";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     ROMol *nMol = MurckoDecompose(*mol);
-    TEST_ASSERT(nMol->getAtomWithIdx(4)->getNumExplicitHs());
+    REQUIRE(nMol);
+    CHECK(nMol->getAtomWithIdx(4)->getNumExplicitHs());
     delete mol;
     delete nMol;
   }
   {
     std::string smi = "c1cccn1C";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     ROMol *nMol = MurckoDecompose(*mol);
-    TEST_ASSERT(nMol->getAtomWithIdx(4)->getNumExplicitHs());
+    REQUIRE(nMol);
+    CHECK(nMol->getAtomWithIdx(4)->getNumExplicitHs());
     delete mol;
     delete nMol;
   }
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testCombineMols() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing combination of molecules" << std::endl;
-
+TEST_CASE("testCombineMols", "[ChemTransforms]") {
   {
     std::string smi1 = "C1CCC1";
     std::string smi2 = "C1CC1";
     ROMol *mol1 = SmilesToMol(smi1);
     ROMol *mol2 = SmilesToMol(smi2);
+    REQUIRE(mol1);
+    REQUIRE(mol2);
 
     ROMol *mol3 = combineMols(*mol1, *mol2);
-    TEST_ASSERT(mol3->getNumAtoms() ==
-                (mol1->getNumAtoms() + mol2->getNumAtoms()));
+    REQUIRE(mol3);
+    CHECK(mol3->getNumAtoms() == (mol1->getNumAtoms() + mol2->getNumAtoms()));
     MolOps::findSSSR(*mol3);
-    TEST_ASSERT(mol3->getRingInfo()->numRings() == 2);
+    CHECK(mol3->getRingInfo()->numRings() == 2);
     delete mol1;
     delete mol2;
     delete mol3;
@@ -1285,46 +1189,34 @@ void testCombineMols() {
     std::string pathName = getenv("RDBASE");
     pathName += "/Code/GraphMol/ChemTransforms/testData/ethanol.mol";
     ROMol *mol1 = MolFileToMol(pathName);
-    TEST_ASSERT(mol1);
+    REQUIRE(mol1);
     ROMol *mol2 = MolFileToMol(pathName);
-    TEST_ASSERT(mol2);
-    TEST_ASSERT(mol1->getNumAtoms() == 3);
-    TEST_ASSERT(mol2->getNumAtoms() == 3);
+    REQUIRE(mol2);
+    CHECK(mol1->getNumAtoms() == 3);
+    CHECK(mol2->getNumAtoms() == 3);
     ROMol *mol3 = combineMols(*mol1, *mol2);
-    TEST_ASSERT(mol3->getNumAtoms() ==
-                (mol1->getNumAtoms() + mol2->getNumAtoms()));
-    TEST_ASSERT(mol3->getNumConformers() == 1);
-    TEST_ASSERT(feq(mol3->getConformer().getAtomPos(0).x,
-                    mol3->getConformer().getAtomPos(3).x));
-    TEST_ASSERT(feq(mol3->getConformer().getAtomPos(0).y,
-                    mol3->getConformer().getAtomPos(3).y));
-    TEST_ASSERT(feq(mol3->getConformer().getAtomPos(0).z,
-                    mol3->getConformer().getAtomPos(3).z));
-
+    REQUIRE(mol3);
+    CHECK(mol3->getNumAtoms() == (mol1->getNumAtoms() + mol2->getNumAtoms()));
+    REQUIRE(mol3->getNumConformers() == 1);
+    CHECK_THAT(mol3->getConformer().getAtomPos(0).x, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).x, 1e-4));
+    CHECK_THAT(mol3->getConformer().getAtomPos(0).y, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).y, 1e-4));
+    CHECK_THAT(mol3->getConformer().getAtomPos(0).z, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).z, 1e-4));
+    
     delete mol3;
     mol3 = combineMols(*mol1, *mol2, RDGeom::Point3D(1, 0, 0));
-    TEST_ASSERT(mol3->getNumAtoms() ==
-                (mol1->getNumAtoms() + mol2->getNumAtoms()));
-    TEST_ASSERT(mol3->getNumConformers() == 1);
-    TEST_ASSERT(!feq(mol3->getConformer().getAtomPos(0).x,
-                     mol3->getConformer().getAtomPos(3).x));
-    TEST_ASSERT(feq(mol3->getConformer().getAtomPos(0).y,
-                    mol3->getConformer().getAtomPos(3).y));
-    TEST_ASSERT(feq(mol3->getConformer().getAtomPos(0).z,
-                    mol3->getConformer().getAtomPos(3).z));
+    REQUIRE(mol3);
+    CHECK(mol3->getNumAtoms() == (mol1->getNumAtoms() + mol2->getNumAtoms()));
+    REQUIRE(mol3->getNumConformers() == 1);
+    CHECK_THAT(mol3->getConformer().getAtomPos(0).x, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).x - 1.0, 1e-4));
+    CHECK_THAT(mol3->getConformer().getAtomPos(0).y, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).y, 1e-4));
+    CHECK_THAT(mol3->getConformer().getAtomPos(0).z, Catch::Matchers::WithinAbs(mol3->getConformer().getAtomPos(3).z, 1e-4));
     delete mol1;
     delete mol2;
     delete mol3;
   }
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testAddRecursiveQueries() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing adding recursive queries to a molecule"
-                       << std::endl;
-
+TEST_CASE("testAddRecursiveQueries", "[ChemTransforms]") {
   {
     std::string smi1 = "CC";
     ROMol *mol1 = SmilesToMol(smi1);
@@ -1334,15 +1226,14 @@ void testAddRecursiveQueries() {
     std::map<std::string, ROMOL_SPTR> mp;
     mp["foo"] = q1;
 
-    TEST_ASSERT(!mol1->getAtomWithIdx(0)->hasQuery());
+    CHECK(!mol1->getAtomWithIdx(0)->hasQuery());
     addRecursiveQueries(*mol1, mp, "replaceme");
-    TEST_ASSERT(!mol1->getAtomWithIdx(0)->hasQuery());
+    CHECK(!mol1->getAtomWithIdx(0)->hasQuery());
     mol1->getAtomWithIdx(0)->setProp("replaceme", "foo");
     addRecursiveQueries(*mol1, mp, "replaceme");
-    TEST_ASSERT(mol1->getAtomWithIdx(0)->hasQuery());
-    TEST_ASSERT(mol1->getAtomWithIdx(0)->getQuery()->getDescription() ==
-                "AtomAnd");
-    TEST_ASSERT(!mol1->getAtomWithIdx(1)->hasQuery());
+    REQUIRE(mol1->getAtomWithIdx(0)->hasQuery());
+    CHECK(mol1->getAtomWithIdx(0)->getQuery()->getDescription() == "AtomAnd");
+    CHECK(!mol1->getAtomWithIdx(1)->hasQuery());
 
     mol1->getAtomWithIdx(0)->setProp("replaceme", "bar");
     bool ok = false;
@@ -1351,7 +1242,7 @@ void testAddRecursiveQueries() {
     } catch (KeyErrorException &) {
       ok = true;
     }
-    TEST_ASSERT(ok);
+    CHECK(ok);
     delete mol1;
   }
 
@@ -1368,8 +1259,8 @@ void testAddRecursiveQueries() {
 
     mol1->getAtomWithIdx(0)->setProp("replaceme", "foo");
     addRecursiveQueries(*mol1, mp, "replaceme", &labels);
-    TEST_ASSERT(mol1->getAtomWithIdx(0)->hasQuery());
-    TEST_ASSERT(labels.size() == 1);
+    CHECK(mol1->getAtomWithIdx(0)->hasQuery());
+    CHECK(labels.size() == 1);
 
     delete mol1;
   }
@@ -1392,13 +1283,11 @@ void testAddRecursiveQueries() {
     mol1->getAtomWithIdx(0)->setProp("replaceme", "foo");
     mol1->getAtomWithIdx(1)->setProp("replaceme", "bar");
     addRecursiveQueries(*mol1, mp, "replaceme", &labels);
-    TEST_ASSERT(mol1->getAtomWithIdx(0)->hasQuery());
-    TEST_ASSERT(mol1->getAtomWithIdx(1)->hasQuery());
-    TEST_ASSERT(mol1->getAtomWithIdx(0)->getQuery()->getDescription() ==
-                "AtomAnd");
-    TEST_ASSERT(mol1->getAtomWithIdx(1)->getQuery()->getDescription() ==
-                "AtomAnd");
-    TEST_ASSERT(labels.size() == 2);
+    REQUIRE(mol1->getAtomWithIdx(0)->hasQuery());
+    REQUIRE(mol1->getAtomWithIdx(1)->hasQuery());
+    CHECK(mol1->getAtomWithIdx(0)->getQuery()->getDescription() == "AtomAnd");
+    CHECK(mol1->getAtomWithIdx(1)->getQuery()->getDescription() == "AtomAnd");
+    CHECK(labels.size() == 2);
 
     delete mol1;
   }
@@ -1418,28 +1307,27 @@ void testAddRecursiveQueries() {
 
     mol1->getAtomWithIdx(0)->setProp("replaceme", "foo,bar");
     addRecursiveQueries(*mol1, mp, "replaceme");
-    TEST_ASSERT(mol1->getAtomWithIdx(0)->hasQuery());
-    TEST_ASSERT(!mol1->getAtomWithIdx(1)->hasQuery());
-    TEST_ASSERT(mol1->getAtomWithIdx(0)->getQuery()->getDescription() ==
-                "AtomAnd");
+    REQUIRE(mol1->getAtomWithIdx(0)->hasQuery());
+    CHECK(!mol1->getAtomWithIdx(1)->hasQuery());
+    CHECK(mol1->getAtomWithIdx(0)->getQuery()->getDescription() == "AtomAnd");
 
     MatchVectType mv;
     std::string msmi = "CCC";
     ROMol *mmol = SmilesToMol(msmi);
-    TEST_ASSERT(mmol);
-    TEST_ASSERT(!SubstructMatch(*mmol, *mol1, mv));
+    REQUIRE(mmol);
+    CHECK(!SubstructMatch(*mmol, *mol1, mv));
     delete mmol;
 
     msmi = "CCO";
     mmol = SmilesToMol(msmi);
-    TEST_ASSERT(mmol);
-    TEST_ASSERT(SubstructMatch(*mmol, *mol1, mv));
+    REQUIRE(mmol);
+    CHECK(SubstructMatch(*mmol, *mol1, mv));
     delete mmol;
 
     msmi = "CCN";
     mmol = SmilesToMol(msmi);
-    TEST_ASSERT(mmol);
-    TEST_ASSERT(SubstructMatch(*mmol, *mol1, mv));
+    REQUIRE(mmol);
+    CHECK(SubstructMatch(*mmol, *mol1, mv));
     delete mmol;
 
     delete mol1;
@@ -1453,50 +1341,46 @@ void testAddRecursiveQueries() {
     std::map<std::string, ROMOL_SPTR> mp;
     mol1->getAtomWithIdx(0)->setProp("replaceme", "CO");
     addRecursiveQueries(*mol1, mp, "replaceme");
-    TEST_ASSERT(mol1->getAtomWithIdx(0)->hasQuery());
-    TEST_ASSERT(!mol1->getAtomWithIdx(1)->hasQuery());
-    TEST_ASSERT(mol1->getAtomWithIdx(0)->getQuery()->getDescription() ==
-                "AtomAnd");
+    REQUIRE(mol1->getAtomWithIdx(0)->hasQuery());
+    CHECK(!mol1->getAtomWithIdx(1)->hasQuery());
+    CHECK(mol1->getAtomWithIdx(0)->getQuery()->getDescription() == "AtomAnd");
 
     MatchVectType mv;
     std::string msmi = "CCC";
     ROMol *mmol = SmilesToMol(msmi);
-    TEST_ASSERT(mmol);
-    TEST_ASSERT(!SubstructMatch(*mmol, *mol1, mv));
+    REQUIRE(mmol);
+    CHECK(!SubstructMatch(*mmol, *mol1, mv));
     delete mmol;
 
     msmi = "CCO";
     mmol = SmilesToMol(msmi);
-    TEST_ASSERT(mmol);
-    TEST_ASSERT(SubstructMatch(*mmol, *mol1, mv));
+    REQUIRE(mmol);
+    CHECK(SubstructMatch(*mmol, *mol1, mv));
     delete mmol;
 
     delete mol1;
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testParseQueryDefFile() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing parsing query definition file" << std::endl;
-
+TEST_CASE("testParseQueryDefFile", "[ChemTransforms]") {
   {
     std::string pathName = getenv("RDBASE");
     pathName += "/Code/GraphMol/ChemTransforms/testData/query_file1.txt";
     std::map<std::string, ROMOL_SPTR> qdefs;
     parseQueryDefFile(pathName, qdefs, false);
-    TEST_ASSERT(!qdefs.empty());
-    TEST_ASSERT(qdefs.size() == 7);
-    TEST_ASSERT(qdefs.find("AcidChloride") != qdefs.end());
-    TEST_ASSERT(qdefs.find("AcideChloride") == qdefs.end());
-    TEST_ASSERT(qdefs.find("AcidChloride.Aliphatic") != qdefs.end());
-    TEST_ASSERT(qdefs.find("CarboxylicAcid.AlphaAmino") != qdefs.end());
+    CHECK(!qdefs.empty());
+    CHECK(qdefs.size() == 7);
+    REQUIRE(qdefs.find("AcidChloride") != qdefs.end());
+    CHECK(qdefs.find("AcideChloride") == qdefs.end());
+    CHECK(qdefs.find("AcidChloride.Aliphatic") != qdefs.end());
+    CHECK(qdefs.find("CarboxylicAcid.AlphaAmino") != qdefs.end());
 
     std::string msmi = "CCC(=O)Cl";
     ROMol *mmol = SmilesToMol(msmi);
-    TEST_ASSERT(mmol);
+    REQUIRE(mmol);
+    REQUIRE(qdefs["AcidChloride"]);
     MatchVectType mv;
-    TEST_ASSERT(SubstructMatch(*mmol, *(qdefs["AcidChloride"]), mv));
+    CHECK(SubstructMatch(*mmol, *(qdefs["AcidChloride"]), mv));
     delete mmol;
   }
   {
@@ -1504,34 +1388,28 @@ void testParseQueryDefFile() {
     pathName += "/Code/GraphMol/ChemTransforms/testData/query_file2.txt";
     std::map<std::string, ROMOL_SPTR> qdefs;
     parseQueryDefFile(pathName, qdefs);
-    TEST_ASSERT(qdefs.empty());
+    CHECK(qdefs.empty());
   }
   /*{
     std::string pathName = getenv("RDBASE");
     pathName += "/Code/GraphMol/ChemTransforms/testData/query_file1.txt";
     std::map<std::string, ROMOL_SPTR> qdefs;
     parseQueryDefFile(pathName, qdefs);
-    TEST_ASSERT(!qdefs.empty());
-    TEST_ASSERT(qdefs.size()==7);
-    TEST_ASSERT(qdefs.find("acidchloride")!=qdefs.end());
-    TEST_ASSERT(qdefs.find("AcidChloride")==qdefs.end());
+    CHECK(!qdefs.empty());
+    CHECK(qdefs.size()==7);
+    CHECK(qdefs.find("acidchloride")!=qdefs.end());
+    CHECK(qdefs.find("AcidChloride")==qdefs.end());
   }*/
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testIssue275() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing sf.net issue 275: Murcko decomposition with chiral atoms"
-      << std::endl;
-
+TEST_CASE("testIssue275", "[ChemTransforms]") {
   {
     std::string smi = "CCCCC[C@H]1CC[C@H](C(=O)O)CC1";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     ROMol *nMol = MurckoDecompose(*mol);
     smi = MolToSmiles(*nMol, true);
-    TEST_ASSERT(smi == "C1CCCCC1");
+    CHECK(smi == "C1CCCCC1");
     delete mol;
     delete nMol;
   }
@@ -1539,93 +1417,89 @@ void testIssue275() {
   {
     std::string smi = "CCCCC[C@H]1CC[C@H](C(=O)O)CC1";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     ROMol *nMol = MurckoDecompose(*mol);
     smi = MolToSmiles(*nMol, false);
-    TEST_ASSERT(smi == "C1CCCCC1");
+    CHECK(smi == "C1CCCCC1");
     delete mol;
     delete nMol;
   }
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testFragmentOnBonds() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing fragmentOnBonds" << std::endl;
-
+TEST_CASE("testFragmentOnBonds", "[ChemTransforms]") {
   {
     std::string smi = "OCCCN";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 5);
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 5);
     unsigned int indices[] = {0, 3};
     std::vector<unsigned int> bindices(
         indices, indices + (sizeof(indices) / sizeof(indices[0])));
     ROMol *nmol = MolFragmenter::fragmentOnBonds(*mol, bindices, false);
-    TEST_ASSERT(nmol);
-    TEST_ASSERT(nmol->getNumAtoms() == 5);
+    REQUIRE(nmol);
+    CHECK(nmol->getNumAtoms() == 5);
     delete mol;
     delete nmol;
   }
   {
     std::string smi = "OCCCN";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 5);
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 5);
     unsigned int indices[] = {0, 1};
     std::vector<unsigned int> bindices(
         indices, indices + (sizeof(indices) / sizeof(indices[0])));
     std::vector<unsigned int> cutsPerAtom(mol->getNumAtoms());
     ROMol *nmol = MolFragmenter::fragmentOnBonds(*mol, bindices, false, nullptr,
                                                  nullptr, &cutsPerAtom);
-    TEST_ASSERT(nmol);
-    TEST_ASSERT(nmol->getNumAtoms() == 5);
-    TEST_ASSERT(cutsPerAtom[0] == 1);
-    TEST_ASSERT(cutsPerAtom[1] == 2);
-    TEST_ASSERT(cutsPerAtom[2] == 1);
-    TEST_ASSERT(cutsPerAtom[3] == 0);
+    REQUIRE(nmol);
+    CHECK(nmol->getNumAtoms() == 5);
+    REQUIRE(cutsPerAtom.size() >= 4);
+    CHECK(cutsPerAtom[0] == 1);
+    CHECK(cutsPerAtom[1] == 2);
+    CHECK(cutsPerAtom[2] == 1);
+    CHECK(cutsPerAtom[3] == 0);
     delete mol;
     delete nmol;
   }
   {
     std::string smi = "OCCCN";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 5);
-    TEST_ASSERT(mol->getBondBetweenAtoms(0, 1));
-    TEST_ASSERT(mol->getBondBetweenAtoms(3, 4));
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 5);
+    CHECK(mol->getBondBetweenAtoms(0, 1));
+    CHECK(mol->getBondBetweenAtoms(3, 4));
     unsigned int indices[] = {0, 3};
     std::vector<unsigned int> bindices(
         indices, indices + (sizeof(indices) / sizeof(indices[0])));
     ROMol *nmol = MolFragmenter::fragmentOnBonds(*mol, bindices);
-    TEST_ASSERT(nmol);
-    TEST_ASSERT(nmol->getNumAtoms() == 9);
-    TEST_ASSERT(!nmol->getBondBetweenAtoms(0, 1));
-    TEST_ASSERT(!nmol->getBondBetweenAtoms(3, 4));
-    TEST_ASSERT(nmol->getAtomWithIdx(5)->getAtomicNum() == 0);
-    TEST_ASSERT(nmol->getAtomWithIdx(5)->getIsotope() == 0);
-    TEST_ASSERT(nmol->getBondBetweenAtoms(1, 5));
-    TEST_ASSERT(nmol->getAtomWithIdx(6)->getAtomicNum() == 0);
-    TEST_ASSERT(nmol->getAtomWithIdx(6)->getIsotope() == 1);
-    TEST_ASSERT(nmol->getBondBetweenAtoms(0, 6));
+    REQUIRE(nmol);
+    CHECK(nmol->getNumAtoms() == 9);
+    CHECK(!nmol->getBondBetweenAtoms(0, 1));
+    CHECK(!nmol->getBondBetweenAtoms(3, 4));
+    CHECK(nmol->getAtomWithIdx(5)->getAtomicNum() == 0);
+    CHECK(nmol->getAtomWithIdx(5)->getIsotope() == 0);
+    CHECK(nmol->getBondBetweenAtoms(1, 5));
+    CHECK(nmol->getAtomWithIdx(6)->getAtomicNum() == 0);
+    CHECK(nmol->getAtomWithIdx(6)->getIsotope() == 1);
+    CHECK(nmol->getBondBetweenAtoms(0, 6));
 
-    TEST_ASSERT(nmol->getAtomWithIdx(7)->getAtomicNum() == 0);
-    TEST_ASSERT(nmol->getAtomWithIdx(7)->getIsotope() == 3);
-    TEST_ASSERT(nmol->getBondBetweenAtoms(4, 7));
-    TEST_ASSERT(nmol->getAtomWithIdx(8)->getAtomicNum() == 0);
-    TEST_ASSERT(nmol->getAtomWithIdx(8)->getIsotope() == 4);
-    TEST_ASSERT(nmol->getBondBetweenAtoms(3, 8));
+    CHECK(nmol->getAtomWithIdx(7)->getAtomicNum() == 0);
+    CHECK(nmol->getAtomWithIdx(7)->getIsotope() == 3);
+    CHECK(nmol->getBondBetweenAtoms(4, 7));
+    CHECK(nmol->getAtomWithIdx(8)->getAtomicNum() == 0);
+    CHECK(nmol->getAtomWithIdx(8)->getIsotope() == 4);
+    CHECK(nmol->getBondBetweenAtoms(3, 8));
     delete mol;
     delete nmol;
   }
   {
     std::string smi = "OCCCN";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 5);
-    TEST_ASSERT(mol->getBondBetweenAtoms(0, 1));
-    TEST_ASSERT(mol->getBondBetweenAtoms(3, 4));
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 5);
+    CHECK(mol->getBondBetweenAtoms(0, 1));
+    CHECK(mol->getBondBetweenAtoms(3, 4));
     unsigned int indices[] = {0, 3};
     std::vector<unsigned int> bindices(
         indices, indices + (sizeof(indices) / sizeof(indices[0])));
@@ -1634,60 +1508,55 @@ void testFragmentOnBonds() {
     dummyLabels[1] = std::make_pair(100, 110);
     ROMol *nmol =
         MolFragmenter::fragmentOnBonds(*mol, bindices, true, &dummyLabels);
-    TEST_ASSERT(nmol);
-    TEST_ASSERT(nmol->getNumAtoms() == 9);
-    TEST_ASSERT(!nmol->getBondBetweenAtoms(0, 1));
-    TEST_ASSERT(!nmol->getBondBetweenAtoms(3, 4));
-    TEST_ASSERT(nmol->getAtomWithIdx(5)->getAtomicNum() == 0);
-    TEST_ASSERT(nmol->getAtomWithIdx(5)->getIsotope() == 10);
-    TEST_ASSERT(nmol->getBondBetweenAtoms(1, 5));
-    TEST_ASSERT(nmol->getAtomWithIdx(6)->getAtomicNum() == 0);
-    TEST_ASSERT(nmol->getAtomWithIdx(6)->getIsotope() == 11);
-    TEST_ASSERT(nmol->getBondBetweenAtoms(0, 6));
+    REQUIRE(nmol);
+    CHECK(nmol->getNumAtoms() == 9);
+    CHECK(!nmol->getBondBetweenAtoms(0, 1));
+    CHECK(!nmol->getBondBetweenAtoms(3, 4));
+    CHECK(nmol->getAtomWithIdx(5)->getAtomicNum() == 0);
+    CHECK(nmol->getAtomWithIdx(5)->getIsotope() == 10);
+    CHECK(nmol->getBondBetweenAtoms(1, 5));
+    CHECK(nmol->getAtomWithIdx(6)->getAtomicNum() == 0);
+    CHECK(nmol->getAtomWithIdx(6)->getIsotope() == 11);
+    CHECK(nmol->getBondBetweenAtoms(0, 6));
 
-    TEST_ASSERT(nmol->getAtomWithIdx(7)->getAtomicNum() == 0);
-    TEST_ASSERT(nmol->getAtomWithIdx(7)->getIsotope() == 100);
-    TEST_ASSERT(nmol->getBondBetweenAtoms(4, 7));
-    TEST_ASSERT(nmol->getAtomWithIdx(8)->getAtomicNum() == 0);
-    TEST_ASSERT(nmol->getAtomWithIdx(8)->getIsotope() == 110);
-    TEST_ASSERT(nmol->getBondBetweenAtoms(3, 8));
+    CHECK(nmol->getAtomWithIdx(7)->getAtomicNum() == 0);
+    CHECK(nmol->getAtomWithIdx(7)->getIsotope() == 100);
+    CHECK(nmol->getBondBetweenAtoms(4, 7));
+    CHECK(nmol->getAtomWithIdx(8)->getAtomicNum() == 0);
+    CHECK(nmol->getAtomWithIdx(8)->getIsotope() == 110);
+    CHECK(nmol->getBondBetweenAtoms(3, 8));
     delete mol;
     delete nmol;
   }
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testFragmentOnBRICSBonds() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing fragmentOnBRICSBonds" << std::endl;
-
+TEST_CASE("testFragmentOnBRICSBonds", "[ChemTransforms]") {
   {
     std::string smi = "c1ccccc1OC";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 8);
-    TEST_ASSERT(mol->getBondBetweenAtoms(5, 6));
-    TEST_ASSERT(mol->getBondBetweenAtoms(6, 7));
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 8);
+    CHECK(mol->getBondBetweenAtoms(5, 6));
+    CHECK(mol->getBondBetweenAtoms(6, 7));
 
     std::vector<MolFragmenter::FragmenterBondType> fbts;
     MolFragmenter::constructBRICSBondTypes(fbts);
     ROMol *nmol = MolFragmenter::fragmentOnBonds(*mol, fbts);
-    TEST_ASSERT(nmol);
+    REQUIRE(nmol);
 
-    TEST_ASSERT(nmol->getNumAtoms() == 10);
-    TEST_ASSERT(!nmol->getBondBetweenAtoms(5, 6));
-    TEST_ASSERT(nmol->getBondBetweenAtoms(6, 7));
+    CHECK(nmol->getNumAtoms() == 10);
+    CHECK(!nmol->getBondBetweenAtoms(5, 6));
+    CHECK(nmol->getBondBetweenAtoms(6, 7));
 
     smi = MolToSmiles(*nmol, true);
-    TEST_ASSERT(smi == "[16*]c1ccccc1.[3*]OC");
+    CHECK(smi == "[16*]c1ccccc1.[3*]OC");
 
-    TEST_ASSERT(nmol->getAtomWithIdx(8)->getAtomicNum() == 0);
-    TEST_ASSERT(nmol->getAtomWithIdx(8)->getIsotope() == 3);
-    TEST_ASSERT(nmol->getBondBetweenAtoms(6, 8));
-    TEST_ASSERT(nmol->getAtomWithIdx(9)->getAtomicNum() == 0);
-    TEST_ASSERT(nmol->getAtomWithIdx(9)->getIsotope() == 16);
-    TEST_ASSERT(nmol->getBondBetweenAtoms(5, 9));
+    CHECK(nmol->getAtomWithIdx(8)->getAtomicNum() == 0);
+    CHECK(nmol->getAtomWithIdx(8)->getIsotope() == 3);
+    CHECK(nmol->getBondBetweenAtoms(6, 8));
+    CHECK(nmol->getAtomWithIdx(9)->getAtomicNum() == 0);
+    CHECK(nmol->getAtomWithIdx(9)->getIsotope() == 16);
+    CHECK(nmol->getBondBetweenAtoms(5, 9));
 
     delete mol;
     delete nmol;
@@ -1696,18 +1565,18 @@ void testFragmentOnBRICSBonds() {
   {
     std::string smi = "c1ccccc1";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 6);
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 6);
 
     std::vector<MolFragmenter::FragmenterBondType> fbts;
     MolFragmenter::constructBRICSBondTypes(fbts);
     ROMol *nmol = MolFragmenter::fragmentOnBonds(*mol, fbts);
-    TEST_ASSERT(nmol);
+    REQUIRE(nmol);
 
-    TEST_ASSERT(nmol->getNumAtoms() == 6);
+    CHECK(nmol->getNumAtoms() == 6);
 
     smi = MolToSmiles(*nmol, true);
-    TEST_ASSERT(smi == "c1ccccc1");
+    CHECK(smi == "c1ccccc1");
 
     delete mol;
     delete nmol;
@@ -1716,18 +1585,18 @@ void testFragmentOnBRICSBonds() {
   {
     std::string smi = "OC(C)=CC";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 5);
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 5);
 
     std::vector<MolFragmenter::FragmenterBondType> fbts;
     MolFragmenter::constructBRICSBondTypes(fbts);
     ROMol *nmol = MolFragmenter::fragmentOnBonds(*mol, fbts);
-    TEST_ASSERT(nmol);
+    REQUIRE(nmol);
 
-    TEST_ASSERT(nmol->getNumAtoms() == 7);
+    CHECK(nmol->getNumAtoms() == 7);
 
     smi = MolToSmiles(*nmol, true);
-    TEST_ASSERT(smi == "[7*]=C(C)O.[7*]=CC");
+    CHECK(smi == "[7*]=C(C)O.[7*]=CC");
 
     delete mol;
     delete nmol;
@@ -1736,13 +1605,13 @@ void testFragmentOnBRICSBonds() {
   {
     std::string smi = "c1ccccc1OC";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 8);
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 8);
     ROMol *nmol = MolFragmenter::fragmentOnBRICSBonds(*mol);
-    TEST_ASSERT(nmol);
-    TEST_ASSERT(nmol->getNumAtoms() == 10);
+    REQUIRE(nmol);
+    CHECK(nmol->getNumAtoms() == 10);
     smi = MolToSmiles(*nmol, true);
-    TEST_ASSERT(smi == "[16*]c1ccccc1.[3*]OC");
+    CHECK(smi == "[16*]c1ccccc1.[3*]OC");
 
     delete mol;
     delete nmol;
@@ -1750,15 +1619,15 @@ void testFragmentOnBRICSBonds() {
   {
     std::string smi = "OC(C)=CC";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 5);
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 5);
 
     ROMol *nmol = MolFragmenter::fragmentOnBRICSBonds(*mol);
-    TEST_ASSERT(nmol);
+    REQUIRE(nmol);
 
-    TEST_ASSERT(nmol->getNumAtoms() == 7);
+    CHECK(nmol->getNumAtoms() == 7);
     smi = MolToSmiles(*nmol, true);
-    TEST_ASSERT(smi == "[7*]=C(C)O.[7*]=CC");
+    CHECK(smi == "[7*]=C(C)O.[7*]=CC");
 
     delete mol;
     delete nmol;
@@ -1767,18 +1636,18 @@ void testFragmentOnBRICSBonds() {
   {
     std::string smi = "CCCOCCC(=O)c1ccccc1";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 14);
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 14);
 
     ROMol *nmol = MolFragmenter::fragmentOnBRICSBonds(*mol);
-    TEST_ASSERT(nmol);
+    REQUIRE(nmol);
 
-    TEST_ASSERT(nmol->getNumAtoms() == 20);
+    CHECK(nmol->getNumAtoms() == 20);
     smi = MolToSmiles(*nmol, true);
-    TEST_ASSERT(smi == "[16*]c1ccccc1.[3*]O[3*].[4*]CCC.[4*]CCC([6*])=O");
+    CHECK(smi == "[16*]c1ccccc1.[3*]O[3*].[4*]CCC.[4*]CCC([6*])=O");
     MolOps::sanitizeMol(static_cast<RWMol &>(*nmol));
     smi = MolToSmiles(*nmol, true);
-    TEST_ASSERT(smi == "[16*]c1ccccc1.[3*]O[3*].[4*]CCC.[4*]CCC([6*])=O");
+    CHECK(smi == "[16*]c1ccccc1.[3*]O[3*].[4*]CCC.[4*]CCC([6*])=O");
 
     delete mol;
     delete nmol;
@@ -1787,64 +1656,59 @@ void testFragmentOnBRICSBonds() {
   {
     std::string smi = "Cl.CC(=O)O[C@]1(c2ccccc2)CCN(C)[C@H]2CCCC[C@@H]21";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 22);
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 22);
     ROMol *nmol = MolFragmenter::fragmentOnBRICSBonds(*mol);
-    TEST_ASSERT(nmol);
+    REQUIRE(nmol);
 
-    TEST_ASSERT(nmol->getNumAtoms() == 28);
+    CHECK(nmol->getNumAtoms() == 28);
     smi = MolToSmiles(*nmol, true);
     // std::cerr<<smi<<std::endl;
-    TEST_ASSERT(smi ==
-                "Cl.[1*]C(C)=O.[15*]C1([15*])CCN(C)[C@H]2CCCC[C@@H]21.[16*]"
-                "c1ccccc1.[3*]O[3*]");
+    CHECK(smi ==
+          "Cl.[1*]C(C)=O.[15*]C1([15*])CCN(C)[C@H]2CCCC[C@@H]21.[16*]"
+          "c1ccccc1.[3*]O[3*]");
     MolOps::sanitizeMol(static_cast<RWMol &>(*nmol));
     smi = MolToSmiles(*nmol, true);
-    TEST_ASSERT(smi ==
-                "Cl.[1*]C(C)=O.[15*]C1([15*])CCN(C)[C@H]2CCCC[C@@H]21.[16*]"
-                "c1ccccc1.[3*]O[3*]");
+    CHECK(smi ==
+          "Cl.[1*]C(C)=O.[15*]C1([15*])CCN(C)[C@H]2CCCC[C@@H]21.[16*]"
+          "c1ccccc1.[3*]O[3*]");
 
     delete mol;
     delete nmol;
   }
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testFragmentOnSomeBonds() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing fragmentOnSomeBonds" << std::endl;
-
+TEST_CASE("testFragmentOnSomeBonds", "[ChemTransforms]") {
   {
     std::string smi = "OCCCCN";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms());
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms());
     unsigned int indices[] = {0, 2, 4};
     std::vector<unsigned int> bindices(
         indices, indices + (sizeof(indices) / sizeof(indices[0])));
     std::vector<ROMOL_SPTR> frags;
     MolFragmenter::fragmentOnSomeBonds(*mol, bindices, frags, 2);
-    TEST_ASSERT(frags.size() == 3);
+    REQUIRE(frags.size() == 3);
     std::vector<std::vector<int>> fragMap;
 
-    TEST_ASSERT(MolOps::getMolFrags(*frags[0], fragMap) == 3);
-    TEST_ASSERT(fragMap.size() == 3);
-    TEST_ASSERT(fragMap[0].size() == 2);
-    TEST_ASSERT(fragMap[1].size() == 4);
-    TEST_ASSERT(fragMap[2].size() == 4);
+    CHECK(MolOps::getMolFrags(*frags[0], fragMap) == 3);
+    REQUIRE(fragMap.size() == 3);
+    CHECK(fragMap[0].size() == 2);
+    CHECK(fragMap[1].size() == 4);
+    CHECK(fragMap[2].size() == 4);
 
-    TEST_ASSERT(MolOps::getMolFrags(*frags[1], fragMap) == 3);
-    TEST_ASSERT(fragMap.size() == 3);
-    TEST_ASSERT(fragMap[0].size() == 2);
-    TEST_ASSERT(fragMap[1].size() == 6);
-    TEST_ASSERT(fragMap[2].size() == 2);
+    CHECK(MolOps::getMolFrags(*frags[1], fragMap) == 3);
+    REQUIRE(fragMap.size() == 3);
+    CHECK(fragMap[0].size() == 2);
+    CHECK(fragMap[1].size() == 6);
+    CHECK(fragMap[2].size() == 2);
 
-    TEST_ASSERT(MolOps::getMolFrags(*frags[2], fragMap) == 3);
-    TEST_ASSERT(fragMap.size() == 3);
-    TEST_ASSERT(fragMap[0].size() == 4);
-    TEST_ASSERT(fragMap[1].size() == 4);
-    TEST_ASSERT(fragMap[2].size() == 2);
+    CHECK(MolOps::getMolFrags(*frags[2], fragMap) == 3);
+    REQUIRE(fragMap.size() == 3);
+    CHECK(fragMap[0].size() == 4);
+    CHECK(fragMap[1].size() == 4);
+    CHECK(fragMap[2].size() == 2);
 
     delete mol;
   }
@@ -1852,8 +1716,8 @@ void testFragmentOnSomeBonds() {
   {
     std::string smi = "OCCCCN";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms());
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms());
     unsigned int indices[] = {0, 2, 4};
     std::vector<unsigned int> bindices(
         indices, indices + (sizeof(indices) / sizeof(indices[0])));
@@ -1861,36 +1725,28 @@ void testFragmentOnSomeBonds() {
     std::vector<std::vector<unsigned int>> cpa;
     MolFragmenter::fragmentOnSomeBonds(*mol, bindices, frags, 2, false, nullptr,
                                        nullptr, &cpa);
-    TEST_ASSERT(frags.size() == 3);
-    TEST_ASSERT(cpa.size() == 3);
-    TEST_ASSERT(cpa[0].size() == mol->getNumAtoms());
-    TEST_ASSERT(cpa[1].size() == mol->getNumAtoms());
-    TEST_ASSERT(cpa[2].size() == mol->getNumAtoms());
+    CHECK(frags.size() == 3);
+    REQUIRE(cpa.size() == 3);
+    CHECK(cpa[0].size() == mol->getNumAtoms());
+    CHECK(cpa[1].size() == mol->getNumAtoms());
+    CHECK(cpa[2].size() == mol->getNumAtoms());
 
     delete mol;
   }
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testGithubIssue429() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing github issue 429: fragmentOnSomeBonds() "
-                          "should update implicit H count on aromatic "
-                          "heteroatoms when addDummies is False"
-                       << std::endl;
-
+TEST_CASE("testGithubIssue429", "[ChemTransforms]") {
   {
     std::string smi = "c1cccn1CC1CC1";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms());
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms());
     unsigned int indices[] = {4, 5};
     std::vector<unsigned int> bindices(
         indices, indices + (sizeof(indices) / sizeof(indices[0])));
     std::vector<ROMOL_SPTR> frags;
     MolFragmenter::fragmentOnSomeBonds(*mol, bindices, frags, 1, false);
-    TEST_ASSERT(frags.size() == 2);
+    CHECK(frags.size() == 2);
     std::vector<std::vector<int>> fragMap;
 
     for (auto romol : frags) {
@@ -1905,68 +1761,55 @@ void testGithubIssue429() {
 
     delete mol;
   }
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
-void testGithubIssue430() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing github issue 430: fragmentOnSomeBonds() "
-                          "crashes if bond list is empty"
-                       << std::endl;
-
+TEST_CASE("testGithubIssue430", "[ChemTransforms]") {
   {
     std::string smi = "c1cccn1CC1CC1";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms());
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms());
     std::vector<unsigned int> bindices;
     std::vector<ROMOL_SPTR> frags;
     MolFragmenter::fragmentOnSomeBonds(*mol, bindices, frags, 1, false);
-    TEST_ASSERT(frags.size() == 0);
+    CHECK(frags.size() == 0);
     delete mol;
   }
 
   {
     std::string smi = "c1cccn1CC1CC1";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms());
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms());
     unsigned int indices[] = {4, 5};
     std::vector<unsigned int> bindices(
         indices, indices + (sizeof(indices) / sizeof(indices[0])));
     std::vector<ROMOL_SPTR> frags;
     MolFragmenter::fragmentOnSomeBonds(*mol, bindices, frags, 0, false);
-    TEST_ASSERT(frags.size() == 0);
+    CHECK(frags.size() == 0);
     delete mol;
   }
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testGithubIssue511() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing github issue 511: FragmentOnBonds() "
-                          "producing incorrect chirality"
-                       << std::endl;
-
+TEST_CASE("testGithubIssue511", "[ChemTransforms]") {
   {  // start with an example with no ring bonds... just to dodge that
      // complication
     std::string smi = "CO[C@](CC)(C)N";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 7)
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 7);
     std::vector<unsigned int> bindices;
     bindices.push_back(1);
     ROMol *frags = MolFragmenter::fragmentOnBonds(*mol, bindices, true);
-    TEST_ASSERT(frags->getNumAtoms() == 9);
+    REQUIRE(frags);
+    CHECK(frags->getNumAtoms() == 9);
 
     std::string csmi1 = MolToSmiles(*mol, true);
     // std::cerr << csmi1 << std::endl;
 
-    TEST_ASSERT(csmi1 == "CC[C@@](C)(N)OC");
+    CHECK(csmi1 == "CC[C@@](C)(N)OC");
     std::string csmi2 = MolToSmiles(*frags, true);
     // std::cerr << csmi2 << std::endl;
-    TEST_ASSERT(csmi2 == "[1*][C@](C)(N)CC.[2*]OC");
+    CHECK(csmi2 == "[1*][C@](C)(N)CC.[2*]OC");
 
     delete mol;
     delete frags;
@@ -1975,18 +1818,19 @@ void testGithubIssue511() {
   {  // Steve's original bug report
     std::string smi = "CO[C@]1(C)NCC1";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 7)
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 7);
     std::vector<unsigned int> bindices;
     bindices.push_back(1);
     ROMol *frags = MolFragmenter::fragmentOnBonds(*mol, bindices, true);
-    TEST_ASSERT(frags->getNumAtoms() == 9);
+    REQUIRE(frags);
+    CHECK(frags->getNumAtoms() == 9);
 
     std::string csmi1 = MolToSmiles(*mol, true);
-    TEST_ASSERT(csmi1 == "CO[C@@]1(C)CCN1");
+    CHECK(csmi1 == "CO[C@@]1(C)CCN1");
     std::string csmi2 = MolToSmiles(*frags, true);
     // std::cerr << csmi2 << std::endl;
-    TEST_ASSERT(csmi2 == "[1*][C@@]1(C)CCN1.[2*]OC");
+    CHECK(csmi2 == "[1*][C@@]1(C)CCN1.[2*]OC");
 
     delete mol;
     delete frags;
@@ -1995,68 +1839,56 @@ void testGithubIssue511() {
   {  // further complicated by adding stereochem on both sides
     std::string smi = "C[C@](O)(F)[C@@]1(C)CCN1";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 9)
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 9);
     std::vector<unsigned int> bindices;
     bindices.push_back(3);
     ROMol *frags = MolFragmenter::fragmentOnBonds(*mol, bindices, true);
-    TEST_ASSERT(frags->getNumAtoms() == 11);
+    REQUIRE(frags);
+    CHECK(frags->getNumAtoms() == 11);
 
     std::string csmi1 = MolToSmiles(*mol, true);
     // std::cerr << csmi1 << std::endl;
-    TEST_ASSERT(csmi1 == "C[C@](O)(F)[C@@]1(C)CCN1");
+    CHECK(csmi1 == "C[C@](O)(F)[C@@]1(C)CCN1");
     std::string csmi2 = MolToSmiles(*frags, true);
     // std::cerr << csmi2 << std::endl;
-    TEST_ASSERT(csmi2 == "[1*][C@@]1(C)CCN1.[4*][C@@](C)(O)F");
+    CHECK(csmi2 == "[1*][C@@]1(C)CCN1.[4*][C@@](C)(O)F");
 
     delete mol;
     delete frags;
   }
-
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testGithub1734() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing github issue 1734: BreakBRICSBonds() not "
-                          "preserving stereochemistry"
-                       << std::endl;
-
+TEST_CASE("testGithub1734", "[ChemTransforms]") {
   {  // no implicit H on chiral center
     std::string smi = "c1ccccc1[C@]([I])(C)NC";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 11)
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 11);
     ROMol *nmol = MolFragmenter::fragmentOnBRICSBonds(*mol);
-    TEST_ASSERT(nmol);
-    TEST_ASSERT(nmol->getNumAtoms() == 15);
+    REQUIRE(nmol);
+    CHECK(nmol->getNumAtoms() == 15);
     smi = MolToSmiles(*nmol, true);
-    TEST_ASSERT(smi == "[16*]c1ccccc1.[4*][C@]([8*])(C)I.[5*]NC");
+    CHECK(smi == "[16*]c1ccccc1.[4*][C@]([8*])(C)I.[5*]NC");
     delete mol;
     delete nmol;
   }
   {  // The original example
     std::string smi = "c1ccccc1[C@H](C)NC";
     RWMol *mol = SmilesToMol(smi);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 10)
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 10);
     ROMol *nmol = MolFragmenter::fragmentOnBRICSBonds(*mol);
-    TEST_ASSERT(nmol);
-    TEST_ASSERT(nmol->getNumAtoms() == 14);
+    REQUIRE(nmol);
+    CHECK(nmol->getNumAtoms() == 14);
     smi = MolToSmiles(*nmol, true);
-    TEST_ASSERT(smi == "[16*]c1ccccc1.[4*][C@H]([8*])C.[5*]NC");
+    CHECK(smi == "[16*]c1ccccc1.[4*][C@H]([8*])C.[5*]NC");
     delete mol;
     delete nmol;
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testGithub3206() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing GitHub #3206: Queries generated from "
-                          "PreprocessReaction cannot be translated to SMARTS"
-                       << std::endl;
-
+TEST_CASE("testGithub3206", "[ChemTransforms]") {
   {
     auto mol1 = "CC"_smiles;
 
@@ -2065,29 +1897,21 @@ void testGithub3206() {
     mp["bar"] = ROMOL_SPTR(SmilesToMol("CN"));
     mp["baz"] = ROMOL_SPTR(SmilesToMol("CF"));
 
-    TEST_ASSERT(!mol1->getAtomWithIdx(0)->hasQuery());
+    CHECK(!mol1->getAtomWithIdx(0)->hasQuery());
     addRecursiveQueries(*mol1, mp, "replaceme");
-    TEST_ASSERT(!mol1->getAtomWithIdx(0)->hasQuery());
+    CHECK(!mol1->getAtomWithIdx(0)->hasQuery());
     mol1->getAtomWithIdx(0)->setProp("replaceme", "foo,bar,baz");
     addRecursiveQueries(*mol1, mp, "replaceme");
-    TEST_ASSERT(mol1->getAtomWithIdx(0)->hasQuery());
-    TEST_ASSERT(mol1->getAtomWithIdx(0)->getQuery()->getDescription() ==
-                "AtomAnd");
-    TEST_ASSERT(!mol1->getAtomWithIdx(1)->hasQuery());
+    REQUIRE(mol1->getAtomWithIdx(0)->hasQuery());
+    CHECK(mol1->getAtomWithIdx(0)->getQuery()->getDescription() == "AtomAnd");
+    CHECK(!mol1->getAtomWithIdx(1)->hasQuery());
 
     auto sma = MolToSmarts(*mol1);
-    TEST_ASSERT(sma == "[#6;$([#6]-[#8]),$([#6]-[#7]),$([#6]-[#9])]-[#6]");
+    CHECK(sma == "[#6;$([#6]-[#8]),$([#6]-[#7]),$([#6]-[#9])]-[#6]");
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
-void testGithub4019() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing GitHub #4019: dummy atoms should not be marked "
-      << "as aromatic, not have explicit Hs, not "
-      << "be bonded through an aromatic bond and "
-      << "not be bonded with each other" << std::endl;
+TEST_CASE("testGithub4019", "[ChemTransforms]") {
   {
     auto mol = "c1ncccc1n1ccc2ccccc12"_smiles;
     ROMOL_SPTR core(SmartsToMol("n1ccc2ccccc12"));
@@ -2096,14 +1920,14 @@ void testGithub4019() {
     for (auto a : molNoSidechain->atoms()) {
       if (a->getAtomicNum() == 0) {
         hasDummy = true;
-        TEST_ASSERT(!a->getIsAromatic());
+        CHECK(!a->getIsAromatic());
         a->setAtomicNum(1);
         a->setIsotope(0);
       }
     }
-    TEST_ASSERT(hasDummy);
+    CHECK(hasDummy);
     molNoSidechain.reset(MolOps::removeHs(*molNoSidechain));
-    TEST_ASSERT(MolToSmiles(*molNoSidechain) == "c1ccc2[nH]ccc2c1");
+    CHECK(MolToSmiles(*molNoSidechain) == "c1ccc2[nH]ccc2c1");
   }
   {
     auto mol = "c1ccc2[nH]ccc2c1"_smiles;
@@ -2113,16 +1937,16 @@ void testGithub4019() {
     for (auto a : molNoSidechain->atoms()) {
       if (a->getAtomicNum() == 0) {
         ++nDummies;
-        TEST_ASSERT(!a->getIsAromatic());
-        TEST_ASSERT(!a->getNumExplicitHs());
+        CHECK(!a->getIsAromatic());
+        CHECK(!a->getNumExplicitHs());
       }
     }
-    TEST_ASSERT(nDummies == 2);
+    CHECK(nDummies == 2);
     for (auto b : molNoSidechain->bonds()) {
       if (b->getBeginAtom()->getAtomicNum() == 0 ||
           b->getEndAtom()->getAtomicNum() == 0) {
-        TEST_ASSERT(!b->getIsAromatic());
-        TEST_ASSERT(b->getBondType() == Bond::SINGLE);
+        CHECK(!b->getIsAromatic());
+        CHECK(b->getBondType() == Bond::SINGLE);
       }
     }
   }
@@ -2134,56 +1958,12 @@ void testGithub4019() {
     for (auto a : molNoSidechain->atoms()) {
       if (a->getAtomicNum() == 0) {
         dummies.push_back(a->getIdx());
-        TEST_ASSERT(!a->getIsAromatic());
-        TEST_ASSERT(!a->getNumExplicitHs());
+        CHECK(!a->getIsAromatic());
+        CHECK(!a->getNumExplicitHs());
       }
     }
-    TEST_ASSERT(dummies.size() == 2);
-    TEST_ASSERT(
+    REQUIRE(dummies.size() == 2);
+    CHECK(
         !molNoSidechain->getBondBetweenAtoms(dummies.front(), dummies.back()));
   }
-}
-
-int main() {
-  RDLog::InitLogs();
-
-  BOOST_LOG(rdInfoLog)
-      << "********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "Testing Chemical Transforms \n";
-
-  testDeleteSubstruct();
-  testReplaceSubstructs();
-  testReplaceSubstructs2();
-  testReplaceSidechains();
-  testReplaceCore();
-  testReplaceCoreLabels();
-  testReplaceCoreCrash();
-  testReplaceCorePositions();
-  testReplaceCoreMatchVect();
-  testReplaceCoreMatchVectMultipleMappingToCore();
-
-  testMurckoDecomp();
-  testReplaceCoreRequireDummies();
-
-  testIssue3453144();
-  testIssue3537675();
-
-  testCombineMols();
-  testAddRecursiveQueries();
-  testParseQueryDefFile();
-  testIssue275();
-
-  testFragmentOnBonds();
-  testFragmentOnBRICSBonds();
-  testFragmentOnSomeBonds();
-  testGithubIssue429();
-  testGithubIssue430();
-  testGithubIssue511();
-  testReplaceCore2();
-  testGithub1734();
-  testGithub3206();
-  testGithub4019();
-  BOOST_LOG(rdInfoLog)
-      << "*******************************************************\n";
-  return (0);
 }

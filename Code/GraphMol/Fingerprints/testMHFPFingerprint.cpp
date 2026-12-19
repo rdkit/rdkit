@@ -10,7 +10,7 @@
 
 #include <RDGeneral/RDLog.h>
 #include <GraphMol/RDKitBase.h>
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/utils.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 
@@ -24,9 +24,6 @@
 using namespace RDKit;
 
 void testMHFPInit() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test MHFP fingerprint encoder initialization"
-                        << std::endl;
 
   std::string s = "CN1C=NC2=C1C(=O)N(C(=O)N2C)C";
   std::string t = "Cn1cnc2c1c(=O)[nH]c(=O)n2C";
@@ -41,20 +38,16 @@ void testMHFPInit() {
   auto fp_mol_s = enc.Encode(*mol_s);
   auto fp_mol_t = enc.Encode(*mol_t);
 
-  TEST_ASSERT(fp_s.size() == 128);
-  TEST_ASSERT(fp_s[0] == fp_mol_s[0]);
-  TEST_ASSERT(fp_t[127] == fp_mol_t[127]);
+  CHECK(fp_s.size() == 128);
+  CHECK(fp_s[0] == fp_mol_s[0]);
+  CHECK(fp_t[127] == fp_mol_t[127]);
 
   delete mol_s;
   delete mol_t;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testMHFPHashing() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test MHFP hashing of string and uint arrays"
-                        << std::endl;
 
   MHFPFingerprints::MHFPEncoder enc(8);
 
@@ -64,21 +57,18 @@ void testMHFPHashing() {
                                     810894466,  300249621, 154369992,
                                     2221926165, 283729444};
 
-  TEST_ASSERT(enc.FromArray(input_a) == output_a);
+  CHECK(enc.FromArray(input_a) == output_a);
 
   std::vector<std::string> input_b = {"a", "b", "c", "d", "e", "f"};
 
   std::vector<uint32_t> output_b = {631555539, 835857365, 445245415, 4162827301,
                                     955545975, 943207071, 712975995, 363547692};
 
-  TEST_ASSERT(enc.FromStringArray(input_b) == output_b);
+  CHECK(enc.FromStringArray(input_b) == output_b);
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testMHFPShingling() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test MHFP shingling creation" << std::endl;
 
   std::string s = "CN1C=NC2=C1C(=O)N(C(=O)N2C)C";
   std::string t = "Cn1cnc2c1c(=O)[nH]c(=O)n2C";
@@ -93,20 +83,17 @@ void testMHFPShingling() {
   auto sh_a = enc.CreateShingling(s);
   auto sh_b = enc.CreateShingling(*mol_s);
 
-  TEST_ASSERT(sh_a.size() == 44);
-  TEST_ASSERT(sh_b.size() == 44);
+  CHECK(sh_a.size() == 44);
+  CHECK(sh_b.size() == 44);
 
-  TEST_ASSERT(enc.CreateShingling(s, 3, false).size() == 42);
-  TEST_ASSERT(enc.CreateShingling(s, 3, true, false, true, 0).size() == 58);
+  CHECK(enc.CreateShingling(s, 3, false).size() == 42);
+  CHECK(enc.CreateShingling(s, 3, true, false, true, 0).size() == 58);
 
   delete mol_s;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testMHFPSECFP() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test SECFP fingerprint functionality" << std::endl;
 
   std::string s = "CN1C=NC2=C1C(=O)N(C(=O)N2C)C";
 
@@ -117,18 +104,15 @@ void testMHFPSECFP() {
 
   auto fp_mol_s = enc.EncodeSECFP(*mol_s, 3, true, false, true, 1, 16);
 
-  TEST_ASSERT(fp_s.size() == 16);
-  TEST_ASSERT(fp_s[10]);
-  TEST_ASSERT(fp_s[15]);
+  CHECK(fp_s.size() == 16);
+  CHECK(fp_s[10]);
+  CHECK(fp_s[15]);
 
   delete mol_s;
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testMHFPDistance() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test MHFP shingling creation" << std::endl;
 
   std::string s = "CN1C=NC2=C1C(=O)N(C(=O)N2C)C";
   std::string t = "Cn1cnc2c1c(=O)[nH]c(=O)n2C";
@@ -138,37 +122,29 @@ void testMHFPDistance() {
   auto fp_s = enc.Encode(s);
   auto fp_t = enc.Encode(t);
 
-  TEST_ASSERT(feq(MHFPFingerprints::MHFPEncoder::Distance(fp_s, fp_s), 0.0));
+  CHECK_THAT(MHFPFingerprints::MHFPEncoder::Distance(fp_s, fp_s), Catch::Matchers::WithinAbs(0.0, 1e-4));
 
-  TEST_ASSERT(
-      feq(MHFPFingerprints::MHFPEncoder::Distance(fp_s, fp_t), 0.724121));
+  CHECK_THAT(MHFPFingerprints::MHFPEncoder::Distance(fp_s, fp_t), Catch::Matchers::WithinAbs(0.724121, 1e-4));
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testOrderDependence() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "Test MHFP order dependence" << std::endl;
 
   auto m1 = "C(CCCn1c2ccccc2c(c(C(NC2C3CC4CC(C3)CC2C4)=O)c1)=O)C"_smiles;
-  TEST_ASSERT(m1);
+  REQUIRE(m1);
   auto m2 = "c1cccc2c(=O)c(C(=O)NC3C4CC5CC3CC(C4)C5)cn(CCCCC)c12"_smiles;
-  TEST_ASSERT(m2);
+  REQUIRE(m2);
 
   MHFPFingerprints::MHFPEncoder enc;
 
   auto fp_s = enc.Encode(*m1);
   auto fp_t = enc.Encode(*m2);
 
-  TEST_ASSERT(feq(MHFPFingerprints::MHFPEncoder::Distance(fp_s, fp_t), 0.0));
+  CHECK_THAT(MHFPFingerprints::MHFPEncoder::Distance(fp_s, fp_t), Catch::Matchers::WithinAbs(0.0, 1e-4));
 
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
-int main(int argc, char *argv[]) {
-  (void)argc;
-  (void)argv;
-
+TEST_CASE("MHFP fingerprint tests") {
   RDLog::InitLogs();
   testMHFPInit();
   testMHFPShingling();
@@ -176,6 +152,4 @@ int main(int argc, char *argv[]) {
   testMHFPSECFP();
   testMHFPDistance();
   testOrderDependence();
-
-  return 0;
 }

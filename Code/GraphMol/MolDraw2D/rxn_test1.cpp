@@ -8,6 +8,7 @@
 //  of the RDKit source tree.
 //
 
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/test.h>
 #include <RDGeneral/utils.h>
 #include <RDGeneral/Invariant.h>
@@ -164,7 +165,7 @@ void test1() {
     bool useSmiles = true;
     ChemicalReaction *rxn =
         RxnSmartsToChemicalReaction(smiles, nullptr, useSmiles);
-    TEST_ASSERT(rxn);
+    REQUIRE(rxn);
     drawit(rxn, nameBase);
     delete rxn;
   }
@@ -176,7 +177,7 @@ void test1() {
     bool useSmiles = true;
     ChemicalReaction *rxn =
         RxnSmartsToChemicalReaction(smiles, nullptr, useSmiles);
-    TEST_ASSERT(rxn);
+    REQUIRE(rxn);
     drawit(rxn, nameBase);
     delete rxn;
   }
@@ -188,7 +189,7 @@ void test1() {
     bool useSmiles = true;
     ChemicalReaction *rxn =
         RxnSmartsToChemicalReaction(smiles, nullptr, useSmiles);
-    TEST_ASSERT(rxn);
+    REQUIRE(rxn);
     drawit(rxn, nameBase);
     delete rxn;
   }
@@ -199,7 +200,7 @@ void test1() {
     bool useSmiles = true;
     ChemicalReaction *rxn =
         RxnSmartsToChemicalReaction(smiles, nullptr, useSmiles);
-    TEST_ASSERT(rxn);
+    REQUIRE(rxn);
     drawit(rxn, nameBase);
     delete rxn;
   }
@@ -210,7 +211,7 @@ void test1() {
     bool useSmiles = true;
     ChemicalReaction *rxn =
         RxnSmartsToChemicalReaction(smiles, nullptr, useSmiles);
-    TEST_ASSERT(rxn);
+    REQUIRE(rxn);
     drawit(rxn, nameBase);
     delete rxn;
   }
@@ -222,7 +223,7 @@ void test1() {
     bool useSmiles = true;
     ChemicalReaction *rxn =
         RxnSmartsToChemicalReaction(smiles, nullptr, useSmiles);
-    TEST_ASSERT(rxn);
+    REQUIRE(rxn);
     drawit(rxn, nameBase, true);
     delete rxn;
   }
@@ -236,7 +237,7 @@ void test1() {
     bool useSmiles = true;
     ChemicalReaction *rxn =
         RxnSmartsToChemicalReaction(smiles, nullptr, useSmiles);
-    TEST_ASSERT(rxn);
+    REQUIRE(rxn);
     drawit(rxn, nameBase, true);
     delete rxn;
   }
@@ -257,7 +258,7 @@ void test2() {
     bool useSmiles = true;
     ChemicalReaction *rxn =
         RxnSmartsToChemicalReaction(smiles, nullptr, useSmiles);
-    TEST_ASSERT(rxn);
+    REQUIRE(rxn);
     drawit(rxn, nameBase);
     delete rxn;
   }
@@ -284,7 +285,7 @@ C3)c4cccc(c4Cl)Cl	CCc1nc(c(n1c2ccccc2)C)C(=O)NCCN3CCN(CC3)c4cccc(c4Cl)Cl\n\
         bool useSmiles = true;
         ChemicalReaction *rxn =
             RxnSmartsToChemicalReaction(tokens[0], nullptr, useSmiles);
-        TEST_ASSERT(rxn);
+        REQUIRE(rxn);
         drawit(rxn, nameBase);
         delete rxn;
       }
@@ -306,7 +307,7 @@ void test3() {
     bool useSmiles = true;
     ChemicalReaction *rxn =
         RxnSmartsToChemicalReaction(smiles, nullptr, useSmiles);
-    TEST_ASSERT(rxn);
+    REQUIRE(rxn);
     std::vector<DrawColour> highlight_colors;
     highlight_colors.push_back(DrawColour(1., 1., .67));
     highlight_colors.push_back(DrawColour(1., .71, .76));
@@ -332,7 +333,7 @@ void test4() {
     bool useSmiles = false;
     ChemicalReaction *rxn =
         RxnSmartsToChemicalReaction(smiles, nullptr, useSmiles);
-    TEST_ASSERT(rxn);
+    REQUIRE(rxn);
     std::cerr << "draw!" << std::endl;
     drawit(rxn, nameBase, true);
     std::cerr << " done" << std::endl;
@@ -350,14 +351,15 @@ void test4() {
     bool useSmiles = false;
     ChemicalReaction *rxn =
         RxnSmartsToChemicalReaction(smiles, nullptr, useSmiles);
-    TEST_ASSERT(rxn);
+    REQUIRE(rxn);
     drawit(rxn, nameBase, true);
     delete rxn;
   }
   std::cout << " Done" << std::endl;
 }
 
-int main() {
+TEST_CASE("MolDraw2D rxn_test1") {
+
   RDLog::InitLogs();
 #if 1
   test1();

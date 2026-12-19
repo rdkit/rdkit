@@ -30,7 +30,7 @@
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
 
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/utils.h>
 #include <RDGeneral/Exceptions.h>
 #include <GraphMol/RDKitBase.h>
@@ -62,7 +62,7 @@ using namespace RDKit;
 //  starts at the same point
 void pickleTest(EnumerationStrategyBase &en, size_t len) {
   boost::shared_ptr<EnumerationStrategyBase> base(en.copy());
-  TEST_ASSERT(std::string(base->type()) == std::string(en.type()));
+  CHECK(std::string(base->type()) == std::string(en.type()));
 
   for (size_t i = 0; i < len; ++i) {
     std::stringstream ss;
@@ -75,14 +75,14 @@ void pickleTest(EnumerationStrategyBase &en, size_t len) {
       boost::archive::text_iarchive ar(ss);
       ar & copy;
     }
-    TEST_ASSERT(std::string(base->type()) == std::string(copy->type()));
-    TEST_ASSERT(base->next() == copy->next());
-    TEST_ASSERT(base->getPosition() == en.next());
+    CHECK(std::string(base->type()) == std::string(copy->type()));
+    CHECK(base->next() == copy->next());
+    CHECK(base->getPosition() == en.next());
   }
 }
 #endif
 
-void testSamplers() {
+TEST_CASE("testSamplers", "[Reaction]") {
   EnumerationTypes::BBS bbs;
   bbs.resize(3);
   for (int i = 0; i < 10; ++i) {
@@ -114,16 +114,16 @@ void testSamplers() {
   enumerators.emplace_back(even.copy());
 #ifdef RDK_USE_BOOST_SERIALIZATION
   for (auto &enumerator : enumerators) {
-    TEST_ASSERT(enumerator->getNumPermutations() == 10 * 5 * 6);
+    CHECK(enumerator->getNumPermutations() == 10 * 5 * 6);
     pickleTest(*enumerator, 10 * 5 * 6);
   }
 #endif
   // for(auto&& i: enumerators) {
-  //  TEST_ASSERT(i->getNumPermutations() == 10*5*6);
+  //  CHECK(i->getNumPermutations() == 10*5*6);
   //}
 }
 
-void testEvenSamplers() {
+TEST_CASE("testEvenSamplers", "[Reaction]") {
   EnumerationTypes::BBS bbs;
   bbs.resize(3);
   boost::uint64_t R1 = 600;
@@ -150,7 +150,7 @@ void testEvenSamplers() {
   EvenSamplePairsStrategy even;
   even.initialize(rxn, bbs);
   std::cout << even.getNumPermutations() << " " << R1 * R2 * R3 << std::endl;
-  TEST_ASSERT(even.getNumPermutations() == R1 * R2 * R3);
+  CHECK(even.getNumPermutations() == R1 * R2 * R3);
 
   for (size_t i = 0; i < 5000; ++i) {
     even.next();
@@ -163,7 +163,7 @@ const char *smiresults[] = {
     "C=CCNC(=S)NCCc1ncc(Cl)cc1Br",  "CC=CCNC(=S)NCCc1ncc(Cl)cc1Br",
     "C=CCNC(=S)NCCCc1ncc(Cl)cc1Br", "CC=CCNC(=S)NCCCc1ncc(Cl)cc1Br"};
 
-void testEnumerations() {
+TEST_CASE("testEnumerations", "[Reaction]") {
   EnumerationTypes::BBS bbs;
   bbs.resize(2);
 
@@ -184,23 +184,23 @@ void testEnumerations() {
     size_t i = 0;
     for (; (bool)en; ++i) {
       std::vector<std::vector<std::string>> res = en.nextSmiles();
-      TEST_ASSERT(res.size() == 1);
-      TEST_ASSERT(res[0].size() == 1);
-      TEST_ASSERT(res[0][0] == smiresults[i]);
-      TEST_ASSERT(i <= 6);
+      CHECK(res.size() == 1);
+      CHECK(res[0].size() == 1);
+      CHECK(res[0][0] == smiresults[i]);
+      CHECK(i <= 6);
     }
-    TEST_ASSERT(i == 6);
+    CHECK(i == 6);
     // tests reset
     en.resetState();
     i = 0;
     for (; (bool)en; ++i) {
       std::vector<std::vector<std::string>> res = en.nextSmiles();
-      TEST_ASSERT(res.size() == 1);
-      TEST_ASSERT(res[0].size() == 1);
-      TEST_ASSERT(res[0][0] == smiresults[i]);
-      TEST_ASSERT(i <= 6);
+      CHECK(res.size() == 1);
+      CHECK(res[0].size() == 1);
+      CHECK(res[0][0] == smiresults[i]);
+      CHECK(i <= 6);
     }
-    TEST_ASSERT(i == 6);
+    CHECK(i == 6);
   }
 
 #ifdef RDK_USE_BOOST_SERIALIZATION
@@ -230,12 +230,12 @@ void testEnumerations() {
       }
 
       for (size_t j = 0; j < 10; ++j) {
-        TEST_ASSERT(en->nextSmiles() == copy->nextSmiles());
+        CHECK(en->nextSmiles() == copy->nextSmiles());
       }
 
       copy->resetState();
       for (size_t j = 0; j < 10; ++j) {
-        TEST_ASSERT(smir[j] == copy->nextSmiles());
+        CHECK(smir[j] == copy->nextSmiles());
       }
     }
   }
@@ -275,7 +275,7 @@ const char *rxndata =
     "0        0\n 10  1  1  0        0\n  8 11  1  0        0\n 12 13  1  0    "
     "    0\n 11 14  1  0        0\n 12  5  1  0        0\nM  END\n";
 
-void testInsaneEnumerations() {
+TEST_CASE("testInsaneEnumerations", "[Reaction]") {
   EnumerationTypes::BBS bbs;
   bbs.resize(3);
 
@@ -323,9 +323,9 @@ void testInsaneEnumerations() {
     ThereCanBeOnlyOne.reagentMaxMatchCount = 1;
     EnumerationTypes::BBS bbs2 =
         removeNonmatchingReagents(*rxn, bbs, ThereCanBeOnlyOne);
-    TEST_ASSERT(bbs2[0].size() == 1);
-    TEST_ASSERT(bbs2[1].size() == 1);
-    TEST_ASSERT(bbs2[2].size() == 1);
+    CHECK(bbs2[0].size() == 1);
+    CHECK(bbs2[1].size() == 1);
+    CHECK(bbs2[2].size() == 1);
 
     delete rxn;
   }
@@ -333,12 +333,7 @@ void testInsaneEnumerations() {
 }
 
 #ifdef RDK_USE_BOOST_SERIALIZATION
-void testGithub1657() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing github #1657: EnumerateLibrary with "
-                          "initFromString called twice doesn't clear the "
-                          "reaction"
-                       << std::endl;
+TEST_CASE("testGithub1657", "[Reaction]") {
   EnumerationTypes::BBS bbs;
   bbs.resize(2);
 
@@ -369,22 +364,8 @@ void testGithub1657() {
     } catch (const ValueErrorException &) {
       ok = true;
     }
-    TEST_ASSERT(ok);
+    CHECK(ok);
   }
   delete rxn;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
-#else
-void testGithub1657() {}
 #endif
-
-int main() {
-  RDLog::InitLogs();
-#if 1
-  testSamplers();
-  testEvenSamplers();
-  testEnumerations();
-  testInsaneEnumerations();
-#endif
-  testGithub1657();
-}
