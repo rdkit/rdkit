@@ -69,6 +69,31 @@ void scaleBonds(const ROMol &mol, Conformer &conf, double targetBondLength,
   }
 }
 
+double getChemDraw3DAngstromsPerPoint(const ROMol &mol,
+                                      const Conformer &conf) {
+  const auto *table = PeriodicTable::getTable();
+  double num = 0.0;
+  double den = 0.0;
+  for (const auto bond : mol.bonds()) {
+    const auto anum1 = bond->getBeginAtom()->getAtomicNum();
+    const auto anum2 = bond->getEndAtom()->getAtomicNum();
+    if (!anum1 || !anum2) {
+      continue;
+    }
+    const double expected =
+        table->getRcovalent(anum1) + table->getRcovalent(anum2);
+    const double actual = (conf.getAtomPos(bond->getBeginAtomIdx()) -
+                           conf.getAtomPos(bond->getEndAtomIdx()))
+                              .length();
+    if (expected <= 0.0 || actual <= 0.0) {
+      continue;
+    }
+    num += actual * expected;
+    den += actual * actual;
+  }
+  return den > 0.0 ? num / den : 0.0;
+}
+
 unsigned int get_fuse_label(Atom *atm) {
   // return atm->getAtomMapNum(); easier debugging
   unsigned int label = 0;  // default is no label

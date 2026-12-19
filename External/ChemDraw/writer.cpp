@@ -39,6 +39,8 @@
 #include "chemdraw/CDXStdObjects.h"
 #include "ChemDrawEndInclude.h"
 
+#include "utils.h"
+
 namespace RDKit {
 namespace v2 {
 const double DEFAULT_CDX_BOND_LENGTH = 14.4;
@@ -115,9 +117,13 @@ std::string MolToChemDrawBlock(const ROMol &mol, CDXFormat format) {
     auto *node = new CDXNode(object_id + atom->getIdx());
     auto pos = conf->getAtomPos(atom->getIdx());
     if (is3D) {
-      node->Position3D(CDXPoint3D(CDXCoordinatefromPoints(pos.x),
-                                  -CDXCoordinatefromPoints(pos.y),
-                                  CDXCoordinatefromPoints(pos.z)));
+      // convert angstroms the ChemDraw 3D points
+      constexpr double s = ChemDraw::CHEMDRAW_3D_POINTS_PER_ANGSTROM;
+      node->Position3D(CDXPoint3D(CDXCoordinatefromPoints(s * pos.x),
+                                  CDXCoordinatefromPoints(-s * pos.y),
+                                  CDXCoordinatefromPoints(-s * pos.z)));
+      node->Position(CDXPoint2D(CDXCoordinatefromPoints(s * pos.x),
+                                CDXCoordinatefromPoints(-s * pos.y)));
     } else {
       node->Position(CDXPoint2D(CDXCoordinatefromPoints(scale * pos.x),
                                 CDXCoordinatefromPoints(-scale * pos.y)));
