@@ -10,6 +10,7 @@
 #include "QueryOps.h"
 #include "Bridgeheads.h"
 #include <algorithm>
+#include <array>
 #include <RDGeneral/types.h>
 #include <GraphMol/QueryAtom.h>
 #include <boost/range/iterator_range.hpp>
@@ -401,6 +402,24 @@ ATOM_OR_QUERY *makeMAtomQuery() {
 
   return res;
 }
+namespace {
+constexpr std::array excludedFromMH = {0,  2,  5,  6,  7,  8,  9,  10,
+                                       14, 15, 16, 17, 18, 33, 34, 35,
+                                       36, 52, 53, 54, 85, 86};
+
+constexpr auto makeMetalTable() {
+  // Atom stores the atomic number as std::uint8_t, so even values above
+  // the highest known atomic number are valid indices into this table.
+  std::array<bool, 256> metals{};
+  metals.fill(true);
+  metals[1] = false;
+  for (auto number : excludedFromMH) {
+    metals[number] = false;
+  }
+  return metals;
+}
+}  // namespace
+
 ATOM_OR_QUERY *makeMHAtomQuery() {
   // using the definition from Marvin Sketch, which produces the following
   // SMARTS:
@@ -410,50 +429,10 @@ ATOM_OR_QUERY *makeMHAtomQuery() {
   auto *res = new ATOM_OR_QUERY;
   res->setDescription("AtomOr");
   res->setNegation(true);
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(0)));
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(2)));
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(5)));
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(6)));
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(7)));
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(8)));
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(9)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(10)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(14)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(15)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(16)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(17)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(18)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(33)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(34)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(35)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(36)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(52)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(53)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(54)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(85)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(86)));
+  for (auto number : excludedFromMH) {
+    res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
+        makeAtomNumQuery(number)));
+  }
   res->setTypeLabel("MH");
   return res;
 }
@@ -1119,8 +1098,8 @@ void finalizeQueryFromDescription(
 }
 
 bool isMetal(const Atom &atom) {
-  static const std::unique_ptr<ATOM_OR_QUERY> q(makeMAtomQuery());
-  return q->Match(&atom);
+  static constexpr auto metals = makeMetalTable();
+  return metals[atom.getAtomicNum()];
 }
 
 }  // namespace QueryOps
