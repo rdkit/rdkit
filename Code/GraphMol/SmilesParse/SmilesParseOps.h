@@ -40,6 +40,7 @@ RDKIT_SMILESPARSE_EXPORT void CloseMolRings(RDKit::RWMol *mol,
                                             bool toleratePartials);
 RDKIT_SMILESPARSE_EXPORT void SetUnspecifiedBondTypes(RDKit::RWMol *mol);
 RDKIT_SMILESPARSE_EXPORT void AdjustAtomChiralityFlags(RDKit::RWMol *mol);
+RDKIT_SMILESPARSE_EXPORT void FinishMol(RDKit::RWMol *mol);
 RDKIT_SMILESPARSE_EXPORT void CleanupAfterParsing(RDKit::RWMol *mol);
 RDKIT_SMILESPARSE_EXPORT void parseCXExtensions(
     RDKit::RWMol &mol, const std::string &extText,
