@@ -60,6 +60,23 @@ Datum mol_in(PG_FUNCTION_ARGS) {
   PG_RETURN_MOL_P(res);
 }
 
+PGDLLEXPORT Datum mol_from_smiles_text(PG_FUNCTION_ARGS);
+PG_FUNCTION_INFO_V1(mol_from_smiles_text);
+Datum mol_from_smiles_text(PG_FUNCTION_ARGS) {
+  char *data = text_to_cstring(PG_GETARG_TEXT_PP(0));
+  CROMol mol;
+  Mol *res;
+
+  mol = parseMolText(data, false, true, false, true);
+  if (!mol) {
+    PG_RETURN_NULL();
+  }
+  res = deconstructROMolWithQueryProperties(mol);
+  freeCROMol(mol);
+
+  PG_RETURN_MOL_P(res);
+}
+
 PGDLLEXPORT Datum mol_recv(PG_FUNCTION_ARGS);
 PG_FUNCTION_INFO_V1(mol_recv);
 Datum mol_recv(PG_FUNCTION_ARGS) {
