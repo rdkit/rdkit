@@ -4280,6 +4280,58 @@ function test_get_substruct_match_params() {
     assert.notEqual(JSON.stringify(res1), JSON.stringify(res2));
 }
 
+function test_extended_query_mol() {
+    // generic group: ARY only matches an aryl
+    var res = RDKitModule.get_default_extended_query_mol('OC* |$;;ARY$|');
+    assert(res);
+    var xqmol = res.xqmol;
+    var params = JSON.parse(res.substructParams);
+    // property_tree writes booleans as strings
+    assert.equal(params.useGenericMatchers, 'true');
+    assert.equal(params.useChirality, 'true');
+    assert.equal(params.useEnhancedStereo, 'true');
+    assert.deepEqual(params.atomProperties, ['atomLabel']);
+    assert.equal(xqmol.get_substruct_params(), res.substructParams);
+
+    var aryl = RDKitModule.get_mol('OCc1ccccc1');
+    var pyridyl = RDKitModule.get_mol('OCc1ccccn1');
+    var match = JSON.parse(aryl.get_extended_substruct_match(xqmol, res.substructParams));
+    assert.deepEqual(match.atoms, [0, 1, 2]);
+    assert.deepEqual(match.bonds, [0, 1]);
+    assert.equal(pyridyl.get_extended_substruct_match(xqmol, res.substructParams), '{}');
+    // the substructParams argument is required
+    assert.throws(() => aryl.get_extended_substruct_match(xqmol));
+    assert.throws(() => aryl.get_extended_substruct_matches(xqmol));
+    // fields passed are applied on top of the xqmol's own parameters
+    var noGenerics = JSON.stringify({ useGenericMatchers: false });
+    assert.notEqual(pyridyl.get_extended_substruct_match(xqmol, noGenerics), '{}');
+    var matches = JSON.parse(aryl.get_extended_substruct_matches(xqmol, res.substructParams));
+    assert.equal(matches.length, 1);
+    assert.deepEqual(matches[0].atoms, [0, 1, 2]);
+    aryl.delete();
+    pyridyl.delete();
+    xqmol.delete();
+
+    // link node: the reported bonds come from the enumerated query that matched
+    var qmol = RDKitModule.get_qmol('NCC=O |LN:1:1.3|');
+    res = RDKitModule.get_default_extended_query_mol(qmol);
+    assert(res);
+    qmol.delete();
+    xqmol = res.xqmol;
+    var mol = RDKitModule.get_mol('NCCCC=O');
+    match = JSON.parse(mol.get_extended_substruct_match(xqmol, res.substructParams));
+    assert.deepEqual(match.atoms.sort(), [0, 1, 2, 3, 4, 5]);
+    assert.equal(match.bonds.length, 5);
+    mol.delete();
+    mol = RDKitModule.get_mol('NCCCCCC=O');
+    assert.equal(mol.get_extended_substruct_matches(xqmol, res.substructParams), '{}');
+    mol.delete();
+    xqmol.delete();
+
+    // queries that can't be parsed give null
+    assert.equal(RDKitModule.get_default_extended_query_mol('C1CC'), null);
+}
+
 initRDKitModule().then(function(instance) {
     var done = {};
     const waitAllTestsFinished = () => {
@@ -4380,6 +4432,9 @@ initRDKitModule().then(function(instance) {
     test_get_v3K_v2K_molblock();
     test_return_draw_coords();
     test_get_substruct_match_params();
+    if (RDKitModule.get_default_extended_query_mol) {
+        test_extended_query_mol();
+    }
 
     waitAllTestsFinished().then(() =>
         console.log("Tests finished successfully")

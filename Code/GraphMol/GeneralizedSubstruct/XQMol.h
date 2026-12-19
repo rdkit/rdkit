@@ -46,6 +46,7 @@ struct RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol {
   ExtendedQueryMol(std::unique_ptr<MolBundle> bundle)
       : xqmol(std::move(bundle)) {}
   ExtendedQueryMol(std::unique_ptr<TautomerQuery> tq) : xqmol(std::move(tq)) {}
+
   ExtendedQueryMol(
       std::unique_ptr<std::vector<std::unique_ptr<TautomerQuery>>> tqs)
       : xqmol(std::move(tqs)) {}
@@ -66,6 +67,7 @@ struct RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol {
   void initFromOther(const ExtendedQueryMol &other);
 
   ContainedType xqmol;
+
   std::string toBinary() const;
   std::string toJSON() const;
 
@@ -73,6 +75,75 @@ struct RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol {
   std::unique_ptr<ExplicitBitVect> patternFingerprintQuery(
       unsigned int fpSize = 2048U) const;
 };
+
+/*!
+  This defines how a query molecule, conceptually, is converted into an
+  ExtendedQueryMol
+
+    1. Enumerates features like Link Nodes and SRUs
+    2. Converts everything into TautomerQueries
+    3. Runs adjustQueryProperties()
+    4. Sets up Generic Queries if present
+    5. Generates a default SubstructMatchParameters for matching all relevant
+       features - gneric queries and enhanced stereo chemistry.
+
+
+  Each step is optional
+*/
+struct ExtendedQueryMolParams {
+  bool doEnumeration{true};  //! Enumerates features link Link Nodes and SRUs
+  bool doTautomers{true};    //! Converts everything into tautomer queries
+  bool setGenericQueriesFromProps{
+      true};  //! Converts generic labels (ARYL) into queries
+
+  bool adjustQueryProperties =
+      false;  //! Adjust the query properties, see MolOps::AdjustQueryParameters
+  MolOps::AdjustQueryParameters adjustQueryParameters = {};
+
+  SubstructMatchParameters
+      substructParams;  //! Sets up the default substructure params for extended
+                        //! molecules, these can be overridden but the defaults
+                        //! ensure proper searches
+
+  ExtendedQueryMolParams() {
+    substructParams.useChirality = true;
+    substructParams.useEnhancedStereo = true;
+    if (setGenericQueriesFromProps) {
+      substructParams.useGenericMatchers = true;
+      substructParams.atomProperties = std::vector<std::string>{"atomLabel"};
+      adjustQueryProperties = true;  // turn dummies into queries
+      adjustQueryParameters = MolOps::AdjustQueryParameters::noAdjustments();
+      adjustQueryParameters.makeDummiesQueries = true;
+    }
+  }
+};
+
+//! Creates an ExtendedQueryMol from the input molecule
+/*!
+  This takes a query molecule and, conceptually, performs the following steps to
+  produce an ExtendedQueryMol:
+
+    1. Enumerates features like Link Nodes and SRUs
+    2. Converts everything into TautomerQueries
+    3. Runs adjustQueryProperties()
+
+
+  Each step is optional
+
+    \param ExtendedQueryMolParams extended query mol paramters defining the
+  search
+    \return The new ExtendedQueryMol
+
+*/
+RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol createExtendedQueryMol(
+    const ROMol &mol, const ExtendedQueryMolParams &extendedQueryMolParams);
+
+inline RDKIT_GENERALIZEDSUBSTRUCT_EXPORT
+    std::pair<ExtendedQueryMol, ExtendedQueryMolParams>
+    createDefaultExtendedQueryMol(const ROMol &mol) {
+  ExtendedQueryMolParams params;
+  return {createExtendedQueryMol(mol, params), params};
+}
 
 //! Creates an ExtendedQueryMol from the input molecule
 /*!
@@ -118,6 +189,7 @@ inline bool hasSubstructMatch(
   lparams.maxMatches = 1;
   return !SubstructMatch(mol, query, lparams).empty();
 }
+
 }  // namespace GeneralizedSubstruct
 }  // namespace RDKit
 #endif

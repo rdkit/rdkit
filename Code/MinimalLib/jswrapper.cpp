@@ -521,6 +521,38 @@ void enable_logging_all() { enable_logging("rdApp.*"); }
 
 void disable_logging_all() { disable_logging("rdApp.*"); }
 
+#ifdef RDK_BUILD_MINIMAL_LIB_GENERALIZEDSUBSTRUCT
+// {xqmol, substructParams}, or null if the query couldn't be created;
+// the caller owns xqmol and must delete() it
+emscripten::val xqmol_and_params_to_val(
+    const std::pair<JSExtendedQueryMol *, std::string> &res) {
+  if (!res.first) {
+    return emscripten::val::null();
+  }
+  auto obj = emscripten::val::object();
+  obj.set("xqmol", emscripten::val(res.first, emscripten::allow_raw_pointers()));
+  obj.set("substructParams", res.second);
+  return obj;
+}
+
+// query is either a Mol (e.g. from get_qmol or get_mol) or the input
+// accepted by get_qmol
+emscripten::val get_default_extended_query_mol_helper(
+    const emscripten::val &query, const std::string &details_json) {
+  if (query.instanceof (JSMolObj())) {
+    const auto qmol = query.as<JSMolBase *>(emscripten::allow_raw_pointers());
+    return xqmol_and_params_to_val(get_default_extended_query_mol(*qmol));
+  }
+  return xqmol_and_params_to_val(
+      get_default_extended_query_mol(query.as<std::string>(), details_json));
+}
+
+emscripten::val get_default_extended_query_mol_no_details_helper(
+    const emscripten::val &query) {
+  return get_default_extended_query_mol_helper(query, "");
+}
+#endif
+
 }  // namespace
 
 using namespace emscripten;
@@ -669,6 +701,12 @@ EMSCRIPTEN_BINDINGS(RDKit_minimal) {
           "get_substruct_matches(mol, details)",
           select_overload<std::string(const JSMolBase &, const std::string &)
                               const>(&JSMolBase::get_substruct_matches))
+#ifdef RDK_BUILD_MINIMAL_LIB_GENERALIZEDSUBSTRUCT
+      .function("get_extended_substruct_match(xqmol, substructParams)",
+                &JSMolBase::get_extended_substruct_match)
+      .function("get_extended_substruct_matches(xqmol, substructParams)",
+                &JSMolBase::get_extended_substruct_matches)
+#endif
       .function("get_descriptors", &JSMolBase::get_descriptors)
       .function("get_morgan_fp",
                 select_overload<std::string() const>(&JSMolBase::get_morgan_fp))
@@ -884,6 +922,16 @@ EMSCRIPTEN_BINDINGS(RDKit_minimal) {
            allow_raw_pointers());
   function("get_mol_copy(other)", &get_mol_copy, allow_raw_pointers());
   function("get_qmol(input)", &get_qmol, allow_raw_pointers());
+#ifdef RDK_BUILD_MINIMAL_LIB_GENERALIZEDSUBSTRUCT
+  class_<JSExtendedQueryMol>("ExtendedQueryMol")
+      .function("get_substruct_params",
+                &JSExtendedQueryMol::get_substruct_params_json);
+  // returns {xqmol, substructParams} or null; query is a Mol or get_qmol input
+  function("get_default_extended_query_mol(query, details_json)",
+           &get_default_extended_query_mol_helper);
+  function("get_default_extended_query_mol(query)",
+           &get_default_extended_query_mol_no_details_helper);
+#endif
   function("enable_logging(logName)", &enable_logging);
   function("enable_logging", &enable_logging_all);
   function("disable_logging(logName)", &disable_logging);

@@ -219,9 +219,59 @@ class TestCase(unittest.TestCase):
     print(good, "out of", len(data))
     self.assertEqual(good, len(data))
 
+  def testCreateDefaultExtendedQueryMol(self):
+    # the defaults replace do_generalized_search(): the returned params
+    # carry the SubstructMatchParameters needed for generics/enhanced stereo,
+    # and dummies are made into queries so SMILES queries work as well
+    for d in CXSMILES_SEARCHES:
+      target = Chem.MolFromSmiles(d['target'])
+      for query in (Chem.MolFromSmarts(d['query']), Chem.MolFromSmiles(d['query'])):
+        xqm, params = rdGeneralizedSubstruct.CreateDefaultExtendedQueryMol(query)
+        self.assertIsInstance(xqm, rdGeneralizedSubstruct.ExtendedQueryMol)
+        self.assertIsInstance(params, rdGeneralizedSubstruct.ExtendedQueryMolParams)
+        self.assertEqual(
+          rdGeneralizedSubstruct.MolHasSubstructMatch(target, xqm, params.substructParams),
+          d['expected'], d)
 
-    
+  def testExtendedQueryMolParams(self):
+    params = rdGeneralizedSubstruct.ExtendedQueryMolParams()
+    self.assertTrue(params.doEnumeration)
+    self.assertTrue(params.doTautomers)
+    self.assertTrue(params.setGenericQueriesFromProps)
+    self.assertTrue(params.adjustQueryProperties)
+    self.assertTrue(params.adjustQueryParameters.makeDummiesQueries)
+    self.assertTrue(params.substructParams.useGenericMatchers)
+    self.assertTrue(params.substructParams.useChirality)
+    self.assertTrue(params.substructParams.useEnhancedStereo)
+    self.assertEqual(list(params.substructParams.atomProperties), ['atomLabel'])
 
+    # nested parameters are modified in place, not on a copy
+    params.substructParams.useChirality = False
+    self.assertFalse(params.substructParams.useChirality)
+    params.adjustQueryParameters.makeDummiesQueries = False
+    self.assertFalse(params.adjustQueryParameters.makeDummiesQueries)
+    # and can be replaced
+    ps = Chem.SubstructMatchParameters()
+    ps.maxMatches = 7
+    params.substructParams = ps
+    self.assertEqual(params.substructParams.maxMatches, 7)
+
+    # the params control the conversion: the link node is only enumerated
+    # when doEnumeration is set
+    query = Chem.MolFromSmiles('NCC=O |LN:1:1.3|')
+    target = Chem.MolFromSmiles('NCCCC=O')
+    params = rdGeneralizedSubstruct.ExtendedQueryMolParams()
+    xqm = rdGeneralizedSubstruct.CreateExtendedQueryMol(query, params)
+    self.assertTrue(
+      rdGeneralizedSubstruct.MolHasSubstructMatch(target, xqm, params.substructParams))
+    params.doEnumeration = False
+    xqm = rdGeneralizedSubstruct.CreateExtendedQueryMol(query, params)
+    self.assertFalse(
+      rdGeneralizedSubstruct.MolHasSubstructMatch(target, xqm, params.substructParams))
+
+    # the original signature still works alongside the new overload
+    xqm = rdGeneralizedSubstruct.CreateExtendedQueryMol(query, False)
+    self.assertFalse(rdGeneralizedSubstruct.MolHasSubstructMatch(target, xqm))
 
 if __name__ == '__main__':  # pragma: nocover
   unittest.main()

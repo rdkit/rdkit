@@ -13,6 +13,7 @@
 #include <variant>
 #include <sstream>
 #include <GraphMol/RDKitBase.h>
+#include <GraphMol/GenericGroups/GenericGroups.h>
 #include <GraphMol/MolPickler.h>
 #include <GraphMol/MolBundle.h>
 #include <GraphMol/MolEnumerator/MolEnumerator.h>
@@ -101,7 +102,6 @@ std::vector<MatchVectType> SubstructMatch(
   if (std::holds_alternative<ExtendedQueryMol::RWMol_T>(query.xqmol)) {
     res = RDKit::SubstructMatch(
         mol, *std::get<ExtendedQueryMol::RWMol_T>(query.xqmol), params);
-#ifdef RDK_USE_BOOST_SERIALIZATION
   } else if (std::holds_alternative<ExtendedQueryMol::MolBundle_T>(
                  query.xqmol)) {
     res = RDKit::SubstructMatch(
@@ -120,7 +120,6 @@ std::vector<MatchVectType> SubstructMatch(
         break;
       }
     }
-#endif
   } else {
     UNDER_CONSTRUCTION("unrecognized type in ExtendedQueryMol");
   }
@@ -131,25 +130,46 @@ ExtendedQueryMol createExtendedQueryMol(const RWMol &mol, bool doEnumeration,
                                         bool doTautomers,
                                         bool adjustQueryProperties,
                                         MolOps::AdjustQueryParameters params) {
+  ExtendedQueryMolParams extendedQueryMolParams;
+  extendedQueryMolParams.doEnumeration = doEnumeration;
+  extendedQueryMolParams.doTautomers = doTautomers;
+
+  extendedQueryMolParams.setGenericQueriesFromProps = false;
+  extendedQueryMolParams.adjustQueryProperties = adjustQueryProperties;
+  extendedQueryMolParams.adjustQueryParameters = params;
+  SubstructMatchParameters defaultParams;
+  extendedQueryMolParams.substructParams = defaultParams;
+
+  return createExtendedQueryMol(mol, extendedQueryMolParams);
+}
+
+RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol createExtendedQueryMol(
+    const ROMol &mol, const ExtendedQueryMolParams &extendedQueryMolParams) {
   MolBundle bndl;
-  if (doEnumeration) {
-    bndl = MolEnumerator::enumerate(mol);
+  RWMol qmol(mol);
+  if (extendedQueryMolParams.setGenericQueriesFromProps) {
+    GenericGroups::setGenericQueriesFromProperties(qmol);
+  }
+
+  if (extendedQueryMolParams.doEnumeration) {
+    bndl = MolEnumerator::enumerate(qmol);
   }
   if (bndl.empty()) {
-    // nothing enumerated, just add the input molecule
-    bndl.addMol(boost::shared_ptr<ROMol>(new ROMol(mol)));
+    // nothing enumerated, just add the input qmolecule
+    bndl.addMol(boost::shared_ptr<ROMol>(new ROMol(qmol)));
   }
 
   if (bndl.size() == 1) {
     const ROMol *lmol = nullptr;
     std::unique_ptr<ROMol> holder;
-    if (adjustQueryProperties) {
-      holder.reset(MolOps::adjustQueryProperties(*bndl.getMol(0), &params));
+    if (extendedQueryMolParams.adjustQueryProperties) {
+      holder.reset(MolOps::adjustQueryProperties(
+          *bndl.getMol(0), &extendedQueryMolParams.adjustQueryParameters));
       lmol = holder.get();
     } else {
       lmol = bndl.getMol(0).get();
     }
-    if (doTautomers) {
+    if (extendedQueryMolParams.doTautomers) {
       auto tq = std::unique_ptr<TautomerQuery>(TautomerQuery::fromMol(*lmol));
       if (tq->getTautomers().size() == 1) {
         // no tautomers, just one molecule, return the molecule:
@@ -164,9 +184,9 @@ ExtendedQueryMol createExtendedQueryMol(const RWMol &mol, bool doEnumeration,
   } else {
     MolBundle lbndl;
     for (auto &bmol : bndl.getMols()) {
-      if (adjustQueryProperties) {
-        boost::shared_ptr<ROMol> lmol(
-            MolOps::adjustQueryProperties(*bmol, &params));
+      if (extendedQueryMolParams.adjustQueryProperties) {
+        boost::shared_ptr<ROMol> lmol(MolOps::adjustQueryProperties(
+            *bmol, &extendedQueryMolParams.adjustQueryParameters));
         lbndl.addMol(lmol);
       } else {
         lbndl.addMol(bmol);
@@ -175,7 +195,7 @@ ExtendedQueryMol createExtendedQueryMol(const RWMol &mol, bool doEnumeration,
     bool hadTautomers = false;
     auto tautomerBundle =
         std::make_unique<std::vector<std::unique_ptr<TautomerQuery>>>(0);
-    if (doTautomers) {
+    if (extendedQueryMolParams.doTautomers) {
       for (const auto &bmol : lbndl.getMols()) {
         auto tq = std::unique_ptr<TautomerQuery>(TautomerQuery::fromMol(*bmol));
         if (tq->getTautomers().size() > 1) {
