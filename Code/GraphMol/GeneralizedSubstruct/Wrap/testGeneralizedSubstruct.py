@@ -273,8 +273,5 @@ class TestCase(unittest.TestCase):
     xqm = rdGeneralizedSubstruct.CreateExtendedQueryMol(query, False)
     self.assertFalse(rdGeneralizedSubstruct.MolHasSubstructMatch(target, xqm))
 
-    
-
-
 if __name__ == '__main__':  # pragma: nocover
   unittest.main()

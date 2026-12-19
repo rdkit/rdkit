@@ -9,7 +9,7 @@ import numpy as np
 
 def EuclideanDist(pi, pj):
   """Calculate the Euclidean distance between two points."""
-  pi, pj = np.asarray(pi), np.asarray(pj)
+  pi, pj = np.asarray(pi, np.double), np.asarray(pj, np.double)
   return np.sqrt(np.sum((pi - pj) ** 2))
 
 def compute_distance_matrix(data, n_pts, dist_func):
