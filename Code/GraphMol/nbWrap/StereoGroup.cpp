@@ -62,18 +62,20 @@ StereoGroup *createStereoGroup(StereoGroupType typ, ROMol &mol,
 }
 
 nb::tuple getAtomsHelper(StereoGroup &sg) {
-  nb::list res;
-  for (auto at : sg.getAtoms()) {
-    res.append(at);
+  const auto &atoms = sg.getAtoms();
+  nb::tuple_builder res(atoms.size());
+  for (auto at : atoms) {
+    res.put(nb::cast(at, nb::rv_policy::reference));
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 nb::tuple getBondsHelper(StereoGroup &sg) {
-  nb::list res;
-  for (auto bnd : sg.getBonds()) {
-    res.append(bnd);
+  const auto &bonds = sg.getBonds();
+  nb::tuple_builder res(bonds.size());
+  for (auto bnd : bonds) {
+    res.put(nb::cast(bnd, nb::rv_policy::reference));
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 }  // namespace
 

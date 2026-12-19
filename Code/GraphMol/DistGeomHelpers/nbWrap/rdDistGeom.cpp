@@ -46,11 +46,11 @@ struct PyEmbedParameters : public RDKit::DGeomHelpers::EmbedParameters {
   }
 
   nb::tuple getFailureCounts() const {
-    nb::list lst;
+    nb::tuple_builder lst(failures.size());
     for (auto failure : failures) {
-      lst.append(failure);
+      lst.put(failure);
     }
-    return nb::tuple(lst);
+    return lst.commit();
   }
 
   void setCPCI(const nb::dict &CPCIdict) {
@@ -270,7 +270,7 @@ static nb::tuple getExpTorsHelper(const ROMol &mol, const bool useExpTorsions,
       ForceFields::CrystalFF::getExperimentalTorsions(
           mol, details, torsionBonds, useExpTorsions, useSmallRingTorsions,
           useMacrocycleTorsions, useBasicKnowledge, version, verbose);
-      nb::list result;
+      nb::tuple_builder result(torsionBonds.size());
       for (const auto &pr : torsionBonds) {
         const auto *angle =
             std::get<const ForceFields::CrystalFF::ExpTorsionAngle *>(
@@ -282,9 +282,9 @@ static nb::tuple getExpTorsHelper(const ROMol &mol, const bool useExpTorsions,
         d["V"] = angle->V;
         d["signs"] = angle->signs;
         d["atomIndices"] = std::get<1>(pr);
-        result.append(d);
+        result.put(std::move(d));
       }
-      return nb::tuple(result);
+      return result.commit();
     }
     case 4: {
       ForceFields::CrystalFF::CrystalFFDetails details;
@@ -294,7 +294,7 @@ static nb::tuple getExpTorsHelper(const ROMol &mol, const bool useExpTorsions,
       ForceFields::CrystalFF::getExperimentalTorsions(
           mol, details, torsionBonds, useExpTorsions, useSmallRingTorsions,
           useMacrocycleTorsions, useBasicKnowledge, version, verbose);
-      nb::list result;
+      nb::tuple_builder result(torsionBonds.size());
       for (const auto &pr : torsionBonds) {
         const auto *angle =
             std::get<const ForceFields::CrystalFF::GaussianExpTorsionAngle *>(
@@ -307,9 +307,9 @@ static nb::tuple getExpTorsHelper(const ROMol &mol, const bool useExpTorsions,
         d["widths"] = angle->widths;
         d["heights"] = angle->heights;
         d["atomIndices"] = std::get<1>(pr);
-        result.append(d);
+        result.put(std::move(d));
       }
-      return nb::tuple(result);
+      return result.commit();
     }
     default:
       throw std::invalid_argument("ETversion needs to be either 1, 2 or 4.");
@@ -522,7 +522,6 @@ RETURNS:
       +[](const bool legacyImplementation = true) {
         using E = RDKit::DGeomHelpers::EmbedFailureCauses;
         using Ret_T = std::vector<std::pair<E, std::size_t>>;
-        nb::list result;
         Ret_T causes = legacyImplementation
                            ? Ret_T{{E::INITIAL_COORDS, 0},
                                    {E::FIRST_MINIMIZATION, 1},
@@ -547,10 +546,11 @@ RETURNS:
                                    {E::CLASH, 14},
                                    {E::LINEAR_DOUBLE_BOND, 9},
                                    {E::EXCEEDED_TIMEOUT, 11}};
+        nb::list_builder result(causes.size());
         for (const auto &c : causes) {
-          result.append(nb::make_tuple(c.first, c.second));
+          result.put(nb::make_tuple(c.first, c.second));
         }
-        return result;
+        return result.commit();
       },
       "legacyImplementation"_a = true);
 

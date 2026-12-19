@@ -29,7 +29,7 @@ jobs:
               libboost-devel=${BOOST_VERSION} \
               libboost=${BOOST_VERSION} \
               libboost-headers=${BOOST_VERSION} \
-              nanobind=2 \
+              "nanobind>=3,<4" \
               numpy pillow eigen pandas matplotlib-base \
               cairo \
               ccache

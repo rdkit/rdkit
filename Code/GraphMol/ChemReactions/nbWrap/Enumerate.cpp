@@ -47,15 +47,16 @@ nb::tuple EnumerateLibraryBase__next__(RDKit::EnumerateLibraryBase *base) {
     NOGIL gil;
     mols = base->next();
   }
-  nb::list res;
+  nb::tuple_builder res(mols.size());
   for (const auto &mol_vec : mols) {
-    nb::list inner;
+    nb::tuple_builder inner(mol_vec.size());
     for (const auto &mol : mol_vec) {
-      inner.append(std::shared_ptr<RDKit::ROMol>(mol.get(), [b = mol](RDKit::ROMol *) {}));
+      inner.put(std::shared_ptr<RDKit::ROMol>(mol.get(),
+                                              [b = mol](RDKit::ROMol *) {}));
     }
-    res.append(nb::tuple(inner));
+    res.put(inner.commit());
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::bytes EnumerateLibraryBase_Serialize(const EnumerateLibraryBase &en) {
@@ -228,15 +229,16 @@ for result in itertools.islice(libary2, 1000):
       .def(
           "GetReagents",
           [](const RDKit::EnumerateLibrary &lib) {
-            nb::list outer;
-            for (const auto &inner_vec : lib.getReagents()) {
-              nb::list inner;
+            const auto &reagents = lib.getReagents();
+            nb::list_builder outer(reagents.size());
+            for (const auto &inner_vec : reagents) {
+              nb::list_builder inner(inner_vec.size());
               for (const auto &mol : inner_vec) {
-                inner.append(std::shared_ptr<RDKit::ROMol>(mol.get(), [b = mol](RDKit::ROMol *) {}));
+                inner.put(std::shared_ptr<RDKit::ROMol>(mol.get(), [b = mol](RDKit::ROMol *) {}));
               }
-              outer.append(inner);
+              outer.put(inner.commit());
             }
-            return outer;
+            return outer.commit();
           },
           R"DOC(Return the reagents used in this library.  These are the subset
 of the input reagents that are compatible with the reaction so may

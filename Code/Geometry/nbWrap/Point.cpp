@@ -76,7 +76,7 @@ double pointNdSetItem(PointND &self, int idx, double val) {
 }  // namespace
 
 void wrap_point(nb::module_ &m) {
-  nb::class_<Point2D>(m, "Point2D")
+  nb::class_<Point2D>(m, "Point2D", nb::pooled())
       .def(nb::init<>())
       .def(nb::init<double, double>(), "x"_a, "y"_a)
       .def(nb::init<const Point3D &>())
@@ -119,7 +119,7 @@ void wrap_point(nb::module_ &m) {
              new (&pt) Point2D(std::get<0>(state), std::get<1>(state));
            });
 
-  nb::class_<Point3D>(m, "Point3D")
+  nb::class_<Point3D>(m, "Point3D", nb::pooled())
       .def(nb::init<>())
       .def(nb::init<double, double, double>(), "x"_a, "y"_a, "z"_a)
       .def(nb::init<const Point3D &>())
@@ -174,7 +174,7 @@ void wrap_point(nb::module_ &m) {
                                std::get<2>(state));
            });
 
-  nb::class_<PointND>(m, "PointND")
+  nb::class_<PointND>(m, "PointND", nb::pooled())
       .def(nb::init<unsigned int>(), "dim"_a)
       // .def(nb::init<double, double>(), "x"_a, "y"_a)
       // .def(nb::init<const Point3D &>())

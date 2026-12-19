@@ -63,53 +63,6 @@ struct AtomPairsParameters {};
 
 namespace {
 
-static std::string nanobindInternalsKeyName;
-
-nb::dict getBuiltinsDict() {
-  // PyEval_GetBuiltins only gets the builtins for the current thread,
-// which may not be the main thread.
-#if defined(PYPY_VERSION)
-  PyObject *dict = PyEval_GetBuiltins();
-#else
-  PyObject *dict = PyInterpreterState_GetDict(PyInterpreterState_Get());
-#endif
-  return nb::borrow<nb::dict>(dict);
-}
-
-void getNanobindInternalsKeyName() {
-  if (!nanobindInternalsKeyName.empty()) {
-    return;
-  }
-  auto builtins = getBuiltinsDict();
-  if (!builtins.is_valid()) {
-    return;
-  }
-
-  std::string keyStr;
-  for (const auto &key : builtins.keys()) {
-    if (nb::try_cast<std::string>(key, keyStr) &&
-        keyStr.starts_with("__nb_internals_")) {
-      nanobindInternalsKeyName = std::move(keyStr);
-      return;
-    }
-  }
-}
-
-bool isNanobindFinalized() {
-  // If something goes wrong, and we can't tell,
-  // then assume nanobind is still there
-  if (nanobindInternalsKeyName.empty()) {
-    return false;
-  }
-  auto builtins = getBuiltinsDict();
-  if (!builtins.is_valid()) {
-    return false;
-  }
-
-  // We've seen the internals key before, so if we can't
-  // see it anymore, then nanobind has been finalized.
-  return !builtins.contains(nanobindInternalsKeyName);
-}
 
 std::vector<unsigned int> atomPairTypes(
     RDKit::AtomPairs::atomNumberTypes,
@@ -493,11 +446,11 @@ MorganFingerprintHelper(const RDKit::ROMol &mol, unsigned int radius, int nBits,
          iter != bitInfoMap->end(); ++iter) {
       const std::vector<std::pair<std::uint32_t, std::uint32_t>> &v =
           iter->second;
-      nb::list localL;
+      nb::tuple_builder localL(v.size());
       for (const auto &vIt : v) {
-        localL.append(nb::make_tuple(vIt.first, vIt.second));
+        localL.put(nb::make_tuple(vIt.first, vIt.second));
       }
-      biDict[nb::int_(iter->first)] = nb::tuple(localL);
+      biDict[nb::int_(iter->first)] = localL.commit();
     }
     delete bitInfoMap;
   }
@@ -597,11 +550,11 @@ GetMorganFingerprintBV(const RDKit::ROMol &mol, unsigned int radius,
          iter != bitInfoMap->end(); ++iter) {
       const std::vector<std::pair<std::uint32_t, std::uint32_t>> &v =
           iter->second;
-      nb::list localL;
+      nb::tuple_builder localL(v.size());
       for (const auto &vIt : v) {
-        localL.append(nb::make_tuple(vIt.first, vIt.second));
+        localL.put(nb::make_tuple(vIt.first, vIt.second));
       }
-      biDict[nb::int_(iter->first)] = nb::tuple(localL);
+      biDict[nb::int_(iter->first)] = localL.commit();
     }
     delete bitInfoMap;
   }
@@ -662,18 +615,18 @@ nb::list GetUSRDistributions(nb::object coords, nb::object points) {
       tmpPts.append(p);
     }
   }
-  nb::list pyDist;
+  nb::list_builder pyDist(distances.size());
   for (const auto &dist : distances) {
-    nb::list pytmp;
+    nb::list_builder pytmp(dist.size());
     for (const auto d : dist) {
-      pytmp.append(d);
+      pytmp.put(d);
     }
-    pyDist.append(pytmp);
+    pyDist.put(pytmp.commit());
   }
   for (const auto *pt : c) {
     delete pt;
   }
-  return pyDist;
+  return pyDist.commit();
 }
 
 nb::list GetUSRDistributionsFromPoints(nb::object coords, nb::object points) {
@@ -695,15 +648,15 @@ nb::list GetUSRDistributionsFromPoints(nb::object coords, nb::object points) {
   }
   std::vector<std::vector<double>> distances(numPts);
   RDKit::Descriptors::calcUSRDistributionsFromPoints(c, p, distances);
-  nb::list pyDist;
+  nb::list_builder pyDist(distances.size());
   for (const auto &dist : distances) {
-    nb::list pytmp;
+    nb::list_builder pytmp(dist.size());
     for (const auto d : dist) {
-      pytmp.append(d);
+      pytmp.put(d);
     }
-    pyDist.append(pytmp);
+    pyDist.put(pytmp.commit());
   }
-  return pyDist;
+  return pyDist.commit();
 }
 
 std::vector<double> GetUSRFromDistributions(nb::object distances) {
@@ -885,7 +838,7 @@ unsigned int numBridgeheadAtoms(const RDKit::ROMol &mol, nb::object pyatoms) {
 
 // Python-callable property functor that delegates __call__ to a Python callback
 struct PythonPropertyFunctor : public RDKit::Descriptors::PropertyFunctor {
-  NB_TRAMPOLINE(RDKit::Descriptors::PropertyFunctor, 1);
+  NB_TRAMPOLINE(RDKit::Descriptors::PropertyFunctor);
 
   double operator()(const RDKit::ROMol &mol) const override {
     NB_OVERRIDE_NAME("__call__", operator(), mol);
@@ -948,7 +901,6 @@ nb::ndarray<nb::numpy, double, nb::ndim<2>> computePropertiesForMolsHelper(
 
 int registerPropertyHelper(
     boost::shared_ptr<RDKit::Descriptors::PropertyFunctor> ppf) {
-  getNanobindInternalsKeyName();
 
   namespace rdkDesc = RDKit::Descriptors;
 
@@ -957,6 +909,9 @@ int registerPropertyHelper(
   constexpr const char *capsuleName = "__rdkit_DescPropRegistry__";
   if (getCapsulePtr(capsuleName) == nullptr) {
     auto cleanUpFn = [](void *ptr) noexcept {
+      if (!nb::is_alive()) {
+        return;
+      }
       using propFtor_t = boost::shared_ptr<rdkDesc::PropertyFunctor>;
       auto registry = static_cast<std::vector<propFtor_t> *>(ptr);
       std::erase_if(*registry, [](const auto &propFunc) {
@@ -1023,11 +978,11 @@ nb::dict getSurfacePointsHelper(
   nb::dict surfacePoints;
 
   for (const auto &it : points) {
-    nb::list points3D;
+    nb::list_builder points3D(it.second.size());
     for (const auto &p : it.second) {
-      points3D.append(p);
+      points3D.put(p);
     }
-    surfacePoints[nb::int_(it.first)] = points3D;
+    surfacePoints[nb::int_(it.first)] = points3D.commit();
   }
   return surfacePoints;
 }

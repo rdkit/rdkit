@@ -28,7 +28,7 @@ jobs:
           call conda config --set solver libmamba
           call conda create --name rdkit_build -c conda-forge --override-channels %PYTHON% ^
               vs2022_win-64 ^
-              nanobind=2 ^
+              "nanobind>=3,<4" ^
               libboost=%BOOST_VERSION% ^
               libboost-devel=%BOOST_VERSION% ^
               freetype cairo eigen ^

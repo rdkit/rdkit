@@ -88,11 +88,11 @@ RETURNS:
       [](const std::string &jsonBlock,
          const RDKit::MolInterchange::JSONParseParameters &params) {
         auto mols = RDKit::MolInterchange::JSONDataToMols(jsonBlock, params);
-        nb::list result;
+        nb::tuple_builder result(mols.size());
         for (auto &mol : mols) {
-          result.append(mol);
+          result.put(mol);
         }
-        return nb::tuple(result);
+        return result.commit();
       },
       "jsonBlock"_a,
       "params"_a = RDKit::MolInterchange::defaultJSONParseParameters,

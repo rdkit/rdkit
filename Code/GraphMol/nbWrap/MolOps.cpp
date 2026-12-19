@@ -58,11 +58,11 @@ namespace RDKit {
 nb::tuple computeAtomCIPRanksHelper(ROMol &mol) {
   UINT_VECT atomRanks;
   Chirality::assignAtomCIPRanks(mol, atomRanks);
-  nb::list res;
+  nb::tuple_builder res(atomRanks.size());
   for (auto rank : atomRanks) {
-    res.append(rank);
+    res.put(rank);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple fragmentOnSomeBondsHelper(const ROMol &mol, nb::object pyBondIndices,
@@ -105,28 +105,25 @@ nb::tuple fragmentOnSomeBondsHelper(const ROMol &mol, nb::object pyBondIndices,
   MolFragmenter::fragmentOnSomeBonds(mol, *bondIndices, frags, nToBreak,
                                      addDummies, dummyLabels, bondTypes,
                                      cutsPerAtom);
-  nb::list res;
+  nb::tuple_builder res(frags.size());
   for (auto &frag : frags) {
-    res.append(frag);
+    res.put(frag);
   }
   delete dummyLabels;
   delete bondTypes;
   if (cutsPerAtom) {
-    nb::list pyCutsPerAtom;
+    nb::tuple_builder pyCutsPerAtom(cutsPerAtom->size());
     for (auto &cut : *cutsPerAtom) {
-      nb::list localL;
+      nb::tuple_builder localL(mol.getNumAtoms());
       for (unsigned int j = 0; j < mol.getNumAtoms(); ++j) {
-        localL.append(cut[j]);
+        localL.put(cut[j]);
       }
-      pyCutsPerAtom.append(nb::tuple(localL));
+      pyCutsPerAtom.put(localL.commit());
     }
     delete cutsPerAtom;
-    nb::list tres;
-    tres.append(nb::tuple(res));
-    tres.append(nb::tuple(pyCutsPerAtom));
-    return nb::tuple(tres);
+    return nb::make_tuple(res.commit(), pyCutsPerAtom.commit());
   } else {
-    return nb::tuple(res);
+    return res.commit();
   }
 }
 
@@ -135,11 +132,12 @@ nb::tuple getShortestPathHelper(const ROMol &mol, int aid1, int aid2) {
       aid2 >= rdcast<int>(mol.getNumAtoms())) {
     throw ValueErrorException("bad atom index");
   }
-  nb::list res;
-  for (const auto atomIdx : MolOps::getShortestPath(mol, aid1, aid2)) {
-    res.append(atomIdx);
+  auto path = MolOps::getShortestPath(mol, aid1, aid2);
+  nb::tuple_builder res(path.size());
+  for (const auto atomIdx : path) {
+    res.put(atomIdx);
   }
-  return nb::steal<nb::tuple>(PySequence_Tuple(res.ptr()));
+  return res.commit();
 }
 
 ROMol *fragmentOnBondsHelper(const ROMol &mol, nb::object pyBondIndices,
@@ -334,11 +332,11 @@ nb::tuple replaceSubstructures(const ROMol &orig, const ROMol &query,
   std::vector<ROMOL_SPTR> v =
       replaceSubstructs(orig, query, replacement, replaceAll,
                         replacementConnectionPoint, useChirality);
-  nb::list res;
+  nb::tuple_builder res(v.size());
   for (const auto &mv : v) {
-    res.append(mv);
+    res.put(mv);
   }
-  return nb::steal<nb::tuple>(PySequence_Tuple(res.ptr()));
+  return res.commit();
 }
 
 std::vector<MatchVectType> seqOfSeqsToMatchVectTypeVect(
@@ -597,19 +595,19 @@ nb::tuple GetMolFragsWithMapping(const ROMol &mol, bool asMols,
                                  bool sanitizeFrags,
                                  nb::object frags = nb::none(),
                                  nb::object fragsMolAtomMapping = nb::none()) {
-  nb::list res;
-
   if (!asMols) {
     VECT_INT_VECT fragsVec;
     MolOps::getMolFrags(mol, fragsVec);
 
-    for (auto &i : fragsVec) {
-      nb::list tpl;
-      for (auto &j : i) {
-        tpl.append(j);
+    nb::tuple_builder res(fragsVec.size());
+    for (const auto &i : fragsVec) {
+      nb::tuple_builder tpl(i.size());
+      for (const auto &j : i) {
+        tpl.put(j);
       }
-      res.append(nb::tuple(tpl));
+      res.put(tpl.commit());
     }
+    return res.commit();
   } else {
     std::vector<std::vector<int>> fragsMolAtomMappingVec;
     std::vector<int> fragsVec;
@@ -627,19 +625,20 @@ nb::tuple GetMolFragsWithMapping(const ROMol &mol, bool asMols,
     }
     if (hasFragsMolAtomMapping) {
       auto fragsMolAtomMappingList = nb::cast<nb::list>(fragsMolAtomMapping);
-      for (auto &i : fragsMolAtomMappingVec) {
-        nb::list perFragMolAtomMappingTpl;
-        for (auto &j : i) {
-          perFragMolAtomMappingTpl.append(j);
+      for (const auto &i : fragsMolAtomMappingVec) {
+        nb::tuple_builder perFragMolAtomMappingTpl(i.size());
+        for (const auto &j : i) {
+          perFragMolAtomMappingTpl.put(j);
         }
-        fragsMolAtomMappingList.append(nb::tuple(perFragMolAtomMappingTpl));
+        fragsMolAtomMappingList.append(perFragMolAtomMappingTpl.commit());
       }
     }
+    nb::tuple_builder res(molFrags.size());
     for (auto &molFrag : molFrags) {
-      res.append(molFrag);
+      res.put(molFrag);
     }
+    return res.commit();
   }
-  return nb::tuple(res);
 }
 
 nb::tuple GetMolFrags(const ROMol &mol, bool asMols, bool sanitizeFrags) {
@@ -746,27 +745,27 @@ ExplicitBitVect *wrapRDKFingerprintMol(
   if (lAtomBits) {
     auto pyl = nb::cast<nb::list>(atomBits);
     for (unsigned int i = 0; i < mol.getNumAtoms(); ++i) {
-      nb::list tmp;
-      for (auto v : (*lAtomBits)[i]) {
-        tmp.append(v);
+      const auto &bits = (*lAtomBits)[i];
+      nb::list_builder tmp(bits.size());
+      for (auto v : bits) {
+        tmp.put(v);
       }
-      pyl.append(tmp);
+      pyl.append(tmp.commit());
     }
     delete lAtomBits;
   }
   if (!bitInfo.is_none()) {
     auto pyBitInfo = nb::cast<nb::dict>(bitInfo);
-    for (auto &it : (*lBitInfo)) {
-      nb::list temp;
-      std::vector<std::vector<int>>::iterator itset;
-      for (itset = it.second.begin(); itset != it.second.end(); ++itset) {
-        nb::list temp2;
-        for (int &i : *itset) {
-          temp2.append(i);
+    for (const auto &it : (*lBitInfo)) {
+      nb::list_builder temp(it.second.size());
+      for (const auto &path : it.second) {
+        nb::list_builder temp2(path.size());
+        for (int i : path) {
+          temp2.put(i);
         }
-        temp.append(temp2);
+        temp.put(temp2.commit());
       }
-      pyBitInfo[nb::int_(it.first)] = temp;
+      pyBitInfo[nb::int_(it.first)] = temp.commit();
     }
     delete lBitInfo;
   }
@@ -800,27 +799,27 @@ SparseIntVect<boost::uint64_t> *wrapUnfoldedRDKFingerprintMol(
   if (lAtomBits) {
     auto pyl = nb::cast<nb::list>(atomBits);
     for (unsigned int i = 0; i < mol.getNumAtoms(); ++i) {
-      nb::list tmp;
-      for (auto v : (*lAtomBits)[i]) {
-        tmp.append(v);
+      const auto &bits = (*lAtomBits)[i];
+      nb::list_builder tmp(bits.size());
+      for (auto v : bits) {
+        tmp.put(v);
       }
-      pyl.append(tmp);
+      pyl.append(tmp.commit());
     }
     delete lAtomBits;
   }
   if (!bitInfo.is_none()) {
     auto pyBitInfo = nb::cast<nb::dict>(bitInfo);
-    for (auto &it : (*lBitInfo)) {
-      nb::list temp;
-      std::vector<std::vector<int>>::iterator itset;
-      for (itset = it.second.begin(); itset != it.second.end(); ++itset) {
-        nb::list temp2;
-        for (int &i : *itset) {
-          temp2.append(i);
+    for (const auto &it : (*lBitInfo)) {
+      nb::list_builder temp(it.second.size());
+      for (const auto &path : it.second) {
+        nb::list_builder temp2(path.size());
+        for (int i : path) {
+          temp2.put(i);
         }
-        temp.append(temp2);
+        temp.put(temp2.commit());
       }
-      pyBitInfo[nb::int_(it.first)] = temp;
+      pyBitInfo[nb::int_(it.first)] = temp.commit();
     }
     delete lBitInfo;
   }
@@ -839,16 +838,16 @@ nb::object findAllSubgraphsOfLengthsMtoNHelper(const ROMol &mol,
 
   INT_PATH_LIST_MAP oMap = findAllSubgraphsOfLengthsMtoN(
       mol, lowerLen, upperLen, useHs, rootedAtAtom);
-  nb::list res;
+  nb::tuple_builder res(static_cast<size_t>(upperLen - lowerLen) + 1);
   for (unsigned int i = lowerLen; i <= upperLen; ++i) {
-    nb::list tmp;
     const PATH_LIST &pth = oMap[i];
+    nb::list_builder tmp(pth.size());
     for (const auto &pthit : pth) {
-      tmp.append(nb::cast(pthit));
+      tmp.put(pthit);
     }
-    res.append(tmp);
+    res.put(tmp.commit());
   }
-  return nb::steal<nb::tuple>(PySequence_Tuple(res.ptr()));
+  return res.commit();
 };
 
 PATH_TYPE findAtomEnvironmentOfRadiusNHelper(const ROMol &mol,
@@ -914,11 +913,11 @@ ROMol *adjustQueryPropertiesWithGenericGroupsHelper(const ROMol &mol,
 nb::tuple detectChemistryProblemsHelper(const ROMol &mol,
                                         unsigned int sanitizeOps) {
   auto probs = MolOps::detectChemistryProblems(mol, sanitizeOps);
-  nb::list res;
+  nb::tuple_builder res(probs.size());
   for (auto &&exc_ptr : probs) {
-    res.append(std::move(exc_ptr));
+    res.put(std::move(exc_ptr));
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 ROMol *canonicalizeStereoGroupsHelper(
@@ -1035,11 +1034,8 @@ ROMol *rgroupRowZipHelper(nb::dict row, const std::optional<MolzipParams> p) {
 }
 
 nb::tuple hasQueryHsHelper(const ROMol &m) {
-  nb::list res;
   auto hashs = MolOps::hasQueryHs(m);
-  res.append(hashs.first);
-  res.append(hashs.second);
-  return nb::tuple(res);
+  return nb::make_tuple(hashs.first, hashs.second);
 }
 
 // we can really only set some of these types from C++ which means
@@ -1106,14 +1102,11 @@ void collapseAttachmentPointsHelper(ROMol &mol, bool markedOnly) {
 nb::object findMesoHelper(const ROMol &mol, bool includeIsotopes,
                           bool includeAtomMaps) {
   auto meso = Chirality::findMesoCenters(mol, includeIsotopes, includeAtomMaps);
-  nb::list res;
+  nb::tuple_builder res(meso.size());
   for (const auto &pr : meso) {
-    nb::list tpl;
-    tpl.append(pr.first);
-    tpl.append(pr.second);
-    res.append(nb::tuple(tpl));
+    res.put(nb::make_tuple(pr.first, pr.second));
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 ROMol *copyMolSubsetHelper1(const ROMol &mol, nb::object pyAtomIndices,
@@ -1836,7 +1829,7 @@ to the terminal dummy atoms.\n\
 
     - mol: the molecule to use
 
-    - clearAromaticFlags: (optional) if this toggle is set, all atoms and bonds in the 
+    - clearAromaticFlags: (optional) if this toggle is set, all atoms and bonds in the
       molecule will be marked non-aromatic if the kekulization succeds.
       Default value is False.
 
@@ -2280,9 +2273,9 @@ RETURNS:
     - cleanIt: (optional) if provided, any existing values of the property `_CIPCode`
         will be cleared, atoms with a chiral specifier that aren't
       actually chiral (e.g. atoms with duplicate substituents or only 2 substituents,
-      etc.) will have their chiral code set to CHI_UNSPECIFIED. Bonds with 
-      STEREOCIS/STEREOTRANS specified that have duplicate substituents based upon the CIP 
-      atom ranks will be marked STEREONONE. 
+      etc.) will have their chiral code set to CHI_UNSPECIFIED. Bonds with
+      STEREOCIS/STEREOTRANS specified that have duplicate substituents based upon the CIP
+      atom ranks will be marked STEREONONE.
     - force: (optional) causes the calculation to be repeated, even if it has already
       been done
     - flagPossibleStereoCenters (optional)   set the _ChiralityPossible property on
@@ -2383,9 +2376,9 @@ RETURNS:
           "replaceExistingTags"_a = true, docString.c_str());
 
     docString = R"DOC(returns the meso centers in a molecule (if any).
-    
+
   ARGUMENTS:
-    
+
     - mol: the molecule to use
     - includeIsotopes: (optional) toggles whether or not isotopes should be included in the
       calculation.
@@ -3108,7 +3101,7 @@ Note that some of the options here are either directly contradictory or make
   is doing something sensible and don't attempt to detect possible conflicts or
   problems.
 
-A note on the flags controlling which atoms/bonds are modified: 
+A note on the flags controlling which atoms/bonds are modified:
    These generally limit the set of atoms/bonds to be modified.
    For example:
        - ADJUST_IGNORERINGS atoms/bonds in rings will not be modified.
@@ -3232,19 +3225,19 @@ A note on the flags controlling which atoms/bonds are modified:
         "TranslateChiralFlagToStereoGroups", translateChiralFlagToStereoGroups,
         "mol"_a, "zeroFlagGroupType"_a = StereoGroupType::STEREO_AND,
         R"DOC(Generate enhanced stereo groups based on the status of the chiral flag property.
-            
+
             Arguments:
             - mol: molecule to be modified
             - zeroFlagGroupType: how to handle non-grouped stereo centers when the
             chiral flag is set to zero
-            
+
             If the chiral flag is set to a value of 1 then all specified tetrahedral
             chiral centers which are not already in StereoGroups will be added to an
             ABS StereoGroup.
-            
+
             If the chiral flag is set to a value of 0 then all specified tetrahedral
             chiral centers will be added to a StereoGroup of the type zeroFlagGroupType
-            
+
             If there is no chiral flag set (i.e. the property is not present), the
             molecule will not be modified.)DOC");
 
@@ -3257,7 +3250,7 @@ A note on the flags controlling which atoms/bonds are modified:
    - mol: molecule to be modified
    - addAsQueries: if true, the dummy atoms will be added as null queries
         (i.e. they will match any atom in a substructure search)
-   - addCoords: if true and the molecule has one or more conformers, 
+   - addCoords: if true and the molecule has one or more conformers,
         positions for the attachment points will be added to the conformer(s)
 )DOC");
 

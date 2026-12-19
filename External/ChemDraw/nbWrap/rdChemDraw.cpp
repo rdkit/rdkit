@@ -76,13 +76,13 @@ nb::tuple MolsFromChemDrawBlockHelper(
     BOOST_LOG(rdWarningLog) << e.what() << std::endl;
   } catch (...) {
   }
-  nb::list res;
+  nb::tuple_builder res(mols.size());
   for (auto &mol : mols) {
     // take ownership of the data from the unique_ptr
     std::shared_ptr<ROMol> sptr(static_cast<ROMol *>(mol.release()));
-    res.append(sptr);
+    res.put(sptr);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple MolsFromChemDrawFileHelper(
@@ -94,13 +94,13 @@ nb::tuple MolsFromChemDrawFileHelper(
   auto mols = RDKit::v2::MolsFromChemDrawFile(
       pyObjectToString(cdxml), {sanitize, removeHs, format, needsCleanPolicy,
                                 parseQueries, strictQueryParsing});
-  nb::list res;
+  nb::tuple_builder res(mols.size());
   for (auto &mol : mols) {
     // take ownership of the data from the unique_ptr
     std::shared_ptr<ROMol> sptr(static_cast<ROMol *>(mol.release()));
-    res.append(sptr);
+    res.put(sptr);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple ReactionsFromChemDrawFileHelper(const std::string &filename,
@@ -116,12 +116,12 @@ nb::tuple ReactionsFromChemDrawFileHelper(const std::string &filename,
     BOOST_LOG(rdWarningLog) << e.what() << std::endl;
   } catch (...) {
   }
-  nb::list res;
+  nb::tuple_builder res(rxns.size());
   for (auto &rxn : rxns) {
     // take ownership of the data from the unique_ptr
-    res.append(std::shared_ptr<ChemicalReaction>(rxn.release()));
+    res.put(std::shared_ptr<ChemicalReaction>(rxn.release()));
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple ReactionsFromChemDrawBlockHelper(nb::object imolBlock, bool sanitize,
@@ -135,12 +135,12 @@ nb::tuple ReactionsFromChemDrawBlockHelper(nb::object imolBlock, bool sanitize,
     BOOST_LOG(rdWarningLog) << e.what() << std::endl;
   } catch (...) {
   }
-  nb::list res;
+  nb::tuple_builder res(rxns.size());
   for (auto &rxn : rxns) {
     // take ownership of the data from the unique_ptr
-    res.append(std::shared_ptr<ChemicalReaction>(rxn.release()));
+    res.put(std::shared_ptr<ChemicalReaction>(rxn.release()));
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 }  // namespace
