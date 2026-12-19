@@ -853,6 +853,40 @@ $$$$
     layers2 = RegistrationHash.GetMolLayers(m2, cxflag=False)
     self.assertEqual(layers1, layers2)
 
+  def testGithub10006(self):
+    # a data SGroup with a FIELDNAME but no FIELDDATA has no value to hash
+    def molblock(sgroups):
+      return f"""
+  test
+
+  0  0  0     0  0            999 V3000
+M  V30 BEGIN CTAB
+M  V30 COUNTS 2 1 {len(sgroups)} 0 0
+M  V30 BEGIN ATOM
+M  V30 1 C 0 0 0 0
+M  V30 2 O 1.5 0 0 0
+M  V30 END ATOM
+M  V30 BEGIN BOND
+M  V30 1 1 1 2
+M  V30 END BOND
+M  V30 BEGIN SGROUP
+""" + "".join(f"M  V30 {i} DAT 0 ATOMS=(1 1) FIELDNAME=Note {sg}\n"
+              for i, sg in enumerate(sgroups, 1)) + """M  V30 END SGROUP
+M  V30 END CTAB
+M  END
+"""
+
+    noData = hash_sdf(molblock(['']), data_field_names=['Note'])
+    ignored = hash_sdf(molblock(['FIELDDATA="x"']))
+    withData = hash_sdf(molblock(['FIELDDATA="x"']), data_field_names=['Note'])
+    self.assertEqual(noData, ignored)
+    self.assertEqual(noData[HashLayer.SGROUP_DATA], '[]')
+    self.assertIn('"value": "x"', withData[HashLayer.SGROUP_DATA])
+
+    # the empty SGroup is skipped without hiding the ones that have a value
+    mixed = hash_sdf(molblock(['', 'FIELDDATA="x"']), data_field_names=['Note'])
+    self.assertEqual(mixed, withData)
+
 
 if __name__ == '__main__':  # pragma: nocover
   unittest.main()

@@ -265,7 +265,10 @@ def _CanonicalizeDataSGroup(sg, atRanks, bndOrder, fieldNames=("Atrop", ),
   if fieldName not in fieldNames:
     return None
 
-  data = sg.GetStringVectProp("DATAFIELDS")
+  data = sg.GetStringVectProp("DATAFIELDS") if sg.HasProp("DATAFIELDS") else ()
+  if not len(data):
+    # a FIELDNAME without FIELDDATA carries no value to canonicalize
+    return None
   if len(data) > 1:
     raise ValueError("cannot canonicalize data groups with multiple data fields")
   data = data[0]
