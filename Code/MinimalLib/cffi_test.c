@@ -503,8 +503,6 @@ M  END",
   free(pkl2);
 
   free(pkl);
-
-
   pkl = get_mol(quinoline_mrv, &pkl_size, "");
   assert(pkl);
   assert(pkl_size > 0);
@@ -514,6 +512,7 @@ M  END",
   assert(!strcmp(osmi, "c1ccc2ncccc2c1"));
   free(osmi);
 
+  free(pkl);
   pkl = get_mol(quinoline_cdxml, &pkl_size, "");
   assert(pkl);
   assert(pkl_size > 0);

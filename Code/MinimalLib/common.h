@@ -98,8 +98,8 @@ RWMol *mol_from_input(const std::string &input,
   auto haveCDXML = false;
   if (input.find("M  END") != std::string::npos) {
     haveMolBlock = true;
-  } else if (input.find("xmlns=\"http://www.chemaxon.com\"") !=
-             std::string::npos) {
+  } else if (input.find("<cml") != std::string::npos &&
+             input.find("http://www.chemaxon.com") != std::string::npos) {
     haveMrv = true;
   } else if (input.find("<!DOCTYPE CDXML") != std::string::npos) {
     haveCDXML = true;
@@ -107,10 +107,7 @@ RWMol *mol_from_input(const std::string &input,
              input.find("rdkitjson") != std::string::npos) {
     haveRDKitJson = true;
   }
-  printf(
-      "!!! haveMolBlock: %d, haveRDKitJson: %d, haveMrv: %d, haveCDXML: %d\n",
-      haveMolBlock, haveRDKitJson, haveMrv, haveCDXML);
-  auto haveSmiles = (!haveMolBlock && !haveRDKitJson);
+  auto haveSmiles = (!haveMolBlock && !haveRDKitJson && !haveMrv && !haveCDXML);
   bool sanitize = true;
   bool kekulize = true;
   bool removeHs = haveSmiles;
