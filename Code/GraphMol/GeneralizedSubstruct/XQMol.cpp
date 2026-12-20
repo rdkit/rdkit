@@ -134,11 +134,9 @@ ExtendedQueryMol createExtendedQueryMol(const RWMol &mol, bool doEnumeration,
   extendedQueryMolParams.doEnumeration = doEnumeration;
   extendedQueryMolParams.doTautomers = doTautomers;
 
-  extendedQueryMolParams.setGenericQueriesFromProps = false;
+  extendedQueryMolParams.setGenericQueriesFromProps = true;
   extendedQueryMolParams.adjustQueryProperties = adjustQueryProperties;
   extendedQueryMolParams.adjustQueryParameters = params;
-  SubstructMatchParameters defaultParams;
-  extendedQueryMolParams.substructParams = defaultParams;
 
   return createExtendedQueryMol(mol, extendedQueryMolParams);
 }

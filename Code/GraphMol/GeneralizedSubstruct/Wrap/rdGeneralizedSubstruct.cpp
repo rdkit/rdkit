@@ -34,7 +34,7 @@ python::object XQMolToBinary(const ExtendedQueryMol &self) {
 
 bool hasSubstructHelper(const ROMol &mol, const ExtendedQueryMol &query,
                         SubstructMatchParameters *iparams) {
-  SubstructMatchParameters params;
+  auto params = defaultSubstructMatchParameters;
   if (iparams) {
     params = *iparams;
   }
@@ -49,7 +49,7 @@ bool hasSubstructHelper(const ROMol &mol, const ExtendedQueryMol &query,
 PyObject *getSubstructHelper(const ROMol &mol, const ExtendedQueryMol &query,
                              SubstructMatchParameters *iparams) {
   std::vector<MatchVectType> matches;
-  SubstructMatchParameters params;
+  auto params = defaultSubstructMatchParameters;
   if (iparams) {
     params = *iparams;
   }
@@ -66,7 +66,7 @@ PyObject *getSubstructHelper(const ROMol &mol, const ExtendedQueryMol &query,
 PyObject *getSubstructsHelper(const ROMol &mol, const ExtendedQueryMol &query,
                               SubstructMatchParameters *iparams) {
   std::vector<MatchVectType> matches;
-  SubstructMatchParameters params;
+  auto params = defaultSubstructMatchParameters;
   if (iparams) {
     params = *iparams;
   }
@@ -201,14 +201,7 @@ chirality and enhanced stereo.)DOC",
           python::make_getter(&ExtendedQueryMolParams::adjustQueryParameters,
                               python::return_internal_reference<>()),
           python::make_setter(&ExtendedQueryMolParams::adjustQueryParameters),
-          "the AdjustQueryParameters used when adjustQueryProperties is set")
-      .add_property(
-          "substructParams",
-          python::make_getter(&ExtendedQueryMolParams::substructParams,
-                              python::return_internal_reference<>()),
-          python::make_setter(&ExtendedQueryMolParams::substructParams),
-          "the SubstructMatchParameters to use when searching with the "
-          "resulting ExtendedQueryMol");
+          "the AdjustQueryParameters used when adjustQueryProperties is set");
 
   python::def("CreateExtendedQueryMol", createExtendedQueryMolFromParamsHelper,
               (python::arg("mol"), python::arg("params")),
