@@ -1100,7 +1100,7 @@ M  END
 
     // Roundtrip through MolBlock: exporting to mol block will
     // honor the wedge/dash bond directions
-    auto m2 = MolBlockToMol(MolToMolBlock(isomer));
+    auto m2 = v2::FileParsers::MolFromMolBlock(MolToMolBlock(isomer));
     smiles.insert(MolToSmiles(*m2));
   }
   REQUIRE(isomersSeen == 4);
