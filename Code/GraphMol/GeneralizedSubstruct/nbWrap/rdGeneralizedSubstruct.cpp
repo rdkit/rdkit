@@ -107,15 +107,15 @@ NB_MODULE(rdGeneralizedSubstruct, m) {
 
   m.def(
       "MolHasSubstructMatch", &hasSubstructHelper, "mol"_a, "query"_a,
-      "params"_a = SubstructMatchParameters(),
+      "params"_a = defaultSubstructMatchParameters,
       R"DOC(determines whether or not a molecule is a match to a generalized substructure query)DOC");
   m.def(
       "MolGetSubstructMatch", &getSubstructHelper, "mol"_a, "query"_a,
-      "params"_a = SubstructMatchParameters(),
+      "params"_a = defaultSubstructMatchParameters,
       R"DOC(returns first match (if any) of a molecule to a generalized substructure query)DOC");
   m.def(
       "MolGetSubstructMatches", &getSubstructsHelper, "mol"_a, "query"_a,
-      "params"_a = SubstructMatchParameters(),
+      "params"_a = defaultSubstructMatchParameters,
       R"DOC(returns all matches (if any) of a molecule to a generalized substructure query)DOC");
 
   m.def(
@@ -172,10 +172,7 @@ chirality and enhanced stereo.)DOC")
       .def_rw("adjustQueryParameters",
               &ExtendedQueryMolParams::adjustQueryParameters,
               "the AdjustQueryParameters used when adjustQueryProperties is "
-              "set")
-      .def_rw("substructParams", &ExtendedQueryMolParams::substructParams,
-              "the SubstructMatchParameters to use when searching with the "
-              "resulting ExtendedQueryMol");
+              "set");
 
   m.def(
       "CreateExtendedQueryMol",

@@ -59,14 +59,13 @@ struct RDKIT_SUBSTRUCTMATCH_EXPORT SubstructMatchParameters {
                        //!< concurrent threads supported by the hardware
                        //!< negative values are added to the number of
                        //!< concurrent threads supported by the hardware
-  std::vector<std::string> atomProperties;  //!< atom properties that must be
-                                            //!< equivalent in order to match
-  std::vector<std::string> bondProperties;  //!< bond properties that must be
-                                            //!< equivalent in order to match
-  std::function<bool(const ROMol &mol,
-                     std::span<const unsigned int> match)>
-      extraFinalCheck;  //!< a function to be called at the end to validate a
-                        //!< match
+  std::vector<std::string> atomProperties{};  //!< atom properties that must be
+                                              //!< equivalent in order to match
+  std::vector<std::string> bondProperties{};  //!< bond properties that must be
+                                              //!< equivalent in order to match
+  std::function<bool(const ROMol &mol, std::span<const unsigned int> match)>
+      extraFinalCheck{};  //!< a function to be called at the end to validate a
+                          //!< match
   unsigned int maxRecursiveMatches =
       1000;  //!< maximum number of matches that the recursive substructure
   //!< matching should return
@@ -76,18 +75,17 @@ struct RDKIT_SUBSTRUCTMATCH_EXPORT SubstructMatchParameters {
   bool aromaticMatchesSingleOrDouble = false;  //!< Aromatic bonds match single
                                                //!< or double bonds
   std::function<bool(const Atom &queryAtom, const Atom &molAtom)>
-      extraAtomCheck;  //!< a function to be called after other atom comparisons
-                       //!< have passed
+      extraAtomCheck{};  //!< a function to be called after other atom
+                         //!< comparisons have passed
   bool extraAtomCheckOverridesDefaultCheck =
       false;  //!< if set, only the extraAtomCheck will be used to determine
               //!< whether or not atoms match
   std::function<bool(const Bond &queryBond, const Bond &molBond)>
-      extraBondCheck;  //!< a function to be called after other bond comparisons
-                       //!< have passed
+      extraBondCheck{};  //!< a function to be called after other bond
+                         //!< comparisons have passed
   bool extraBondCheckOverridesDefaultCheck =
       false;  //!< if set, only the extraBondCheck will be used to determine
               //!< whether or not bonds match
-  SubstructMatchParameters() {}
 };
 
 RDKIT_SUBSTRUCTMATCH_EXPORT void updateSubstructMatchParamsFromJSON(

@@ -446,32 +446,29 @@ TEST_CASE("CXSmiles matching") {
   };
 
   for (const auto &test : cxtests) {
-    SmilesParserParams params;
-    params.allowCXSMILES = true;
-    SmartsParserParams smartParams;
-    smartParams.allowCXSMILES = true;
-    std::unique_ptr<ROMol> target(SmilesToMol(test.target, params));
-    std::unique_ptr<ROMol> query(SmartsToMol(test.query, smartParams));
-    std::unique_ptr<ROMol> queryAsSmiles(SmilesToMol(test.query, params));
-
+    auto target = v2::SmilesParse::MolFromSmiles(test.target);
+    auto query = v2::SmilesParse::MolFromSmarts(test.query);
+    auto queryAsSmiles = v2::SmilesParse::MolFromSmiles(test.query);
     REQUIRE(target);
     REQUIRE(query);
     REQUIRE(queryAsSmiles);
 
     {
-      auto [xmol, xparams] = createDefaultExtendedQueryMol(*query);
-      INFO("Test #" << test.test_id << " query: " << test.query << " target: "
-                    << test.target << " expected: " << test.expected);
+      auto [xmol, _] = createDefaultExtendedQueryMol(*query);
+      INFO("Smarts Test #" << test.test_id << " query: " << test.query
+                           << " target: " << test.target
+                           << " expected: " << test.expected);
 
-      bool result = hasSubstructMatch(*target, xmol, xparams.substructParams);
+      bool result = hasSubstructMatch(*target, xmol);
       CHECK(result == test.expected);
     }
     {
-      auto [xmol, xparams] = createDefaultExtendedQueryMol(*queryAsSmiles);
-      INFO("Test #" << test.test_id << " query: " << test.query << " target: "
-                    << test.target << " expected: " << test.expected);
+      auto [xmol, _] = createDefaultExtendedQueryMol(*queryAsSmiles);
+      INFO("Smiles Test #" << test.test_id << " query: " << test.query
+                           << " target: " << test.target
+                           << " expected: " << test.expected);
 
-      bool result = hasSubstructMatch(*target, xmol, xparams.substructParams);
+      bool result = hasSubstructMatch(*target, xmol);
       CHECK(result == test.expected);
     }
   }

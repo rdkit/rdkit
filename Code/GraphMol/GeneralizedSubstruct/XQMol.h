@@ -28,6 +28,30 @@
 
 namespace RDKit {
 namespace GeneralizedSubstruct {
+
+const static inline SubstructMatchParameters defaultSubstructMatchParameters{
+    .useChirality = true,
+    .useEnhancedStereo = true,
+    .useGenericMatchers = true,
+    .atomProperties{"atomLabel"},
+};
+
+const static inline MolOps::AdjustQueryParameters defaultAdjustQueryParameters{
+    .adjustDegree = false,
+    .adjustRingCount = false,
+    .makeDummiesQueries = true,
+    .aromatizeIfPossible = true,
+    .makeBondsGeneric = false,
+    .makeAtomsGeneric = false,
+    .adjustHeavyDegree = false,
+    .adjustRingChain = false,
+    .useStereoCareForBonds = false,
+    .adjustConjugatedFiveRings = false,
+    .setMDLFiveRingAromaticity = false,
+    .adjustSingleBondsToDegreeOneNeighbors = false,
+    .adjustSingleBondsBetweenAromaticAtoms = false,
+};
+
 struct RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol {
   enum ExtendedQueryMolTypes : unsigned char {
     XQM_MOL = 1,
@@ -96,26 +120,10 @@ struct ExtendedQueryMolParams {
   bool setGenericQueriesFromProps{
       true};  //! Converts generic labels (ARYL) into queries
 
-  bool adjustQueryProperties =
-      false;  //! Adjust the query properties, see MolOps::AdjustQueryParameters
-  MolOps::AdjustQueryParameters adjustQueryParameters = {};
-
-  SubstructMatchParameters
-      substructParams;  //! Sets up the default substructure params for extended
-                        //! molecules, these can be overridden but the defaults
-                        //! ensure proper searches
-
-  ExtendedQueryMolParams() {
-    substructParams.useChirality = true;
-    substructParams.useEnhancedStereo = true;
-    if (setGenericQueriesFromProps) {
-      substructParams.useGenericMatchers = true;
-      substructParams.atomProperties = std::vector<std::string>{"atomLabel"};
-      adjustQueryProperties = true;  // turn dummies into queries
-      adjustQueryParameters = MolOps::AdjustQueryParameters::noAdjustments();
-      adjustQueryParameters.makeDummiesQueries = true;
-    }
-  }
+  bool adjustQueryProperties{true};  //! Adjust the query properties, see
+                                     //! MolOps::AdjustQueryParameters
+  MolOps::AdjustQueryParameters adjustQueryParameters{
+      defaultAdjustQueryParameters};
 };
 
 //! Creates an ExtendedQueryMol from the input molecule
@@ -175,7 +183,7 @@ RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol createExtendedQueryMol(
 //! does a substructure search with an ExtendedQueryMol
 RDKIT_GENERALIZEDSUBSTRUCT_EXPORT std::vector<MatchVectType> SubstructMatch(
     const ROMol &mol, const ExtendedQueryMol &query,
-    const SubstructMatchParameters &params = SubstructMatchParameters());
+    const SubstructMatchParameters &params = defaultSubstructMatchParameters);
 
 //! Fingerprints a target molecule
 RDKIT_GENERALIZEDSUBSTRUCT_EXPORT std::unique_ptr<ExplicitBitVect>
@@ -184,7 +192,7 @@ patternFingerprintTargetMol(const ROMol &mol, unsigned int fpSize = 2048U);
 //! checks if a molecule has a match to an ExtendedQueryMol
 inline bool hasSubstructMatch(
     const ROMol &mol, const ExtendedQueryMol &query,
-    const SubstructMatchParameters &params = SubstructMatchParameters()) {
+    const SubstructMatchParameters &params = defaultSubstructMatchParameters) {
   SubstructMatchParameters lparams = params;
   lparams.maxMatches = 1;
   return !SubstructMatch(mol, query, lparams).empty();
