@@ -51,14 +51,14 @@ std::vector<RDGeom::Point3D> pythonToPoints(const nb::object &points) {
 
 nb::ndarray<nb::numpy, double, nb::ndim<1>> computeESPHelper(
     const RDKit::ROMol &mol, const nb::object &charges,
-    const nb::object &points, int confId, ESPUnits units, int numThreads) {
+    const nb::object &points, int confId, int numThreads) {
   std::vector<double> chargeVect;
   pythonObjectToVect(charges, chargeVect);
   auto pts = pythonToPoints(points);
   std::vector<double> esp;
   {
     NOGIL gil;
-    esp = computeESP(mol, chargeVect, pts, confId, units, numThreads);
+    esp = computeESP(mol, chargeVect, pts, confId, numThreads);
   }
   const size_t n = esp.size();
   auto *data = new double[n];
@@ -78,20 +78,15 @@ NB_MODULE(rdElectrostaticPotential, m) {
       "Module containing functions to compute the electrostatic potential of "
       "a molecule from atomic partial charges";
 
-  nb::enum_<ESPUnits>(m, "ESPUnits")
-      .value("AtomicUnits", ESPUnits::AtomicUnits)
-      .value("KcalPerMol", ESPUnits::KcalPerMol)
-      .value("Volts", ESPUnits::Volts)
-      .export_values();
-
   m.def("ComputeESP", &computeESPHelper, "mol"_a, "charges"_a, "points"_a.none(),
-        "confId"_a = -1, "units"_a = ESPUnits::AtomicUnits,
-        "numThreads"_a = 1,
+        "confId"_a = -1, "numThreads"_a = 1,
         R"DOC(Computes the electrostatic potential (ESP) of a molecule at a set of points.
 
 The ESP is evaluated with Coulomb's law for the atomic point charges in vacuum:
 
     V(r) = 1/(4 pi eps0) * sum_i q_i / |r - R_i|
+
+The returned ESP values are in atomic units (Hartree/e).
 
 References:
   - https://en.wikipedia.org/wiki/Electric_potential#Electric_potential_due_to_a_point_charge
@@ -104,9 +99,6 @@ ARGUMENTS:
   - points: the points (in Angstrom) at which the ESP is evaluated. These can
     be Point3D objects or (x, y, z) sequences, e.g. an Nx3 numpy array.
   - confId: the conformer to use (defaults to -1)
-  - units: the units of the results (defaults to ESPUnits.AtomicUnits,
-    i.e. Hartree/e). The other options are ESPUnits.KcalPerMol (kcal/(mol e))
-    and ESPUnits.Volts.
   - numThreads: the number of threads to use. Values <= 0 mean all
     available threads less abs(numThreads). (defaults to 1)
 

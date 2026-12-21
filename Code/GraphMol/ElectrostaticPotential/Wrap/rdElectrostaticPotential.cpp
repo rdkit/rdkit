@@ -56,14 +56,14 @@ std::vector<RDGeom::Point3D> pythonToPoints(const python::object &points) {
 PyObject *computeESPHelper(const RDKit::ROMol &mol,
                            const python::object &charges,
                            const python::object &points, int confId,
-                           ESPUnits units, int numThreads) {
+                           int numThreads) {
   std::vector<double> chargeVect;
   pythonObjectToVect(charges, chargeVect);
   auto pts = pythonToPoints(points);
   std::vector<double> esp;
   {
     NOGIL gil;
-    esp = computeESP(mol, chargeVect, pts, confId, units, numThreads);
+    esp = computeESP(mol, chargeVect, pts, confId, numThreads);
   }
   npy_intp dim = esp.size();
   auto *res = (PyArrayObject *)PyArray_SimpleNew(1, &dim, NPY_DOUBLE);
@@ -82,18 +82,14 @@ BOOST_PYTHON_MODULE(rdElectrostaticPotential) {
 
   rdkit_import_array();
 
-  python::enum_<ESPUnits>("ESPUnits")
-      .value("AtomicUnits", ESPUnits::AtomicUnits)
-      .value("KcalPerMol", ESPUnits::KcalPerMol)
-      .value("Volts", ESPUnits::Volts)
-      .export_values();
-
   std::string docString =
       R"DOC(Computes the electrostatic potential (ESP) of a molecule at a set of points.
 
 The ESP is evaluated with Coulomb's law for the atomic point charges in vacuum:
 
     V(r) = 1/(4 pi eps0) * sum_i q_i / |r - R_i|
+
+The returned ESP values are in atomic units (Hartree/e).
 
 References:
   - https://en.wikipedia.org/wiki/Electric_potential#Electric_potential_due_to_a_point_charge
@@ -106,9 +102,6 @@ ARGUMENTS:
   - points: the points (in Angstrom) at which the ESP is evaluated. These can
     be Point3D objects or (x, y, z) sequences, e.g. an Nx3 numpy array.
   - confId: the conformer to use (defaults to -1)
-  - units: the units of the results (defaults to ESPUnits.AtomicUnits,
-    i.e. Hartree/e). The other options are ESPUnits.KcalPerMol (kcal/(mol e))
-    and ESPUnits.Volts.
   - numThreads: the number of threads to use. Values <= 0 mean all
     available threads less abs(numThreads). (defaults to 1)
 
@@ -120,7 +113,6 @@ with an atom that has a non-zero charge has an infinite potential.
   python::def("ComputeESP", computeESPHelper,
               (python::arg("mol"), python::arg("charges"),
                python::arg("points"), python::arg("confId") = -1,
-               python::arg("units") = ESPUnits::AtomicUnits,
                python::arg("numThreads") = 1),
               docString.c_str());
 }

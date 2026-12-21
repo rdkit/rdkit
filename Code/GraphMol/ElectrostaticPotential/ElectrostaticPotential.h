@@ -19,17 +19,12 @@ class ROMol;
 
 namespace ElectrostaticPotential {
 
-//! Units for the values returned by computeESP()
-enum class ESPUnits {
-  AtomicUnits,  //!< Hartree/e (distances converted to bohr)
-  KcalPerMol,   //!< kcal/(mol e)
-  Volts,        //!< V, i.e. eV/e
-};
-
 //! Computes the electrostatic potential (ESP) of a set of point charges
 //! located at the positions of a molecule's atoms, evaluated at each of a set
 //! of points (for example points on a molecular surface).
 /*!
+  The returned values are in atomic units (Hartree/e).
+
   The ESP is evaluated with Coulomb's law for a collection of point charges
   in vacuum:
 
@@ -56,7 +51,6 @@ enum class ESPUnits {
                   one per atom of \c mol
   \param points   the points (in Angstrom) at which the ESP is evaluated
   \param confId   the conformer of \c mol to use
-  \param units    the units of the results
   \param numThreads  the number of threads to use. Values <= 0 are interpreted
                   as "use all available threads less abs(numThreads)".
                   This is ignored if the RDKit was built without thread support.
@@ -73,7 +67,7 @@ enum class ESPUnits {
 RDKIT_ELECTROSTATICPOTENTIAL_EXPORT std::vector<double> computeESP(
     const ROMol &mol, const std::vector<double> &charges,
     const std::vector<RDGeom::Point3D> &points, int confId = -1,
-    ESPUnits units = ESPUnits::AtomicUnits, int numThreads = 1);
+    int numThreads = 1);
 
 }  // namespace ElectrostaticPotential
 }  // namespace RDKit

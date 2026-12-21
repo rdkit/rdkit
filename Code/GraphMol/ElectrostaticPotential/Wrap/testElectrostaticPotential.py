@@ -18,7 +18,6 @@ from rdkit.Chem import rdElectrostaticPotential as rdESP
 from rdkit.Chem import rdPartialCharges
 
 BOHR = 0.529177210903
-hartreeInKcalPerMol = 627.5094740631
 
 
 class TestCase(unittest.TestCase):
@@ -66,12 +65,6 @@ class TestCase(unittest.TestCase):
     np.testing.assert_array_equal(mt, esp)
     mt = rdESP.ComputeESP(mol, charges, points, numThreads=0)
     np.testing.assert_array_equal(mt, esp)
-
-    # test alternate units
-    esp = rdESP.ComputeESP(mol, charges, points, units=rdESP.ESPUnits.KcalPerMol)
-    dists = np.linalg.norm(points[:, np.newaxis, :] - pos[np.newaxis, :, :], axis=2)
-    ref = (np.array(charges)[np.newaxis, :] / (dists / (BOHR * hartreeInKcalPerMol))).sum(axis=1)
-    np.testing.assert_allclose(esp, ref, rtol=1e-10)
 
   def testConformers(self):
     mol = Chem.MolFromSmiles('[Na+] |(0,0,0)|')

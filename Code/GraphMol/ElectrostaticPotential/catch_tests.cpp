@@ -56,20 +56,6 @@ TEST_CASE("single point charge") {
     CHECK_THAT(esp[0], WithinAbs(1.0, 1e-12));
     CHECK_THAT(esp[1], WithinAbs(0.5, 1e-12));
   }
-  SECTION("kcal/mol") {
-    // the familiar electrostatic constant: 332.0637 kcal A/(mol e^2)
-    std::vector<Point3D> points{Point3D(0, 1.0, 0)};
-    auto esp = computeESP(*mol, charges, points, -1, ESPUnits::KcalPerMol);
-    REQUIRE(esp.size() == 1);
-    CHECK_THAT(esp[0], WithinAbs(332.0637, 1e-4));
-  }
-  SECTION("volts") {
-    // e/(4 pi eps0) = 14.399645 V A
-    std::vector<Point3D> points{Point3D(0, 0, 2.0)};
-    auto esp = computeESP(*mol, charges, points, -1, ESPUnits::Volts);
-    REQUIRE(esp.size() == 1);
-    CHECK_THAT(esp[0], WithinAbs(14.399645 / 2.0, 1e-6));
-  }
   SECTION("charge sign and scaling") {
     std::vector<Point3D> points{Point3D(bohr, 0, 0)};
     auto esp = computeESP(*mol, std::vector<double>{-0.25}, points);
@@ -138,8 +124,7 @@ TEST_CASE("water with surface points") {
 
   SECTION("multithreading gives the same results") {
     for (int numThreads : {2, 3, 7, 0, 1000}) {
-      auto mtEsp = computeESP(*mol, charges, points, -1, ESPUnits::AtomicUnits,
-                              numThreads);
+      auto mtEsp = computeESP(*mol, charges, points, -1, numThreads);
       REQUIRE(mtEsp.size() == esp.size());
       for (unsigned int i = 0; i < esp.size(); ++i) {
         CHECK(mtEsp[i] == esp[i]);
@@ -186,11 +171,10 @@ TEST_CASE("edge cases") {
                     ConformerException);
   }
   SECTION("point on an uncharged atom") {
-    auto esp = computeESP(*mol, {0.0, -1.0}, {Point3D(-1, 0, 0)}, -1,
-                          ESPUnits::KcalPerMol);
+    auto esp = computeESP(*mol, {0.0, -1.0}, {Point3D(-1, 0, 0)});
     REQUIRE(esp.size() == 1);
     CHECK(std::isfinite(esp[0]));
-    CHECK_THAT(esp[0], WithinAbs(-332.0637 / 2.0, 1e-4));
+    CHECK_THAT(esp[0], WithinAbs(-0.5 * bohr, 1e-12));
   }
   SECTION("point on a charged atom") {
     auto esp = computeESP(*mol, {1.0, -1.0}, {Point3D(-1, 0, 0)});

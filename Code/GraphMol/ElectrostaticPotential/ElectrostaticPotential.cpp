@@ -36,23 +36,6 @@ namespace ElectrostaticPotential {
 namespace {
 // CODATA 2018 values, https://physics.nist.gov/cuu/Constants/
 constexpr double bohrInAngstrom = 0.529177210903;
-constexpr double hartreeInKcalPerMol = 627.5094740631;
-constexpr double hartreeInEV = 27.211386245988;
-
-// The potential is accumulated as sum(q_i / r_i) with r in Angstrom, in units
-// of e/Angstrom. This returns the factor that converts that to the requested
-// units: in atomic units it is 1/r_bohr = bohrInAngstrom / r_angstrom
-double unitPrefactor(ESPUnits units) {
-  switch (units) {
-    case ESPUnits::AtomicUnits:
-      return bohrInAngstrom;
-    case ESPUnits::KcalPerMol:
-      return bohrInAngstrom * hartreeInKcalPerMol;
-    case ESPUnits::Volts:
-      return bohrInAngstrom * hartreeInEV;
-  }
-  throw ValueErrorException("unrecognized ESP units");
-}
 
 struct ChargeSite {
   double x;
@@ -82,14 +65,14 @@ void evaluateRange(const std::vector<ChargeSite> &sites,
 std::vector<double> computeESP(const ROMol &mol,
                                const std::vector<double> &charges,
                                const std::vector<RDGeom::Point3D> &points,
-                               int confId, ESPUnits units, int numThreads) {
+                               int confId, int numThreads) {
   if (charges.size() != mol.getNumAtoms()) {
     throw ValueErrorException(
         "number of charges (" + std::to_string(charges.size()) +
         ") does not match the number of atoms (" +
         std::to_string(mol.getNumAtoms()) + ")");
   }
-  const auto prefactor = unitPrefactor(units);
+  constexpr double prefactor = bohrInAngstrom;
   const auto &conf = mol.getConformer(confId);
 
   // collect the charged atoms into a compact array for the inner loop
