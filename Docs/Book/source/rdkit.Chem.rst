@@ -81,6 +81,7 @@ Submodules
    rdkit.Chem.rdDetermineBonds
    rdkit.Chem.rdDistGeom
    rdkit.Chem.rdEHTTools
+   rdkit.Chem.rdElectrostaticPotential
    rdkit.Chem.rdEnumerateStereoisomers
    rdkit.Chem.rdfiltercatalog
    rdkit.Chem.rdFingerprintGenerator
