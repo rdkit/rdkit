@@ -24,7 +24,7 @@ TEST_CASE("github #7195: path discriminators round the isotope term",
   // isotope mass-difference term as the Morgan invariants, so it must round
   // rather than truncate toward zero. Otherwise 13C collapses onto ordinary
   // carbon, while 12C should still match it.
-  Subgraphs::PATH_TYPE path = {0};  // the single heavy-atom bond (C-O)
+  PATH_TYPE path = {0};  // the single heavy-atom bond (C-O)
   auto m13 = "[13CH3]O"_smiles;
   auto m12 = "[12CH3]O"_smiles;
   auto mC = "CO"_smiles;
