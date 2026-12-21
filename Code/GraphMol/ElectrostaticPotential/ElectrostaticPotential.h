@@ -36,14 +36,9 @@ namespace ElectrostaticPotential {
   where \f$q_i\f$ is the partial charge on atom \f$i\f$ and \f$\mathbf{R}_i\f$
   is the position of that atom. This is the point-charge model of the
   molecular ESP used, for example, in fitting ESP-derived partial charges:
-    - Coulomb's law of the electric potential of a point charge:
-      https://en.wikipedia.org/wiki/Electric_potential#Electric_potential_due_to_a_point_charge
     - U. C. Singh, P. A. Kollman, "An approach to computing electrostatic
       charges for molecules", J. Comput. Chem. 5, 129-145 (1984).
       https://doi.org/10.1002/jcc.540050204
-
-  The conversion factors use the CODATA 2018 values of the physical
-  constants (https://physics.nist.gov/cuu/Constants/).
 
   \param mol      the molecule. It must have a conformer; the coordinates are
                   taken to be in Angstrom.

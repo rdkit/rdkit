@@ -91,7 +91,6 @@ The ESP is evaluated with Coulomb's law for the atomic point charges in vacuum:
 The returned ESP values are in atomic units (Hartree/e).
 
 References:
-  - https://en.wikipedia.org/wiki/Electric_potential#Electric_potential_due_to_a_point_charge
   - U. C. Singh, P. A. Kollman, J. Comput. Chem. 5, 129-145 (1984).
     https://doi.org/10.1002/jcc.540050204
 

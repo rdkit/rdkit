@@ -65,9 +65,8 @@ nb::ndarray<nb::numpy, double, nb::ndim<1>> computeESPHelper(
   if (n) {
     std::memcpy(data, esp.data(), n * sizeof(double));
   }
-  nb::capsule owner(data, [](void *p) noexcept {
-    delete[] reinterpret_cast<double *>(p);
-  });
+  nb::capsule owner(
+      data, [](void *p) noexcept { delete[] reinterpret_cast<double *>(p); });
   return nb::ndarray<nb::numpy, double, nb::ndim<1>>(data, {n}, owner);
 }
 
@@ -78,9 +77,10 @@ NB_MODULE(rdElectrostaticPotential, m) {
       "Module containing functions to compute the electrostatic potential of "
       "a molecule from atomic partial charges";
 
-  m.def("ComputeESP", &computeESPHelper, "mol"_a, "charges"_a, "points"_a.none(),
-        "confId"_a = -1,
-        R"DOC(Computes the electrostatic potential (ESP) of a molecule at a set of points.
+  m.def(
+      "ComputeESP", &computeESPHelper, "mol"_a, "charges"_a, "points"_a.none(),
+      "confId"_a = -1,
+      R"DOC(Computes the electrostatic potential (ESP) of a molecule at a set of points.
 
 The ESP is evaluated with Coulomb's law for the atomic point charges in vacuum:
 
@@ -89,7 +89,6 @@ The ESP is evaluated with Coulomb's law for the atomic point charges in vacuum:
 The returned ESP values are in atomic units (Hartree/e).
 
 References:
-  - https://en.wikipedia.org/wiki/Electric_potential#Electric_potential_due_to_a_point_charge
   - U. C. Singh, P. A. Kollman, J. Comput. Chem. 5, 129-145 (1984).
     https://doi.org/10.1002/jcc.540050204
 

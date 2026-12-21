@@ -7,9 +7,6 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
-//  Electrostatic potential of a set of atomic point charges, evaluated with
-//  Coulomb's law:
-//     https://en.wikipedia.org/wiki/Electric_potential#Electric_potential_due_to_a_point_charge
 //  This is the point-charge model of the molecular ESP used in, e.g.:
 //     U. C. Singh, P. A. Kollman, J. Comput. Chem. 5, 129-145 (1984).
 //     https://doi.org/10.1002/jcc.540050204
