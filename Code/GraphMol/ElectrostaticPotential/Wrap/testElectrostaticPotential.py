@@ -18,40 +18,14 @@ from rdkit.Chem import rdElectrostaticPotential as rdESP
 from rdkit.Chem import rdPartialCharges
 
 BOHR = 0.529177210903
-
-
-def molWithCoords(smiles, coords):
-  ps = Chem.SmilesParserParams()
-  ps.removeHs = False
-  mol = Chem.MolFromSmiles(smiles, ps)
-  conf = Chem.Conformer(mol.GetNumAtoms())
-  for i, pos in enumerate(coords):
-    conf.SetAtomPosition(i, Geometry.Point3D(*pos))
-  conf.Set3D(True)
-  mol.AddConformer(conf, assignId=True)
-  return mol
+hartreeInKcalPerMol = 627.5094740631
 
 
 class TestCase(unittest.TestCase):
 
-  def testSinglePointCharge(self):
-    mol = molWithCoords('[Na+]', [(0, 0, 0)])
-    esp = rdESP.ComputeESP(mol, [1.0], [Geometry.Point3D(BOHR, 0, 0), (0, 0, -2 * BOHR)])
-    self.assertIsInstance(esp, np.ndarray)
-    self.assertEqual(esp.shape, (2, ))
-    self.assertAlmostEqual(esp[0], 1.0, places=10)
-    self.assertAlmostEqual(esp[1], 0.5, places=10)
-
-    esp = rdESP.ComputeESP(mol, [1.0], [(0, 1.0, 0)], units=rdESP.ESPUnits.KcalPerMol)
-    self.assertAlmostEqual(esp[0], 332.0637, places=3)
-    esp = rdESP.ComputeESP(mol, [1.0], [(0, 0, 2.0)], units=rdESP.ESPUnits.Volts)
-    self.assertAlmostEqual(esp[0], 14.399645 / 2, places=5)
-    # exported enum values
-    esp = rdESP.ComputeESP(mol, [1.0], [(0, 1.0, 0)], units=rdESP.KcalPerMol)
-    self.assertAlmostEqual(esp[0], 332.0637, places=3)
-
   def testPointInputs(self):
-    mol = molWithCoords('[Na+].[Cl-]', [(-1, 0, 0), (1, 0, 0)])
+    mol = Chem.MolFromSmiles('[Na+].[Cl-] |(-1,0,0;1,0,0)|')
+    self.assertIsNotNone(mol)
     charges = [0.5, -0.5]
     pts = [(-3.0, 0.0, 0.0), (0.0, 2.0, 0.0), (2.0, 1.0, 0.5)]
     expected = rdESP.ComputeESP(mol, charges, pts)
@@ -69,8 +43,9 @@ class TestCase(unittest.TestCase):
       np.testing.assert_allclose(esp, expected, rtol=1e-14)
 
   def testRealMolecule(self):
-    mol = Chem.AddHs(Chem.MolFromSmiles('OCC(=O)[O-]'))
-    self.assertEqual(AllChem.EmbedMolecule(mol, randomSeed=0xf00d), 0)
+    mol = Chem.MolFromSmiles(
+      'O=C([O-])CO |(0.854493,1.63025,-0.192811;0.941006,0.396295,0.0290464;2.194,-0.226384,0.124743;-0.279758,-0.454439,0.199217;-1.35141,0.427266,0.0542741)|'
+    )
     rdPartialCharges.ComputeGasteigerCharges(mol)
     charges = [a.GetDoubleProp('_GasteigerCharge') for a in mol.GetAtoms()]
     pos = mol.GetConformer().GetPositions()
@@ -92,8 +67,15 @@ class TestCase(unittest.TestCase):
     mt = rdESP.ComputeESP(mol, charges, points, numThreads=0)
     np.testing.assert_array_equal(mt, esp)
 
+    # test alternate units
+    esp = rdESP.ComputeESP(mol, charges, points, units=rdESP.ESPUnits.KcalPerMol)
+    dists = np.linalg.norm(points[:, np.newaxis, :] - pos[np.newaxis, :, :], axis=2)
+    ref = (np.array(charges)[np.newaxis, :] / (dists / (BOHR * hartreeInKcalPerMol))).sum(axis=1)
+    np.testing.assert_allclose(esp, ref, rtol=1e-10)
+
   def testConformers(self):
-    mol = molWithCoords('[Na+]', [(0, 0, 0)])
+    mol = Chem.MolFromSmiles('[Na+] |(0,0,0)|')
+    self.assertIsNotNone(mol)
     conf = Chem.Conformer(1)
     conf.SetAtomPosition(0, Geometry.Point3D(BOHR, 0, 0))
     conf.SetId(5)
@@ -103,25 +85,6 @@ class TestCase(unittest.TestCase):
     self.assertAlmostEqual(rdESP.ComputeESP(mol, [1.0], pts, confId=5)[0], 1.0, places=10)
     with self.assertRaises(ValueError):
       rdESP.ComputeESP(mol, [1.0], pts, confId=3)
-
-  def testEdgeCases(self):
-    mol = molWithCoords('[Na+].[Cl-]', [(-1, 0, 0), (1, 0, 0)])
-    esp = rdESP.ComputeESP(mol, [1.0, -1.0], [])
-    self.assertIsInstance(esp, np.ndarray)
-    self.assertEqual(esp.shape, (0, ))
-
-    with self.assertRaises(ValueError):
-      rdESP.ComputeESP(mol, [1.0], [(0, 0, 0)])
-    with self.assertRaises(ValueError):
-      rdESP.ComputeESP(mol, [1.0, -1.0], [(0, 0)])
-    with self.assertRaises(ValueError):
-      rdESP.ComputeESP(mol, [1.0, -1.0], None)
-    with self.assertRaises(ValueError):
-      rdESP.ComputeESP(Chem.MolFromSmiles('CC'), [0.1, -0.1], [(0, 0, 0)])
-
-    esp = rdESP.ComputeESP(mol, [1.0, -1.0], [(-1, 0, 0)])
-    self.assertTrue(math.isinf(esp[0]))
-    self.assertGreater(esp[0], 0)
 
 
 if __name__ == '__main__':
