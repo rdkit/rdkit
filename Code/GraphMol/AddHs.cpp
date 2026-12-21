@@ -1220,6 +1220,36 @@ void filter_sgroup_emptying_hydrogens(const ROMol &mol,
   }
 }
 
+// Sanitization refreshes the property cache and clears computed properties.
+// We can go straight to it only when there are no H vertices to remove and
+// no isotope or substance group bookkeeping to do.
+bool canSanitizeDirectly(const ROMol &mol, const RemoveHsParameters &ps) {
+  if (mol.getNumAtoms() == 0) {
+    return false;
+  }
+  // Isotope tracking clears stored _isotopicHs even when no H atoms remain.
+  if (ps.removeAndTrackIsotopes) {
+    return false;
+  }
+  if (!getSubstanceGroups(mol).empty()) {
+    return false;
+  }
+  return std::ranges::none_of(
+      mol.atoms(), [](const Atom *atom) { return atom->getAtomicNum() == 1; });
+}
+
+// This correction also applies when no hydrogen vertex was removed.
+void correctChiralHydrogens(RWMol &mol) {
+  for (auto atom : mol.atoms()) {
+    if (!atom->getNoImplicit() &&
+        atom->getChiralTag() != Atom::CHI_UNSPECIFIED &&
+        atom->getNumExplicitHs() > 1) {
+      atom->setNumExplicitHs(0);
+      atom->updatePropertyCache(false);
+    }
+  }
+}
+
 // Removing Hs while a batch edit is in progress isn't supported: the Hs
 // wouldn't be removed until the batch edit is committed, but the heavy atoms
 // they are bound to would be modified immediately (and a copy of the molecule
@@ -1236,6 +1266,13 @@ void checkNotInBatchEdit(const ROMol &mol) {
 
 void removeHs(RWMol &mol, const RemoveHsParameters &ps, bool sanitize) {
   checkNotInBatchEdit(mol);
+  const bool sanitizeAfterRemoval = sanitize && ps.removeNonimplicit;
+  // Without sanitization the full path must update the cache itself.
+  if (sanitizeAfterRemoval && canSanitizeDirectly(mol, ps)) {
+    sanitizeMol(mol);
+    correctChiralHydrogens(mol);
+    return;
+  }
   if (ps.removeAndTrackIsotopes) {
     // if there are any non-isotopic Hs remove them first
     // to make sure chirality is preserved
@@ -1313,23 +1350,12 @@ void removeHs(RWMol &mol, const RemoveHsParameters &ps, bool sanitize) {
   //  even when there are no Hs to remove (for example, SmilesToMol() calls
   //  removeHs() instead of sanitizeMol()).
   //
-  if (!atomsToRemove.empty() && ps.removeNonimplicit && sanitize) {
+  if (!atomsToRemove.empty() && sanitizeAfterRemoval) {
     sanitizeMol(mol);
   }
 
-  // if we removed Hs and any chiral atoms now have more than 1 explict H,
-  // remove those (this is done for any non-empty molecule; see above)
   if (!atomsToRemove.empty()) {
-    for (auto atom : mol.atoms()) {
-      if (!atom->getNoImplicit() &&
-          atom->getChiralTag() != Atom::CHI_UNSPECIFIED) {
-        unsigned int numExplicitHs = atom->getNumExplicitHs();
-        if (numExplicitHs > 1) {
-          atom->setNumExplicitHs(0);
-          atom->updatePropertyCache(false);
-        }
-      }
-    }
+    correctChiralHydrogens(mol);
   }
 }
 ROMol *removeHs(const ROMol &mol, const RemoveHsParameters &ps, bool sanitize) {
@@ -1427,7 +1453,7 @@ std::pair<bool, bool> queryHasHs(Q queryAtom, bool inor = false) {
   ;
 }
 
-HydrogenType isQueryH(const Atom *atom) {
+HydrogenType isQueryH(const Atom *atom, bool warn = true) {
   PRECONDITION(atom, "bogus atom");
   if (atom->getAtomicNum() == 1) {
     // the simple case: the atom is flagged as being an H and
@@ -1458,11 +1484,13 @@ HydrogenType isQueryH(const Atom *atom) {
     }
     if (res.first) {     // hasH
       if (res.second) {  // inOr
-        BOOST_LOG(rdWarningLog)
-            << "WARNING: merging explicit H queries involved "
-               "in ORs is not supported. This query will not "
-               "be merged"
-            << std::endl;
+        if (warn) {
+          BOOST_LOG(rdWarningLog)
+              << "WARNING: merging explicit H queries involved "
+                 "in ORs is not supported. This query will not "
+                 "be merged"
+              << std::endl;
+        }
         return HydrogenType::UnMergableQueryHydrogen;
       } else {
         return HydrogenType::QueryHydrogen;
@@ -1604,11 +1632,9 @@ bool needsHs(const ROMol &mol) {
 
 std::pair<bool, bool> hasQueryHs(const ROMol &mol) {
   bool queryHs = false;
-  // We don't care about announcing ORs or other items during isQueryH
-  RDLog::LogStateSetter blocker;
 
   for (const auto atom : mol.atoms()) {
-    switch (isQueryH(atom)) {
+    switch (isQueryH(atom, /* warn= */ false)) {
       case HydrogenType::UnMergableQueryHydrogen:
         return std::make_pair(true, true);
       case HydrogenType::QueryHydrogen:
