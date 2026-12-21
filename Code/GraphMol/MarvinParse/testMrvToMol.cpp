@@ -362,6 +362,7 @@ class MrvTests {
       if (!molTest->expectedResult) {
         return;
       }
+      throw;
     }
     CHECK(molTest->expectedResult == true);
 
