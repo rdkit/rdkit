@@ -8641,6 +8641,10 @@ M  END
     self.assertTrue('V2000' in mb)
     self.assertTrue('  1  2  9  0' in mb)
 
+    # Github #10031: V2000 can't hold atom map numbers or isotopes above 999
+    with self.assertRaises(ValueError):
+      Chem.MolToV2KMolBlock(Chem.MolFromSmiles('[CH4:1000]'))
+
   def testFindMesoCenters(self):
     mol = Chem.MolFromSmiles('C[C@@H](Cl)C[C@H](C)Cl')
     self.assertIsNotNone(mol)
