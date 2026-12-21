@@ -718,16 +718,46 @@ Ring Finding and SSSR
 
 [Section taken from “Getting Started” document]
 
-As others have ranted about with more energy and eloquence than I intend to, the definition of a molecule's smallest set of smallest rings is not unique.
-In some high symmetry molecules, a “true” SSSR will give results that are unappealing.
-For example, the SSSR for cubane only contains 5 rings, even though there are “obviously” 6. This problem can be fixed by implementing a *small* (instead of *smallest*) set of smallest rings algorithm that returns symmetric results.
-This is the approach that we took with the RDKit in :py:func:`rdkit.Chem.GetSymmSSSR`.
+As others have ranted about with more energy and eloquence than I intend to, the
+definition of a molecule's smallest set of smallest rings is not unique. In some
+high symmetry molecules, a “true” SSSR will give results that are unappealing.
+For example, the SSSR for cubane only contains 5 rings, even though there are
+“obviously” 6. This problem can be fixed by implementing a *small* (instead of
+*smallest*) set of smallest rings algorithm that returns symmetric results. This
+is the approach that we took with the RDKit in
+:py:func:`rdkit.Chem.GetSymmSSSR`; we return the set of "Relevant Cycles"
+calculated using the RingDecomposerLib library [#RDL]_.
 
-Because it is sometimes useful to know the "true" SSSR rings, there is a :py:func:`rdkit.Chem.GetSSSR` function which returns this potentially non-unique set of rings.
+Because it is sometimes useful to know the "true" SSSR rings, there is a
+:py:func:`rdkit.Chem.GetSSSR` function which returns this potentially non-unique
+set of rings.
 
-For situations where you just care about knowing whether or not atoms/bonds are in rings, the RDKit provides the function
-:py:func:`rdkit.Chem.rdmolops.FastFindRings`. This does a depth-first traversal of the molecule graph and identifies atoms and bonds that
-are in rings.
+For situations where you just care about knowing whether or not atoms/bonds are
+in rings, the RDKit provides the function
+:py:func:`rdkit.Chem.rdmolops.FastFindRings`. This does a depth-first traversal
+of the molecule graph and identifies atoms and bonds that are in rings.
+
+Some highly symmetric molecules have a very large number of relevant cycles
+(symmetric smallest rings in the RDKit). One particularly pathological example
+of this is macrocycles made up of para-substituted rings:
+
+.. image:: images/pathological_sssr.png
+
+In these cases, the number of relevant cycles grows exponentially and is equal to 
+:math:`2^N +N`,
+where :math:`N` is the number of para-substituted rings in the macrocycle.
+
+In order to avoid exhausting the available memory when working with these
+systems, the RDKit caps the number of relevant cycles it will generate at 10000.
+For molecules that exceed this number, a warning will be output and the
+symmetric ring finding code will return 10000 + number of SSSR rings results
+(the SSSR result is always included).
+
+.. doctest::
+
+   >>> m = Chem.MolFromSmiles('C21CCC(CC1)' + 'CC1CCC(CC1)' * 40 + 'C2')
+   >>> m.GetRingInfo().NumRings()
+   10042
 
 
 Bridgehead Atoms
@@ -3167,6 +3197,7 @@ Here's are the current feature flags:
 .. [#riniker2] Riniker, S.; Landrum, G. A. "Better Informed Distance Geometry: Using What We Know To Improve Conformation Generation"  *J. Chem. Inf. Comp. Sci.* **55**:2562-74 (2015) https://doi.org/10.1021/acs.jcim.5b00654
 .. [#wangETKDG3] Wang, S.; Witek, J.; Landrum, G. A.; Riniker, S. "Improving Conformer Generation for Small Rings and Macrocycles Based on Distance Geometry and Experimental Torsional-Angle Preferences." *J. Chem. Inf. Model.* **60**, 2044–58 (2020). https://doi.org/10.1021/acs.jcim.0c00025
 .. [#spellmeyerDG] Spellmeyer, D. C.; Wong, A. K.; Bower, M. J.; Blaney, J. M. "Conformational analysis using distance geometry methods." *J. Mol. Graph. Modell.* **15**, 18–36 (1997). https://doi.org/10.1016/s1093-3263(97)00014-4
+.. [#RDL] Flachsenberg, F.; Andresen, N.; Rarey, M. "RingDecomposerLib: An Open-Source Implementation of Unique Ring Families and Other Cycle Bases." *J. Chem. Inf. Model.* **57**:122-126 (2017) https://github.com/rareylab/RingDecomposerLib
 
 
 License
