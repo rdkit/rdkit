@@ -24,6 +24,8 @@
 #include <GraphMol/FileParsers/FileParsers.h>
 #include <RDGeneral/Invariant.h>
 #include <DataStructs/ExplicitBitVect.h>
+#include <DataStructs/BitOps.h>
+#include <GraphMol/Substruct/SubstructMatch.h>
 #include <fstream>
 #include <cstdio>
 #include "AvalonTools.h"
@@ -620,6 +622,316 @@ M  END
   TEST_ASSERT(res.second);
 }
 
+//
+// Tests documenting how aromaticity is handled when Avalon fingerprints are
+// used for substructure screening.
+//
+// What the Avalon toolkit does (see getFp() in AvalonTools.cpp and
+// CountFingerprintPatterns() in ssmatch.c):
+//
+//  - Molecules (isQuery=false) are fingerprinted twice and the bits are
+//    OR'd together:
+//      1. with the Avalon aromaticity model (PerceiveAromaticBonds()): only
+//         rings of size 4n+2 in which every atom carries exactly one in-ring
+//         double (or aromatic) bond become aromatic. Benzene and pyridine are
+//         aromatic, furan, pyrrole, thiophene, imidazole, etc. are not.
+//      2. with the Daylight-like model (PerceiveDYAromaticity()): five
+//         membered heteroaromatics are aromatic as well.
+//  - Queries (isQuery=true) are only fingerprinted once, using the Avalon
+//    model. Hydrogen counts are only taken from explicit H atoms and the
+//    similarity-only feature bits (0xF00000) are not set.
+//  - The ROMol overloads in AvalonTools hand the molecule to the toolkit as a
+//    Kekule mol block, so the toolkit does its own perception. If the input
+//    already contains aromatic bonds (bond type 4 in a mol block) both
+//    models leave those bonds aromatic.
+//
+// So the screen works as long as the query's (Avalon-model) features are
+// present in the target under one of the two models. That breaks down for
+// five membered heteroaromatics fused to a benzene ring: in the target the
+// benzene ring is aromatic under the Avalon model, which makes the shared
+// bond aromatic, while the five ring stays Kekule. A Kekule furan query
+// therefore has path features which are not present in benzofuran under
+// either model.
+//
+namespace {
+// feature flags from ssmatch.h
+constexpr unsigned int USE_RING_PATTERN = 0x000001;
+constexpr unsigned int USE_ATOM_SYMBOL_PATH = 0x000004;
+constexpr unsigned int USE_ATOM_CLASS_PATH = 0x000008;
+constexpr unsigned int USE_HCOUNT_PATH = 0x000040;
+constexpr unsigned int USE_HCOUNT_CLASS_PATH = 0x000080;
+constexpr unsigned int USE_HCOUNT_PAIR = 0x000100;
+constexpr unsigned int USE_BOND_PATH = 0x000200;
+constexpr unsigned int USE_FEATURE_PAIRS = 0x004000;
+constexpr unsigned int USE_NON_SSS_BITS = 0xF00000;
+
+constexpr unsigned int aromFPSize = 512;
+
+std::unique_ptr<RWMol> aromMol(const std::string &smi) {
+  std::unique_ptr<RWMol> res(SmilesToMol(smi));
+  TEST_ASSERT(res);
+  return res;
+}
+
+// fingerprint using the ROMol API: the toolkit gets a Kekule mol block
+ExplicitBitVect aromFP(const std::string &smi, bool isQuery,
+                       unsigned int flags = AvalonTools::avalonSSSBits) {
+  auto m = aromMol(smi);
+  ExplicitBitVect res(aromFPSize);
+  AvalonTools::getAvalonFP(*m, res, aromFPSize, isQuery, true, flags);
+  return res;
+}
+
+// fingerprint using a mol block which keeps RDKit's aromatic bonds (type 4)
+ExplicitBitVect aromBondFP(const std::string &smi, bool isQuery,
+                           unsigned int flags = AvalonTools::avalonSSSBits) {
+  auto m = aromMol(smi);
+  const bool includeStereo = true;
+  const int confId = -1;
+  const bool kekulize = false;
+  auto mb = MolToMolBlock(*m, includeStereo, confId, kekulize);
+  ExplicitBitVect res(aromFPSize);
+  AvalonTools::getAvalonFP(mb, false, res, aromFPSize, isQuery, true, flags);
+  return res;
+}
+
+bool rdkitMatches(const std::string &query, const std::string &target) {
+  auto q = aromMol(query);
+  auto t = aromMol(target);
+  MatchVectType mv;
+  return SubstructMatch(*t, *q, mv);
+}
+
+// true if every bit set in the query fingerprint is set in the target
+bool passesScreen(const ExplicitBitVect &queryFP,
+                  const ExplicitBitVect &targetFP) {
+  return AllProbeBitsMatch(queryFP, targetFP);
+}
+}  // namespace
+
+void testAromaticityModels() {
+  BOOST_LOG(rdInfoLog)
+      << "testing the two aromaticity models used for molecule fingerprints"
+      << std::endl;
+
+  // Rings that are aromatic in the Avalon model: the Kekule input is
+  // perceived as aromatic, so it does not matter whether the toolkit gets
+  // Kekule or aromatic bonds.
+  for (const auto smi : {"c1ccccc1", "Cc1ccccc1", "Cc1ccncc1"}) {
+    TEST_ASSERT(aromFP(smi, false) == aromBondFP(smi, false));
+    TEST_ASSERT(aromFP(smi, true) == aromBondFP(smi, true));
+  }
+
+  // Five membered heteroaromatics are only aromatic in the Daylight-like
+  // model. From a Kekule input the molecule fingerprint contains the
+  // Kekule features (Avalon model) *and* the aromatic features (Daylight
+  // model). From an aromatic input both passes see aromatic bonds, so only the
+  // aromatic features are there.
+  for (const auto smi :
+       {"Cc1ccoc1", "Cc1cc[nH]c1", "Cc1ncc[nH]1", "c1ccoc1"}) {
+    auto kekFP = aromFP(smi, false);
+    auto aromaticFP = aromBondFP(smi, false);
+    TEST_ASSERT(kekFP != aromaticFP);
+    TEST_ASSERT(passesScreen(aromaticFP, kekFP));
+    TEST_ASSERT(kekFP.getNumOnBits() > aromaticFP.getNumOnBits());
+  }
+  // Thiophene is an exception: with aromatic bonds in the input the toolkit
+  // assigns a different implicit H count to the S, so the features which
+  // use H counts change as well and the aromatic-input fingerprint is no
+  // longer a subset.
+  {
+    const std::string smi = "Cc1ccsc1";
+    TEST_ASSERT(aromFP(smi, false).getNumOnBits() >
+                aromBondFP(smi, false).getNumOnBits());
+    TEST_ASSERT(!passesScreen(aromBondFP(smi, false), aromFP(smi, false)));
+    TEST_ASSERT(!passesScreen(aromBondFP(smi, false, USE_HCOUNT_PAIR),
+                              aromFP(smi, false, USE_HCOUNT_PAIR)));
+    // without the H count features it's fine
+    const auto noHFlags = AvalonTools::avalonSSSBits &
+                          ~(USE_HCOUNT_PATH | USE_HCOUNT_CLASS_PATH |
+                            USE_HCOUNT_PAIR);
+    TEST_ASSERT(passesScreen(aromBondFP(smi, false, noHFlags),
+                             aromFP(smi, false, noHFlags)));
+  }
+
+  // Queries only use the Avalon model, so a Kekule furan query contains
+  // Kekule features, an aromatic furan query has aromatic features. The two
+  // query fingerprints are quite different and the aromatic one has fewer
+  // bits.
+  {
+    auto kekQ = aromFP("c1ccoc1", true);
+    auto aromQ = aromBondFP("c1ccoc1", true);
+    TEST_ASSERT(kekQ.getNumOnBits() == 32);
+    TEST_ASSERT(aromQ.getNumOnBits() == 15);
+    TEST_ASSERT(!passesScreen(kekQ, aromQ));
+  }
+
+  // the SMILES-string API gives the same result as the ROMol API
+  for (const auto smi : {"c1ccoc1", "c1ccc2occc2c1", "Cc1cc[nH]c1"}) {
+    for (bool isQuery : {true, false}) {
+      ExplicitBitVect fromString(aromFPSize);
+      AvalonTools::getAvalonFP(smi, true, fromString, aromFPSize, isQuery);
+      TEST_ASSERT(fromString == aromFP(smi, isQuery));
+    }
+  }
+  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+}
+
+void testAromaticityAndScreening() {
+  BOOST_LOG(rdInfoLog)
+      << "testing the impact of aromaticity on substructure screening"
+      << std::endl;
+
+  // These are all fine: either the query ring is aromatic in the Avalon
+  // model (six rings), or the target ring is not fused to an Avalon-aromatic
+  // ring, so the target fingerprint has the Kekule features from the first
+  // pass.
+  const std::vector<std::pair<std::string, std::string>> goodPairs = {
+      {"c1ccccc1", "Cc1ccccc1"},
+      {"c1ccncc1", "c1ccc2ncccc2c1"},          // pyridine in quinoline
+      {"c1ccccc1", "c1ccc2[nH]ccc2c1"},        // benzene in indole
+      {"c1ccccc1", "c1ccc2occc2c1"},           // benzene in benzofuran
+      {"c1ccoc1", "Cc1ccoc1"},                 // furan in 3-methylfuran
+      {"c1ccoc1", "c1ccccc1-c1ccoc1"},         // furan in 3-phenylfuran
+      {"c1ccoc1", "C1CCc2occc2C1"},            // furan in tetrahydrobenzofuran
+      {"c1cc[nH]c1", "C1CCc2[nH]ccc2C1"},      // pyrrole in tetrahydroindole
+      {"c1ccc2occc2c1", "Cc1ccc2occc2c1"},     // benzofuran in methyl-
+      {"O=c1cccc[nH]1", "CN1C=CC=CC1=O"},      // 2-pyridone in N-methyl
+  };
+  for (const auto &[query, target] : goodPairs) {
+    TEST_ASSERT(rdkitMatches(query, target));
+    TEST_ASSERT(passesScreen(aromFP(query, true), aromFP(target, false)));
+  }
+
+  // Five membered heteroaromatics fused to a benzene ring: RDKit finds the
+  // substructure match but the fingerprint screen rejects the molecule
+  // (a false negative), no matter whether the query fingerprint is generated
+  // in query mode or not and no matter how the query is written.
+  const std::vector<std::pair<std::string, std::string>> badPairs = {
+      {"c1ccoc1", "c1ccc2occc2c1"},                // furan in benzofuran
+      {"C1=COC=C1", "c1ccc2occc2c1"},              // ... written Kekule
+      {"c1cc[nH]c1", "c1ccc2[nH]ccc2c1"},          // pyrrole in indole
+      {"c1ccsc1", "c1ccc2sccc2c1"},                // thiophene in benzothioph.
+      {"c1ncc[nH]1", "c1ccc2[nH]cnc2c1"},          // imidazole in benzimidazole
+      {"c1cc[nH]c1", "c1ccc2c(c1)[nH]c1ccccc12"},  // pyrrole in carbazole
+      {"c1ccoc1", "c1ccc2c(c1)oc1ccccc12"},        // furan in dibenzofuran
+  };
+  for (const auto &[query, target] : badPairs) {
+    TEST_ASSERT(rdkitMatches(query, target));
+    auto targetFP = aromFP(target, false);
+    TEST_ASSERT(!passesScreen(aromFP(query, true), targetFP));
+    TEST_ASSERT(!passesScreen(aromFP(query, false), targetFP));
+  }
+
+  // The problem is caused by the path features, which include the bond
+  // types along the path. Features which don't look at bond types are fine.
+  {
+    const std::string query = "c1ccoc1";
+    const std::string target = "c1ccc2occc2c1";
+    for (auto flag :
+         {USE_ATOM_SYMBOL_PATH, USE_ATOM_CLASS_PATH, USE_BOND_PATH}) {
+      TEST_ASSERT(!passesScreen(aromFP(query, true, flag),
+                                aromFP(target, false, flag)));
+    }
+    for (unsigned int flag = 1; flag <= USE_FEATURE_PAIRS; flag <<= 1) {
+      if (flag == USE_ATOM_SYMBOL_PATH || flag == USE_ATOM_CLASS_PATH ||
+          flag == USE_BOND_PATH) {
+        continue;
+      }
+      TEST_ASSERT(passesScreen(aromFP(query, true, flag),
+                               aromFP(target, false, flag)));
+    }
+    // the screen does work using only the ring features
+    TEST_ASSERT(passesScreen(aromFP(query, true, USE_RING_PATTERN),
+                             aromFP(target, false, USE_RING_PATTERN)));
+  }
+
+  // A workaround: generate the query fingerprint from a mol block which
+  // keeps the aromatic bonds. The query then only has aromatic features,
+  // which are present in the target from the Daylight-model pass. The price
+  // is a less selective screen: the query sets fewer bits.
+  // (RDKit perceives "C1=COC=C1" as aromatic, so it is also fine here)
+  for (const auto &[query, target] : badPairs) {
+    TEST_ASSERT(passesScreen(aromBondFP(query, true), aromFP(target, false)));
+    TEST_ASSERT(aromBondFP(query, true).getNumOnBits() <
+                aromFP(query, true).getNumOnBits());
+  }
+  for (const auto &[query, target] : goodPairs) {
+    TEST_ASSERT(passesScreen(aromBondFP(query, true), aromFP(target, false)));
+  }
+
+  // But the query and the target need to be generated from the same kind of
+  // input: if the target fingerprint is generated from aromatic bonds, it
+  // does not have the Kekule features of five membered heteroaromatics, so a
+  // Kekule query no longer matches even simple cases.
+  TEST_ASSERT(passesScreen(aromFP("c1ccoc1", true), aromFP("Cc1ccoc1", false)));
+  TEST_ASSERT(
+      !passesScreen(aromFP("c1ccoc1", true), aromBondFP("Cc1ccoc1", false)));
+  TEST_ASSERT(
+      passesScreen(aromBondFP("c1ccoc1", true), aromBondFP("Cc1ccoc1", false)));
+  // with benzene there's no difference
+  TEST_ASSERT(
+      passesScreen(aromFP("c1ccccc1", true), aromBondFP("Cc1ccccc1", false)));
+
+  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+}
+
+void testQueryFingerprintOptions() {
+  BOOST_LOG(rdInfoLog) << "testing the impact of isQuery and bitFlags on "
+                          "substructure screening"
+                       << std::endl;
+
+  // isQuery=false for a query: the hydrogen counts are computed from
+  // the valences, so substituting an H in the target gives a false negative.
+  // In query mode hydrogen counts only come from explicit H atoms.
+  const std::vector<std::pair<std::string, std::string>> hPairs = {
+      {"O=c1cccc[nH]1", "CN1C=CC=CC1=O"},  // 2-pyridone in N-methyl-pyridone
+      {"c1cn[nH]c1", "Cc1cn[nH]c1"},       // pyrazole in 4-methylpyrazole
+      {"c1ncc[nH]1", "Cc1ncc[nH]1"},       // imidazole in 4-methylimidazole
+  };
+  for (const auto &[query, target] : hPairs) {
+    TEST_ASSERT(rdkitMatches(query, target));
+    auto targetFP = aromFP(target, false);
+    TEST_ASSERT(passesScreen(aromFP(query, true), targetFP));
+    TEST_ASSERT(!passesScreen(aromFP(query, false), targetFP));
+    // the hydrogen pair feature is one of those that causes the problem
+    TEST_ASSERT(!passesScreen(aromFP(query, false, USE_HCOUNT_PAIR),
+                              aromFP(target, false, USE_HCOUNT_PAIR)));
+    TEST_ASSERT(passesScreen(aromFP(query, true, USE_HCOUNT_PAIR),
+                             aromFP(target, false, USE_HCOUNT_PAIR)));
+  }
+
+  // For a molecule, the query fingerprint is a subset of the molecule
+  // fingerprint and has fewer bits.
+  for (const auto smi : {"c1ccccc1", "c1ccoc1", "c1ccc2occc2c1",
+                         "O=c1cccc[nH]1", "CC(=O)Oc1ccccc1C(=O)O"}) {
+    auto qFP = aromFP(smi, true);
+    auto mFP = aromFP(smi, false);
+    TEST_ASSERT(passesScreen(qFP, mFP));
+    TEST_ASSERT(qFP.getNumOnBits() < mFP.getNumOnBits());
+  }
+
+  // The similarity-only bits (avalonSimilarityBits sets these in addition to
+  // the SSS bits) are never set in query mode, so they don't break screening
+  // if they are used for the query. They are set for molecules.
+  for (const auto &[query, target] :
+       std::vector<std::pair<std::string, std::string>>{
+           {"c1ccccc1", "c1ccc(cc1)-c1ccccc1"},
+           {"c1ccoc1", "Cc1ccoc1"},
+           {"C1CCCCC1", "C1CCCCC1C1CCCCC1"}}) {
+    TEST_ASSERT(aromFP(query, true, USE_NON_SSS_BITS).getNumOnBits() == 0);
+    TEST_ASSERT(aromFP(query, false, USE_NON_SSS_BITS).getNumOnBits() > 0);
+    TEST_ASSERT(aromFP(target, false, USE_NON_SSS_BITS).getNumOnBits() > 0);
+    TEST_ASSERT(aromFP(query, true, AvalonTools::avalonSimilarityBits) ==
+                aromFP(query, true, AvalonTools::avalonSSSBits));
+    TEST_ASSERT(
+        passesScreen(aromFP(query, true, AvalonTools::avalonSimilarityBits),
+                     aromFP(target, false, AvalonTools::avalonSimilarityBits)));
+  }
+
+  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+}
+
 int main() {
   RDLog::InitLogs();
 #if 1
@@ -643,6 +955,9 @@ int main() {
   testBigMoleculeNoNewlineInInitString();
   testCrashOnCtabMisalignment();
   testCrashOnBondAtomIdxOutOfBounds();
+  testAromaticityModels();
+  testAromaticityAndScreening();
+  testQueryFingerprintOptions();
 
   return 0;
 }
