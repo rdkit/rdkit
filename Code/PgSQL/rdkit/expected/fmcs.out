@@ -25,4 +25,10 @@ select public.mol_from_smiles('CCO'::text), public.fmcs_smiles('CC CC'::text);
  CCO             | [#6]-[#6]
 (1 row)
 
+select public.fmcs_smiles('CCO CCN'::text), public.fmcs_smiles('CCO CCN'::text, '{"AtomCompare": "Any"}'::text);
+ fmcs_smiles |    fmcs_smiles    
+-------------+-------------------
+ [#6]-[#6]   | [#6]-[#6]-[#8,#7]
+(1 row)
+
 reset search_path;
