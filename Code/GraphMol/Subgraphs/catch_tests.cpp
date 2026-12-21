@@ -18,6 +18,26 @@
 
 using namespace RDKit;
 
+TEST_CASE("github #7195: path discriminators round the isotope term",
+          "[subgraph][bug]") {
+  // calcPathDiscriminators (used by the fragment catalog) builds the same
+  // isotope mass-difference term as the Morgan invariants, so it must round
+  // rather than truncate toward zero. Otherwise 13C collapses onto ordinary
+  // carbon, while 12C should still match it.
+  Subgraphs::PATH_TYPE path = {0};  // the single heavy-atom bond (C-O)
+  auto m13 = "[13CH3]O"_smiles;
+  auto m12 = "[12CH3]O"_smiles;
+  auto mC = "CO"_smiles;
+  REQUIRE(m13);
+  REQUIRE(m12);
+  REQUIRE(mC);
+  auto d13 = Subgraphs::calcPathDiscriminators(*m13, path);
+  auto d12 = Subgraphs::calcPathDiscriminators(*m12, path);
+  auto dC = Subgraphs::calcPathDiscriminators(*mC, path);
+  CHECK(d13 != dC);
+  CHECK(d12 == dC);
+}
+
 TEST_CASE("shortestPathsOnly") {
   SECTION("basics, findAllPathsOfLengthN") {
     auto m = "CC1CCC1"_smiles;

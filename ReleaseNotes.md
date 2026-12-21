@@ -25,12 +25,12 @@ Co5mos, İlker YILMAZ
   function CalcNumBridgeheadAtoms() may now return different results for some
   molecules. To reflect this, the version number of that descriptor has been
   increased from 2.0 to 3.0.
-- The isotope term in the Morgan and RDKit fingerprint atom invariants is now
-  rounded instead of truncated toward zero. Isotopes within 1 amu of an
-  element's average atomic weight (e.g. 13C, 11C, 15N, 18F) are no longer
-  collapsed onto the unlabeled atom, so fingerprint bit IDs for
-  isotope-labeled molecules may change. Unlabeled molecules are unaffected
-  (#7195).
+- The isotope term in the Morgan fingerprint atom invariants, and in the
+  subgraph path discriminators used by the fragment catalog, is now rounded
+  instead of truncated toward zero. Isotopes within 1 amu of an element's
+  average atomic weight (e.g. 13C, 11C, 15N, 18F) are no longer collapsed onto
+  the unlabeled atom, so Morgan fingerprint bit IDs for isotope-labeled
+  molecules may change. Unlabeled molecules are unaffected (#7195).
 
 ## Code removed in this release:
 
