@@ -55,15 +55,14 @@ std::vector<RDGeom::Point3D> pythonToPoints(const python::object &points) {
 
 PyObject *computeESPHelper(const RDKit::ROMol &mol,
                            const python::object &charges,
-                           const python::object &points, int confId,
-                           int numThreads) {
+                           const python::object &points, int confId) {
   std::vector<double> chargeVect;
   pythonObjectToVect(charges, chargeVect);
   auto pts = pythonToPoints(points);
   std::vector<double> esp;
   {
     NOGIL gil;
-    esp = computeESP(mol, chargeVect, pts, confId, numThreads);
+    esp = computeESP(mol, chargeVect, pts, confId);
   }
   npy_intp dim = esp.size();
   auto *res = (PyArrayObject *)PyArray_SimpleNew(1, &dim, NPY_DOUBLE);
@@ -102,8 +101,6 @@ ARGUMENTS:
   - points: the points (in Angstrom) at which the ESP is evaluated. These can
     be Point3D objects or (x, y, z) sequences, e.g. an Nx3 numpy array.
   - confId: the conformer to use (defaults to -1)
-  - numThreads: the number of threads to use. Values <= 0 mean all
-    available threads less abs(numThreads). (defaults to 1)
 
 RETURNS: a numpy array with the ESP at each of the points
 
@@ -112,7 +109,6 @@ with an atom that has a non-zero charge has an infinite potential.
 )DOC";
   python::def("ComputeESP", computeESPHelper,
               (python::arg("mol"), python::arg("charges"),
-               python::arg("points"), python::arg("confId") = -1,
-               python::arg("numThreads") = 1),
+               python::arg("points"), python::arg("confId") = -1),
               docString.c_str());
 }

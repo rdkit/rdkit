@@ -51,14 +51,14 @@ std::vector<RDGeom::Point3D> pythonToPoints(const nb::object &points) {
 
 nb::ndarray<nb::numpy, double, nb::ndim<1>> computeESPHelper(
     const RDKit::ROMol &mol, const nb::object &charges,
-    const nb::object &points, int confId, int numThreads) {
+    const nb::object &points, int confId) {
   std::vector<double> chargeVect;
   pythonObjectToVect(charges, chargeVect);
   auto pts = pythonToPoints(points);
   std::vector<double> esp;
   {
     NOGIL gil;
-    esp = computeESP(mol, chargeVect, pts, confId, numThreads);
+    esp = computeESP(mol, chargeVect, pts, confId);
   }
   const size_t n = esp.size();
   auto *data = new double[n];
@@ -79,7 +79,7 @@ NB_MODULE(rdElectrostaticPotential, m) {
       "a molecule from atomic partial charges";
 
   m.def("ComputeESP", &computeESPHelper, "mol"_a, "charges"_a, "points"_a.none(),
-        "confId"_a = -1, "numThreads"_a = 1,
+        "confId"_a = -1,
         R"DOC(Computes the electrostatic potential (ESP) of a molecule at a set of points.
 
 The ESP is evaluated with Coulomb's law for the atomic point charges in vacuum:
@@ -99,8 +99,6 @@ ARGUMENTS:
   - points: the points (in Angstrom) at which the ESP is evaluated. These can
     be Point3D objects or (x, y, z) sequences, e.g. an Nx3 numpy array.
   - confId: the conformer to use (defaults to -1)
-  - numThreads: the number of threads to use. Values <= 0 mean all
-    available threads less abs(numThreads). (defaults to 1)
 
 RETURNS: a numpy array with the ESP at each of the points
 

@@ -61,11 +61,6 @@ class TestCase(unittest.TestCase):
     # the molecule is an anion, so the ESP is negative on average
     self.assertLess(esp.mean(), 0.0)
 
-    mt = rdESP.ComputeESP(mol, charges, points, numThreads=4)
-    np.testing.assert_array_equal(mt, esp)
-    mt = rdESP.ComputeESP(mol, charges, points, numThreads=0)
-    np.testing.assert_array_equal(mt, esp)
-
   def testConformers(self):
     mol = Chem.MolFromSmiles('[Na+] |(0,0,0)|')
     self.assertIsNotNone(mol)

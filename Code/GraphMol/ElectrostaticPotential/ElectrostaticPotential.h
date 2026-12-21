@@ -51,9 +51,6 @@ namespace ElectrostaticPotential {
                   one per atom of \c mol
   \param points   the points (in Angstrom) at which the ESP is evaluated
   \param confId   the conformer of \c mol to use
-  \param numThreads  the number of threads to use. Values <= 0 are interpreted
-                  as "use all available threads less abs(numThreads)".
-                  This is ignored if the RDKit was built without thread support.
 
   \return a vector with the ESP at each of the \c points
 
@@ -66,8 +63,7 @@ namespace ElectrostaticPotential {
 */
 RDKIT_ELECTROSTATICPOTENTIAL_EXPORT std::vector<double> computeESP(
     const ROMol &mol, const std::vector<double> &charges,
-    const std::vector<RDGeom::Point3D> &points, int confId = -1,
-    int numThreads = 1);
+    const std::vector<RDGeom::Point3D> &points, int confId = -1);
 
 }  // namespace ElectrostaticPotential
 }  // namespace RDKit

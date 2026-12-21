@@ -121,16 +121,6 @@ TEST_CASE("water with surface points") {
       computeESP(*mol, charges, {Point3D(0, 0, 2.0), Point3D(0, 0, -2.0)});
   CHECK(sides[0] < 0.0);
   CHECK(sides[1] > 0.0);
-
-  SECTION("multithreading gives the same results") {
-    for (int numThreads : {2, 3, 7, 0, 1000}) {
-      auto mtEsp = computeESP(*mol, charges, points, -1, numThreads);
-      REQUIRE(mtEsp.size() == esp.size());
-      for (unsigned int i = 0; i < esp.size(); ++i) {
-        CHECK(mtEsp[i] == esp[i]);
-      }
-    }
-  }
 }
 
 TEST_CASE("conformer selection") {

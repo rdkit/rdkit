@@ -20,15 +20,11 @@
 #include <GraphMol/ROMol.h>
 #include <GraphMol/Conformer.h>
 #include <RDGeneral/Exceptions.h>
-#include <RDGeneral/RDThreads.h>
 
 #include <algorithm>
 #include <cmath>
 #include <string>
-
-#ifdef RDK_BUILD_THREADSAFE_SSS
-#include <thread>
-#endif
+#include <execution>
 
 namespace RDKit {
 namespace ElectrostaticPotential {
@@ -43,34 +39,17 @@ struct ChargeSite {
   double z;
   double q;
 };
-
-void evaluateRange(const std::vector<ChargeSite> &sites,
-                   const std::vector<RDGeom::Point3D> &points,
-                   double prefactor, size_t begin, size_t end,
-                   std::vector<double> &res) {
-  for (auto pi = begin; pi < end; ++pi) {
-    const auto &pt = points[pi];
-    double v = 0.0;
-    for (const auto &site : sites) {
-      const double dx = pt.x - site.x;
-      const double dy = pt.y - site.y;
-      const double dz = pt.z - site.z;
-      v += site.q / std::sqrt(dx * dx + dy * dy + dz * dz);
-    }
-    res[pi] = prefactor * v;
-  }
-}
 }  // namespace
 
 std::vector<double> computeESP(const ROMol &mol,
                                const std::vector<double> &charges,
                                const std::vector<RDGeom::Point3D> &points,
-                               int confId, int numThreads) {
+                               int confId) {
   if (charges.size() != mol.getNumAtoms()) {
-    throw ValueErrorException(
-        "number of charges (" + std::to_string(charges.size()) +
-        ") does not match the number of atoms (" +
-        std::to_string(mol.getNumAtoms()) + ")");
+    throw ValueErrorException("number of charges (" +
+                              std::to_string(charges.size()) +
+                              ") does not match the number of atoms (" +
+                              std::to_string(mol.getNumAtoms()) + ")");
   }
   constexpr double prefactor = bohrInAngstrom;
   const auto &conf = mol.getConformer(confId);
@@ -90,30 +69,19 @@ std::vector<double> computeESP(const ROMol &mol,
   if (points.empty()) {
     return res;
   }
-
-  auto nThreads = static_cast<size_t>(getNumThreadsToUse(numThreads));
-  nThreads = std::min(nThreads, points.size());
-#ifdef RDK_BUILD_THREADSAFE_SSS
-  if (nThreads > 1) {
-    std::vector<std::thread> threads;
-    threads.reserve(nThreads);
-    const auto blockSize = (points.size() + nThreads - 1) / nThreads;
-    for (size_t ti = 0; ti < nThreads; ++ti) {
-      const auto begin = ti * blockSize;
-      const auto end = std::min(points.size(), begin + blockSize);
-      if (begin >= end) {
-        break;
-      }
-      threads.emplace_back(evaluateRange, std::cref(sites), std::cref(points),
-                           prefactor, begin, end, std::ref(res));
-    }
-    for (auto &thread : threads) {
-      thread.join();
-    }
-    return res;
-  }
-#endif
-  evaluateRange(sites, points, prefactor, 0, points.size(), res);
+  // note that this can be easily, and effectively, parallelized using
+  // std::execution::par
+  std::transform(points.begin(), points.end(), res.begin(),
+                 [&sites, prefactor](const auto &pt) {
+                   double v = 0.0;
+                   for (const auto &site : sites) {
+                     const double dx = pt.x - site.x;
+                     const double dy = pt.y - site.y;
+                     const double dz = pt.z - site.z;
+                     v += site.q / std::sqrt(dx * dx + dy * dy + dz * dz);
+                   }
+                   return prefactor * v;
+                 });
   return res;
 }
 
