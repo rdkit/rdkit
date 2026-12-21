@@ -30,6 +30,7 @@
 #
 
 import doctest
+import gc
 import importlib.util
 import os
 import pickle
@@ -789,6 +790,23 @@ M  END
       self.assertFalse(nrxn is None)
       self.assertEqual(nrxn.GetNumReactantTemplates(), 2)
       self.assertEqual(nrxn.GetNumProductTemplates(), 1)
+
+  def testTemplatesKeepReactionAlive(self):
+    rxn = rdChemReactions.ReactionFromSmarts('[C:1]=[O:2].[N:3]>[Pd]>[C:1]([N:3])[O:2]')
+    reactant = rxn.GetReactantTemplate(1)
+    product = rxn.GetProductTemplate(0)
+    agent = rxn.GetAgentTemplate(0)
+    reactants = rxn.GetReactants()
+    products = rxn.GetProducts()
+    agents = rxn.GetAgents()
+    del rxn
+    gc.collect()
+    self.assertEqual(Chem.MolToSmarts(reactant), '[N:3]')
+    self.assertEqual(Chem.MolToSmarts(product), '[C:1]([N:3])[O:2]')
+    self.assertEqual(Chem.MolToSmarts(agent), '[#46]')
+    self.assertEqual([Chem.MolToSmarts(m) for m in reactants], ['[C:1]=[O:2]', '[N:3]'])
+    self.assertEqual([Chem.MolToSmarts(m) for m in products], ['[C:1]([N:3])[O:2]'])
+    self.assertEqual([Chem.MolToSmarts(m) for m in agents], ['[#46]'])
 
 
 def _getProductCXSMILES(product):
