@@ -2653,7 +2653,7 @@ Displaying Electrostatic Potential on a Molecular Surface in Jupyter Notebooks
       val = abs(val-1)
       clr = colors.rgb2hex(cm(val))
       v.addSphere({'center': {'x': ap.x, 'y': ap.y, 'z': ap.z}, 'radius': 0.1, 'color': clr})
-      v.show()
+   v.show()
 
 Here's what the result looks like:
 
