@@ -4,10 +4,10 @@
 import os
 import random
 import unittest
+from unittest import mock
 
 from rdkit import Chem, RDConfig
 from rdkit.Chem import AllChem, TorsionFingerprints
-
 
 class TestCase(unittest.TestCase):
 
@@ -29,6 +29,65 @@ class TestCase(unittest.TestCase):
     # the RMS with itself must be zero
     rms2 = AllChem.GetConformerRMS(m1, 0, 0, prealigned=True)
     self.assertAlmostEqual(rms2, 0.0, 4)
+
+  def testConformerRMSMatrixEmptyMolecule(self):
+    mol = Chem.Mol()
+    for _ in range(2):
+      for prealigned in (False, True):
+        self.assertEqual(AllChem.GetConformerRMSMatrix(mol, prealigned=prealigned), [])
+      mol.AddConformer(Chem.Conformer(0), assignId=True)
+
+    # No native RMS or alignment routine should receive empty coordinate sets.
+    with mock.patch.multiple(AllChem, CalcRMS=mock.DEFAULT,
+                             AlignMolConformers=mock.DEFAULT) as native:
+      for prealigned in (False, True):
+        with self.subTest(prealigned=prealigned), self.assertRaises(ZeroDivisionError):
+          AllChem.GetConformerRMSMatrix(mol, prealigned=prealigned)
+      for routine in native.values():
+        routine.assert_not_called()
+
+  def testConformerRMSMatrixAlignmentSubset(self):
+    mol = Chem.MolFromSmiles('CCCC')
+    # The first three atoms superimpose. The fourth rotates around the central bond.
+    for offset, end in enumerate(((2., 1.4, 0.), (2., -1.4, 0.), (2., 0., 1.4))):
+      conf = Chem.Conformer(4)
+      for idx, (x, y, z) in enumerate(((-0.5, 1.4, 0.), (0., 0., 0.), (1.5, 0., 0.), end)):
+        conf.SetAtomPosition(idx, (x + offset, y, z))
+      mol.AddConformer(conf, assignId=True)
+
+    atoms = [0, 1, 2]
+    # Without alignment the selected atoms differ only by the translations.
+    self.assertEqual(AllChem.GetConformerRMSMatrix(mol, atoms, prealigned=True), [1., 2., 1.])
+    aligned = AllChem.GetConformerRMSMatrix(mol, atoms)
+    for result in (aligned, AllChem.GetConformerRMSMatrix(mol, atoms, prealigned=True)):
+      self.assertEqual(len(result), 3)
+      for rms in result:
+        self.assertAlmostEqual(rms, 0.)
+
+    # Measuring all atoms on the same coordinates includes the moving fourth atom.
+    expected = [1.4, 1.4 / 2**0.5, 1.4 / 2**0.5]
+    for atomIds in (None, []):
+      result = AllChem.GetConformerRMSMatrix(mol, atomIds, prealigned=True)
+      self.assertEqual(len(result), len(expected))
+      for rms, ref in zip(result, expected):
+        self.assertAlmostEqual(rms, ref)
+
+  def testConformerRMSMatrixScaledSubset(self):
+    mol = Chem.MolFromSmiles('CCCC')
+    for s in (1., 2., 3.):
+      conf = Chem.Conformer(4)
+      for idx, xyz in enumerate(((s, 0., 0.), (0., 0., 1.), (0., s, 0.), (-s, -s, 0.))):
+        conf.SetAtomPosition(idx, xyz)
+      mol.AddConformer(conf, assignId=True)
+
+    # The selected triangle expands around its centroid. Between adjacent scales
+    # the squared displacements are 1, 1 and 2, so its RMS is sqrt(4/3).
+    rms = (4. / 3.)**0.5
+    for prealigned in (False, True):
+      result = AllChem.GetConformerRMSMatrix(mol, [0, 2, 3], prealigned)
+      self.assertEqual(len(result), 3)
+      for actual, expected in zip(result, (rms, 2. * rms, rms)):
+        self.assertAlmostEqual(actual, expected)
 
   def testConformerRMSMatrix(self):
     m1 = Chem.MultiConfMolFromSDF(os.path.join(RDConfig.RDCodeDir, "Chem/test_data/biaryl.sdf"),
@@ -207,353 +266,6 @@ class TestCase(unittest.TestCase):
   def testDetectBondStereoChemistry(self):
     self.assertBondStereoRoundTrips('cis.sdf')
     self.assertBondStereoRoundTrips('trans.sdf')
-
-  def testEnumerateStereoisomersBasic(self):
-    mol = Chem.MolFromSmiles('CC(F)=CC(Cl)C')
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(mol):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(len(smiles), 4)
-
-  def testEnumerateStereoisomersLargeRandomSample(self):
-    # near max number of stereo centers allowed
-    mol = Chem.MolFromSmiles('CC(F)=CC(Cl)C' * 31)
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(mol):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(len(smiles), 1024)
-
-  def testEnumerateStereoisomersWithCrazyNumberOfCenters(self):
-    # insanely large numbers of isomers aren't a problem
-    mol = Chem.MolFromSmiles('CC(F)=CC(Cl)C' * 101)
-    opts = AllChem.StereoEnumerationOptions(rand=None, maxIsomers=13)
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(len(smiles), 13)
-
-  def testEnumerateStereoisomersRandomSamplingShouldBeDeterministicAndPortable(self):
-    mol = Chem.MolFromSmiles('CC(F)=CC(Cl)C=C(Br)C(I)N')
-    opts = AllChem.StereoEnumerationOptions(maxIsomers=2)
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    expected = set([
-      'C/C(F)=C\\[C@H](Cl)/C=C(/Br)[C@H](N)I',
-      'C/C(F)=C/[C@@H](Cl)/C=C(/Br)[C@H](N)I',
-    ])
-    self.assertEqual(smiles, expected)
-
-  def testEnumerateStereoisomersMaxIsomersShouldBeReturnedEvenWithTryEmbedding(self):
-    mol = Chem.MolFromSmiles('BrC=CC1OC(C2)(F)C2(Cl)C1')
-    opts = AllChem.StereoEnumerationOptions(tryEmbedding=True, maxIsomers=8)
-    isomers = set()
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      isomers.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(len(isomers), 8)
-
-  def testEnumerateStereoisomersTryEmbeddingShouldNotInfiniteLoopWhenMaxIsomersIsLargerThanActual(
-      self):
-    mol = Chem.MolFromSmiles('BrC=CC1OC(C2)(F)C2(Cl)C1')
-    opts = AllChem.StereoEnumerationOptions(tryEmbedding=True, maxIsomers=1024)
-    isomers = set()
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      isomers.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(len(isomers), 8)
-
-  def testEnumerateStereoisomersRandomSeeding(self):
-    opts = AllChem.StereoEnumerationOptions(rand=None, maxIsomers=3)
-    mol = Chem.MolFromSmiles('CC(F)=CC(Cl)C')
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(
-      smiles, set([
-        'C/C(F)=C/[C@@H](C)Cl',
-        'C/C(F)=C\\[C@H](C)Cl',
-        'C/C(F)=C\\[C@@H](C)Cl',
-      ]))
-
-    opts = AllChem.StereoEnumerationOptions(rand=0xDEADBEEF)
-    mol = Chem.MolFromSmiles('c1ccc2c(c1)C(=O)N(C2=O)C3CCC(=O)NC3=O')
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(
-      smiles,
-      set([
-        'O=C1CC[C@@H](N2C(=O)c3ccccc3C2=O)C(=O)N1',
-        'O=C1CC[C@H](N2C(=O)c3ccccc3C2=O)C(=O)N1',
-      ]))
-
-    class DeterministicRandom(random.Random):
-
-      def __init__(self):
-        random.Random.__init__(self)
-        self.count = 0
-
-      def getrandbits(self, n_bits):
-        c = self.count
-        self.count += 1
-        return c
-
-    # start with the non-seeded version, just to make sure we get everything
-    mol = Chem.MolFromSmiles('CCCC(=C(CCl)C(C)CBr)[C@H](F)C(C)C')
-    opts = AllChem.StereoEnumerationOptions()
-    smiles = list(
-      Chem.MolToSmiles(i, isomericSmiles=True) for i in AllChem.EnumerateStereoisomers(mol))
-    self.assertEqual(smiles, [
-      'CCC/C(=C(/CCl)[C@H](C)CBr)[C@H](F)C(C)C',
-      'CCC/C(=C(/CCl)[C@@H](C)CBr)[C@H](F)C(C)C',
-      'CCC/C(=C(\\CCl)[C@H](C)CBr)[C@H](F)C(C)C',
-      'CCC/C(=C(\\CCl)[C@@H](C)CBr)[C@H](F)C(C)C',
-    ])
-    rand = DeterministicRandom()
-    opts = AllChem.StereoEnumerationOptions(rand=rand, maxIsomers=3)
-    smiles = list()
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.append(Chem.MolToSmiles(m, isomericSmiles=True))
-    smiles.sort()
-    self.assertEqual(smiles, [
-      'CCC/C(=C(/CCl)[C@@H](C)CBr)[C@H](F)C(C)C',
-      'CCC/C(=C(/CCl)[C@H](C)CBr)[C@H](F)C(C)C',
-      'CCC/C(=C(\\CCl)[C@H](C)CBr)[C@H](F)C(C)C',
-    ])
-
-  def testEnumerateStereoisomersOnlyUnassigned(self):
-    # shouldn't enumerate anything
-    fully_assigned = Chem.MolFromSmiles('C/C(F)=C/[C@@H](C)Cl')
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(fully_assigned):
-      self.assertEqual(m.HasProp('_MolFileChiralFlag'), False)
-      smiles.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(smiles, set(['C/C(F)=C/[C@@H](C)Cl']))
-
-    # should only enumerate the bond stereo
-    partially_assigned = Chem.MolFromSmiles('CC(F)=C[C@@H](C)Cl')
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(partially_assigned):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(smiles, set([
-      'C/C(F)=C/[C@@H](C)Cl',
-      'C/C(F)=C\\[C@@H](C)Cl',
-    ]))
-
-    # should enumerate everything
-    opts = AllChem.StereoEnumerationOptions(onlyUnassigned=False)
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(fully_assigned, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    print(smiles)
-    self.assertEqual(
-      smiles,
-      set([
-        'C/C(F)=C\\[C@@H](C)Cl',
-        'C/C(F)=C\\[C@H](C)Cl',
-        'C/C(F)=C/[C@H](C)Cl',
-        'C/C(F)=C/[C@@H](C)Cl',
-      ]))
-
-  def testEnumerateStereoisomersOnlyUnique(self):
-    mol = Chem.MolFromSmiles('FC(Cl)C(Cl)F')
-    opts = AllChem.StereoEnumerationOptions(unique=False)
-    smiles = []
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.append(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(len(smiles), 4)
-    self.assertEqual(len(set(smiles)), 3)
-
-    mol = Chem.MolFromSmiles('FC(Cl)C(Cl)F')
-    opts = AllChem.StereoEnumerationOptions(unique=True)
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(
-      smiles, set(['F[C@@H](Cl)[C@@H](F)Cl', 'F[C@H](Cl)[C@@H](F)Cl', 'F[C@H](Cl)[C@H](F)Cl']))
-
-    mol = Chem.MolFromSmiles('CC=CC=CC')
-    opts = AllChem.StereoEnumerationOptions(unique=False)
-    smiles = []
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.append(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(len(smiles), 4)
-    self.assertEqual(len(set(smiles)), 3)
-
-    mol = Chem.MolFromSmiles('CC=CC=CC')
-    opts = AllChem.StereoEnumerationOptions(unique=True)
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(smiles, set(['C/C=C/C=C/C', 'C/C=C\\C=C\\C', 'C/C=C\\C=C/C']))
-
-    mol = Chem.MolFromSmiles('FC(Cl)C=CC=CC(F)Cl')
-    opts = AllChem.StereoEnumerationOptions(unique=False)
-    smiles = []
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.append(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(len(smiles), 16)
-    self.assertEqual(len(set(smiles)), 10)
-
-    mol = Chem.MolFromSmiles('FC(Cl)C=CC=CC(F)Cl')
-    opts = AllChem.StereoEnumerationOptions(unique=True)
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(
-      smiles,
-      set(
-        sorted([
-          'F[C@H](Cl)/C=C/C=C/[C@@H](F)Cl', 'F[C@H](Cl)/C=C/C=C/[C@H](F)Cl',
-          'F[C@@H](Cl)/C=C/C=C/[C@@H](F)Cl', 'F[C@@H](Cl)/C=C\\C=C\\[C@@H](F)Cl',
-          'F[C@H](Cl)/C=C\\C=C/[C@@H](F)Cl', 'F[C@H](Cl)/C=C/C=C\\[C@@H](F)Cl',
-          'F[C@H](Cl)/C=C\\C=C\\[C@H](F)Cl', 'F[C@@H](Cl)/C=C\\C=C/[C@@H](F)Cl',
-          'F[C@H](Cl)/C=C\\C=C/[C@H](F)Cl', 'F[C@H](Cl)/C=C\\C=C\\[C@@H](F)Cl'
-        ])))
-
-  def testEnumerateStereoisomersOnlyEnhancedStereo(self):
-    rdbase = os.environ["RDBASE"]
-    filename = os.path.join(rdbase, 'Code/GraphMol/FileParsers/test_data/two_centers_or.mol')
-    mol = Chem.MolFromMolFile(filename)
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(mol):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.add(Chem.MolToSmiles(m))
-    # switches the centers linked by an "OR", but not the absolute group
-    self.assertEqual(smiles, {r'C[C@H]([C@@H](C)F)[C@@H](C)Br', r'C[C@@H]([C@H](C)F)[C@@H](C)Br'})
-
-    # we need the SMILES without the influence of the stereo groups:
-    mol = Chem.RWMol(mol)
-    mol.SetStereoGroups([])
-    original_smiles = Chem.MolToSmiles(mol)
-    self.assertIn(original_smiles, smiles)
-
-  def testNoExtrasIfEnumeratingAllWithEnhancedStereo(self):
-    """
-    If the onlyUnassigned option is False, make sure that enhanced stereo
-    groups aren't double-counted.
-    """
-    rdbase = os.environ["RDBASE"]
-    filename = os.path.join(rdbase, 'Code/GraphMol/FileParsers/test_data/two_centers_or.mol')
-    mol = Chem.MolFromMolFile(filename)
-
-    opts = AllChem.StereoEnumerationOptions(onlyUnassigned=False, unique=False)
-    smiles = []
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.append(Chem.MolToSmiles(m))
-    print('!!!!', smiles)
-    self.assertEqual(len(smiles), len(set(smiles)))
-    self.assertEqual(len(smiles), 2**3)
-
-  def testIssue2890(self):
-    mol = Chem.MolFromSmiles('CC=CC')
-    mol.GetBondWithIdx(1).SetStereo(Chem.rdchem.BondStereo.STEREOANY)
-    isomers = []
-    for m in AllChem.EnumerateStereoisomers(mol):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      isomers.append(m)
-    self.assertEqual(len(isomers), 2)
-
-  def testIssue3231(self):
-    mol = Chem.MolFromSmiles(
-      'C[C@H](OC1=C(N)N=CC(C2=CN(C3C[C@H](C)NCC3)N=C2)=C1)C4=C(Cl)C=CC(F)=C4Cl')
-    Chem.AssignStereochemistry(mol, force=True, flagPossibleStereoCenters=True)
-    centers = Chem.FindMolChiralCenters(mol, includeUnassigned=True)
-    self.assertEqual(centers, [(1, 'S'), (12, '?'), (14, 'S')])
-    enumsi_opt = AllChem.StereoEnumerationOptions(maxIsomers=20, onlyUnassigned=False)
-    isomers = list(AllChem.EnumerateStereoisomers(mol, enumsi_opt))
-    chi_cents = []
-    for iso in isomers:
-      self.assertEqual(iso.GetProp('_MolFileChiralFlag'), '1')
-      Chem.AssignStereochemistry(iso)
-      chi_cents.append(Chem.FindMolChiralCenters(iso, includeUnassigned=True))
-    self.assertEqual(sorted(chi_cents), [
-      [(1, 'R'), (12, 'R'), (14, 'R')],
-      [(1, 'R'), (12, 'R'), (14, 'S')],
-      [(1, 'R'), (12, 'S'), (14, 'R')],
-      [(1, 'R'), (12, 'S'), (14, 'S')],
-      [(1, 'S'), (12, 'R'), (14, 'R')],
-      [(1, 'S'), (12, 'R'), (14, 'S')],
-      [(1, 'S'), (12, 'S'), (14, 'R')],
-      [(1, 'S'), (12, 'S'), (14, 'S')],
-    ])
-
-  def testIssue3505(self):
-    m = Chem.MolFromSmiles('CCC(C)Br')
-    mols = list(AllChem.EnumerateStereoisomers(m))
-    self.assertEqual(len(mols), 2)
-    for mol in mols:
-      self.assertEqual(mol.GetProp('_MolFileChiralFlag'), '1')
-      at = mol.GetAtomWithIdx(2)
-      self.assertIn(at.GetChiralTag(),
-                    [Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW])
-      self.assertTrue(at.HasProp("_ChiralityPossible"))
-
-  def testEnumerateEitherDoubleStereo(self):
-    """ EnumerateStereoisomers from MOL with explicit either cis/trans bond """
-    rdbase = os.environ["RDBASE"]
-    filename = os.path.join(rdbase, 'Code/GraphMol/FileParsers/test_data/simple_either.mol')
-    mol = Chem.MolFromMolFile(filename)
-    smiles = set()
-    for m in AllChem.EnumerateStereoisomers(mol):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      smiles.add(Chem.MolToSmiles(m, isomericSmiles=True))
-    self.assertEqual(smiles, {"C/C=C/C", "C/C=C\\C"})
-
-  def testTryEmbeddingManyChirals(self):
-    smiles = "C1" + "C(Cl)(Br)" * 40 + "C1"
-    mol = Chem.MolFromSmiles(smiles)
-    opts = AllChem.StereoEnumerationOptions(tryEmbedding=True, maxIsomers=2)
-    isomers = []
-    for m in AllChem.EnumerateStereoisomers(mol, opts):
-      self.assertEqual(m.GetProp('_MolFileChiralFlag'), '1')
-      isomers.append(m)
-    self.assertEqual(len(isomers), 2)
-
-  def testGithub6045(self):
-    mol = Chem.MolFromSmiles('O[C@H](Br)[C@H](F)C |&1:1,3|')
-    prods = list(AllChem.EnumerateStereoisomers(mol))
-    self.assertEqual(len(prods), 2)
-    for prod in prods:
-      self.assertEqual(prod.GetProp('_MolFileChiralFlag'), '1')
-      self.assertEqual(len(prod.GetStereoGroups()), 0)
-
-  def testGithub7516(self):
-    m = Chem.MolFromSmiles('CC1CC(C)C1')
-    sis = list(AllChem.EnumerateStereoisomers(m))
-    self.assertEqual(len(sis), 2)
-    self.assertEqual(Chem.MolToSmiles(sis[0]), 'C[C@H]1C[C@@H](C)C1')
-    self.assertEqual(Chem.MolToSmiles(sis[1]), 'C[C@H]1C[C@H](C)C1')
-
-    m = Chem.MolFromSmiles('COC(=O)C1CC(NC(N)=O)C1')
-    sis = list(AllChem.EnumerateStereoisomers(m))
-    self.assertEqual(len(sis), 2)
-
-    m = Chem.MolFromSmiles('O=C(NC1CC2[NH+](C(C1)CC2)Cc3ccccc3)N')
-    sis = list(AllChem.EnumerateStereoisomers(m))
-    self.assertEqual(len(sis), 8)
-
-  def testGithub7608(self):
-    m = Chem.MolFromSmiles('N=C(N1CCC1)NCCOc2ccc(C(F)(F)F)cc2')
-    sis = list(AllChem.EnumerateStereoisomers(m))
-    self.assertEqual(len(sis), 1)
 
 
 if __name__ == '__main__':

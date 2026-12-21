@@ -16,6 +16,7 @@
 #include "SmilesParseOps.h"
 #include <list>
 #include <algorithm>
+#include <boost/container/small_vector.hpp>
 #include <boost/dynamic_bitset.hpp>
 #include <boost/format.hpp>
 #include <RDGeneral/RDLog.h>
@@ -233,7 +234,7 @@ unsigned int GetBondOrdering(INT_LIST &bondOrdering, const RDKit::RWMol *mol,
             std::ostream_iterator<int>(std::cerr, " "));
   std::cerr << std::endl;
 #endif
-  std::list<SIZET_PAIR> neighbors;
+  boost::container::small_vector<SIZET_PAIR, 6> neighbors;
   // push this atom onto the list of neighbors (we'll use this
   // to find our place later):
   neighbors.emplace_back(atom->getIdx(), -1);
@@ -246,7 +247,7 @@ unsigned int GetBondOrdering(INT_LIST &bondOrdering, const RDKit::RWMol *mol,
     }
   }
   // sort the list of non-ring-closure bonds:
-  neighbors.sort();
+  std::sort(neighbors.begin(), neighbors.end());
 
   // find the location of this atom.  it pretty much has to be
   // first in the list, e.g for smiles like [C@](F)(Cl)(Br)I, or
@@ -632,6 +633,18 @@ void CloseMolRings(RWMol *mol, bool toleratePartials) {
     }
   }
 };
+
+void FinishMol(RWMol *mol) {
+  PRECONDITION(mol, "no molecule");
+  CloseMolRings(mol, false);
+  CheckChiralitySpecifications(mol, true);
+  SetUnspecifiedBondTypes(mol);
+  AdjustAtomChiralityFlags(mol);
+  // No sense leaving this bookmark intact:
+  if (mol->hasAtomBookmark(ci_RIGHTMOST_ATOM)) {
+    mol->clearAtomBookmark(ci_RIGHTMOST_ATOM);
+  }
+}
 
 void CleanupAfterParsing(RWMol *mol) {
   PRECONDITION(mol, "no molecule");

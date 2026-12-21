@@ -266,6 +266,7 @@ The features which are parsed include:
 - SGroup Data ``SgD``
 - polymer SGroups ``Sg``
 - SGroup Hierarchy ``SgH``
+- joint rings ``jr`` (RDKit extension, see below)
 
 The features which are written by :py:func:`rdkit.Chem.rdmolfiles.MolToCXSmiles` and
 :py:func:`rdkit.Chem.rdmolfiles.MolToCXSmarts` 
@@ -285,6 +286,7 @@ The features which are written by :py:func:`rdkit.Chem.rdmolfiles.MolToCXSmiles`
 - SGroup Data
 - polymer SGroups
 - SGroup Hierarchy
+- joint rings
 
 .. doctest::
 
@@ -297,6 +299,35 @@ The features which are written by :py:func:`rdkit.Chem.rdmolfiles.MolToCXSmiles`
   >>> m.GetBondWithIdx(0).SetBondType(Chem.BondType.ZERO)
   >>> Chem.MolToCXSmiles(m)
   'C~O |$C2;O1$,atomProp:0.p1.5:0.p2.A1:1.p1.2,Z:0|'
+
+
+RDKit Extensions to CXSMILES/CXSMARTS
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+joint rings (``jr``)
+""""""""""""""""""""
+
+This is an extension to CXSMARTS allowing you to specify sets of atoms that either must be or must not be part of the same ring.
+For example, applying the query ``CCCC |jr:0,1,-2,-3|`` specifies that atoms 0 and 1 must be part of the same ring, while atoms 2 and 3 must not be part of that ring.
+Any atom mentioned in a joint-ring query must be part of a ring, so atoms 2 and 3 above must still be ring atoms.
+
+So for this molecule:
+
+.. image:: images/jointrings_1.png
+
+``(2, 5, 6, 7)`` is one possible match, but ``(2, 3, 4, 5)`` is not allowed.
+
+.. doctest::
+
+  >>> q = Chem.MolFromSmarts('CCCC |jr:0,1,-2,-3|')
+  >>> mol = Chem.MolFromSmiles('CCC1CCC1C1CCC1')
+  >>> matches = mol.GetSubstructMatches(q)
+  >>> tuple(tuple(x) for x in matches)
+  ((2, 5, 6, 7), (2, 5, 6, 9), (4, 5, 6, 7), (4, 5, 6, 9))
+  >>> Chem.MolToCXSmarts(q)
+  '[C&R][C&R][C&R][C&R] |jr:0,1,-2,-3|'
+
+
 
 Reading molecule names
 ----------------------
@@ -351,7 +382,7 @@ Finally, if you disable parsing of both CXSMILES and names, then extra text in t
   >>> m5 is None
   True
 
-The examples in this sectin all used the SMILES parser, but the SMARTS parser behaves the same way.
+The examples in this section all used the SMILES parser, but the SMARTS parser behaves the same way.
 
 SMARTS Support and Extensions
 =============================
@@ -417,7 +448,7 @@ Range queries
 -------------
 Ranges of values can be provided for many query types that expect numeric values.
 The query types that currently support range queries are:
-``D``, ``h``, ``r``, ``R``, ``v``, ``x``, ``X``, ``z``, ``Z``, ``+``, ``-``
+``D``, ``h``, ``r``, ``R``, ``v``, ``x``, ``X``, ``z``, ``Z``, ``+``, ``-``, ``@``
 
 Here are some examples:
   - ``D{2-4}`` matches atoms that have between 2 and 4 (inclusive) explicit connections.
@@ -478,21 +509,22 @@ Z          "number of aliphatic heteroatom neighbors"  >0               Y       
 Bonds
 ^^^^^
 
-=========  ====================  ===================
-Primitive        Property               Notes
-=========  ====================  ===================
-""         "single or aromatic"  "unspecified bonds"
+=========  =========================  ==========================
+Primitive  Property                   Notes
+=========  =========================  ==========================
+""         "single or aromatic"       "unspecified bonds"
 \-         single
 =          double
 #          triple
 :          aromatic
 ~          "any bond"
 @          "ring bond"
+@{n}       "bond in exactly n rings"  "extension; range support"
 /          "directional"
 \\         "directional"
-->         "dative right"        extension
-<-         "dative left"         extension
-=========  ====================  ===================
+->         "dative right"             extension
+<-         "dative left"              extension
+=========  =========================  ==========================
 
 Hs in SMARTS
 ^^^^^^^^^^^^
@@ -681,8 +713,6 @@ Here's some code demonstrating that (and acting as a test):
   rdkit.Chem.rdchem.ChiralType.CHI_TETRAHEDRAL_CW
 
 
-
-
 Ring Finding and SSSR
 =====================
 
@@ -698,6 +728,27 @@ Because it is sometimes useful to know the "true" SSSR rings, there is a :py:fun
 For situations where you just care about knowing whether or not atoms/bonds are in rings, the RDKit provides the function
 :py:func:`rdkit.Chem.rdmolops.FastFindRings`. This does a depth-first traversal of the molecule graph and identifies atoms and bonds that
 are in rings.
+
+
+Bridgehead Atoms
+================
+
+A bridgehead is defined by two smallest rings that share at least two bonds and
+two bridgehead atoms that are members of those rings and which each have at
+least three ring bonds from the shared rings.
+
+Here's norbornane with the bridgehead atoms (2 and 5) and bonds shared between the rings highlighted.
+
+.. image:: images/bridgeheads.1.png
+
+The left part of the image below shows adamantane, with all of the atoms involved in bridgeheads highlighted. 
+In this case, there are six pairs of atoms defining bridgeheads: ``(1, 3), (1, 5), (1, 7), (3, 5), (3, 7), (5, 7)``
+
+.. image:: images/bridgeheads.2.png
+
+Cubane, shown on the right, has no bridgehead atoms since all of the pairs of
+smallest rings only share one bond.
+
 
 Stereochemistry
 ===============
@@ -1822,8 +1873,8 @@ Here are the steps involved, in order.
 
   10. ``setHybridization``: calculates the hybridization state of each atom
 
-  11. ``cleanupChirality``: removes chiral tags from atoms that are not sp3
-      hybridized.
+  11. ``cleanupChirality``: removes tetrahedral chiral tags from non-sp3 atoms, except
+      for eligible three-coordinate sp2 sulfur and selenium centers.
 
   12. ``adjustHs``: adds explicit Hs where necessary to preserve the chemistry.
       This is typically needed for heteroatoms in aromatic rings. The classic
@@ -2247,7 +2298,7 @@ Use cases
 The initial target is to not lose data on an ``V3k mol -> RDKit -> V3k mol`` round trip. Manipulation and depiction are future goals.
 
 It is possible to enumerate the elements of a ``StereoGroup`` using the function
-:py:func:`rdkit.Chem.EnumerateStereoisomers.EumerateStereoisomers`. Note that
+:py:func:`rdkit.Chem.rdEnumerateStereoisomers.StereoisomerEnumerator`. Note that
 this removes the ``StereoGroup`` information from the products since they now
 correspond to specific molecules:
 
@@ -2262,11 +2313,31 @@ correspond to specific molecules:
   rdkit.Chem.rdchem.StereoGroupType.STEREO_AND
   >>> [x.GetIdx() for x in m.GetStereoGroups()[1].GetAtoms()]
   [1]
-  >>> from rdkit.Chem.EnumerateStereoisomers import EnumerateStereoisomers
-  >>> [Chem.MolToCXSmiles(x) for x in EnumerateStereoisomers(m)]
+  >>> from rdkit.Chem.rdEnumerateStereoisomers import StereoisomerEnumerator
+  >>> [Chem.MolToCXSmiles(x) for x in StereoisomerEnumerator(m)]
   ['C[C@@H](F)C[C@H](O)Cl', 'C[C@H](F)C[C@H](O)Cl']
 
-Reactions also preserve ``StereoGroup``s. Product atoms are included in the ``StereoGroup`` as long as the reaction doesn't create or destroy chirality at the atom.
+If the molecule to enumerate contains ring systems, it is possible that some of the enumerated stereo isomers require a combination of stereochemistries
+that is not possible in 3D space. The ``StereoisomerEnumerator`` will, by default, attempt to identify and discard such impossible stereo isomers,
+returning only the stereo isomers that are possible in 3D space.
+
+.. image:: images/enumerate_stereoisomers_1.png
+
+This filtering feature is based on a series of patterns which are known to be impossible in 3D, so not all of these stereo isomers may be identified.
+This feature can be disabled by creating a ``StereoEnumerationOptions`` object, setting ``useRingSystemFilter = False`` on it, and then passing the
+options object to the ``StereoisomerEnumerator``:
+
+.. doctest ::
+
+  >>> from rdkit.Chem.rdEnumerateStereoisomers import StereoisomerEnumerator, StereoEnumerationOptions
+  >>> m = Chem.MolFromSmiles('C1CC2CCC1C2') # Norbornane
+  >>> [Chem.MolToCXSmiles(x) for x in StereoisomerEnumerator(m)]
+  ['C1C[C@H]2CC[C@@H]1C2']
+  >>> opts = StereoEnumerationOptions(useRingSystemFilter=False)
+  >>> [Chem.MolToCXSmiles(x) for x in StereoisomerEnumerator(m, opts)]
+  ['C1C[C@H]2CC[C@@H]1C2', 'C1C[C@H]2CC[C@H]1C2']
+
+Reactions also preserve ``StereoGroup``\ s. Product atoms are included in the ``StereoGroup`` as long as the reaction doesn't create or destroy chirality at the atom.
 
 .. doctest ::
 
@@ -2276,6 +2347,7 @@ Reactions also preserve ``StereoGroup``s. Product atoms are included in the ``St
   ...   for key in atom.GetPropsAsDict():
   ...    atom.ClearProp(key)
   ...
+  >>> m = Chem.MolFromSmiles('C[C@H](F)C[C@H](O)Cl |a:4,&1:1|')
   >>> rxn = AllChem.ReactionFromSmarts('[C:1]F >> [C:1]Br')
   >>> ps=rxn.RunReactants([m])
   >>> clearAllAtomProps(ps[0][0])

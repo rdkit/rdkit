@@ -1,5 +1,5 @@
 //
-//  Copyright (C) 2011-2013 Greg Landrum
+//  Copyright (C) 2011-2026 Greg Landrum and other RDKit contributors
 //
 //   @@ All Rights Reserved @@
 //  This file is part of the RDKit.
@@ -10,6 +10,7 @@
 
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/MolPickler.h>
+#include <GraphMol/Bridgeheads.h>
 #include <GraphMol/Descriptors/MolDescriptors.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/Substruct/SubstructMatch.h>
@@ -442,14 +443,19 @@ unsigned int calcNumSpiroAtoms(const ROMol &mol,
     atoms = &lAtoms;
   }
 
-  for (unsigned int i = 0; i < rInfo->atomRings().size(); ++i) {
-    const INT_VECT &ri = rInfo->atomRings()[i];
-    for (unsigned int j = i + 1; j < rInfo->atomRings().size(); ++j) {
-      const INT_VECT &rj = rInfo->atomRings()[j];
+  const auto atomRings = rInfo->atomRings();
+  for (unsigned int i = 0; i < atomRings.size(); ++i) {
+    const auto &ri = atomRings[i];
+    for (unsigned int j = i + 1; j < atomRings.size(); ++j) {
+      const auto &rj = atomRings[j];
       // EFF: using intersect here does more work and memory allocation than is
       // required
       INT_VECT inter;
-      Intersect(ri, rj, inter);
+      for (const auto atomIdx : ri) {
+        if (std::find(rj.begin(), rj.end(), atomIdx) != rj.end()) {
+          inter.push_back(atomIdx);
+        }
+      }
       if (inter.size() == 1) {
         if (std::find(atoms->begin(), atoms->end(), inter[0]) == atoms->end()) {
           atoms->push_back(inter[0]);
@@ -460,43 +466,15 @@ unsigned int calcNumSpiroAtoms(const ROMol &mol,
   return atoms->size();
 }
 
-const std::string NumBridgeheadAtomsVersion = "2.0.0";
+const std::string NumBridgeheadAtomsVersion = "3.0.0";
 unsigned int calcNumBridgeheadAtoms(const ROMol &mol,
                                     std::vector<unsigned int> *atoms) {
-  if (!mol.getRingInfo() || !mol.getRingInfo()->isSssrOrBetter()) {
-    MolOps::findSSSR(mol);
+  auto res = MolOps::findBridgeheadAtoms(mol);
+  if (atoms) {
+    atoms->clear();
+    atoms->insert(atoms->end(), res.begin(), res.end());
   }
-  const RingInfo *rInfo = mol.getRingInfo();
-  std::vector<unsigned int> lAtoms;
-  if (!atoms) {
-    atoms = &lAtoms;
-  }
-
-  for (unsigned int i = 0; i < rInfo->bondRings().size(); ++i) {
-    const INT_VECT &ri = rInfo->bondRings()[i];
-    for (unsigned int j = i + 1; j < rInfo->bondRings().size(); ++j) {
-      const INT_VECT &rj = rInfo->bondRings()[j];
-      // EFF: using intersect here does more work and memory allocation than is
-      // required
-      INT_VECT inter;
-      Intersect(ri, rj, inter);
-      if (inter.size() > 1) {
-        INT_VECT atomCounts(mol.getNumAtoms(), 0);
-        for (auto ii : inter) {
-          atomCounts[mol.getBondWithIdx(ii)->getBeginAtomIdx()] += 1;
-          atomCounts[mol.getBondWithIdx(ii)->getEndAtomIdx()] += 1;
-        }
-        for (unsigned int ti = 0; ti < atomCounts.size(); ++ti) {
-          if (atomCounts[ti] == 1) {
-            if (std::find(atoms->begin(), atoms->end(), ti) == atoms->end()) {
-              atoms->push_back(ti);
-            }
-          }
-        }
-      }
-    }
-  }
-  return atoms->size();
+  return res.size();
 }
 
 namespace {

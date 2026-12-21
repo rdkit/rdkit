@@ -14,6 +14,11 @@
 #include <map>
 #include <cmath>
 #include <random>
+#ifdef RDK_TEST_MULTITHREADED
+#include <atomic>
+#include <functional>
+#include <thread>
+#endif
 
 #include <catch2/catch_all.hpp>
 
@@ -139,6 +144,78 @@ TEST_CASE("test2") {
   delete m;
 };
 
+TEST_CASE("flat RingInfo storage preserves membership and fused semantics") {
+  RingInfo ringInfo;
+  ringInfo.initialize(FIND_RING_TYPE_SSSR);
+  ringInfo.preallocate(8, 8);
+
+  const VECT_INT_VECT atomRings{{0, 1, 2}, {0, 1, 3}, {0, 1, 4}};
+  const VECT_INT_VECT bondRings{{0, 1, 2}, {0, 3, 4}, {0, 5, 6}};
+  REQUIRE(ringInfo.addRings(atomRings, bondRings) == 3);
+  REQUIRE(ringInfo.numRings() == 3);
+
+  REQUIRE(ringInfo.atomRings().size() == atomRings.size());
+  for (size_t i = 0; i < atomRings.size(); ++i) {
+    REQUIRE(std::equal(ringInfo.atomRings()[i].begin(),
+                       ringInfo.atomRings()[i].end(), atomRings[i].begin(),
+                       atomRings[i].end()));
+    REQUIRE(std::equal(ringInfo.bondRings()[i].begin(),
+                       ringInfo.bondRings()[i].end(), bondRings[i].begin(),
+                       bondRings[i].end()));
+  }
+
+  REQUIRE(ringInfo.atomMembers(0).size() == 3);
+  REQUIRE(ringInfo.atomMembers(0)[0] == 0);
+  REQUIRE(ringInfo.atomMembers(0)[1] == 1);
+  REQUIRE(ringInfo.atomMembers(0)[2] == 2);
+  REQUIRE(ringInfo.bondMembers(0).size() == 3);
+  REQUIRE(ringInfo.minAtomRingSize(7) == 0);
+  REQUIRE(ringInfo.minAtomRingSize(99) == 0);
+  REQUIRE(
+      ringInfo.atomMembers(std::numeric_limits<unsigned int>::max()).empty());
+  REQUIRE(ringInfo.minBondRingSize(7) == 0);
+  REQUIRE(ringInfo.minBondRingSize(99) == 0);
+  REQUIRE(
+      ringInfo.bondMembers(std::numeric_limits<unsigned int>::max()).empty());
+
+  // A bond shared by three rings is one fused bond in each ring, while each
+  // ring still has two fused ring neighbors.
+  for (unsigned int ringIdx = 0; ringIdx < 3; ++ringIdx) {
+    REQUIRE(ringInfo.isRingFused(ringIdx));
+    REQUIRE(ringInfo.numFusedBonds(ringIdx) == 1);
+    REQUIRE(ringInfo.numFusedRingNeighbors(ringIdx) == 2);
+  }
+
+  RingInfo copied(ringInfo);
+  REQUIRE(copied.numRings() == 3);
+  REQUIRE(copied.numFusedBonds(0) == 1);
+  RingInfo moved(std::move(copied));
+  REQUIRE(moved.numRings() == 3);
+
+  RingInfo selected;
+  selected.initialize(FIND_RING_TYPE_SSSR);
+  selected.preallocate(8, 8);
+  REQUIRE(selected.addRings(ringInfo, {2, 0}) == 2);
+  REQUIRE(std::ranges::equal(selected.atomRings()[0], atomRings[2]));
+  REQUIRE(std::ranges::equal(selected.bondRings()[0], bondRings[2]));
+  REQUIRE(std::ranges::equal(selected.atomRings()[1], atomRings[0]));
+  REQUIRE(std::ranges::equal(selected.bondRings()[1], bondRings[0]));
+  REQUIRE(selected.numAtomRings(0) == 2);
+  REQUIRE(selected.numBondRings(0) == 2);
+
+  copied.reset();
+  copied.initialize();
+  copied.preallocate(3, 3);
+  REQUIRE(copied.addRing(INT_VECT{0, 1, 2}, INT_VECT{0, 1, 2}) == 1);
+
+  ringInfo.addRingFamily({0, 1, 2, 3}, {0, 1, 3, 4});
+  ringInfo.reset(false);
+  REQUIRE(!ringInfo.isInitialized());
+  ringInfo.initialize();
+  REQUIRE(ringInfo.numRings() == 0);
+  REQUIRE(ringInfo.numRingFamilies() == 1);
+}
+
 TEST_CASE("test3") {
   string smi;
   Mol *m;
@@ -161,7 +238,7 @@ TEST_CASE("test3") {
     REQUIRE(m->getRingInfo()->numAtomRings(i) == 1);
     REQUIRE(m->getRingInfo()->atomRingSizes(i) == (INT_VECT{3}));
     REQUIRE((m->getRingInfo()->atomMembers(i).size() == 1 &&
-             m->getRingInfo()->atomMembers(i).at(0) == 0));
+             m->getRingInfo()->atomMembers(i)[0] == 0));
   }
   for (unsigned int i = 0; i < m->getNumBonds(); i++) {
     REQUIRE(m->getRingInfo()->isBondInRingOfSize(i, 3));
@@ -169,12 +246,14 @@ TEST_CASE("test3") {
     REQUIRE(m->getRingInfo()->numBondRings(i) == 1);
     REQUIRE(m->getRingInfo()->bondRingSizes(i) == (INT_VECT{3}));
     REQUIRE((m->getRingInfo()->bondMembers(i).size() == 1 &&
-             m->getRingInfo()->bondMembers(i).at(0) == 0));
+             m->getRingInfo()->bondMembers(i)[0] == 0));
   }
   REQUIRE(m->getRingInfo()->areAtomsInSameRing(0, 1));
+  REQUIRE(m->getRingInfo()->areAtomsInSameRingOfSize(0, 1, 0));
   REQUIRE(m->getRingInfo()->areAtomsInSameRingOfSize(0, 1, 3));
   REQUIRE(!m->getRingInfo()->areAtomsInSameRingOfSize(0, 1, 4));
   REQUIRE(m->getRingInfo()->areBondsInSameRing(0, 1));
+  REQUIRE(m->getRingInfo()->areBondsInSameRingOfSize(0, 1, 0));
   REQUIRE(m->getRingInfo()->areBondsInSameRingOfSize(0, 1, 3));
   REQUIRE(!m->getRingInfo()->areBondsInSameRingOfSize(0, 1, 4));
   BOOST_LOG(rdInfoLog) << smi << "\n";
@@ -194,7 +273,7 @@ TEST_CASE("test3") {
     REQUIRE(m->getRingInfo()->numAtomRings(i) == 1);
     REQUIRE(m->getRingInfo()->atomRingSizes(i) == (INT_VECT{4}));
     REQUIRE((m->getRingInfo()->atomMembers(i).size() == 1 &&
-             m->getRingInfo()->atomMembers(i).at(0) == 0));
+             m->getRingInfo()->atomMembers(i)[0] == 0));
   }
   REQUIRE(m->getRingInfo()->isBondInRingOfSize(0, 4));
   REQUIRE(m->getRingInfo()->numBondRings(0) == 1);
@@ -289,8 +368,8 @@ TEST_CASE("test3") {
   REQUIRE(m->getRingInfo()->atomRingSizes(1) == (INT_VECT{5}));
   REQUIRE(m->getRingInfo()->atomRingSizes(2) == (INT_VECT{5, 5}));
   REQUIRE(m->getRingInfo()->atomMembers(2).size() == 2);
-  REQUIRE(m->getRingInfo()->atomMembers(2).at(0) == 0);
-  REQUIRE(m->getRingInfo()->atomMembers(2).at(1) == 1);
+  REQUIRE(m->getRingInfo()->atomMembers(2)[0] == 0);
+  REQUIRE(m->getRingInfo()->atomMembers(2)[1] == 1);
   REQUIRE(m->getRingInfo()->isRingFused(0));
   REQUIRE(m->getRingInfo()->isRingFused(1));
   REQUIRE(m->getRingInfo()->areRingsFused(0, 1));
@@ -519,6 +598,48 @@ TEST_CASE("pickFusedRings handles deeply fused systems without recursion") {
   REQUIRE(done.count() == numRings);
   REQUIRE(fused.front() == 0);
   REQUIRE(fused.back() == numRings - 1);
+}
+
+TEST_CASE("findFusedRingSystems matches makeRingNeighborMap + pickFusedRings") {
+  auto check = [](const VECT_INT_VECT &rings) {
+    INT_INT_VECT_MAP neighMap;
+    RingUtils::makeRingNeighborMap(rings, neighMap);
+    boost::dynamic_bitset<> done(rings.size());
+    VECT_INT_VECT expected;
+    for (int i = 0; i < static_cast<int>(rings.size()); ++i) {
+      if (!done[i]) {
+        auto &fused = expected.emplace_back();
+        RingUtils::pickFusedRings(i, neighMap, fused, done);
+        std::ranges::sort(fused);
+      }
+    }
+    CHECK(RingUtils::findFusedRingSystems(rings) == expected);
+  };
+
+  SECTION("toy ring lists") {
+    check({});
+    check({{0, 1, 2}});
+    check({{0, 1}, {2, 3}});
+    check({{0, 1}, {1, 2}, {0, 3}, {2, 4}, {5, 6}});
+    check({{0, 1}, {2, 3}, {1, 2}});
+    check({{0, 1, 2}, {}, {2, 3}});
+  }
+
+  SECTION("molecules") {
+    for (const auto smiles :
+         {"C1CC12CC2.c1ccccc1", "C12C3C4C1C5C2C3C45",
+          "S1C2=C(C3=CC=CC4=C3C2=CC=C4)C5=C1C6=C7C(=CC=C6)C=CC=C57",
+          "c1(cc2)ccc2-c(cc2)ccc2-c(cc2)ccc2-c(cc2)ccc2-c(cc2)ccc2-1"}) {
+      INFO(smiles);
+      auto m = v2::SmilesParse::MolFromSmiles(smiles);
+      REQUIRE(m);
+      VECT_INT_VECT atomRings, bondRings;
+      MolOps::symmetrizeSSSR(*m, atomRings);
+      RingUtils::convertToBonds(atomRings, bondRings, *m);
+      check(atomRings);
+      check(bondRings);
+    }
+  }
 }
 
 TEST_CASE("test4") {
@@ -7988,6 +8109,54 @@ TEST_CASE("Testing hasQueryHs") {
   auto github7687c = "[1&#7,#1,#6]"_smarts;
   REQUIRE(RDKit::MolOps::hasQueryHs(*github7687c) == has_unmergeable_hs);
 }
+
+TEST_CASE("Query hydrogen inspection is silent without silencing merging") {
+  auto mol = "[#1,N]"_smarts;
+  REQUIRE(mol);
+  RDLog::CaptureLog warnings(rdWarningLog);
+  const auto originalState = boost::logging::log_status();
+  CHECK(MolOps::hasQueryHs(*mol) == std::make_pair(true, true));
+  CHECK(warnings.messages().empty());
+  CHECK(boost::logging::log_status() == originalState);
+  MolOps::mergeQueryHs(*mol);
+  CHECK(warnings.messages().find("ORs is not supported") != std::string::npos);
+}
+
+#ifdef RDK_TEST_MULTITHREADED
+namespace {
+void inspectQueryHydrogens(const ROMol &mol, std::atomic<bool> &start,
+                           std::atomic<bool> &done, std::atomic<bool> &correct) {
+  while (!start.load()) {
+    std::this_thread::yield();
+  }
+  for (unsigned int i = 0; i < 100000; ++i) {
+    if (MolOps::hasQueryHs(mol) != std::make_pair(true, true)) {
+      correct.store(false);
+    }
+  }
+  done.store(true);
+}
+}  // namespace
+
+TEST_CASE("Query hydrogen inspection does not disable another thread's logs") {
+  auto mol = "[#1,N]"_smarts;
+  REQUIRE(mol);
+  RDLog::LogStateSetter configured({rdWarningLog});
+  const auto originalState = boost::logging::log_status();
+  std::atomic<bool> start{false}, done{false}, correct{true};
+  std::thread worker(inspectQueryHydrogens, std::cref(*mol), std::ref(start),
+                     std::ref(done), std::ref(correct));
+  start.store(true);
+  bool loggingStayedUnchanged = true;
+  while (!done.load()) {
+    loggingStayedUnchanged &= boost::logging::log_status() == originalState;
+  }
+  worker.join();
+  CHECK(correct.load());
+  CHECK(loggingStayedUnchanged);
+  CHECK(boost::logging::log_status() == originalState);
+}
+#endif
 
 TEST_CASE("Testing isRingFused") {
   auto molOrig = "C1C(C2CC3CCCCC3C12)C1CCCCC1"_smiles;

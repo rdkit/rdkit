@@ -38,6 +38,18 @@ namespace ForceFields {
 namespace CrystalFF {
 using namespace RDKit;
 
+namespace {
+void writeVerboseTorsionMessage(const std::string &message) {
+  // Explicit verbose output must work even when the info log is disabled.
+  // Use its configured destination without changing global flags.
+  if (rdInfoLog && rdInfoLog->dp_dest) {
+    auto &stream =
+        rdInfoLog->teestream ? *rdInfoLog->teestream : *rdInfoLog->dp_dest;
+    RDLog::toStream(stream) << message << std::endl;
+  }
+}
+}  // namespace
+
 // the "macrocycle" patterns for ETKDGv3 use a minimum ring size of 9
 constexpr unsigned int MIN_MACROCYCLE_SIZE = 9;
 
@@ -249,8 +261,6 @@ void getExperimentalTorsionsImpl(
     throw ValueErrorException("molecule has no atoms");
   }
 
-  RDLog::LogStateSetter logs(
-      RDLog::RDLoggerList({rdInfoLog, rdErrorLog, rdWarningLog}));
   // check that vectors are empty
   details.expTorsionAtoms.clear();
   details.expTorsionAngles.clear();
@@ -263,20 +273,22 @@ void getExperimentalTorsionsImpl(
   // exclude bonds in bridged ring systems
   boost::dynamic_bitset<> excludedBonds(nb);
   const RingInfo *rinfo = mol.getRingInfo();
-  const VECT_INT_VECT &bondRings = rinfo->bondRings();
-  for (auto rii = bondRings.begin(); rii != bondRings.end(); ++rii) {
+  const auto bondRings = rinfo->bondRings();
+  for (size_t ringI = 0; ringI < bondRings.size(); ++ringI) {
+    const auto rii = bondRings[ringI];
     boost::dynamic_bitset<> rs1(nb);  // bitset for ring 1
-    for (auto riiv : *rii) {
+    for (auto riiv : rii) {
       rs1[riiv] = 1;
     }
-    for (auto rjj = rii + 1; rjj != bondRings.end(); ++rjj) {
+    for (size_t ringJ = ringI + 1; ringJ < bondRings.size(); ++ringJ) {
+      const auto rjj = bondRings[ringJ];
       // we don't worry about the overlap if both rings are macrocycles:
-      if (rii->size() >= MIN_MACROCYCLE_SIZE &&
-          rjj->size() >= MIN_MACROCYCLE_SIZE) {
+      if (rii.size() >= MIN_MACROCYCLE_SIZE &&
+          rjj.size() >= MIN_MACROCYCLE_SIZE) {
         continue;
       }
       unsigned int nInCommon = 0;
-      for (auto rjj_i : *rjj) {
+      for (auto rjj_i : rjj) {
         if (rs1[rjj_i]) {
           if (++nInCommon > 1) {
             break;
@@ -285,14 +297,14 @@ void getExperimentalTorsionsImpl(
       }
       if (nInCommon > 1) {  // more than one bond in common
         // exclude bonds from non-macrocycles:
-        if (rii->size() < MIN_MACROCYCLE_SIZE) {
-          for (unsigned int i = 0; i < rii->size(); i++) {
-            excludedBonds[(*rii)[i]] = 1;  // exclude all bonds of ring 1
+        if (rii.size() < MIN_MACROCYCLE_SIZE) {
+          for (unsigned int i = 0; i < rii.size(); i++) {
+            excludedBonds[rii[i]] = 1;  // exclude all bonds of ring 1
           }
         }
-        if (rjj->size() < MIN_MACROCYCLE_SIZE) {
-          for (unsigned int i = 0; i < rjj->size(); i++) {
-            excludedBonds[(*rjj)[i]] = 1;  // exclude all bonds of ring 2
+        if (rjj.size() < MIN_MACROCYCLE_SIZE) {
+          for (unsigned int i = 0; i < rjj.size(); i++) {
+            excludedBonds[rjj[i]] = 1;  // exclude all bonds of ring 2
           }
         }
       }
@@ -419,7 +431,7 @@ void getExperimentalTorsionsImpl(
               sstr << "(" << param.signs[i] << " " << param.V[i] << "), ";
             }
             sstr << "(" << param.signs.back() << " " << param.V.back() << ")] ";
-            BOOST_LOG(rdInfoLog) << sstr.str() << std::endl;
+            writeVerboseTorsionMessage(sstr.str());
           }
         } else {
           details.expTorsionAngles.push_back(
@@ -431,7 +443,7 @@ void getExperimentalTorsionsImpl(
             std::stringstream sstr;
             sstr << param.smarts << ": " << aid1 << " " << aid2 << " " << aid3
                  << " " << aid4 << ", [";
-            BOOST_LOG(rdInfoLog) << sstr.str() << std::endl;
+            writeVerboseTorsionMessage(sstr.str());
           }
         }
       }  // if not donePaths

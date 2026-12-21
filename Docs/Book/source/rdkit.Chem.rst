@@ -8,6 +8,7 @@ Subpackages
 
     rdkit.Chem.AtomPairs
     rdkit.Chem.ChemUtils
+    rdkit.Chem.DASHTree
     rdkit.Chem.Draw
     rdkit.Chem.EState
     rdkit.Chem.FeatMaps
@@ -38,7 +39,6 @@ Submodules
    rdkit.Chem.Descriptors
    rdkit.Chem.Descriptors3D
    rdkit.Chem.EnumerateHeterocycles
-   rdkit.Chem.EnumerateStereoisomers
    rdkit.Chem.FastSDMolSupplier
    rdkit.Chem.FeatFinderCLI
    rdkit.Chem.FilterCatalog
@@ -75,6 +75,7 @@ Submodules
    rdkit.Chem.rdchem
    rdkit.Chem.rdCIPLabeler
    rdkit.Chem.rdCoordGen
+   rdkit.Chem.rdDASHTree
    rdkit.Chem.rdDepictor
    rdkit.Chem.rdDeprotect
    rdkit.Chem.rdDetermineBonds
@@ -87,6 +88,7 @@ Submodules
    rdkit.Chem.rdForceFieldHelpers
    rdkit.Chem.rdfragcatalog
    rdkit.Chem.rdFreeSASA
+   rdkit.Chem.rdGaussianShape
    rdkit.Chem.rdGeneralizedSubstruct
    rdkit.Chem.rdinchi
    rdkit.Chem.rdMHFPFingerprint

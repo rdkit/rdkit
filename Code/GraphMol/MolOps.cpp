@@ -416,8 +416,13 @@ void adjustHs(RWMol &mol,
   }
 }
 
-void includeAromaticAtoms(const RWMol &mol,
+// With atomsToAdjust initially clear, returns true if Kekulization may be
+// needed. Unsanitized inputs can have aromatic bond order without the
+// aromatic flag. Those bonds still need Kekulization, but only the flags
+// determine which atoms need H adjustment.
+bool includeAromaticAtoms(const RWMol &mol,
                           boost::dynamic_bitset<> &atomsToAdjust) {
+  bool hasAromaticType = false;
   for (const auto atom : mol.atoms()) {
     if (atom->getIsAromatic()) {
       atomsToAdjust[atom->getIdx()] = 1;
@@ -427,8 +432,11 @@ void includeAromaticAtoms(const RWMol &mol,
     if (bond->getIsAromatic()) {
       atomsToAdjust[bond->getBeginAtomIdx()] = 1;
       atomsToAdjust[bond->getEndAtomIdx()] = 1;
+    } else if (bond->getBondType() == Bond::AROMATIC) {
+      hasAromaticType = true;
     }
   }
+  return hasAromaticType || atomsToAdjust.any();
 }
 }  // namespace
 
@@ -553,7 +561,8 @@ bool checkBond(RWMol &mol, Bond *bond, MolOps::Hybridizations &hybs) {
       // do not clear bonds that part of a macrocycle
       // because they can be linking actual atropisomeric portions
       (ri->numBondRings(bond->getIdx()) > 0 &&
-       ri->minBondRingSize(bond->getIdx()) < 8)) {
+       ri->minBondRingSize(bond->getIdx()) <
+           Chirality::minRingSizeForDoubleBondStereo )) {
     bond->setStereo(Bond::BondStereo::STEREONONE);
     return true;
   }
@@ -619,7 +628,16 @@ void sanitizeMol(RWMol &mol, unsigned int &operationThatFailed,
   // fix things like non-metal to metal bonds that should be dative.
   operationThatFailed = SANITIZE_CLEANUP_ORGANOMETALLICS;
   if (sanitizeOps & operationThatFailed) {
-    cleanUpOrganometallics(mol);
+    // Screen for metals before running the more expensive
+    // organometallic cleanup.
+    const int maxElement = PeriodicTable::getTable()->getMaxAtomicNumber();
+    for (const auto atom : mol.atoms()) {
+      if (QueryOps::isMetal(*atom) ||
+          atom->getAtomicNum() - atom->getFormalCharge() > maxElement) {
+        cleanUpOrganometallics(mol);
+        break;
+      }
+    }
   }
 
   // update computed properties on atoms and bonds:
@@ -635,13 +653,13 @@ void sanitizeMol(RWMol &mol, unsigned int &operationThatFailed,
       (sanitizeOps & (SANITIZE_KEKULIZE | SANITIZE_SETAROMATICITY));
   boost::dynamic_bitset<> atomsToAdjustHs(
       trackAromaticAtomsForAdjustHs ? mol.getNumAtoms() : 0);
-  if (trackAromaticAtomsForAdjustHs) {
-    includeAromaticAtoms(mol, atomsToAdjustHs);
-  }
+  const bool needsKekulization =
+      !trackAromaticAtomsForAdjustHs ||
+      includeAromaticAtoms(mol, atomsToAdjustHs);
 
   // kekulizations
   operationThatFailed = SANITIZE_KEKULIZE;
-  if (sanitizeOps & operationThatFailed) {
+  if ((sanitizeOps & operationThatFailed) && needsKekulization) {
     kekulizeForSanitize(mol);
   }
 

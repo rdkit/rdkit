@@ -17,7 +17,7 @@ steps:
     conda activate rdkit_build
     conda config --env --add channels conda-forge
     conda config --env --set channel_priority strict
-    conda install -c conda-forge --override-channels  pytest nbval ipykernel>=6.0
+    conda install -c conda-forge --override-channels  pytest nbval ipykernel>=6.0 openpyxl xlsxwriter
   displayName: Setup build environment
 - template: _templates/steps_setup_cache.yml
 - bash: |
