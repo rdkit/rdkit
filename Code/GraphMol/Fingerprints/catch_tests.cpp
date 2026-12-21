@@ -754,6 +754,40 @@ TEST_CASE(
   }
 }
 
+TEST_CASE(
+    "github #7195: isotope term in connectivity invariants should round, "
+    "not truncate",
+    "[morgan][bug]") {
+  // Before the fix the isotope term (atom mass - average atomic weight) was
+  // truncated toward zero, so any isotope within 1 amu of the average weight
+  // (e.g. 13C, 11C, 15N, 18F) collapsed onto the unlabeled atom's invariant.
+  SECTION("12C, 13C and 14C give distinct connectivity invariants") {
+    auto m12 = "[12CH4]"_smiles;
+    auto m13 = "[13CH4]"_smiles;
+    auto m14 = "[14CH4]"_smiles;
+    REQUIRE(m12);
+    REQUIRE(m13);
+    REQUIRE(m14);
+    std::vector<std::uint32_t> inv12(1), inv13(1), inv14(1);
+    MorganFingerprints::getConnectivityInvariants(*m12, inv12);
+    MorganFingerprints::getConnectivityInvariants(*m13, inv13);
+    MorganFingerprints::getConnectivityInvariants(*m14, inv14);
+    CHECK(inv12[0] != inv13[0]);
+    CHECK(inv13[0] != inv14[0]);
+    CHECK(inv12[0] != inv14[0]);
+  }
+  SECTION("unlabeled carbon still matches [12C]") {
+    auto mC = "C"_smiles;
+    auto m12 = "[12CH4]"_smiles;
+    REQUIRE(mC);
+    REQUIRE(m12);
+    std::vector<std::uint32_t> invC(1), inv12(1);
+    MorganFingerprints::getConnectivityInvariants(*mC, invC);
+    MorganFingerprints::getConnectivityInvariants(*m12, inv12);
+    CHECK(invC[0] == inv12[0]);
+  }
+}
+
 TEST_CASE("topological torsions shorted paths") {
   SECTION("basics") {
     auto mol = "CC1CCC1"_smiles;

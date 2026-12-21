@@ -15,6 +15,7 @@
 #include <GraphMol/QueryAtom.h>
 #include <GraphMol/QueryBond.h>
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <map>
 #include <RDGeneral/hash/hash.hpp>
@@ -108,9 +109,9 @@ DiscrimTuple calcPathDiscriminators(const ROMol &mol, const PATH_TYPE &path,
     uint32_t invar = atom->getAtomicNum();
     gboost::hash_combine(invar, pathDegrees[i]);
     gboost::hash_combine(invar, atom->getFormalCharge());
-    int deltaMass = static_cast<int>(
+    int deltaMass = static_cast<int>(std::lround(
         atom->getMass() -
-        PeriodicTable::getTable()->getAtomicWeight(atom->getAtomicNum()));
+        PeriodicTable::getTable()->getAtomicWeight(atom->getAtomicNum())));
     gboost::hash_combine(invar, deltaMass);
     if (atom->getIsAromatic()) {
       gboost::hash_combine(invar, 1);
