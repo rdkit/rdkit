@@ -43,12 +43,12 @@
 
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
 static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
-    {"test1_1.svg", 1617157703U},
+    {"test1_1.svg", 3441046132U},
     {"test1_2.svg", 1799670018U},
     {"test1_3.svg", 2382509631U},
-    {"test1_4.svg", 4252277495U},
+    {"test1_4.svg", 2530529417U},
     {"test1_5.svg", 2811480876U},
-    {"test1_6.svg", 2635907956U},
+    {"test1_6.svg", 2348432513U},
     {"test1_7.svg", 3677608850U},
     {"test4_1.svg", 4157966746U},
     {"test5_1.svg", 4074479420U},
@@ -69,9 +69,9 @@ static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"test3_2.svg", 1700916148U},
     {"test3_3.svg", 1375178959U},
     {"test3_4.svg", 187720898U},
-    {"test3_5.svg", 300865579U},
-    {"test3_6.svg", 729637096U},
-    {"test3_7.svg", 2700118064U},
+    {"test3_5.svg", 669098140U},
+    {"test3_6.svg", 2890086102U},
+    {"test3_7.svg", 1672842848U},
     {"test774_1.svg", 1108618931U},
     {"test774_2.svg", 577567569U},
     {"test9_1.svg", 1484349178U},
@@ -82,10 +82,10 @@ static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"test852_2c.svg", 465009830U},
     {"test852_2d.svg", 714117851U},
     {"test860_1.svg", 4071399203U},
-    {"test860_2.svg", 3926063275U},
+    {"test860_2.svg", 3976917284U},
     {"test860_3.svg", 2583192182U},
-    {"test910_1.svg", 2101353772U},
-    {"test910_2.svg", 3090433026U},
+    {"test910_1.svg", 3598043915U},
+    {"test910_2.svg", 882504407U},
     {"test983_1.svg", 2373378601U},
     {"test983_2.svg", 2571223561U},
     {"testNoDeuterium.svg", 1852412299U},
@@ -101,11 +101,11 @@ static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"test10_6.svg", 3437601670U},
     {"test11_1.svg", 3509048284U},
     {"test11_2.svg", 2398046517U},
-    {"test12_1.svg", 3779248118U},
-    {"test12_5.svg", 822651752U},
-    {"test12_3.svg", 2546399002U},
-    {"test12_4.svg", 2546399002U},
-    {"test12_2.svg", 3077976371U},
+    {"test12_1.svg", 882535617U},
+    {"test12_5.svg", 4202817644U},
+    {"test12_3.svg", 76125778U},
+    {"test12_4.svg", 76125778U},
+    {"test12_2.svg", 215988394U},
     {"test13_1.svg", 3606927863U},
     {"testGithub1090_1.svg", 874921274U},
     {"test1271_1.svg", 1756490064U},
@@ -139,10 +139,10 @@ static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"testGithub2151_1.svg", 4119581143U},
     {"testGithub2151_2.svg", 425960913U},
     {"testGithub2762.svg", 2728250031U},
-    {"testGithub2931_1.svg", 3635831631U},
-    {"testGithub2931_2.svg", 2281185190U},
-    {"testGithub2931_3.svg", 2885834646U},
-    {"testGithub2931_4.svg", 709559976U},
+    {"testGithub2931_1.svg", 2133913597U},
+    {"testGithub2931_2.svg", 1801239719U},
+    {"testGithub2931_3.svg", 3074902341U},
+    {"testGithub2931_4.svg", 3754817189U},
     {"test20_1.svg", 4276517022U},
     {"test20_2.svg", 2037634551U},
     {"test20_3.svg", 2689385188U},
@@ -163,8 +163,8 @@ static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"testGithub3305_6.svg", 4242832627U},
     {"testGithub3305_7.svg", 1080046861U},
     {"testGithub3391_1.svg", 288775907U},
-    {"testGithub3391_2.svg", 790336526U},
-    {"testGithub3391_3.svg", 1779122782U},
+    {"testGithub3391_2.svg", 543407164U},
+    {"testGithub3391_3.svg", 3109888585U},
     {"testGithub3391_4.svg", 1740794045U},
     {"testGithub4156_1.svg", 4027310579U},
     {"testGithub4156_2.svg", 3915842326U},
@@ -174,12 +174,12 @@ static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
 };
 #else
 static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
-    {"test1_1.svg", 550835844U},
+    {"test1_1.svg", 476308890U},
     {"test1_2.svg", 1800381435U},
     {"test1_3.svg", 2440830147U},
-    {"test1_4.svg", 3696344414U},
+    {"test1_4.svg", 1006915417U},
     {"test1_5.svg", 762580538U},
-    {"test1_6.svg", 3976836415U},
+    {"test1_6.svg", 1231572273U},
     {"test1_7.svg", 2322019586U},
     {"test4_1.svg", 3904017932U},
     {"test5_1.svg", 795947420U},
@@ -200,9 +200,9 @@ static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"test3_2.svg", 1703099924U},
     {"test3_3.svg", 2859175047U},
     {"test3_4.svg", 2538983199U},
-    {"test3_5.svg", 268764605U},
-    {"test3_6.svg", 106421589U},
-    {"test3_7.svg", 182072330U},
+    {"test3_5.svg", 840327947U},
+    {"test3_6.svg", 2332359222U},
+    {"test3_7.svg", 3595423581U},
     {"test774_1.svg", 1806511429U},
     {"test774_2.svg", 3280904264U},
     {"test9_1.svg", 1559079325U},
@@ -213,10 +213,10 @@ static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"test852_2c.svg", 2229152216U},
     {"test852_2d.svg", 3728986844U},
     {"test860_1.svg", 1181005139U},
-    {"test860_2.svg", 1117691346U},
+    {"test860_2.svg", 2953420826U},
     {"test860_3.svg", 3748952980U},
-    {"test910_1.svg", 3289686668U},
-    {"test910_2.svg", 1990959135U},
+    {"test910_1.svg", 1372436269U},
+    {"test910_2.svg", 2603499056U},
     {"test983_1.svg", 2394066032U},
     {"test983_2.svg", 2793911073U},
     {"testNoDeuterium.svg", 3284355480U},
@@ -232,11 +232,11 @@ static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"test10_6.svg", 1980002010U},
     {"test11_1.svg", 657855104U},
     {"test11_2.svg", 919842717U},
-    {"test12_1.svg", 38483069U},
-    {"test12_5.svg", 3783985534U},
-    {"test12_3.svg", 965019070U},
-    {"test12_4.svg", 965019070U},
-    {"test12_2.svg", 1072849234U},
+    {"test12_1.svg", 3347511541U},
+    {"test12_5.svg", 3785921289U},
+    {"test12_3.svg", 2626229023U},
+    {"test12_4.svg", 2626229023U},
+    {"test12_2.svg", 1685571409U},
     {"test13_1.svg", 140141460U},
     {"testGithub1090_1.svg", 394634505U},
     {"test1271_1.svg", 1756490064U},
@@ -270,10 +270,10 @@ static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"testGithub2151_1.svg", 3170136101U},
     {"testGithub2151_2.svg", 2589699046U},
     {"testGithub2762.svg", 3010512419U},
-    {"testGithub2931_1.svg", 718635370U},
-    {"testGithub2931_2.svg", 621846436U},
-    {"testGithub2931_3.svg", 1320211947U},
-    {"testGithub2931_4.svg", 3936209277U},
+    {"testGithub2931_1.svg", 229315639U},
+    {"testGithub2931_2.svg", 402751479U},
+    {"testGithub2931_3.svg", 1876675580U},
+    {"testGithub2931_4.svg", 2846057939U},
     {"test20_1.svg", 3782184906U},
     {"test20_2.svg", 3219585663U},
     {"test20_3.svg", 4137362554U},
@@ -292,8 +292,8 @@ static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"testGithub3305_6.svg", 661247164U},
     {"testGithub3305_7.svg", 1237001849U},
     {"testGithub3391_1.svg", 3583014215U},
-    {"testGithub3391_2.svg", 1768103867U},
-    {"testGithub3391_3.svg", 2986477009U},
+    {"testGithub3391_2.svg", 3273398551U},
+    {"testGithub3391_3.svg", 3298550058U},
     {"testGithub3391_4.svg", 4156829873U},
     {"test23_1.svg", 3718784337U},
     {"testGithub4496_1.svg", 832097418U},
@@ -3230,6 +3230,11 @@ M  END
       auto m1 =
           "C[C@H](C1=C(C=CC(=C1Cl)F)Cl)OC2=C(N=CC(=C2)C3"
           "=CN(N=C3)C4CCNCC4)N"_smiles;
+      // The SVG position check below uses the historical depiction.
+      RDDepict::Compute2DCoordParameters params;
+      params.canonOrient = true;
+      params.useBranchDepthPrioritization = false;
+      RDDepict::compute2DCoords(*m1, params);
       std::ofstream outs((nameBase + "4.svg").c_str());
       MolDraw2DSVG drawer(200, 200);
       // this is currently the default min font size.  Repeated for
@@ -3317,6 +3322,11 @@ void test18FixedScales() {
         "(c3ccccc3)CC2)C(C)(C)C1)c1ccc(Cl)cc1";
     std::unique_ptr<ROMol> m(SmilesToMol(smi));
     TEST_ASSERT(m);
+    // Fixed-scale expectations below depend on the historical layout.
+    RDDepict::Compute2DCoordParameters params;
+    params.canonOrient = true;
+    params.useBranchDepthPrioritization = false;
+    RDDepict::compute2DCoords(*m, params);
 
     {
       MolDraw2DSVG drawer(300, 300);
@@ -3960,6 +3970,14 @@ void test20Annotate() {
   std::cout << " ----------------- Testing annotation of 2D Drawing."
             << std::endl;
 
+  // The annotation position checks use the historical atom-rank layout.
+  auto computeHistoricalCoords = [](ROMol &mol) {
+    RDDepict::Compute2DCoordParameters params;
+    params.canonOrient = true;
+    params.useBranchDepthPrioritization = false;
+    RDDepict::compute2DCoords(mol, params);
+  };
+
   // add serial numbers to the atoms in the molecule.
   // There's an option for this, but for debugging it's sometimes
   // useful to be able to put notes on just a few atoms.
@@ -3977,6 +3995,7 @@ void test20Annotate() {
     auto m1 = "S=C1N=C(NC(CC#N)(C)C=C=C)NC2=NNN=C21"_smiles;
     addAtomSerialNumbers(*m1);
     addBondSerialNumbers(*m1);
+    computeHistoricalCoords(*m1);
 #ifdef RDK_BUILD_CAIRO_SUPPORT
     {
       MolDraw2DCairo drawer(500, 500);
@@ -4014,6 +4033,7 @@ void test20Annotate() {
 
   {
     auto m1 = "C[C@@H](F)/C=C/[C@H](O)C"_smiles;
+    computeHistoricalCoords(*m1);
 #ifdef RDK_BUILD_CAIRO_SUPPORT
     {
       MolDraw2DCairo drawer(300, 300);
@@ -4056,6 +4076,7 @@ void test20Annotate() {
     atom->setProp("atomNote", "foolish annotation");
     auto bond = m1->getBondWithIdx(5);
     bond->setProp("bondNote", "way too long to be useful");
+    computeHistoricalCoords(*m1);
 #ifdef RDK_BUILD_CAIRO_SUPPORT
     {
       MolDraw2DCairo drawer(300, 300);
@@ -4093,6 +4114,7 @@ void test20Annotate() {
   }
   {
     auto m1 = "S=C1N=C(NC(CC#N)(C)C=C=C)NC2=NNN=C21"_smiles;
+    computeHistoricalCoords(*m1);
 #ifdef RDK_BUILD_CAIRO_SUPPORT
     {
       MolDraw2DCairo drawer(200, 200);
@@ -4284,7 +4306,10 @@ void testGithub3305() {
   {
     auto m = "CCOC(=O)Nc1ccc(SCC2COC(Cn3ccnc3)(c3ccc(Cl)cc3Cl)O2)cc1"_smiles;
     TEST_ASSERT(m);
-    RDDepict::compute2DCoords(*m);
+    // The highlight rectangle checks below use the historical coordinates.
+    RDDepict::Compute2DCoordParameters params;
+    params.useBranchDepthPrioritization = false;
+    RDDepict::compute2DCoords(*m, params);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
 
     static const int ha[] = {17, 18, 19, 20, 21, 6, 7, 8, 9, 31, 32};

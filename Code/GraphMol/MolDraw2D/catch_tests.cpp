@@ -112,12 +112,12 @@ const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"testIncludeRadicals_1b.svg", 4184066907U},
     {"testLegendsAndDrawing-1.svg", 3563802758U},
     {"testGithub3577-1.svg", 763116213U},
-    {"testHandDrawn-1.svg", 2253418236U},
-    {"testHandDrawn-2.svg", 794717511U},
-    {"testHandDrawn-3.svg", 3982694296U},
-    {"testHandDrawn-4.svg", 2146113517U},
-    {"testHandDrawn-5a.svg", 1567781555U},
-    {"testHandDrawn-5b.svg", 66354106U},
+    {"testHandDrawn-1.svg", 2479171833U},
+    {"testHandDrawn-2.svg", 2415776784U},
+    {"testHandDrawn-3.svg", 1889321697U},
+    {"testHandDrawn-4.svg", 45526848U},
+    {"testHandDrawn-5a.svg", 640699731U},
+    {"testHandDrawn-5b.svg", 778208206U},
     {"testBrackets-1a.svg", 4189399574U},
     {"testBrackets-1b.svg", 3773894816U},
     {"testBrackets-1c.svg", 4189399574U},
@@ -130,7 +130,7 @@ const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"testBrackets-3a.svg", 3096284602U},
     {"testBrackets-4a.svg", 3837821771U},
     {"testBrackets-4b.svg", 1477006167U},
-    {"testBrackets-5a.svg", 1447240271U},
+    {"testBrackets-5a.svg", 2331961964U},
     {"testBrackets-5768.svg", 2559120196U},
     {"testSGroupData-1a.svg", 426096222U},
     {"testSGroupData-1b.svg", 1688385103U},
@@ -138,7 +138,7 @@ const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"testSGroupData-2b.svg", 942041938U},
     {"testSGroupData-3a.svg", 62481132U},
     {"testPositionVariation-1.svg", 1347003808U},
-    {"testPositionVariation-1b.svg", 3269244452U},
+    {"testPositionVariation-1b.svg", 4197791924U},
     {"testPositionVariation-2.svg", 473948585U},
     {"testPositionVariation-3.svg", 4039188982U},
     {"testPositionVariation-4.svg", 3407574474U},
@@ -180,7 +180,7 @@ const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"testNoIsoNoDummyIso.svg", 1185561148U},
     {"testDeuteriumTritium.svg", 1867318569U},
     {"testHydrogenBonds1.svg", 2605974904U},
-    {"testHydrogenBonds2.svg", 645414593U},
+    {"testHydrogenBonds2.svg", 2395338269U},
     {"testGithub3912.1.svg", 2513727029U},
     {"testGithub3912.2.svg", 3814673891U},
     {"testGithub2976.svg", 4194649417U},
@@ -196,11 +196,11 @@ const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"testGithub4508_2.svg", 1382076550U},
     {"testGithub4508_2b.svg", 4005636724U},
     {"testGithub4538.svg", 2604123716U},
-    {"testDarkMode.1.svg", 4157562958U},
-    {"testMonochrome.1.svg", 482290994U},
-    {"testMonochrome.2.svg", 2128285153U},
-    {"testAvalon.1.svg", 477303888U},
-    {"testCDK.1.svg", 1764612361U},
+    {"testDarkMode.1.svg", 1764519618U},
+    {"testMonochrome.1.svg", 3043990511U},
+    {"testMonochrome.2.svg", 2028859599U},
+    {"testAvalon.1.svg", 2107911109U},
+    {"testCDK.1.svg", 1911057680U},
     {"testGithub4519_1.svg", 2664633857U},
     {"testGithub4519_2.svg", 4233313779U},
     {"testGithub4519_3.svg", 848820494U},
@@ -245,7 +245,7 @@ const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"testGithub_5061.svg", 2050932431U},
     {"testGithub_5185.svg", 3800073130U},
     {"testGithub_5269_1.svg", 4160868253U},
-    {"testGithub_5269_2.svg", 488926221U},
+    {"testGithub_5269_2.svg", 740849389U},
     {"test_classes_wavy_bonds.svg", 1694809514U},
     {"testGithub_5383_1.svg", 1391972140U},
     {"github5156_1.svg", 2145907703U},
@@ -263,7 +263,7 @@ const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"acs1996_8.svg", 4110469272U},
     {"acs1996_9.svg", 231896677U},
     {"acs1996_10.svg", 2229333301U},
-    {"acs1996_11.svg", 4107969968U},
+    {"acs1996_11.svg", 2601061030U},
     {"acs1996_12.svg", 2930884583U},
     {"test_unspec_stereo.svg", 3923423666U},
     {"light_blue_h_no_label_1.svg", 1615074554U},
@@ -314,8 +314,8 @@ const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"test_github6041b.svg", 444537337U},
     {"test_github6111_1.svg", 57798875U},
     {"test_github6112.svg", 3278777629U},
-    {"test_github6160_1.svg", 1248002094U},
-    {"test_github6160_2.svg", 3845316354U},
+    {"test_github6160_1.svg", 1443804297U},
+    {"test_github6160_2.svg", 3483217517U},
     {"test_github6160_3.svg", 332436229U},
     {"test_github6170.svg", 1561786551U},
     {"test_getMolSize.svg", 4196092972U},
@@ -332,7 +332,7 @@ const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"test_github6397_5.svg", 4099773534U},
     {"test_github6400_1.svg", 2792561051U},
     {"github6504_1.svg", 3649936662U},
-    {"github6504_2.svg", 106020287U},
+    {"github6504_2.svg", 3905976903U},
     {"github6569_1.svg", 1698514747U},
     {"github6569_2.svg", 3269796969U},
     {"lasso_highlights_1.svg", 3709434534U},
@@ -347,9 +347,9 @@ const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"testGithub6685_2.svg", 1140424880U},
     {"testGithub6685_3.svg", 2420964772U},
     {"testGithub6685_4.svg", 3883821521U},
-    {"bad_lasso_1.svg", 726527516U},
+    {"bad_lasso_1.svg", 1373061412U},
     {"AtropCanon1.svg", 3762185420U},
-    {"AtropManyChiralsEnhanced.svg", 920164649U},
+    {"AtropManyChiralsEnhanced.svg", 3102348263U},
     {"testGithub6968.svg", 577496246U},
     {"testGithub7036_1.svg", 303621762U},
     {"testGithub7036_2.svg", 2411796331U},
@@ -365,10 +365,10 @@ const std::map<std::string, std::hash_result_t> SVG_HASHES = {
     {"testDuplicateEnhancedStereoLabelsAddAnnotationTrue.svg", 1462263453U},
     {"testDuplicateEnhancedStereoLabelsAddAnnotationFalse.svg", 2980189527U},
     {"testComplexQueryAtomMap.svg", 722421835U},
-    {"testGithub_7739_1.svg", 2615562225U},
+    {"testGithub_7739_1.svg", 3244207620U},
     {"testGithub_7739_2.svg", 2225049332U},
-    {"testGithub_7739_3.svg", 1037942338U},
-    {"testGithub_7739_4.svg", 3549083171U},
+    {"testGithub_7739_3.svg", 682718975U},
+    {"testGithub_7739_4.svg", 1612093265U},
     {"testGithub_7739_5.svg", 1114216032U},
     {"testHighlightHeteroAtoms_1.svg", 1769258632U},
     {"testHighlightHeteroAtoms_2.svg", 893937335U},
@@ -1225,6 +1225,12 @@ TEST_CASE("Github #3226: Lines in wedge bonds being drawn too closely together",
   auto m1 =
       "C[C@H](C1=C(C=CC(=C1Cl)F)Cl)OC2=C(N=CC(=C2)C3=CN(N=C3)C4CCNCC4)N"_smiles;
   REQUIRE(m1);
+  // This checks wedge rendering at the original coordinates, so keep the
+  // depiction independent of the branch-ordering default.
+  RDDepict::Compute2DCoordParameters params;
+  params.canonOrient = true;
+  params.useBranchDepthPrioritization = false;
+  RDDepict::compute2DCoords(*m1, params);
   SECTION("larger SVG") {
     {
       MolDraw2DSVG drawer(450, 400);
@@ -3551,6 +3557,11 @@ M  END
   SECTION("from CXSMILES") {
     auto m = "CC1O[H]O=C(C)C1 |H:4.3|"_smiles;
     REQUIRE(m);
+    // Keep the compact historical layout while testing hydrogen-bond drawing.
+    RDDepict::Compute2DCoordParameters params;
+    params.canonOrient = true;
+    params.useBranchDepthPrioritization = false;
+    RDDepict::compute2DCoords(*m, params);
 
     MolDraw2DSVG drawer(300, 300);
     drawer.drawMolecule(*m);
@@ -4332,12 +4343,49 @@ M  END)CTAB"_ctab;
 
 TEST_CASE("changing baseFontSize") {
   RDDepict::preferCoordGen = false;
-  auto mol1 =
-      "CC(C)C[C@H](NC(=O)[C@H](CCCCN)NC(=O)[C@H](CS)NC(=O)CNC(=O)[C@H](C)NC(=O)[C@H](CCCCN)NC(=O)[C@H](CC(C)C)NC(=O)CNC(=O)[C@H](C)NC(=O)[C@H](CS)NC(=O)[C@H](CCCCN)NC(=O)[C@H](C)NC(=O)[C@@H](NC(=O)[C@H](CS)NC(=O)CNC(=O)[C@H](C)NC(=O)[C@H](CCCCN)NC(=O)CNC(=O)[C@H](C)NC(=O)[C@H](CCCCN)NC(=O)[C@H](C)N)[C@@H](C)O)C(=O)O"_smiles;
+  // Freeze the large molecule's coordinates so this tests font scaling, not
+  // changes in the depictor's collision cleanup.
+  const char *mol1Cxsmiles =
+      "CC(C)C[C@H](NC(=O)[C@H](CCCCN)NC(=O)[C@H](CS)NC(=O)CNC(=O)[C@H](C)NC(=O)[C@H](CCCCN)NC(=O)[C@H](CC(C)C)NC(=O)CNC(=O)[C@H](C)NC(=O)[C@H](CS)NC(=O)[C@H](CCCCN)NC(=O)[C@H](C)NC(=O)[C@@H](NC(=O)[C@H](CS)NC(=O)CNC(=O)[C@H](C)NC(=O)[C@H](CCCCN)NC(=O)CNC(=O)[C@H](C)NC(=O)[C@H](CCCCN)NC(=O)[C@H](C)N)[C@@H](C)O)C(=O)O |("
+      "33.5744,-12.4251,;33.216,-10.9685,;34.2983,-9.92987,;31.7754,-10.5506,;31.4171,-9.09401,;"
+      "29.9765,-8.67608,;29.6181,-7.21952,;30.7003,-6.18088,;28.1775,-6.80159,;27.0953,-7.84022,;"
+      "25.6547,-7.42229,;24.5724,-8.46092,;23.1318,-8.04299,;22.0496,-9.08162,;27.8191,-5.34502,;"
+      "26.3785,-4.92709,;25.2963,-5.96572,;26.0202,-3.47053,;27.1024,-2.4319,;26.744,-0.975332,;"
+      "24.5796,-3.0526,;24.2212,-1.59603,;25.3034,-0.557402,;22.7806,-1.1781,;22.4222,0.278459,;"
+      "20.9816,0.69639,;19.8994,-0.342243,;20.6233,2.15295,;21.7055,3.19159,;19.1827,2.57088,;"
+      "18.8243,4.02745,;19.9066,5.06608,;17.3837,4.44538,;16.3015,3.40674,;14.8609,3.82467,;"
+      "13.7786,2.78604,;12.338,3.20397,;11.2558,2.16534,;17.0253,5.90194,;15.5847,6.31987,;"
+      "14.5025,5.28124,;15.2264,7.77643,;16.3086,8.81507,;15.9503,10.2716,;17.0325,11.3103,;"
+      "14.5097,10.6896,;13.7858,8.19436,;12.7035,7.15573,;13.0619,5.69917,;11.2629,7.57366,;"
+      "10.1807,6.53503,;8.7401,6.95296,;8.38174,8.40952,;7.65786,5.91433,;8.01622,4.45776,;"
+      "6.21726,6.33226,;5.13502,5.29362,;5.49338,3.83706,;3.69442,5.71156,;3.33605,7.16812,;"
+      "1.89545,7.58605,;2.61218,4.67292,;1.17157,5.09085,;0.813212,6.54742,;0.0893355,4.05222,;"
+      "0.447698,2.59566,;-0.634541,1.55702,;-0.276179,0.100462,;-1.35842,-0.938171,;"
+      "-1.00006,-2.39473,;-1.35127,4.47015,;-2.43351,3.43152,;-2.07514,1.97496,;-3.87411,3.84945,;"
+      "-4.23247,5.30601,;-4.95635,2.81082,;-6.39695,3.22875,;-6.75531,4.68531,;-7.47919,2.19011,;"
+      "-8.91979,2.60804,;-10.002,1.56941,;-9.64367,0.112849,;-11.4426,1.98734,;-11.801,3.44391,;"
+      "-13.2416,3.86184,;-12.5249,0.94871,;-13.9655,1.36664,;-14.3238,2.8232,;-15.0477,0.328007,;"
+      "-16.4883,0.745938,;-17.5706,-0.292695,;-17.2122,-1.74926,;-19.0112,0.125236,;-19.3695,1.5818,;"
+      "-20.0934,-0.913397,;-21.534,-0.495466,;-21.8924,0.961097,;-22.6162,-1.5341,;"
+      "-22.2579,-2.99066,;-23.3401,-4.02929,;-22.9818,-5.48586,;-24.064,-6.52449,;-23.7056,-7.98105,;"
+      "-24.0568,-1.11617,;-25.1391,-2.1548,;-24.7807,-3.61136,;-26.5797,-1.73687,;-27.6619,-2.7755,;"
+      "-29.1025,-2.35757,;-29.4609,-0.90101,;-30.1848,-3.39621,;-29.8264,-4.85277,;"
+      "-31.6254,-2.97828,;-32.7076,-4.01691,;-32.3492,-5.47347,;-34.1482,-3.59898,;"
+      "-35.2304,-4.63761,;-36.671,-4.21968,;-37.7533,-5.25831,;-39.1939,-4.84038,;-40.2761,-5.87901,;"
+      "-34.5066,-2.14241,;-35.9472,-1.72448,;-37.0294,-2.76312,;-36.3055,-0.26792,;-37.7461,0.15001,;"
+      "-35.2233,0.770712,;-7.12083,0.733551,;-8.20307,-0.305082,;-5.68022,0.31562,;32.4993,-8.05538,;"
+      "33.9399,-8.47331,;32.1409,-6.59881,"
+      "),wD:4.3,8.8,32.32,53.53,64.64,78.78,97.97,110.110,115.115,124.124,127.127,wU:17.17,27.27,41.41,58.58,73.73,82.82,92.92|";
+  auto mol1 = v2::SmilesParse::MolFromSmiles(mol1Cxsmiles);
   REQUIRE(mol1);
   MolDraw2DUtils::prepareMolForDrawing(*mol1);
   auto mol2 = "C[C@H](N)C(=O)N[C@@H](CCCCN)C(=O)N[C@@H](C)C(=O)NCC(=O)O"_smiles;
   REQUIRE(mol2);
+  // Keep this test focused on font scaling at the historical layout.
+  RDDepict::Compute2DCoordParameters params;
+  params.canonOrient = true;
+  params.useBranchDepthPrioritization = false;
+  RDDepict::compute2DCoords(*mol2, params);
   MolDraw2DUtils::prepareMolForDrawing(*mol2);
   SECTION("basics-large") {
     MolDraw2DSVG drawer(350, 300, -1, -1, 1);
@@ -8633,6 +8681,9 @@ M  END
 
 TEST_CASE("Lasso highlights") {
   std::string baseName = "lasso_highlights_";
+  // The SVG position checks below use the historical atom-rank layout.
+  RDDepict::Compute2DCoordParameters depictionParams;
+  depictionParams.useBranchDepthPrioritization = false;
   auto get_all_hit_atoms = [](ROMol &mol,
                               const std::string &smt) -> std::vector<int> {
     std::vector<int> hit_atoms;
@@ -8667,7 +8718,7 @@ TEST_CASE("Lasso highlights") {
   {
     std::string smiles = "CO[C@@H](O)C1=C(O[C@H](F)Cl)C(C#N)=C1ONNC[NH3+]";
     std::unique_ptr<ROMol> m(SmilesToMol(smiles));
-    RDDepict::compute2DCoords(*m);
+    RDDepict::compute2DCoords(*m, depictionParams);
 
     std::vector<std::string> smarts = {"CONN", "N#CC~CO", "C=CON", "CONNCN"};
     std::vector<DrawColour> colours = {
@@ -8718,7 +8769,7 @@ TEST_CASE("Lasso highlights") {
     // The non-overlapping atom sets should have radii the same size.
     std::string smiles = "CO[C@@H](O)C1=C(O[C@H](F)Cl)C(C#N)=C1ONNC[NH3+]";
     std::unique_ptr<ROMol> m(SmilesToMol(smiles));
-    RDDepict::compute2DCoords(*m);
+    RDDepict::compute2DCoords(*m, depictionParams);
 
     std::vector<std::string> smarts = {"CONN", "COC[OH]", "N#CC~CO"};
     std::vector<DrawColour> colours = {DrawColour(1.0, 0.0, 0.0),
@@ -8765,7 +8816,7 @@ TEST_CASE("Lasso highlights") {
     // Another example.
     std::string smiles = "c1ccncc1c1ccc(C2CCC2)cc1";
     std::unique_ptr<ROMol> m(SmilesToMol(smiles));
-    RDDepict::compute2DCoords(*m);
+    RDDepict::compute2DCoords(*m, depictionParams);
 
     std::vector<std::string> smarts = {"a1aaaaa1a1aaaaa1", "c1ccccn1",
                                        "c1ccccc1", "C1CCC1"};
@@ -8821,7 +8872,7 @@ TEST_CASE("Lasso highlights") {
     // Bond highlight colours are ignored.
     std::string smiles = "c1ccccc1c1ccccc1";
     std::unique_ptr<ROMol> m(SmilesToMol(smiles));
-    RDDepict::compute2DCoords(*m);
+    RDDepict::compute2DCoords(*m, depictionParams);
     std::map<int, std::vector<DrawColour>> ha_map;
     for (int i = 0; i < 12; ++i) {
       ha_map.insert(
