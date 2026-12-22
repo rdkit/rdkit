@@ -1109,3 +1109,154 @@ M  END
   // through MolBlock
   REQUIRE(smiles.size() == 4);
 }
+
+TEST_CASE("tryEmbedding replaces the conformers of the input molecule") {
+  StereoEnumerationOptions opts;
+  opts.tryEmbedding = true;
+  opts.onlyUnassigned = false;
+
+  auto checkIsomers = [&opts](const ROMol &mol) {
+    StereoisomerEnumerator enu(mol, opts);
+    std::unordered_set<std::string> got;
+    while (auto isomer = enu.next()) {
+      REQUIRE(isomer->getNumConformers() == 1);
+      CHECK(isomer->getConformer().is3D());
+
+      // the coordinates need to have the same stereochemistry as the isomer
+      auto smiles = MolToSmiles(*isomer);
+      RWMol fromCoords(*isomer);
+      MolOps::assignStereochemistryFrom3D(fromCoords);
+      CHECK(MolToSmiles(fromCoords) == smiles);
+      got.insert(smiles);
+    }
+    CHECK(got ==
+          std::unordered_set<std::string>{"C[C@H](F)Cl", "C[C@@H](F)Cl"});
+  };
+
+  SECTION("3D input") {
+    auto mol = R"CTAB(
+     RDKit          3D
+
+  4  3  0  0  0  0  0  0  0  0999 V2000
+   -1.2000    0.3000   -0.2000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.1000   -0.3000    0.3000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.2000   -1.6000   -0.1000 F   0  0  0  0  0  0  0  0  0  0  0  0
+    1.4000    0.6000   -0.3000 Cl  0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0
+  2  3  1  0
+  2  4  1  0
+M  END)CTAB"_ctab;
+    REQUIRE(mol);
+    REQUIRE(mol->getConformer().is3D());
+    checkIsomers(*mol);
+  }
+  SECTION("2D input") {
+    auto mol = "C[C@H](F)Cl |(-1.3,-0.25,;0,0.5,;0,2,;1.3,-0.25,)|"_smiles;
+    REQUIRE(mol);
+    REQUIRE(mol->getNumConformers() == 1);
+    REQUIRE(!mol->getConformer().is3D());
+    checkIsomers(*mol);
+  }
+  SECTION("multiple conformers in the input") {
+    auto mol = "C[C@H](F)Cl |(-1.3,-0.25,;0,0.5,;0,2,;1.3,-0.25,)|"_smiles;
+    REQUIRE(mol);
+    mol->addConformer(new Conformer(mol->getConformer()), true);
+    REQUIRE(mol->getNumConformers() == 2);
+    checkIsomers(*mol);
+  }
+  SECTION("no conformer in the input") {
+    auto mol = "C[C@H](F)Cl"_smiles;
+    REQUIRE(mol);
+    checkIsomers(*mol);
+  }
+  SECTION("the input conformer is kept without tryEmbedding") {
+    auto mol = "C[C@H](F)Cl |(-1.3,-0.25,;0,0.5,;0,2,;1.3,-0.25,)|"_smiles;
+    REQUIRE(mol);
+    opts.tryEmbedding = false;
+    StereoisomerEnumerator enu(*mol, opts);
+    unsigned int nIsomers = 0;
+    while (auto isomer = enu.next()) {
+      ++nIsomers;
+      REQUIRE(isomer->getNumConformers() == 1);
+      CHECK(!isomer->getConformer().is3D());
+    }
+    CHECK(nIsomers == 2);
+  }
+}
+
+TEST_CASE("tryEmbedding with nothing to enumerate") {
+  StereoEnumerationOptions opts;
+  opts.tryEmbedding = true;
+
+  auto checkConformersKept = [&opts](const ROMol &mol) {
+    StereoisomerEnumerator enu(mol, opts);
+    REQUIRE(enu.getStereoisomerCount() == 1);
+    auto isomer = enu.next();
+    REQUIRE(isomer);
+    CHECK(MolToSmiles(*isomer) == MolToSmiles(mol));
+    REQUIRE(isomer->getNumConformers() == mol.getNumConformers());
+    auto expected = mol.beginConformers();
+    for (auto conf = isomer->beginConformers(); conf != isomer->endConformers();
+         ++conf, ++expected) {
+      CHECK((*conf)->getId() == (*expected)->getId());
+      CHECK((*conf)->is3D() == (*expected)->is3D());
+      for (unsigned int i = 0; i < mol.getNumAtoms(); ++i) {
+        CHECK(((*conf)->getAtomPos(i) - (*expected)->getAtomPos(i)).length() <
+              1e-4);
+      }
+    }
+    CHECK(!enu.next());
+  };
+
+  SECTION("no stereo") {
+    auto mol = R"CTAB(
+     RDKit          3D
+
+  3  2  0  0  0  0  0  0  0  0999 V2000
+   11.2000    5.3000   -0.2000 C   0  0  0  0  0  0  0  0  0  0  0  0
+   12.5000    4.7000    0.3000 C   0  0  0  0  0  0  0  0  0  0  0  0
+   12.6000    3.4000   -0.1000 O   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0
+  2  3  1  0
+M  END)CTAB"_ctab;
+    REQUIRE(mol);
+    REQUIRE(mol->getConformer().is3D());
+    checkConformersKept(*mol);
+  }
+  SECTION("all stereo assigned") {
+    auto mol = R"CTAB(
+     RDKit          3D
+
+  4  3  0  0  0  0  0  0  0  0999 V2000
+   -1.2000    0.3000   -0.2000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.1000   -0.3000    0.3000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.2000   -1.6000   -0.1000 F   0  0  0  0  0  0  0  0  0  0  0  0
+    1.4000    0.6000   -0.3000 Cl  0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0
+  2  3  1  0
+  2  4  1  0
+M  END)CTAB"_ctab;
+    REQUIRE(mol);
+    REQUIRE(mol->getConformer().is3D());
+    REQUIRE(mol->getAtomWithIdx(1)->getChiralTag() != Atom::CHI_UNSPECIFIED);
+    checkConformersKept(*mol);
+  }
+  SECTION("multiple conformers") {
+    auto mol = "CCO |(-1.3,-0.25,;0,0.5,;1.3,-0.25,)|"_smiles;
+    REQUIRE(mol);
+    auto *conf = new Conformer(mol->getConformer());
+    conf->setAtomPos(2, RDGeom::Point3D(0, 2, 0));
+    mol->addConformer(conf, true);
+    REQUIRE(mol->getNumConformers() == 2);
+    checkConformersKept(*mol);
+  }
+  SECTION("no conformer in the input") {
+    auto mol = "CCO"_smiles;
+    REQUIRE(mol);
+    StereoisomerEnumerator enu(*mol, opts);
+    auto isomer = enu.next();
+    REQUIRE(isomer);
+    REQUIRE(isomer->getNumConformers() == 1);
+    CHECK(isomer->getConformer().is3D());
+  }
+}

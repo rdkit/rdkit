@@ -33,6 +33,7 @@
 # ok.  The bulk of the tests are in the C++ code.
 
 import unittest
+import warnings
 
 import os
 from rdkit import Chem
@@ -591,6 +592,82 @@ class TestCase(unittest.TestCase):
     sis = list(rdEnumerateStereoisomers.StereoisomerEnumerator(m))
     self.assertEqual(len(sis), 1)
 
+  def testTryEmbeddingReplacesConformers(self):
+    """ the conformers of the input molecule should not be kept with tryEmbedding """
+    mol3D = Chem.MolFromMolBlock("""
+     RDKit          3D
+
+  4  3  0  0  0  0  0  0  0  0999 V2000
+   -1.2000    0.3000   -0.2000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.1000   -0.3000    0.3000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.2000   -1.6000   -0.1000 F   0  0  0  0  0  0  0  0  0  0  0  0
+    1.4000    0.6000   -0.3000 Cl  0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0
+  2  3  1  0
+  2  4  1  0
+M  END""")
+    mol2D = Chem.MolFromSmiles('C[C@H](F)Cl |(-1.3,-0.25,;0,0.5,;0,2,;1.3,-0.25,)|')
+    with warnings.catch_warnings():
+      warnings.simplefilter('ignore', DeprecationWarning)
+      from rdkit.Chem import EnumerateStereoisomers as deprecated
+
+    def enumerateIsomers(mol):
+      opts = rdEnumerateStereoisomers.StereoEnumerationOptions(tryEmbedding=True,
+                                                               onlyUnassigned=False)
+      return rdEnumerateStereoisomers.StereoisomerEnumerator(mol, opts)
+
+    def deprecatedEnumerateIsomers(mol):
+      opts = deprecated.StereoEnumerationOptions(tryEmbedding=True, onlyUnassigned=False)
+      return deprecated.EnumerateStereoisomers(mol, opts)
+
+    for func in (enumerateIsomers, deprecatedEnumerateIsomers):
+      for label, mol in (('3D', mol3D), ('2D', mol2D)):
+        with self.subTest(func=func.__name__, mol=label):
+          self.assertEqual(mol.GetNumConformers(), 1)
+          self.assertEqual(mol.GetConformer().Is3D(), label == '3D')
+          smiles = set()
+          for isomer in func(mol):
+            self.assertEqual(isomer.GetNumConformers(), 1)
+            self.assertTrue(isomer.GetConformer().Is3D())
+            smi = Chem.MolToSmiles(isomer)
+            fromBlock = Chem.MolFromMolBlock(Chem.MolToMolBlock(isomer))
+            self.assertEqual(Chem.MolToSmiles(fromBlock), smi)
+            smiles.add(smi)
+          self.assertEqual(smiles, {'C[C@H](F)Cl', 'C[C@@H](F)Cl'})
+
+  def testTryEmbeddingNothingToEnumerate(self):
+    """ the input conformers are still valid if there is no stereo to enumerate """
+    noStereo = Chem.MolFromMolBlock("""
+     RDKit          3D
+
+  3  2  0  0  0  0  0  0  0  0999 V2000
+   11.2000    5.3000   -0.2000 C   0  0  0  0  0  0  0  0  0  0  0  0
+   12.5000    4.7000    0.3000 C   0  0  0  0  0  0  0  0  0  0  0  0
+   12.6000    3.4000   -0.1000 O   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0
+  2  3  1  0
+M  END""")
+    assigned = Chem.MolFromMolBlock("""
+     RDKit          3D
+
+  4  3  0  0  0  0  0  0  0  0999 V2000
+   -1.2000    0.3000   -0.2000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.1000   -0.3000    0.3000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.2000   -1.6000   -0.1000 F   0  0  0  0  0  0  0  0  0  0  0  0
+    1.4000    0.6000   -0.3000 Cl  0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0
+  2  3  1  0
+  2  4  1  0
+M  END""")
+    opts = rdEnumerateStereoisomers.StereoEnumerationOptions(tryEmbedding=True)
+    for label, mol in (('no stereo', noStereo), ('all stereo assigned', assigned)):
+      with self.subTest(label):
+        self.assertTrue(mol.GetConformer().Is3D())
+        isomers = list(rdEnumerateStereoisomers.StereoisomerEnumerator(mol, opts))
+        self.assertEqual(len(isomers), 1)
+        self.assertEqual(Chem.MolToSmiles(isomers[0]), Chem.MolToSmiles(mol))
+        self.assertEqual(isomers[0].GetNumConformers(), 1)
+        self.assertEqual(Chem.MolToMolBlock(isomers[0]), Chem.MolToMolBlock(mol))
 
 
 if __name__ == '__main__':

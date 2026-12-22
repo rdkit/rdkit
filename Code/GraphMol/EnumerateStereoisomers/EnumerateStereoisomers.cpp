@@ -271,11 +271,16 @@ bool StereoisomerEnumerator::embeddable(ROMol &isomer) {
   auto params = DGeomHelpers::EmbedParameters();
   params.randomSeed = d_options.randomSeed >= 0 ? d_options.randomSeed : 0xf00d;
   auto cid = DGeomHelpers::EmbedMolecule(*isomerWithHs, params);
-  if (cid >= 0) {
+  // If there is nothing to flip, any conformers from the input molecule are
+  // still valid, so keep them.
+  if (cid >= 0 && (!d_flippers.empty() || !isomer.getNumConformers())) {
     Conformer *conf = new Conformer(isomer.getNumAtoms());
     for (unsigned int i = 0; i < isomer.getNumAtoms(); i++) {
       conf->setAtomPos(i, isomerWithHs->getConformer().getAtomPos(i));
     }
+    // any conformers copied from the input molecule don't necessarily have the
+    // stereochemistry of this isomer, so the new conformer replaces them.
+    isomer.clearConformers();
     isomer.addConformer(conf);
   }
   return cid >= 0;
