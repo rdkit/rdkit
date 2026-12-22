@@ -1556,7 +1556,7 @@ TEST_CASE("Github #9887: AUTOCORR2D values depend on atom order") {
     // each of these has values which are exactly halfway between two
     // multiples of 0.001, e.g. -0.0625. Together they cover the centered,
     // Moran and Geary autocorrelations.
-    for (const auto smiles : {"CC(O)CO", "CC(C)(C)Br", "O=C1CCCO1"}) {
+    for (const auto smiles : {"CON", "CC(C)(C)Br", "O=C1CCCO1"}) {
       INFO(smiles);
       auto m = v2::SmilesParse::MolFromSmiles(smiles);
       REQUIRE(m);
