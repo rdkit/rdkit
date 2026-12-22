@@ -38,7 +38,8 @@ class TestCase(unittest.TestCase):
       tuple(pts),
     ]
     for v in variants:
-      esp = rdESP.ComputeESP(mol, np.array(charges), v)
+      chgs = np.array(charges)
+      esp = rdESP.ComputeESP(mol, chgs, v)
       np.testing.assert_allclose(esp, expected, rtol=1e-14)
 
   def testRealMolecule(self):

@@ -69,7 +69,7 @@ std::vector<double> computeESP(const ROMol &mol,
   // note that this can be easily, and effectively, parallelized using
   // std::execution::par
   std::transform(points.begin(), points.end(), res.begin(),
-                 [&sites, prefactor](const auto &pt) {
+                 [&sites](const auto &pt) {
                    double v = 0.0;
                    for (const auto &site : sites) {
                      const double dx = pt.x - site.x;

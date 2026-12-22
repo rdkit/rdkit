@@ -62,6 +62,9 @@ nb::ndarray<nb::numpy, double, nb::ndim<1>> computeESPHelper(
   }
   const size_t n = esp.size();
   auto *data = new double[n];
+  if (!data) {
+    throw ValueErrorException("Failed to allocate memory for ESP results");
+  }
   if (n) {
     std::memcpy(data, esp.data(), n * sizeof(double));
   }

@@ -66,6 +66,9 @@ PyObject *computeESPHelper(const RDKit::ROMol &mol,
   }
   npy_intp dim = esp.size();
   auto *res = (PyArrayObject *)PyArray_SimpleNew(1, &dim, NPY_DOUBLE);
+  if (!res) {
+    throw ValueErrorException("Failed to allocate numpy array for ESP results");
+  }
   if (dim) {
     std::memcpy(PyArray_DATA(res), esp.data(), esp.size() * sizeof(double));
   }
