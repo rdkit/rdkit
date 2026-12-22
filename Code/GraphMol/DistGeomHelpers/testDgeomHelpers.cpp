@@ -189,7 +189,7 @@ TEST_CASE("test1") {
     int cid = DGeomHelpers::EmbedMolecule(*m, params);
     REQUIRE(cid >= 0);
     auto m2 = sdsup.next();
-    // RDLog(rdInfoLog) << ">>> " << smi << std::endl;
+    // BOOST_LOG(rdInfoLog) << ">>> " << smi << std::endl;
     // writer.write(*m);
     // writer.flush();
 
@@ -208,11 +208,11 @@ TEST_CASE("test1") {
           double d1 = (pt1j - pt1i).length();
           double d2 = (pt2j - pt2i).length();
           if (m->getBondBetweenAtoms(i, j)) {
-            // RDLog(rdInfoLog) << ">1> " <<i<<","<<j<<":"<< d1 << " " << d2
+            // BOOST_LOG(rdInfoLog) << ">1> " <<i<<","<<j<<":"<< d1 << " " << d2
             // << std::endl;
             CHECK(fabs(d1 - d2) / d1 < 0.06);
           } else {
-            // RDLog(rdInfoLog) << ">2> " <<i<<","<<j<<":"<< d1 << " " << d2
+            // BOOST_LOG(rdInfoLog) << ">2> " <<i<<","<<j<<":"<< d1 << " " << d2
             // << " "<<fabs(d1-d2)/d1<<std::endl;
             CHECK(fabs(d1 - d2) / d1 < 0.12);
           }
@@ -341,13 +341,13 @@ TEST_CASE("test3") {
 
     gotCoords = DistGeom::computeInitialCoords(distMat, origCoords);
 
-    CHECK(gotCoords);
+    REQUIRE(gotCoords);
     RDNumeric::DoubleSymmMatrix distMatNew(nat, 0.0);
     computeDistMat(origCoords, distMatNew);
 
     for (std::size_t i = 1; i < nat; i++) {
       for (std::size_t j = 0; j < i; j++) {
-        CHECK(((distMat.getVal(i, j)) == Catch::Approx(distMatNew.getVal(i, j)).margin(0.01)));
+        CHECK(RDKit::feq(distMat.getVal(i, j), distMatNew.getVal(i, j), 0.01));
       }
     }
   }
@@ -395,10 +395,10 @@ TEST_CASE("test6") {
   bm.reset(new DistGeom::BoundsMatrix(m->getNumAtoms()));
   REQUIRE(bm);
   DGeomHelpers::initBoundsMat(bm, 0.0, 1000.0);
-  CHECK(((bm->getLowerBound(0, 1)) == Catch::Approx(0.0).margin(1e-4)));
-  CHECK(((bm->getLowerBound(1, 0)) == Catch::Approx(0.0).margin(1e-4)));
-  CHECK(((bm->getUpperBound(0, 1)) == Catch::Approx(1000.0).margin(1e-4)));
-  CHECK(((bm->getUpperBound(1, 0)) == Catch::Approx(1000.0).margin(1e-4)));
+  CHECK(feq(bm->getLowerBound(0, 1), 0.0));
+  CHECK(feq(bm->getLowerBound(1, 0), 0.0));
+  CHECK(feq(bm->getUpperBound(0, 1), 1000.0));
+  CHECK(feq(bm->getUpperBound(1, 0), 1000.0));
 
   DGeomHelpers::setTopolBounds(*m, bm);
   CHECK(bm->getLowerBound(0, 1) > 0.0);
@@ -420,24 +420,24 @@ TEST_CASE("test15Dists") {
   SECTION("1") {
     std::string smiles = "c1ccccc1C";
     const auto mmat = _getBoundsMatrix(smiles);
-    CHECK(((mmat->getUpperBound(2, 6)) == Catch::Approx(4.32).margin(0.01)));
-    CHECK(((mmat->getLowerBound(2, 6)) == Catch::Approx(4.16).margin(0.01)));
+    CHECK(RDKit::feq(mmat->getUpperBound(2, 6), 4.32, 0.01));
+    CHECK(RDKit::feq(mmat->getLowerBound(2, 6), 4.16, 0.01));
   }
   SECTION("2") {
     const std::string smiles = "CC1=C(C(C)=CC=C2)C2=CC=C1";
     const auto mmat = _getBoundsMatrix(smiles);
-    CHECK(((mmat->getLowerBound(0, 4)) == Catch::Approx(2.31).margin(0.01)));
-    CHECK(((mmat->getUpperBound(0, 4)) == Catch::Approx(2.47).margin(0.01)));
-    CHECK(((mmat->getLowerBound(4, 11)) == Catch::Approx(4.11).margin(0.01)));
-    CHECK(((mmat->getUpperBound(4, 11)) == Catch::Approx(4.27).margin(0.01)));
+    CHECK(RDKit::feq(mmat->getLowerBound(0, 4), 2.31, 0.01));
+    CHECK(RDKit::feq(mmat->getUpperBound(0, 4), 2.47, 0.01));
+    CHECK(RDKit::feq(mmat->getLowerBound(4, 11), 4.11, 0.01));
+    CHECK(RDKit::feq(mmat->getUpperBound(4, 11), 4.27, 0.01));
   }
   SECTION("3") {
     const std::string smiles = "C/C=C/C=C/C";
     const auto mmat = _getBoundsMatrix(smiles);
-    CHECK(((mmat->getLowerBound(0, 4)) == Catch::Approx(4.1874).margin(1e-4)));
-    CHECK(((mmat->getUpperBound(0, 4)) == Catch::Approx(4.924).margin(1e-4)));
-    CHECK(((mmat->getLowerBound(1, 5)) == Catch::Approx(4.1874).margin(1e-4)));
-    CHECK(((mmat->getUpperBound(1, 5)) == Catch::Approx(4.924).margin(1e-4)));
+    CHECK(RDKit::feq(mmat->getLowerBound(0, 4), 4.1874));
+    CHECK(RDKit::feq(mmat->getUpperBound(0, 4), 4.924));
+    CHECK(RDKit::feq(mmat->getLowerBound(1, 5), 4.1874));
+    CHECK(RDKit::feq(mmat->getUpperBound(1, 5), 4.924));
   }
 }
 
@@ -458,7 +458,7 @@ TEST_CASE("testMultipleConfs") {
           UFF::constructForceField(*m, 10, ci)};
       ff->initialize();
       double energy = ff->calcEnergy();
-      // RDLog(rdInfoLog) << energy << std::endl;
+      // BOOST_LOG(rdInfoLog) << energy << std::endl;
       CHECK(energy > 100.0);
       CHECK(energy < 300.0);
     }
@@ -479,7 +479,7 @@ TEST_CASE("testMultipleConfs") {
           UFF::constructForceField(*m, 10, ci)};
       ff->initialize();
       double energy = ff->calcEnergy();
-      // RDLog(rdInfoLog) << energy << std::endl;
+      // BOOST_LOG(rdInfoLog) << energy << std::endl;
       CHECK(energy > 50.0);
       CHECK(energy < 300.0);
     }
@@ -514,7 +514,7 @@ TEST_CASE("testTriangleSmoothing") {
   auto runTest = [](const std::string &smiles) {
     auto bm = _getBoundsMatrix(smiles);
     bool ok = DistGeom::triangleSmoothBounds(bm);
-    CHECK(ok);
+    TEST_ASSERT(ok);
   };
   SECTION("testIssue227 1") {
     const std::string smiles =
@@ -546,8 +546,8 @@ TEST_CASE("testTriangleSmoothing") {
 TEST_CASE("testIssue251") {
   const auto m = "COC=O"_smiles;
   auto bm = _getBoundsMatrix(m);
-  CHECK(((bm->getLowerBound(0, 3)) == Catch::Approx(2.63).margin(0.01)));
-  CHECK(((bm->getUpperBound(0, 3)) == Catch::Approx(2.83).margin(0.01)));
+  CHECK(RDKit::feq(bm->getLowerBound(0, 3), 2.63, 0.01));
+  CHECK(RDKit::feq(bm->getUpperBound(0, 3), 2.83, 0.01));
 }
 
 TEST_CASE("testIssue284") {
@@ -683,7 +683,7 @@ TEST_CASE("testRandomCoords") {
         .optimizerForceTol = 1e-2,
         .useLegacyImplementation = legacyETKDG};
     int cid = DGeomHelpers::EmbedMolecule(*m, params);
-    CHECK(cid >= 0);
+    CHECK_INVARIANT(cid >= 0, "");
     // writer.write(*m);
     // writer.flush();
     auto m2 = sdsup.next();
@@ -767,7 +767,7 @@ TEST_CASE("testConstrainedEmbedding") {
     alignMap.push_back(std::make_pair(3, 3));
     alignMap.push_back(std::make_pair(4, 4));
     const double ssd = MolAlign::alignMol(*test, *ref, -1, -1, &alignMap);
-    ;
+    BOOST_LOG(rdInfoLog) << "ssd: " << ssd << std::endl;
     CHECK(ssd < 0.1);
   }
   SECTION("2") {
@@ -795,7 +795,7 @@ TEST_CASE("testConstrainedEmbedding") {
     alignMap.push_back(std::make_pair(7, 3));
     alignMap.push_back(std::make_pair(8, 4));
     const double ssd = MolAlign::alignMol(*test, *ref, -1, -1, &alignMap);
-    ;
+    BOOST_LOG(rdInfoLog) << "ssd: " << ssd << std::endl;
     CHECK(ssd < 0.1);
   }
 }
@@ -977,7 +977,7 @@ std::string runblock(const std::vector<std::shared_ptr<RWMol>> &mols,
       }
       field->initialize();
       double eng = field->calcEnergy();
-      if (!((eng) == Catch::Approx(energies[i]).margin(1e-4))) {
+      if (!feq(eng, energies[i])) {
         return "Energy mismatch for molecule " + std::to_string(i) +
                " at iteration " + std::to_string(j) + ": " +
                std::to_string(energies[i]) + " != " + std::to_string(eng);
@@ -1036,7 +1036,7 @@ TEST_CASE("testMultiThread") {
     REQUIRE(field);
     field->initialize();
     double eng = field->calcEnergy();
-    CHECK(((eng) == Catch::Approx(energies[i]).margin(1e-4)));
+    CHECK(feq(eng, energies[i]));
   }
 
   std::vector<std::future<std::string>> tg;
@@ -1054,7 +1054,7 @@ TEST_CASE("testMultiThread") {
     CHECK(error.empty());
   }
 
-  ;
+  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 #else
 void testMultiThread() {}
@@ -1163,7 +1163,7 @@ TEST_CASE("testMultiThreadMultiConf") {
     ff2->initialize();
     double e2 = ff2->calcEnergy();
     const RDGeom::PointPtrVect &p2Vect = ff2->positions();
-    CHECK(((e1) == Catch::Approx(e2).margin(ENERGY_TOLERANCE)));
+    CHECK(RDKit::feq(e1, e2, ENERGY_TOLERANCE));
     CHECK(pVect.size() == p2Vect.size());
     double msd = 0.0;
     for (unsigned int i = 0; i < pVect.size(); ++i) {
@@ -1256,7 +1256,7 @@ TEST_CASE("testGithub568") {
 
         // m2.setProp("_Name",smis[idx]);
         // std::cerr<<MolToMolBlock(m2)<<std::endl;
-        // CHECK(0);
+        // TEST_ASSERT(0);
         MolOps::removeHs(m2);
         std::string smi2 = MolToSmiles(m2, true);
         if (smi2 != csmi) {
@@ -1743,10 +1743,10 @@ TEST_CASE("testGithub2246") {
     for (int i = 0; i < 100; ++i) {
       params.randomSeed = i + 1;
       int cid = DGeomHelpers::EmbedMolecule(*m, params);
-      CHECK(cid >= 0);
+      TEST_ASSERT(cid >= 0);
       for (unsigned int i = 0; i < pts.size(); ++i) {
         auto d = (m->getConformer().getAtomPos(i) - pts[i]).length();
-        CHECK(d < 1e-3);
+        TEST_ASSERT(d < 1e-3);
       }
     }
     MolOps::removeHs(*m);
@@ -1775,8 +1775,8 @@ TEST_CASE("testProvideBoundsMatrix") {
   REQUIRE(cid >= 0);
 
   const auto conf = m->getConformer(cid);
-  CHECK((((conf.getAtomPos(0) - conf.getAtomPos(1)).length()) == Catch::Approx(0.55).margin(0.1)));
-  CHECK((((conf.getAtomPos(0) - conf.getAtomPos(2)).length()) == Catch::Approx(2.0).margin(0.1)));
+  CHECK(feq((conf.getAtomPos(0) - conf.getAtomPos(1)).length(), 0.55, 0.1));
+  CHECK(feq((conf.getAtomPos(0) - conf.getAtomPos(2)).length(), 2.0, 0.1));
   boost::logging::enable_logs("rdApp.warning");
 }
 
@@ -1910,7 +1910,7 @@ TEST_CASE("testMissingHsWarning") {
                                        .useLegacyImplementation = legacyETKDG};
   DGeomHelpers::EmbedMolecule(*mol, params);
   rdWarningLog->ClearTee();
-  CHECK(ss.str().find("Molecule does not have explicit Hs") !=
+  TEST_ASSERT(ss.str().find("Molecule does not have explicit Hs") !=
               std::string::npos);
 }
 

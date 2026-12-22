@@ -76,6 +76,7 @@ class ScsiMolTest {
   };
 
   void testScsiFiles(const ScsiTest *scsiTest) {
+    BOOST_LOG(rdInfoLog) << "testing scsr  files" << std::endl;
 
     INFO(scsiTest->fileName);
 
@@ -140,6 +141,8 @@ class ScsiMolTest {
   }
 
   void threeLetterCodeTest(const ScsiTest *scsiTest) {
+    BOOST_LOG(rdInfoLog) << "testing scsr  files with three letter codes"
+                         << std::endl;
 
     std::string rdbase = getenv("RDBASE");
     std::string fName = rdbase +
@@ -333,6 +336,7 @@ TEST_CASE("scsiTests", "scsiTests") {
     };
     ScsiMolTest scsiMolTest;
     for (auto scsiTest : scsiTests) {
+      BOOST_LOG(rdInfoLog) << "Test: " << scsiTest.fileName << std::endl;
 
       scsiMolTest.testScsiFiles(&scsiTest);
     }
@@ -341,6 +345,7 @@ TEST_CASE("scsiTests", "scsiTests") {
 
 TEST_CASE("nestedParens", "nestedParens") {
   SECTION("basics") {
+    BOOST_LOG(rdInfoLog) << "testing names with parens" << std::endl;
     std::string filename = "Ugly.mol";
     INFO(filename);
 
@@ -395,6 +400,7 @@ TEST_CASE("threeLetterCodeTest", "threeLetterCodeTest") {
     ScsiMolTest scsiMolTest;
 
     for (auto scsiTest : scsiTests) {
+      BOOST_LOG(rdInfoLog) << "Test: " << scsiTest.fileName << std::endl;
 
       scsiMolTest.threeLetterCodeTest(&scsiTest);
     }
