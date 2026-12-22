@@ -554,6 +554,15 @@ class MarvinSuperatomSgroup : public MarvinMolBase {
   IsSgroupInAtomSetResult isSgroupInSetOfAtoms(
       const std::vector<MarvinAtom *> &setOfAtoms) const override;
 
+  // the same test for a caller that has already looked up the contracted
+  // atom (nullptr if there is none), which is a linear search of the parent
+  IsSgroupInAtomSetResult isSgroupInSetOfAtoms(
+      const std::vector<MarvinAtom *> &setOfAtoms,
+      const MarvinAtom *contractedAtom) const;
+
+  // the first atom in the parent that refers to this superatom, or nullptr
+  MarvinAtom *findContractedAtom() const;
+
   void processSpecialSgroups() override;
 };
 
