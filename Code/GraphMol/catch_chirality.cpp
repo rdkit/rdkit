@@ -3387,6 +3387,28 @@ TEST_CASE(
   }
 }
 
+TEST_CASE("Ring stereo with an exocyclic double bond") {
+  UseLegacyStereoPerceptionFixture reset_stereo_perception(false);
+  auto m1 = "F/C(Cl)=C1/C2C[C@H]3CC1C[C@H](C2)C3"_smiles;
+  auto m2 = "F/C(Cl)=C1\\C2C[C@H]3CC1C[C@H](C2)C3"_smiles;
+  REQUIRE(m1);
+  REQUIRE(m2);
+  CHECK(MolToSmiles(*m1) != MolToSmiles(*m2));
+  for (const auto *mol : {m1.get(), m2.get()}) {
+    const auto smi = MolToSmiles(*mol);
+    auto roundTrip = v2::SmilesParse::MolFromSmiles(smi);
+    REQUIRE(roundTrip);
+    CHECK(MolToSmiles(*roundTrip) == smi);
+  }
+
+  // Without double bond stereo the ring centres can still invert together.
+  auto m3 = "FC(Cl)=C1C2C[C@H]3CC1C[C@H](C2)C3"_smiles;
+  auto m4 = "FC(Cl)=C1C2C[C@@H]3CC1C[C@@H](C2)C3"_smiles;
+  REQUIRE(m3);
+  REQUIRE(m4);
+  CHECK(MolToSmiles(*m3) == MolToSmiles(*m4));
+}
+
 TEST_CASE("double bond stereo with new chirality perception") {
   UseLegacyStereoPerceptionFixture reset_stereo_perception(false);
   SECTION("chain bonds") {
