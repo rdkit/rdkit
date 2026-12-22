@@ -295,10 +295,10 @@ void getExtendedSssJson(const ROMol &mol,
 }  // namespace
 
 std::string JSMolBase::get_extended_substruct_match(
-    const JSExtendedQueryMol &q, const std::string &substructParams) const {
+    const JSExtendedQueryMol &q, const std::string &details) const {
   std::string res = "{}";
-  auto params = q.get_substruct_params();
-  updateSubstructMatchParamsFromJSON(params, substructParams);
+  auto params = GeneralizedSubstruct::defaultSubstructMatchParameters;
+  updateSubstructMatchParamsFromJSON(params, details);
   params.maxMatches = 1;
 
   auto matches = GeneralizedSubstruct::SubstructMatch(get(), q.get(), params);
@@ -311,10 +311,10 @@ std::string JSMolBase::get_extended_substruct_match(
 }
 
 std::string JSMolBase::get_extended_substruct_matches(
-    const JSExtendedQueryMol &q, const std::string &substructParams) const {
+    const JSExtendedQueryMol &q, const std::string &details) const {
   std::string res = "{}";
-  auto params = q.get_substruct_params();
-  updateSubstructMatchParamsFromJSON(params, substructParams);
+  auto params = GeneralizedSubstruct::defaultSubstructMatchParameters;
+  updateSubstructMatchParamsFromJSON(params, details);
 
   auto matches = GeneralizedSubstruct::SubstructMatch(get(), q.get(), params);
   if (!matches.empty()) {
@@ -330,29 +330,52 @@ std::string JSMolBase::get_extended_substruct_matches(
   return res;
 }
 
-std::string JSExtendedQueryMol::get_substruct_params_json() const {
-  return substructMatchParamsToJSON(d_substructParams);
+namespace {
+void updateExtendedQueryMolParamsFromJSON(
+    GeneralizedSubstruct::ExtendedQueryMolParams &params,
+    const std::string &details_json) {
+  if (details_json.empty()) {
+    return;
+  }
+  const auto doc = bj::parse(details_json);
+  if (!doc.is_object()) {
+    return;
+  }
+  const auto &obj = doc.as_object();
+  for (auto [key, member] :
+       {std::make_pair("doEnumeration", &params.doEnumeration),
+        std::make_pair("doTautomers", &params.doTautomers),
+        std::make_pair("setGenericQueriesFromProps",
+                       &params.setGenericQueriesFromProps),
+        std::make_pair("adjustQueryProperties",
+                       &params.adjustQueryProperties)}) {
+    if (const auto it = obj.find(key); it != obj.end()) {
+      *member = it->value().as_bool();
+    }
+  }
+  if (const auto it = obj.find("adjustQueryParameters"); it != obj.end()) {
+    MolOps::parseAdjustQueryParametersFromJSON(params.adjustQueryParameters,
+                                               bj::serialize(it->value()));
+  }
+}
+}  // namespace
+
+JSExtendedQueryMol *get_extended_query_mol(const JSMolBase &qmol,
+                                           const std::string &details_json) {
+  GeneralizedSubstruct::ExtendedQueryMolParams params;
+  updateExtendedQueryMolParamsFromJSON(params, details_json);
+  return new JSExtendedQueryMol(
+      GeneralizedSubstruct::createExtendedQueryMol(qmol.get(), params));
 }
 
-std::pair<JSExtendedQueryMol *, std::string> get_default_extended_query_mol(
-    const JSMolBase &qmol) {
-  auto [xqmol, xparams] =
-      GeneralizedSubstruct::createDefaultExtendedQueryMol(qmol.get());
-  auto res = std::make_pair(
-      new JSExtendedQueryMol(std::move(xqmol), xparams.substructParams),
-      std::string());
-  res.second = res.first->get_substruct_params_json();
-  return res;
-}
-
-std::pair<JSExtendedQueryMol *, std::string> get_default_extended_query_mol(
-    const std::string &input, const std::string &details_json) {
+JSExtendedQueryMol *get_extended_query_mol(const std::string &input,
+                                           const std::string &details_json) {
   std::unique_ptr<RWMol> qmol(MinimalLib::qmol_from_input(input, details_json));
   if (!qmol) {
-    return {nullptr, ""};
+    return nullptr;
   }
   JSMol jsqmol(qmol.release());
-  return get_default_extended_query_mol(jsqmol);
+  return get_extended_query_mol(jsqmol, details_json);
 }
 #endif
 

@@ -14,20 +14,23 @@ import org.junit.Test;
 
 public class GeneralizedSubstructTests extends GraphMolTest {
 
-    private boolean defaultSearch(ROMol query, String targetSmiles) {
-        ExtendedQueryMolAndParams res = RDKFuncs.createDefaultExtendedQueryMol(query);
-        ExtendedQueryMol xqm = res.getFirst();
-        ExtendedQueryMolParams params = res.getSecond();
+    private boolean defaultSearch(RWMol query, String targetSmiles) {
+        ExtendedQueryMol xqm = RDKFuncs.createExtendedQueryMol(query);
         RWMol target = RWMol.MolFromSmiles(targetSmiles);
-        boolean matched =
-            xqm.getSubstructMatches(target, params.getSubstructParams()).size() > 0;
+        boolean matched = xqm.getSubstructMatches(target).size() > 0;
+        xqm.delete();
+        // the params overload has the same defaults
+        ExtendedQueryMolParams params = new ExtendedQueryMolParams();
+        xqm = RDKFuncs.createExtendedQueryMol(query, params);
+        assertEquals(matched, xqm.getSubstructMatches(target).size() > 0);
+        xqm.delete();
+        params.delete();
         target.delete();
-        res.delete();
         return matched;
     }
 
     @Test
-    public void testCreateDefaultExtendedQueryMol() {
+    public void testCreateExtendedQueryMolDefaults() {
         // query (CXSMILES), target, expected
         String[][] cases = {
             {"OC* |$;;ARY$|", "OCc1ccccc1", "true"},   // generic group
@@ -61,15 +64,11 @@ public class GeneralizedSubstructTests extends GraphMolTest {
         assertTrue(params.getSetGenericQueriesFromProps());
         assertTrue(params.getAdjustQueryProperties());
         assertTrue(params.getAdjustQueryParameters().getMakeDummiesQueries());
-        assertTrue(params.getSubstructParams().getUseGenericMatchers());
-        assertTrue(params.getSubstructParams().getUseChirality());
-        assertTrue(params.getSubstructParams().getUseEnhancedStereo());
-        assertEquals(1, params.getSubstructParams().getAtomProperties().size());
-        assertEquals("atomLabel", params.getSubstructParams().getAtomProperties().get(0));
+        assertFalse(params.getAdjustQueryParameters().getAdjustDegree());
 
         // nested parameters are modified in place
-        params.getSubstructParams().setMaxMatches(7);
-        assertEquals(7, params.getSubstructParams().getMaxMatches());
+        params.getAdjustQueryParameters().setMakeDummiesQueries(false);
+        assertFalse(params.getAdjustQueryParameters().getMakeDummiesQueries());
 
         // the params control the conversion: the link node is only enumerated
         // when doEnumeration is set
@@ -77,11 +76,15 @@ public class GeneralizedSubstructTests extends GraphMolTest {
         RWMol target = RWMol.MolFromSmiles("NCCCC=O");
         ExtendedQueryMolParams ps = new ExtendedQueryMolParams();
         ExtendedQueryMol xqm = RDKFuncs.createExtendedQueryMol(query, ps);
-        assertEquals(1, xqm.getSubstructMatches(target, ps.getSubstructParams()).size());
+        assertEquals(1, xqm.getSubstructMatches(target).size());
         xqm.delete();
         ps.setDoEnumeration(false);
         xqm = RDKFuncs.createExtendedQueryMol(query, ps);
-        assertEquals(0, xqm.getSubstructMatches(target, ps.getSubstructParams()).size());
+        assertEquals(0, xqm.getSubstructMatches(target).size());
+        xqm.delete();
+        // the same with the other overload
+        xqm = RDKFuncs.createExtendedQueryMol(query, false);
+        assertEquals(0, xqm.getSubstructMatches(target).size());
         xqm.delete();
         ps.delete();
         params.delete();

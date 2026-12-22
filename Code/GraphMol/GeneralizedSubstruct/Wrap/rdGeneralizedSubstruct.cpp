@@ -85,28 +85,19 @@ PyObject *getSubstructsHelper(const ROMol &mol, const ExtendedQueryMol &query,
 ExtendedQueryMol *createExtendedQueryMolHelper(
     const ROMol &mol, bool doEnumeration, bool doTautomers,
     bool adjustQueryProperties, MolOps::AdjustQueryParameters *ps) {
-  MolOps::AdjustQueryParameters defaults;
-  if (!ps) {
-    ps = &defaults;
+  ExtendedQueryMolParams params;
+  params.doEnumeration = doEnumeration;
+  params.doTautomers = doTautomers;
+  params.adjustQueryProperties = adjustQueryProperties;
+  if (ps) {
+    params.adjustQueryParameters = *ps;
   }
-  // try to prevent a copy if necessary
-  const RWMol &wmol = static_cast<const RWMol &>(mol);
-  return new ExtendedQueryMol(createExtendedQueryMol(
-      wmol, doEnumeration, doTautomers, adjustQueryProperties, *ps));
+  return new ExtendedQueryMol(createExtendedQueryMol(mol, params));
 }
 
 ExtendedQueryMol *createExtendedQueryMolFromParamsHelper(
     const ROMol &mol, const ExtendedQueryMolParams &params) {
   return new ExtendedQueryMol(createExtendedQueryMol(mol, params));
-}
-
-python::tuple createDefaultExtendedQueryMolHelper(const ROMol &mol) {
-  auto [xqmol, params] = createDefaultExtendedQueryMol(mol);
-  // ExtendedQueryMol is noncopyable on the python side, hand over ownership
-  python::object pyxqmol(python::handle<>(
-      python::manage_new_object::apply<ExtendedQueryMol *>::type()(
-          new ExtendedQueryMol(std::move(xqmol)))));
-  return python::make_tuple(pyxqmol, params);
 }
 
 }  // namespace
@@ -136,17 +127,26 @@ BOOST_PYTHON_MODULE(rdGeneralizedSubstruct) {
       "MolHasSubstructMatch", &hasSubstructHelper,
       (python::arg("mol"), python::arg("query"),
        python::arg("params") = python::object()),
-      "determines whether or not a molecule is a match to a generalized substructure query");
+      R"DOC(determines whether or not a molecule is a match to a generalized substructure query
+
+If params is not provided, chirality, enhanced stereo, and generic groups are
+all used. If you provide your own SubstructMatchParameters, set
+useGenericMatchers=True and atomProperties=['atomLabel'] for generic groups to
+be matched correctly.)DOC");
   python::def(
       "MolGetSubstructMatch", &getSubstructHelper,
       (python::arg("mol"), python::arg("query"),
        python::arg("params") = python::object()),
-      "returns first match (if any) of a molecule to a generalized substructure query");
+      R"DOC(returns first match (if any) of a molecule to a generalized substructure query
+
+See MolHasSubstructMatch for a description of the default parameters.)DOC");
   python::def(
       "MolGetSubstructMatches", &getSubstructsHelper,
       (python::arg("mol"), python::arg("query"),
        python::arg("params") = python::object()),
-      "returns all matches (if any) of a molecule to a generalized substructure query");
+      R"DOC(returns all matches (if any) of a molecule to a generalized substructure query
+
+See MolHasSubstructMatch for a description of the default parameters.)DOC");
 
   python::def(
       "PatternFingerprintTarget", &patternFingerprintTargetMol,
@@ -156,7 +156,7 @@ BOOST_PYTHON_MODULE(rdGeneralizedSubstruct) {
   python::def("CreateExtendedQueryMol", createExtendedQueryMolHelper,
               (python::arg("mol"), python::arg("doEnumeration") = true,
                python::arg("doTautomers") = true,
-               python::arg("adjustQueryProperties") = false,
+               python::arg("adjustQueryProperties") = true,
                python::arg("adjustQueryParameters") = python::object()),
               python::return_value_policy<python::manage_new_object>(),
               R"DOC(Creates an ExtendedQueryMol from the input molecule
@@ -164,23 +164,33 @@ BOOST_PYTHON_MODULE(rdGeneralizedSubstruct) {
   This takes a query molecule and, conceptually, performs the following steps to
   produce an ExtendedQueryMol:
 
-    1. Enumerates features like Link Nodes and SRUs
-    2. Converts everything into TautomerQueries
+    1. Converts generic group labels (e.g. ARY) into generic queries
+    2. Enumerates features like Link Nodes, SRUs and variable attachment points
     3. Runs adjustQueryProperties()
+    4. Converts everything into TautomerQueries
 
-  Each step is optional
+  Each step except the first is optional. If adjustQueryParameters is not
+  provided, dummy atoms are made into queries and the query is aromatized if
+  possible; no degree or ring count adjustments are made. These are the same
+  defaults as ExtendedQueryMolParams.
+
+  The results of searching with the ExtendedQueryMol using the default
+  parameters of MolHasSubstructMatch(), MolGetSubstructMatch() and
+  MolGetSubstructMatches() are correct for generic groups and enhanced stereo:
+
+    xqm = CreateExtendedQueryMol(query)
+    MolHasSubstructMatch(mol, xqm)
 )DOC");
 
   python::class_<ExtendedQueryMolParams>(
       "ExtendedQueryMolParams",
       R"DOC(Parameters controlling how a query molecule is converted into an
-ExtendedQueryMol, plus the SubstructMatchParameters to use when searching
-with the result.
+ExtendedQueryMol.
 
-The defaults enumerate link nodes/SRUs/position variation, generate tautomer
-queries, convert generic labels (e.g. ARY) into generic queries, make dummy
-atoms into queries, and set substructParams up for generic matchers,
-chirality and enhanced stereo.)DOC",
+The defaults convert generic labels (e.g. ARY) into generic queries, enumerate
+link nodes/SRUs/variable attachment points, make dummy atoms into queries and
+aromatize the query if possible (no degree or ring count adjustments), and
+generate tautomer queries.)DOC",
       python::init<>(python::args("self")))
       .def_readwrite("doEnumeration", &ExtendedQueryMolParams::doEnumeration,
                      "enumerate features like link nodes and SRUs")
@@ -193,9 +203,6 @@ chirality and enhanced stereo.)DOC",
       .def_readwrite("adjustQueryProperties",
                      &ExtendedQueryMolParams::adjustQueryProperties,
                      "run adjustQueryProperties() using adjustQueryParameters")
-      // the getters return references so that, e.g.,
-      //   params.substructParams.useChirality = False
-      // modifies params rather than a temporary copy
       .add_property(
           "adjustQueryParameters",
           python::make_getter(&ExtendedQueryMolParams::adjustQueryParameters,
@@ -209,26 +216,9 @@ chirality and enhanced stereo.)DOC",
               R"DOC(Creates an ExtendedQueryMol from the input molecule using an
 ExtendedQueryMolParams object.
 
-In general you should use the passed in params.substructParams when substructure
-searching.
-
   params = ExtendedQueryMolParams()
+  params.doTautomers = False
   xqm = CreateExtendedQueryMol(query, params)
-  MolHasSubstructMatch(mol, xqm, params.substructParams)
-
-See CreateDefaultExtendedQueryMol which creates these automatically based on the query.
-)DOC");
-
-  python::def(
-      "CreateDefaultExtendedQueryMol", createDefaultExtendedQueryMolHelper,
-      (python::arg("mol")),
-      R"DOC(Creates an ExtendedQueryMol from the input molecule using the
-default ExtendedQueryMolParams.
-
-Returns a tuple (ExtendedQueryMol, ExtendedQueryMolParams); pass
-params.substructParams to the substructure search functions, e.g.
-
-  xqm, params = CreateDefaultExtendedQueryMol(query)
-  MolHasSubstructMatch(mol, xqm, params.substructParams)
+  MolHasSubstructMatch(mol, xqm)
 )DOC");
 }

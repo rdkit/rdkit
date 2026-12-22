@@ -74,15 +74,20 @@ class JSMolBase {
     return get_substruct_matches(q, "");
   };
 #ifdef RDK_BUILD_MINIMAL_LIB_GENERALIZEDSUBSTRUCT
-  // substructParams: SubstructMatchParameters as JSON, see
-  // get_default_extended_query_mol() to auto generate based
-  // on the query
-  // For extended substruct match these are required, mostly to
-  //  prevent generating incorrect results.
-  std::string get_extended_substruct_match(
-      const JSExtendedQueryMol &q, const std::string &substructParams) const;
+  // details: SubstructMatchParameters as JSON, applied on top of
+  // GeneralizedSubstruct::defaultSubstructMatchParameters, which use
+  // chirality, enhanced stereo, and generic groups
+  std::string get_extended_substruct_match(const JSExtendedQueryMol &q,
+                                           const std::string &details) const;
+  std::string get_extended_substruct_match(const JSExtendedQueryMol &q) const {
+    return get_extended_substruct_match(q, "");
+  }
+  std::string get_extended_substruct_matches(const JSExtendedQueryMol &q,
+                                             const std::string &details) const;
   std::string get_extended_substruct_matches(
-      const JSExtendedQueryMol &q, const std::string &substructParams) const;
+      const JSExtendedQueryMol &q) const {
+    return get_extended_substruct_matches(q, "");
+  }
 #endif
   std::string get_descriptors() const;
   std::string get_morgan_fp(const std::string &details) const;
@@ -381,38 +386,31 @@ class JSSubstructLibrary {
 #endif
 
 #ifdef RDK_BUILD_MINIMAL_LIB_GENERALIZEDSUBSTRUCT
-//! An ExtendedQueryMol together with the SubstructMatchParameters it was
-//! created with; those are used by default when matching with it
 class JSExtendedQueryMol {
  public:
-  JSExtendedQueryMol(RDKit::GeneralizedSubstruct::ExtendedQueryMol xqmol,
-                     RDKit::SubstructMatchParameters substructParams)
-      : d_xqmol(std::move(xqmol)),
-        d_substructParams(std::move(substructParams)) {}
+  JSExtendedQueryMol(RDKit::GeneralizedSubstruct::ExtendedQueryMol xqmol)
+      : d_xqmol(std::move(xqmol)) {}
   JSExtendedQueryMol(const JSExtendedQueryMol &) = delete;
   JSExtendedQueryMol &operator=(const JSExtendedQueryMol &) = delete;
   const RDKit::GeneralizedSubstruct::ExtendedQueryMol &get() const {
     return d_xqmol;
   }
-  const RDKit::SubstructMatchParameters &get_substruct_params() const {
-    return d_substructParams;
-  }
-  //! the default SubstructMatchParameters as JSON
-  std::string get_substruct_params_json() const;
 
  private:
   RDKit::GeneralizedSubstruct::ExtendedQueryMol d_xqmol;
-  RDKit::SubstructMatchParameters d_substructParams;
 };
 
-//! Creates an extended query with the default ExtendedQueryMolParams.
-//! Returns the query (nullptr if input can't be parsed) and its
-//! SubstructMatchParameters as JSON. input and details_json are as for
-//! get_qmol.
-std::pair<JSExtendedQueryMol *, std::string> get_default_extended_query_mol(
-    const std::string &input, const std::string &details_json);
-std::pair<JSExtendedQueryMol *, std::string> get_default_extended_query_mol(
-    const JSMolBase &qmol);
+//! Creates an extended query from a query molecule.
+//! details_json may contain the ExtendedQueryMolParams fields doEnumeration,
+//! doTautomers, setGenericQueriesFromProps and adjustQueryProperties (bools)
+//! and adjustQueryParameters (an object with AdjustQueryParameters fields,
+//! applied on top of GeneralizedSubstruct::defaultAdjustQueryParameters).
+//! The string version also accepts the get_qmol details and returns nullptr
+//! if the input can't be parsed.
+JSExtendedQueryMol *get_extended_query_mol(const std::string &input,
+                                           const std::string &details_json);
+JSExtendedQueryMol *get_extended_query_mol(const JSMolBase &qmol,
+                                           const std::string &details_json);
 #endif
 
 #ifdef RDK_BUILD_INCHI_SUPPORT

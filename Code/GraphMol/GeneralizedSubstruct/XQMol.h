@@ -29,28 +29,23 @@
 namespace RDKit {
 namespace GeneralizedSubstruct {
 
-const static inline SubstructMatchParameters defaultSubstructMatchParameters{
-    .useChirality = true,
-    .useEnhancedStereo = true,
-    .useGenericMatchers = true,
-    .atomProperties{"atomLabel"},
-};
+//! The SubstructMatchParameters used by default when searching with an
+//! ExtendedQueryMol
+//! In addition to the normal defaults, the following are set:
+//!  .useChirality = true
+//!  .useEnhancedStereo = true
+//!  .useGenericMatchers = true
+//!  .atomProperties{"atomLabel"}
+RDKIT_GENERALIZEDSUBSTRUCT_EXPORT extern const SubstructMatchParameters
+    defaultSubstructMatchParameters;
 
-const static inline MolOps::AdjustQueryParameters defaultAdjustQueryParameters{
-    .adjustDegree = false,
-    .adjustRingCount = false,
-    .makeDummiesQueries = true,
-    .aromatizeIfPossible = true,
-    .makeBondsGeneric = false,
-    .makeAtomsGeneric = false,
-    .adjustHeavyDegree = false,
-    .adjustRingChain = false,
-    .useStereoCareForBonds = false,
-    .adjustConjugatedFiveRings = false,
-    .setMDLFiveRingAromaticity = false,
-    .adjustSingleBondsToDegreeOneNeighbors = false,
-    .adjustSingleBondsBetweenAromaticAtoms = false,
-};
+//! The AdjustQueryParameters used by default when creating an
+//! ExtendedQueryMol
+//! The normal defaults are replaced with only:
+//!  .makeDummiesQueries = true
+//!  .aromatizeIfPossible = true
+RDKIT_GENERALIZEDSUBSTRUCT_EXPORT extern const MolOps::AdjustQueryParameters
+    defaultAdjustQueryParameters;
 
 struct RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol {
   enum ExtendedQueryMolTypes : unsigned char {
@@ -100,17 +95,14 @@ struct RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol {
       unsigned int fpSize = 2048U) const;
 };
 
+//! Parameters controlling how a query molecule is converted into an
+//! ExtendedQueryMol
 /*!
-  This defines how a query molecule, conceptually, is converted into an
-  ExtendedQueryMol
-
-    1. Enumerates features like Link Nodes and SRUs
-    2. Converts everything into TautomerQueries
-    3. Runs adjustQueryProperties()
-    4. Sets up Generic Queries if present
-    5. Generates a default SubstructMatchParameters for matching all relevant
-       features - gneric queries and enhanced stereo chemistry.
-
+  The defaults:
+    - convert generic group labels (e.g. ARY) into generic queries
+    - enumerate features like Link Nodes, SRUs and variable attachment points
+    - run adjustQueryProperties() with defaultAdjustQueryParameters
+    - convert the results into TautomerQueries
 
   Each step is optional
 */
@@ -131,38 +123,39 @@ struct ExtendedQueryMolParams {
   This takes a query molecule and, conceptually, performs the following steps to
   produce an ExtendedQueryMol:
 
-    1. Enumerates features like Link Nodes and SRUs
-    2. Converts everything into TautomerQueries
+    1. Converts generic group labels (e.g. ARY) into generic queries
+    2. Enumerates features like Link Nodes, SRUs and variable attachment points
     3. Runs adjustQueryProperties()
+    4. Converts everything into TautomerQueries
 
+  Each step is optional and controlled by \c extendedQueryMolParams.
 
-  Each step is optional
+  The results of searching with the ExtendedQueryMol using SubstructMatch() or
+  hasSubstructMatch() with their default parameters
+  (defaultSubstructMatchParameters) are correct for generic groups and
+  enhanced stereo.
 
-    \param ExtendedQueryMolParams extended query mol paramters defining the
-  search
+    \param mol the molecule to start with
+    \param extendedQueryMolParams the parameters controlling the conversion
     \return The new ExtendedQueryMol
 
 */
 RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol createExtendedQueryMol(
-    const ROMol &mol, const ExtendedQueryMolParams &extendedQueryMolParams);
-
-inline RDKIT_GENERALIZEDSUBSTRUCT_EXPORT
-    std::pair<ExtendedQueryMol, ExtendedQueryMolParams>
-    createDefaultExtendedQueryMol(const ROMol &mol) {
-  ExtendedQueryMolParams params;
-  return {createExtendedQueryMol(mol, params), params};
-}
+    const ROMol &mol,
+    const ExtendedQueryMolParams &extendedQueryMolParams = {});
 
 //! Creates an ExtendedQueryMol from the input molecule
 /*!
   This takes a query molecule and, conceptually, performs the following steps to
   produce an ExtendedQueryMol:
 
-    1. Enumerates features like Link Nodes and SRUs
-    2. Converts everything into TautomerQueries
+    1. Converts generic group labels (e.g. ARY) into generic queries
+    2. Enumerates features like Link Nodes, SRUs and variable attachment points
     3. Runs adjustQueryProperties()
+    4. Converts everything into TautomerQueries
 
-  Each step is optional
+  Each step except the first is optional. The defaults are the same as those
+  of ExtendedQueryMolParams.
 
     \param mol the molecule to start with
     \param doEnumeration  enumerate features like Link Nodes and SRUs
@@ -177,10 +170,16 @@ inline RDKIT_GENERALIZEDSUBSTRUCT_EXPORT
 */
 RDKIT_GENERALIZEDSUBSTRUCT_EXPORT ExtendedQueryMol createExtendedQueryMol(
     const RWMol &mol, bool doEnumeration = true, bool doTautomers = true,
-    bool adjustQueryProperties = false,
-    MolOps::AdjustQueryParameters params = {});
+    bool adjustQueryProperties = true,
+    const MolOps::AdjustQueryParameters &params = defaultAdjustQueryParameters);
 
 //! does a substructure search with an ExtendedQueryMol
+/*!
+  The default parameters (defaultSubstructMatchParameters) use chirality,
+  enhanced stereo, and generic groups. If you provide your own parameters,
+  set useGenericMatchers and atomProperties={"atomLabel"} for generic groups
+  to be matched correctly.
+*/
 RDKIT_GENERALIZEDSUBSTRUCT_EXPORT std::vector<MatchVectType> SubstructMatch(
     const ROMol &mol, const ExtendedQueryMol &query,
     const SubstructMatchParameters &params = defaultSubstructMatchParameters);
@@ -190,6 +189,9 @@ RDKIT_GENERALIZEDSUBSTRUCT_EXPORT std::unique_ptr<ExplicitBitVect>
 patternFingerprintTargetMol(const ROMol &mol, unsigned int fpSize = 2048U);
 
 //! checks if a molecule has a match to an ExtendedQueryMol
+/*!
+  See SubstructMatch() for a description of the default parameters.
+*/
 inline bool hasSubstructMatch(
     const ROMol &mol, const ExtendedQueryMol &query,
     const SubstructMatchParameters &params = defaultSubstructMatchParameters) {

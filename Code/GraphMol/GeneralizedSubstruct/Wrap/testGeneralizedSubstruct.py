@@ -272,7 +272,8 @@ class TestCase(unittest.TestCase):
   def test4AdjustQueryProperties(self):
     m = Chem.MolFromSmiles('COCc1n[nH]cc1 |LN:1:1.3|')
     xqm1 = rdGeneralizedSubstruct.CreateExtendedQueryMol(m)
-    xqm2 = rdGeneralizedSubstruct.CreateExtendedQueryMol(m, adjustQueryProperties=True)
+    xqm2 = rdGeneralizedSubstruct.CreateExtendedQueryMol(
+      m, adjustQueryProperties=True, adjustQueryParameters=Chem.AdjustQueryParameters())
     nops = Chem.AdjustQueryParameters.NoAdjustments()
     xqm3 = rdGeneralizedSubstruct.CreateExtendedQueryMol(m, adjustQueryProperties=True,
                                                          adjustQueryParameters=nops)
@@ -383,17 +384,37 @@ class TestCase(unittest.TestCase):
 
     self.assertEqual(good, len(data))
 
-  def testCreateDefaultExtendedQueryMol(self):
-    # the defaults replace do_generalized_search(): the returned params
-    # carry the SubstructMatchParameters needed for generics/enhanced stereo,
-    # and dummies are made into queries so SMILES queries work as well
+  def testCreateExtendedQueryMolDefaults(self):
     for d in CXSMILES_SEARCHES:
       target = Chem.MolFromSmiles(d['target'])
       for query in (Chem.MolFromSmarts(d['query']), Chem.MolFromSmiles(d['query'])):
-        xqm, params = rdGeneralizedSubstruct.CreateDefaultExtendedQueryMol(query)
+        xqm = rdGeneralizedSubstruct.CreateExtendedQueryMol(query)
         self.assertIsInstance(xqm, rdGeneralizedSubstruct.ExtendedQueryMol)
-        self.assertIsInstance(params, rdGeneralizedSubstruct.ExtendedQueryMolParams)
         self.assertEqual(rdGeneralizedSubstruct.MolHasSubstructMatch(target, xqm), d['expected'], d)
+        self.assertEqual(
+          len(rdGeneralizedSubstruct.MolGetSubstructMatch(target, xqm)) > 0, d['expected'], d)
+        self.assertEqual(
+          len(rdGeneralizedSubstruct.MolGetSubstructMatches(target, xqm)) > 0, d['expected'], d)
+        # the params overload has the same defaults
+        xqm = rdGeneralizedSubstruct.CreateExtendedQueryMol(
+          query, rdGeneralizedSubstruct.ExtendedQueryMolParams())
+        self.assertEqual(rdGeneralizedSubstruct.MolHasSubstructMatch(target, xqm), d['expected'], d)
+
+  def testGenericGroupsNeedMatchParams(self):
+    query = Chem.MolFromSmiles('OC* |$;;ARY$|')
+    aryl = Chem.MolFromSmiles('OCc1ccccc1')
+    pyridyl = Chem.MolFromSmiles('OCc1ccccn1')
+    xqm = rdGeneralizedSubstruct.CreateExtendedQueryMol(query)
+    self.assertTrue(rdGeneralizedSubstruct.MolHasSubstructMatch(aryl, xqm))
+    self.assertFalse(rdGeneralizedSubstruct.MolHasSubstructMatch(pyridyl, xqm))
+    # without generic matchers the generic query matches anything
+    ps = Chem.SubstructMatchParameters()
+    self.assertTrue(rdGeneralizedSubstruct.MolHasSubstructMatch(aryl, xqm, ps))
+    self.assertTrue(rdGeneralizedSubstruct.MolHasSubstructMatch(pyridyl, xqm, ps))
+    ps.useGenericMatchers = True
+    ps.atomProperties = ['atomLabel']
+    self.assertTrue(rdGeneralizedSubstruct.MolHasSubstructMatch(aryl, xqm, ps))
+    self.assertFalse(rdGeneralizedSubstruct.MolHasSubstructMatch(pyridyl, xqm, ps))
 
   def testExtendedQueryMolParams(self):
     params = rdGeneralizedSubstruct.ExtendedQueryMolParams()
@@ -423,8 +444,7 @@ class TestCase(unittest.TestCase):
     xqm = rdGeneralizedSubstruct.CreateExtendedQueryMol(query, params)
     self.assertFalse(rdGeneralizedSubstruct.MolHasSubstructMatch(target, xqm))
 
-    # the original signature still works alongside the new overload
-    xqm = rdGeneralizedSubstruct.CreateExtendedQueryMol(query, False)
+    xqm = rdGeneralizedSubstruct.CreateExtendedQueryMol(query, doEnumeration=False)
     self.assertFalse(rdGeneralizedSubstruct.MolHasSubstructMatch(target, xqm))
 
 

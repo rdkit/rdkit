@@ -25,6 +25,29 @@
 namespace RDKit {
 namespace GeneralizedSubstruct {
 
+const SubstructMatchParameters defaultSubstructMatchParameters{
+    .useChirality = true,
+    .useEnhancedStereo = true,
+    .useGenericMatchers = true,
+    .atomProperties{"atomLabel"},
+};
+
+const MolOps::AdjustQueryParameters defaultAdjustQueryParameters{
+    .adjustDegree = false,
+    .adjustRingCount = false,
+    .makeDummiesQueries = true,
+    .aromatizeIfPossible = true,
+    .makeBondsGeneric = false,
+    .makeAtomsGeneric = false,
+    .adjustHeavyDegree = false,
+    .adjustRingChain = false,
+    .useStereoCareForBonds = false,
+    .adjustConjugatedFiveRings = false,
+    .setMDLFiveRingAromaticity = false,
+    .adjustSingleBondsToDegreeOneNeighbors = false,
+    .adjustSingleBondsBetweenAromaticAtoms = false,
+};
+
 ExtendedQueryMol::ExtendedQueryMol(const std::string &text, bool isJSON) {
   if (!isJSON) {
     initFromBinary(text);
@@ -126,10 +149,9 @@ std::vector<MatchVectType> SubstructMatch(
   return res;
 }
 
-ExtendedQueryMol createExtendedQueryMol(const RWMol &mol, bool doEnumeration,
-                                        bool doTautomers,
-                                        bool adjustQueryProperties,
-                                        MolOps::AdjustQueryParameters params) {
+ExtendedQueryMol createExtendedQueryMol(
+    const RWMol &mol, bool doEnumeration, bool doTautomers,
+    bool adjustQueryProperties, const MolOps::AdjustQueryParameters &params) {
   ExtendedQueryMolParams extendedQueryMolParams;
   extendedQueryMolParams.doEnumeration = doEnumeration;
   extendedQueryMolParams.doTautomers = doTautomers;
