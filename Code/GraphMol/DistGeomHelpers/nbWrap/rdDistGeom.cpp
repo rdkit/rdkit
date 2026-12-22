@@ -11,6 +11,7 @@
 #include <nanobind/ndarray.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
+#include <nanobind/stl/optional.h>
 
 #include <RDBoost/Wrap_nb.h>
 
@@ -80,6 +81,14 @@ struct PyEmbedParameters : public RDKit::DGeomHelpers::EmbedParameters {
         new DistGeom::BoundsMatrix(nrows, sdata));
   }
 
+  void setAdditionalChiralSets(const nb::list &chiralSets) {
+    additionalChiralSets.clear();
+    for (auto item : chiralSets) {
+      additionalChiralSets.push_back(std::make_shared<DistGeom::ChiralSet>(
+          *nb::cast<DistGeom::ChiralSet *>(item)));
+    }
+  }
+
  private:
   std::unique_ptr<std::map<int, RDGeom::Point3D>> d_coordMap;
 };
@@ -134,7 +143,8 @@ static int EmbedMolecule(ROMol &mol, unsigned int maxAttempts, int seed,
   return res;
 }
 
-static int EmbedMolecule2(ROMol &mol, PyEmbedParameters &params) {
+static int EmbedMolecule2(ROMol &mol,
+                          DGeomHelpers::EmbedParameters &params) {
   int res;
   {
     nb::gil_scoped_release release;
@@ -198,7 +208,7 @@ static INT_VECT EmbedMultipleConfs(
 }
 
 static INT_VECT EmbedMultipleConfs2(ROMol &mol, unsigned int numConfs,
-                                    PyEmbedParameters &params) {
+                                    DGeomHelpers::EmbedParameters &params) {
   INT_VECT res;
   {
     nb::gil_scoped_release release;
@@ -212,8 +222,9 @@ static INT_VECT EmbedMultipleConfs2(ROMol &mol, unsigned int numConfs,
 }
 
 static nb::ndarray<nb::numpy, double, nb::ndim<2>> getMolBoundsMatrix2(
-    const ROMol &mol, const PyEmbedParameters &params, bool doTriangleSmoothing,
-    bool scaleVDW, bool set15bounds, bool set14bounds, bool set13bounds) {
+    const ROMol &mol, const DGeomHelpers::EmbedParameters &params,
+    bool doTriangleSmoothing, bool scaleVDW, bool set15bounds,
+    bool set14bounds, bool set13bounds) {
   unsigned int nats = mol.getNumAtoms();
   DistGeom::BoundsMatPtr mat(new DistGeom::BoundsMatrix(nats));
   DGeomHelpers::initBoundsMat(mat);
@@ -330,7 +341,8 @@ distance geometry)DOC";
 
   m.def(
       "GetExperimentalTorsions",
-      [](const RDKit::ROMol &mol, const PyEmbedParameters &ps) {
+      [](const RDKit::ROMol &mol,
+         const RDKit::DGeomHelpers::EmbedParameters &ps) {
         return RDKit::getExpTorsHelper(
             mol, ps.useExpTorsionAnglePrefs, ps.useSmallRingTorsions,
             ps.useMacrocycleTorsions, ps.useBasicKnowledge, ps.ETversion,
@@ -547,8 +559,28 @@ RETURNS:
       .value("MMFF", RDKit::DGeomHelpers::EmbedFF::MMFF)
       .export_values();
 
-  nb::class_<PyEmbedParameters>(m, "EmbedParameters",
-                                "Parameters controlling embedding")
+  nb::class_<DistGeom::ChiralSet>(
+      m, "ChiralSet",
+      R"DOC(Captures a set of atoms defining a chiral volume in a molecule. 
+  The chiral volume is calculated using points 1-4. 
+  Point 0 is considered to be the centroid; if the chiral set does not have a centroid, set it to the same value as d_idx4.)DOC")
+      .def(nb::init<unsigned int, unsigned int, unsigned int, unsigned int,
+                    unsigned int, double, double>(),
+           "idx0"_a, "idx1"_a, "idx2"_a, "idx3"_a, "idx4"_a, "volLowerBound"_a,
+           "volUpperBound"_a, "Constructor for ChiralSet")
+      .def_rw("idx0", &DistGeom::ChiralSet::d_idx0)
+      .def_rw("idx1", &DistGeom::ChiralSet::d_idx1)
+      .def_rw("idx2", &DistGeom::ChiralSet::d_idx2)
+      .def_rw("idx3", &DistGeom::ChiralSet::d_idx3)
+      .def_rw("idx4", &DistGeom::ChiralSet::d_idx4)
+      .def_rw("volumeLowerBound", &DistGeom::ChiralSet::d_volumeLowerBound)
+      .def_rw("volumeUpperBound", &DistGeom::ChiralSet::d_volumeUpperBound)
+      .def_rw("structureFlags", &DistGeom::ChiralSet::d_structureFlags);
+
+  using EmbedParameters = RDKit::DGeomHelpers::EmbedParameters;
+  nb::class_<EmbedParameters>(m, "_EmbedParametersBase");
+  nb::class_<PyEmbedParameters, EmbedParameters>(
+      m, "EmbedParameters", "Parameters controlling embedding")
       .def(nb::init<>())
       .def_rw("maxIterations", &PyEmbedParameters::maxIterations,
               R"DOC(maximum number of embedding attempts to use for a
@@ -650,14 +682,22 @@ used during structural minimisation stage)DOC")
               "symmetrize terminal conjugated groups for RMSD pruning")
       .def("SetCoordMap", &PyEmbedParameters::setCoordMap,
            "sets the coordmap to be used")
+      .def_rw(
+          "optimizeConfWithId", &PyEmbedParameters::optimizeConfWithId,
+          "If provided, the Conformer with this ID in the molecule (if present) is optimized with the ETKDG force field in place.")
       .def_rw("embedForceField", &PyEmbedParameters::embedForceField,
               "Force Field to use for ideal 1-2 and 1-3 distances.")
+      .def("SetAdditionalChiralSets",
+           &PyEmbedParameters::setAdditionalChiralSets,
+           "Set additional chiral sets to be used for the embedding process.")
       .def("__setattr__", &safeSetattr);
 
   m.def("EmbedMultipleConfs", &RDKit::EmbedMultipleConfs2, "mol"_a,
         "numConfs"_a, "params"_a,
         R"DOC(Use distance geometry to obtain multiple sets of
-coordinates for a molecule
+coordinates for a molecule.
+Be aware that this function can alter the EmbedParameters object, caution 
+is advised when reusing EmbedParameters objects for different embedding runs.
 
 ARGUMENTS:
 
@@ -672,7 +712,9 @@ RETURNS:
 
   m.def("EmbedMolecule", &RDKit::EmbedMolecule2, "mol"_a, "params"_a,
         R"DOC(Use distance geometry to obtain initial
-coordinates for a molecule
+coordinates for a molecule.
+Be aware that this function can alter the EmbedParameters object, caution 
+is advised when reusing EmbedParameters objects for different embedding runs.
 
 ARGUMENTS:
 
@@ -777,7 +819,9 @@ RETURNS:
 
   m.def(
       "EmbedParametersToJSON",
-      [](const PyEmbedParameters &ps) { return embedParametersToJSON(ps); },
+      [](const RDKit::DGeomHelpers::EmbedParameters &ps) {
+        return embedParametersToJSON(ps);
+      },
       "embedParameters"_a,
       R"DOC(Returns json string containing embedParameters attributes
 

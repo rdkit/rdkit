@@ -80,12 +80,13 @@ SynthonSpaceSearch::SearchResults substructureSearch_helper1(
     const std::optional<SubstructMatchParameters> &py_smParams,
     const std::optional<SynthonSpaceSearch::SynthonSpaceSearchParams>
         &py_params) {
+  const auto smParams = py_smParams.value_or(SubstructMatchParameters());
+  const auto params =
+      py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams());
   SynthonSpaceSearch::SearchResults results;
   {
     NOGIL gil;
-    results = self.substructureSearch(
-        query, py_smParams.value_or(SubstructMatchParameters()),
-        py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams()));
+    results = self.substructureSearch(query, smParams, params);
   }
   if (results.getCancelled()) {
     throwCancelled("SubstructureSearch cancelled");
@@ -99,12 +100,13 @@ SynthonSpaceSearch::SearchResults substructureSearch_helper2(
     const std::optional<SubstructMatchParameters> &py_smParams,
     const std::optional<SynthonSpaceSearch::SynthonSpaceSearchParams>
         &py_params) {
+  const auto smParams = py_smParams.value_or(SubstructMatchParameters());
+  const auto params =
+      py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams());
   SynthonSpaceSearch::SearchResults results;
   {
     NOGIL gil;
-    results = self.substructureSearch(
-        query, py_smParams.value_or(SubstructMatchParameters()),
-        py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams()));
+    results = self.substructureSearch(query, smParams, params);
   }
   if (results.getCancelled()) {
     throwCancelled("SubstructureSearch cancelled");
@@ -146,13 +148,14 @@ SynthonSpaceSearch::SearchResults substructureSearch_helper4(
     const std::optional<SynthonSpaceSearch::SynthonSpaceSearchParams>
         &py_params,
     std::uint64_t startLine, std::uint64_t finishLine) {
+  const auto smParams = py_smParams.value_or(SubstructMatchParameters());
+  const auto params =
+      py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams());
   SynthonSpaceSearch::SearchResults results;
   {
     NOGIL gil;
-    results = self.substructureSearch(
-        query, py_smParams.value_or(SubstructMatchParameters()),
-        py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams()),
-        startLine, finishLine);
+    results = self.substructureSearch(query, smParams, params, startLine,
+                                      finishLine);
   }
   if (results.getCancelled()) {
     throwCancelled("SubstructureSearch cancelled");
@@ -167,13 +170,14 @@ SynthonSpaceSearch::SearchResults substructureSearch_helper5(
     const std::optional<SynthonSpaceSearch::SynthonSpaceSearchParams>
         &py_params,
     std::uint64_t startLine, std::uint64_t finishLine) {
+  const auto smParams = py_smParams.value_or(SubstructMatchParameters());
+  const auto params =
+      py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams());
   SynthonSpaceSearch::SearchResults results;
   {
     NOGIL gil;
-    results = self.substructureSearch(
-        query, py_smParams.value_or(SubstructMatchParameters()),
-        py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams()),
-        startLine, finishLine);
+    results = self.substructureSearch(query, smParams, params, startLine,
+                                      finishLine);
   }
   if (results.getCancelled()) {
     throwCancelled("SubstructureSearch cancelled");
@@ -186,14 +190,14 @@ SynthonSpaceSearch::SearchResults fingerprintSearch_helper(
     const nb::object &fingerprintGenerator,
     const std::optional<SynthonSpaceSearch::SynthonSpaceSearchParams>
         &py_params) {
+  const FingerprintGenerator<std::uint64_t> *fpGen =
+      nb::cast<FingerprintGenerator<std::uint64_t> *>(fingerprintGenerator);
+  const auto params =
+      py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams());
   SynthonSpaceSearch::SearchResults results;
   {
     NOGIL gil;
-    const FingerprintGenerator<std::uint64_t> *fpGen =
-        nb::cast<FingerprintGenerator<std::uint64_t> *>(fingerprintGenerator);
-    results = self.fingerprintSearch(
-        query, *fpGen,
-        py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams()));
+    results = self.fingerprintSearch(query, *fpGen, params);
   }
   if (results.getCancelled()) {
     throwCancelled("FingerprintSearch cancelled");
@@ -222,13 +226,13 @@ SynthonSpaceSearch::SearchResults fingerprintSearch_helper3(
     std::uint64_t startLine, std::uint64_t finishLine) {
   const FingerprintGenerator<std::uint64_t> *fpGen =
       nb::cast<FingerprintGenerator<std::uint64_t> *>(fingerprintGenerator);
+  const auto params =
+      py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams());
   SynthonSpaceSearch::SearchResults results;
   {
     NOGIL gil;
-    results = self.fingerprintSearch(
-        query, *fpGen,
-        py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams()),
-        startLine, finishLine);
+    results = self.fingerprintSearch(query, *fpGen, params, startLine,
+                                    finishLine);
   }
   if (results.getCancelled()) {
     throwCancelled("FingerprintSearch cancelled");
@@ -243,12 +247,12 @@ SynthonSpaceSearch::SearchResults rascalSearch_helper(
         &py_params) {
   RascalMCES::RascalOptions rascalOptions =
       nb::cast<RascalMCES::RascalOptions>(py_rascalOptions);
+  const auto params =
+      py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams());
   SynthonSpaceSearch::SearchResults results;
   {
     NOGIL gil;
-    results = self.rascalSearch(
-        query, rascalOptions,
-        py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams()));
+    results = self.rascalSearch(query, rascalOptions, params);
   }
   if (results.getCancelled()) {
     throwCancelled("RascalSearch cancelled");
@@ -276,13 +280,13 @@ SynthonSpaceSearch::SearchResults rascalSearch_helper3(
     std::uint64_t startLine, std::uint64_t finishLine) {
   RascalMCES::RascalOptions rascalOptions =
       nb::cast<RascalMCES::RascalOptions>(py_rascalOptions);
+  const auto params =
+      py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams());
   SynthonSpaceSearch::SearchResults results;
   {
     NOGIL gil;
-    results = self.rascalSearch(
-        query, rascalOptions,
-        py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams()),
-        startLine, finishLine);
+    results = self.rascalSearch(query, rascalOptions, params, startLine,
+                               finishLine);
   }
   if (results.getCancelled()) {
     throwCancelled("RascalSearch cancelled");
@@ -294,12 +298,12 @@ SynthonSpaceSearch::SearchResults shapeSearch_helper(
     SynthonSpaceSearch::SynthonSpace &self, const ROMol &query,
     const std::optional<SynthonSpaceSearch::SynthonSpaceSearchParams>
         &py_params) {
+  const auto params =
+      py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams());
   SynthonSpaceSearch::SearchResults results;
   {
     NOGIL gil;
-    results = self.shapeSearch(
-        query,
-        py_params.value_or(SynthonSpaceSearch::SynthonSpaceSearchParams()));
+    results = self.shapeSearch(query, params);
   }
   if (results.getCancelled()) {
     throwCancelled("ShapeSearch cancelled");
@@ -580,8 +584,11 @@ use 7 threads.  Default=1.)DOC")
       .def_prop_rw(
           "excludedVolume", &get_excludedVolume, &set_excludedVolume,
           nb::for_setter(nb::keep_alive<1, 2>()),
+          nb::for_setter(nb::arg("value").none()),
           "  Add an excluded volume to use in the shape search.  The volume"
-          " overlap and mean overlap over clashing atoms will be reported.")
+          " overlap and mean overlap over clashing atoms will be reported."
+          " You can replace or clear the volume between searches. Do not"
+          " modify the volume itself while a search is using it.")
       .def_rw("maxExcludedVolume",
               &SynthonSpaceSearch::SynthonSpaceSearchParams::maxExcludedVolume,
               "Maximum allowed excluded volume for a hit to be accepted."
@@ -620,7 +627,7 @@ use 7 threads.  Default=1.)DOC")
  conformer generator to generate conformers for the synthons.  The function should
  take a SMILES string and the maximum number of conformers to generated and
  return a molecule object.)DOC")
-      .def("__setattr__", &safeSetattr);
+      .def("__setattr__", &safeSetattr, "name"_a, nb::arg("value").none());
 
   nb::class_<SynthonSpaceSearch::ShapeBuildParams>(
       m, "ShapeBuildParams",

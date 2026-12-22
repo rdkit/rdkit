@@ -50,6 +50,9 @@ class ConcurrentQueue {
   //! checks whether the ConcurrentQueue is empty
   bool isEmpty() const;
 
+  //! checks whether the ConcurrentQueue is empty and done, atomically
+  bool isEmptyAndDone() const;
+
   //! returns the value of the variable done
   bool getDone() const;
 
@@ -107,6 +110,12 @@ template <typename E>
 bool ConcurrentQueue<E>::isEmpty() const {
   std::unique_lock<std::mutex> lk(d_lock);
   return (d_head == d_tail);
+}
+
+template <typename E>
+bool ConcurrentQueue<E>::isEmptyAndDone() const {
+  std::unique_lock<std::mutex> lk(d_lock);
+  return (d_head == d_tail) && d_done;
 }
 
 template <typename E>

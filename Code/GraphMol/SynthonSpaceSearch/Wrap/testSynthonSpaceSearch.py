@@ -36,11 +36,12 @@ import os
 import tempfile
 import time
 import unittest
+import weakref
 import sys
 
 from pathlib import Path
 
-from rdkit import Chem
+from rdkit import Chem, rdBase
 from rdkit.Chem import (rdSynthonSpaceSearch, rdFingerprintGenerator,
                         rdRascalMCES, rdGeneralizedSubstruct, rdMolDescriptors,
                         rdDistGeom, rdGaussianShape)
@@ -260,6 +261,11 @@ class TestCase(unittest.TestCase):
 
     results = synthonspace.SubstructureSearch(xqry, smParams, params, 0, 10)
     self.assertEqual(10, len(results.GetHitMolecules()))
+    expectedNames = [mol.GetProp('_Name') for mol in results.GetHitMolecules()]
+    params.maxHits = 1
+    params.hitStart = 1
+    page = synthonspace.SubstructureSearch(xqry, smParams, params, 0, 10)
+    self.assertEqual([mol.GetProp('_Name') for mol in page.GetHitMolecules()], expectedNames[1:2])
     Path(params.possibleHitsFile).unlink()
 
   def testHeavyAtomCutoffs(self):
@@ -352,6 +358,44 @@ class TestCase(unittest.TestCase):
     # check there's the correct number of reactions and products.
     self.assertEqual(synthonspace2.GetNumReactions(), 1)
     self.assertEqual(synthonspace2.GetNumProducts(), 12)
+
+  def testExcludedVolumeOwnership(self):
+    mol = Chem.MolFromSmiles("CCO |(0,0,0;1.51,0,0;2.01,1.30,0.25)|")
+    volume = rdGaussianShape.ShapeInput(mol, -1, rdGaussianShape.ShapeInputOptions(),
+                                        rdGaussianShape.ShapeOverlayOptions())
+    params = rdSynthonSpaceSearch.SynthonSpaceSearchParams()
+    self.assertIsNone(params.excludedVolume)
+    params.excludedVolume = volume
+    saved_volume = params.excludedVolume
+    for _ in range(5):
+      params.excludedVolume = volume
+    del params, volume
+    self.assertEqual(saved_volume.NumAtoms, mol.GetNumAtoms())
+
+    params = rdSynthonSpaceSearch.SynthonSpaceSearchParams()
+    params.excludedVolume = saved_volume
+    self.assertIsNotNone(params.excludedVolume)
+    params.excludedVolume = None
+    self.assertIsNone(params.excludedVolume)
+
+  @unittest.skipUnless(rdBase._wrapperType == 'boost', 'Boost.Python volume ownership')
+  def testReleaseExcludedVolume(self):
+    def makeVolume():
+      return rdGaussianShape.ShapeInput(mol, -1, rdGaussianShape.ShapeInputOptions(),
+                                        rdGaussianShape.ShapeOverlayOptions())
+
+    mol = Chem.MolFromSmiles("CCO |(0,0,0;1.51,0,0;2.01,1.30,0.25)|")
+    params = rdSynthonSpaceSearch.SynthonSpaceSearchParams()
+    params.excludedVolume = makeVolume()
+    previous = weakref.ref(params.excludedVolume)
+    self.assertIsNotNone(previous())
+    params.excludedVolume = makeVolume()
+    self.assertIsNone(previous())
+    current = weakref.ref(params.excludedVolume)
+    self.assertIsNotNone(current())
+    params.excludedVolume = None
+    self.assertIsNone(current())
+    self.assertIsNone(params.excludedVolume)
 
   # this test seems to have particular problems with differences between platforms,
   # so we disable it for non-linux. The underlying functionality is tested from C++

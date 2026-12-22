@@ -8,6 +8,10 @@ This guide aims to serve a couple of purposes:
 - To act as a reminder for more established contributors, especially those who submit irregularly
 - Provide another weapon in the arsenal against Greg's "hit by a bus" problem, and hopefully make the maintainers lives easier by producing better first time submissions!
 
+For practical guidance on API compatibility, implementation idioms, testing, and
+source style, also read [RDKit contributor conventions](ContributorConventions.md).
+That guide links to the maintainer discussions behind the advice.
+
 ## Acknowledging the usage of AI tools
 
 If you make significant use of AI tools beyond auto-complete when creating your
@@ -281,7 +285,7 @@ The RDKit docs support inclusion of Sphinx doctests to allow the result of a cod
 
 #### Build the Documentation
 
-To preview your changes to the RDKit documentation, build the docs locally. First set up your development environment by following the instructions in [Building RDKit for Development](#building-rdkit-for-development). Then run `doxygen` before changing to the directory `Docs/Book`:
+To preview your changes to the RDKit documentation, build the docs locally. First set up your development environment by following the instructions in [Building RDKit for Development](#building-rdkit-for-development-1). Then run `doxygen` before changing to the directory `Docs/Book`:
   ```
   # run doxygen
   cd $RDBASE/Code/ && doxygen doxygen/doxygen.config
@@ -432,7 +436,7 @@ Where relevant, example useage can also be added to the [Getting Started with Py
 
 ### A note on Modern C++
 
-In order to continue to allow the code to be built on older systems, the RDKit is currently using a subset of what's available in modern C++ compilers. The latest language standard supported by the RDKit is C++17; the expectation is that it should be possible to build the RDKit with g++ v8.0.
+In order to continue to allow the code to be built on older systems, the RDKit is currently using a subset of what's available in modern C++ compilers. The latest language standard supported by the RDKit is C++20; the expectation is that it should be possible to build the RDKit with g++ v11.0.
 
 ### Building RDKit for Development
 
