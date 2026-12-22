@@ -26,6 +26,13 @@ Co5mos, İlker YILMAZ
   molecules. To reflect this, the version number of that descriptor has been
   increased from 2.0 to 3.0.
 
+- The I-state atom weights used by the AUTOCORR2D, AUTOCORR3D, RDF, MORSE, WHIM
+  and GETAWAY descriptors were wrong for atoms with implicit hydrogens. The
+  I-state weighted values of molecules with implicit hydrogens are now
+  different; nothing changes if all hydrogens are explicit. To reflect this,
+  the version numbers of these descriptors have been increased from 1.0.0 to
+  1.0.1.
+
 ## Code removed in this release:
 
 ## Deprecated code (to be removed in a future release):

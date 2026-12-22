@@ -137,7 +137,8 @@ std::vector<double> MolData3Ddescriptors::GetIState(const RDKit::ROMol &mol) {
       int dv = RDKit::PeriodicTable::getTable()->getNouterElecs(atNum) -
                h;  // number of valence (explicit with Hs)
       int N = GetPrincipalQuantumNumber(atNum);  // principal quantum number
-      double d = (double)degree - h;             // degree-h
+      // number of non-hydrogen neighbors
+      double d = (double)atom->getTotalDegree() - h;
       if (d > 0) {
         Is[i] = std::round(1000 * (4.0 / (N * N) * dv + 1.0) / d) / 1000;
       }
@@ -162,7 +163,8 @@ std::vector<double> MolData3Ddescriptors::GetIStateDrag(
           atNum);                  // number of valence (explicit with Hs)
       double dv = (double)Zv - h;  // number of valence electron without Hs
       int N = GetPrincipalQuantumNumber(atNum);  // principal quantum number
-      double d = (double)degree - h;             // degree-h
+      // number of non-hydrogen neighbors
+      double d = (double)atom->getTotalDegree() - h;
       if (d > 0) {
         Is[i] = std::round(1000 * (4.0 / (N * N) * dv + 1.0) / d) / 1000;
       }
