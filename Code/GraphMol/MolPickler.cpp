@@ -200,15 +200,16 @@ class PropTracker {
 bool pickleAtomProperties(std::ostream &ss, const RDProps &props,
                           unsigned int pickleFlags) {
   const static PropTracker aprops;
-  static std::unordered_set<std::string_view> ignoreProps;
-  if (ignoreProps.empty()) {
+  static const std::unordered_set<std::string_view> ignoreProps = [] {
+    std::unordered_set<std::string_view> res;
     for (const auto &pr : aprops.explicitAtomProps) {
-      ignoreProps.insert(pr.first);
+      res.insert(pr.first);
     }
     for (const auto &pn : aprops.ignoreAtomProps) {
-      ignoreProps.insert(pn);
+      res.insert(pn);
     }
-  }
+    return res;
+  }();
 
   if (!pickleFlags) {
     return false;
@@ -421,9 +422,8 @@ void pickleJointRingQ(std::ostream &ss, const Atom *atom) {
   }
   streamWrite(ss, MolPickler::QUERY_JOINTRINGS);
   streamWrite(ss, getMaxId(jrIndices));
-  streamWriteVec(ss, rdvalue_cast<std::vector<unsigned int>>(jrIndices.joint));
-  streamWriteVec(ss,
-                 rdvalue_cast<std::vector<unsigned int>>(jrIndices.excluded));
+  streamWriteVec(ss, jrIndices.joint);
+  streamWriteVec(ss, jrIndices.excluded);
 }
 
 void unpickleJointRingQ(std::istream &ss, Atom *atom) {

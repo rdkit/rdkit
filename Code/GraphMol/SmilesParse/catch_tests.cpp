@@ -3596,10 +3596,10 @@ TEST_CASE(
     RWMol mol;
     auto *c0 = new Atom(6);
     c0->setChiralTag(Atom::ChiralType::CHI_TETRAHEDRAL_CCW);
-    mol.addAtom(c0);
-    mol.addAtom(new Atom(9));
-    mol.addAtom(new Atom(17));
-    mol.addAtom(new Atom(35));
+    mol.addAtom(c0, true, true);
+    mol.addAtom(new Atom(9), true, true);
+    mol.addAtom(new Atom(17), true, true);
+    mol.addAtom(new Atom(35), true, true);
     mol.addBond(0, 1, Bond::BondType::SINGLE);
     mol.addBond(0, 2, Bond::BondType::SINGLE);
     mol.addBond(0, 3, Bond::BondType::SINGLE);
@@ -3635,7 +3635,7 @@ TEST_CASE(
     for (unsigned int i = 0; i < symbols.size(); ++i) {
       auto *atom = new Atom(symbols[i]);
       atom->setChiralTag(tags[i]);
-      mol.addAtom(atom);
+      mol.addAtom(atom, true, true);
     }
     for (const auto &bnd : std::vector<std::tuple<unsigned int, unsigned int,
                                                   Bond::BondType>>{

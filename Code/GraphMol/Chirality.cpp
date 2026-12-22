@@ -15,12 +15,14 @@
 #include <RDGeneral/Ranking.h>
 #include <GraphMol/new_canon.h>
 #include <GraphMol/Atropisomers.h>
+#include <RDGeneral/Exceptions.h>
 #include <RDGeneral/Invariant.h>
 #include <RDGeneral/RDLog.h>
 #include <RDGeneral/types.h>
 #include <RDGeneral/utils.h>
 
 #include <boost/dynamic_bitset.hpp>
+#include <boost/container/small_vector.hpp>
 #include <boost/algorithm/string.hpp>
 
 #include <algorithm>
@@ -945,17 +947,11 @@ bool isWigglyBond(const Bond *bond, const Atom *atom) {
 }
 }  // namespace detail
 
-typedef std::pair<int, int> INT_PAIR;
-typedef std::vector<INT_PAIR> INT_PAIR_VECT;
-typedef std::vector<INT_PAIR>::iterator INT_PAIR_VECT_I;
-typedef std::vector<INT_PAIR>::const_iterator INT_PAIR_VECT_CI;
-
-typedef INT_VECT CIP_ENTRY;
-typedef std::vector<CIP_ENTRY> CIP_ENTRY_VECT;
+using boost::container::small_vector;
 
 template <typename T>
-void debugVect(const std::vector<T> arg) {
-  typename std::vector<T>::const_iterator viIt;
+void debugVect(const T &arg) {
+  typename T::const_iterator viIt;
   std::stringstream outS;
   for (viIt = arg.begin(); viIt != arg.end(); viIt++) {
     outS << *viIt << " ";
@@ -1028,7 +1024,7 @@ void buildCIPInvariants(const ROMol &mol, DOUBLE_VECT &res) {
 //! Lightweight sortable wrapper that references a CIP entry and keeps track of
 //! the current rank.
 struct SortableCIPReference {
-  SortableCIPReference(CIP_ENTRY *cipRef, const int atomIdx)
+  SortableCIPReference(small_vector<int, 16> *cipRef, const int atomIdx)
       : cip(cipRef), atomIdx(atomIdx) {
     CHECK_INVARIANT(cip != nullptr, "null CIP entry");
   }
@@ -1061,7 +1057,7 @@ struct SortableCIPReference {
     return *cip < *rhs.cip;
   }
 
-  CIP_ENTRY *cip = nullptr;
+  small_vector<int, 16> *cip = nullptr;
   int atomIdx = -1;
   int currRank = -1;
 };
@@ -1071,7 +1067,7 @@ struct SortableCIPReference {
 //! \param res Pairs of start, end index of tied atoms
 //! \param numIndependentEntries The number of unique ranks.
 void findSegmentsToResort(std::vector<SortableCIPReference> &sortedEntries,
-                          std::vector<std::pair<int, int>> &res,
+                          small_vector<std::pair<int, int>, 8> &res,
                           unsigned int &numIndependentEntries) {
   res.clear();
   numIndependentEntries = rdcast<unsigned int>(sortedEntries.size());
@@ -1188,10 +1184,7 @@ void iterateCIPRanks(const ROMol &mol, const DOUBLE_VECT &invars,
   PRECONDITION(ranks.size() >= mol.getNumAtoms(), "bad ranks size");
 
   unsigned int numAtoms = mol.getNumAtoms();
-  CIP_ENTRY_VECT cipEntries(numAtoms);
-  for (auto &vec : cipEntries) {
-    vec.reserve(16);
-  }
+  std::vector<small_vector<int, 16>> cipEntries(numAtoms);
 
   std::vector<SortableCIPReference> sortableEntries;
   sortableEntries.reserve(numAtoms);
@@ -1210,7 +1203,7 @@ void iterateCIPRanks(const ROMol &mol, const DOUBLE_VECT &invars,
   }
   unsigned int numRanks;
   std::sort(sortableEntries.begin(), sortableEntries.end());
-  std::vector<std::pair<int, int>> needsSorting;
+  small_vector<std::pair<int, int>, 8> needsSorting;
   findSegmentsToResort(sortableEntries, needsSorting, numRanks);
   recomputeRanks(sortableEntries, ranks);
 
@@ -1347,7 +1340,7 @@ void assignAtomCIPRanks(const ROMol &mol, UINT_VECT &ranks) {
 // set.
 void findAtomNeighborDirHelper(const ROMol &mol, const Atom *atom,
                                const Bond *refBond, UINT_VECT &ranks,
-                               INT_PAIR_VECT &neighbors,
+                               small_vector<std::pair<int, int>, 4> &neighbors,
                                bool &hasExplicitUnknownStereo) {
   PRECONDITION(atom, "bad atom");
   PRECONDITION(refBond, "bad bond");
@@ -1662,7 +1655,7 @@ void findChiralAtomSpecialCases(ROMol &mol,
 
 std::pair<bool, bool> isAtomPotentialChiralCenter(
     const Atom *atom, const ROMol &mol, const UINT_VECT &ranks,
-    Chirality::INT_PAIR_VECT &nbrs) {
+    small_vector<std::pair<int, int>, 4> &nbrs) {
   // loop over all neighbors and form a decorated list of their
   // ranks:
   bool legalCenter = true;
@@ -1775,7 +1768,7 @@ std::pair<bool, bool> assignAtomChiralCodes(ROMol &mol, UINT_VECT &ranks,
         //  if we need to, get the "CIP" ranking of each atom:
         assignAtomCIPRanks(mol, ranks);
       }
-      Chirality::INT_PAIR_VECT nbrs;
+      small_vector<std::pair<int, int>, 4> nbrs;
       // note that hasDupes is only evaluated if legalCenter==true
       auto [legalCenter, hasDupes] =
           isAtomPotentialChiralCenter(atom, mol, ranks, nbrs);
@@ -1798,9 +1791,8 @@ std::pair<bool, bool> assignAtomChiralCodes(ROMol &mol, UINT_VECT &ranks,
 
         // collect the list of neighbor indices:
         std::list<int> nbrIndices;
-        for (Chirality::INT_PAIR_VECT_CI nbrIt = nbrs.begin();
-             nbrIt != nbrs.end(); ++nbrIt) {
-          nbrIndices.push_back((*nbrIt).second);
+        for (const auto &neighbor : nbrs) {
+          nbrIndices.push_back(neighbor.second);
         }
         // ask the atom how many swaps we have to make:
         int nSwaps = atom->getPerturbationOrder(nbrIndices);
@@ -1866,7 +1858,8 @@ std::pair<bool, bool> assignBondStereoCodes(ROMol &mol, UINT_VECT &ranks) {
           // direction marked:
 
           // the pairs here are: atomIdx,bonddir
-          Chirality::INT_PAIR_VECT begAtomNeighbors, endAtomNeighbors;
+          small_vector<std::pair<int, int>, 4> begAtomNeighbors;
+          small_vector<std::pair<int, int>, 4> endAtomNeighbors;
           bool hasExplicitUnknownStereo = false;
           int bgn_stereo = false, end_stereo = false;
           if ((dblBond->getBeginAtom()->getPropIfPresent(
@@ -2341,7 +2334,7 @@ void legacyStereoPerception(ROMol &mol, bool cleanIt,
       hasStereoAtoms = true;
     } else if (!hasPotentialStereoAtoms) {
       UINT_VECT ranks;
-      Chirality::INT_PAIR_VECT nbrs;
+      small_vector<std::pair<int, int>, 4> nbrs;
       hasPotentialStereoAtoms =
           isAtomPotentialChiralCenter(atom, mol, ranks, nbrs).first;
     }
@@ -2929,6 +2922,37 @@ void addStereoAnnotations(ROMol &mol, std::string absLabel, std::string orLabel,
   }
 }
 
+void restoreTetrahedralParity(
+    const Atom &srcAtom, Atom &newAtom,
+    const std::function<unsigned int(unsigned int)> &mapIdx) {
+  const auto chiralTag = newAtom.getChiralTag();
+  if (chiralTag != Atom::CHI_TETRAHEDRAL_CW &&
+      chiralTag != Atom::CHI_TETRAHEDRAL_CCW) {
+    return;
+  }
+  const auto &srcMol = srcAtom.getOwningMol();
+  const auto &newMol = newAtom.getOwningMol();
+  if (srcAtom.getDegree() != newAtom.getDegree()) {
+    throw ValueErrorException(
+        "restoreTetrahedralParity: atoms have different degrees");
+  }
+  INT_LIST bondOrder;
+  for (const auto bond : srcMol.atomBonds(&srcAtom)) {
+    const auto newNbrIdx = mapIdx(bond->getOtherAtomIdx(srcAtom.getIdx()));
+    const auto newBond =
+        newMol.getBondBetweenAtoms(newAtom.getIdx(), newNbrIdx);
+    if (!newBond) {
+      throw ValueErrorException(
+          "restoreTetrahedralParity: mapped neighbor is not bonded to the "
+          "new atom");
+    }
+    bondOrder.push_back(newBond->getIdx());
+  }
+  if (newAtom.getPerturbationOrder(bondOrder) % 2) {
+    newAtom.invertChirality();
+  }
+}
+
 }  // namespace Chirality
 
 namespace MolOps {
@@ -3076,22 +3100,29 @@ void findPotentialStereoBonds(ROMol &mol, bool cleanIt) {
   }
 }
 
-// removes chirality markers from sp and sp2 hybridized centers:
+// Removes invalid chirality markers based on atom geometry
+// and tetrahedral stereo eligibility.
 void cleanupChirality(RWMol &mol) {
+  const auto canRetainTetrahedralTag = [](const Atom *atom) {
+    return atom->getHybridization() == Atom::SP3 ||
+           (atom->getHybridization() == Atom::SP2 &&
+            Chirality::detail::isAtomPotentialTetrahedralChalcogenCenter(atom));
+  };
+
   unsigned int degree, perm;
   bool needCleanupStereoGroups = false;
   for (auto atom : mol.atoms()) {
     switch (atom->getChiralTag()) {
       case Atom::CHI_TETRAHEDRAL_CW:
       case Atom::CHI_TETRAHEDRAL_CCW:
-        if (atom->getHybridization() != Atom::SP3) {
+        if (!canRetainTetrahedralTag(atom)) {
           atom->setChiralTag(Atom::CHI_UNSPECIFIED);
           needCleanupStereoGroups = true;
         }
         break;
 
       case Atom::CHI_TETRAHEDRAL:
-        if (atom->getHybridization() != Atom::SP3) {
+        if (!canRetainTetrahedralTag(atom)) {
           atom->setChiralTag(Atom::CHI_UNSPECIFIED);
           needCleanupStereoGroups = true;
         } else {

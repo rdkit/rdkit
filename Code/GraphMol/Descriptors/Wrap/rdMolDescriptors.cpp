@@ -1979,6 +1979,12 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
       "   - confId: conformer ID to consider (default=-1)
       ")DOC";
 
+  using DCLVDotDensity = RDKit::Descriptors::DoubleCubicLatticeVolume::DotDensity;
+  python::enum_<DCLVDotDensity>("DCLVDotDensity", "DCLV surface dot density")
+      .value("Dots320", DCLVDotDensity::Dots320)
+      .value("Dots1280", DCLVDotDensity::Dots1280)
+      .value("Dots5120", DCLVDotDensity::Dots5120);
+
   python::class_<
       RDKit::Descriptors::DoubleCubicLatticeVolume,
       boost::shared_ptr<RDKit::Descriptors::DoubleCubicLatticeVolume>>(
@@ -1996,6 +2002,9 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
                 python::arg("includeLigand") = true,
                 python::arg("probeRadius") = 1.4, python::arg("confId") = -1)),
            docString.c_str())
+      .def_readwrite(
+          "dotDensity", &RDKit::Descriptors::DoubleCubicLatticeVolume::dotDensity,
+          "DCLVDotDensity.Dots320 (default), Dots1280 or Dots5120.")
       .def("GetSurfaceArea",
            &RDKit::Descriptors::DoubleCubicLatticeVolume::getSurfaceArea,
            (python::args("self")),

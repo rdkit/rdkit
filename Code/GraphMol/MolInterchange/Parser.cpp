@@ -901,9 +901,9 @@ void processMol(RWMol *mol, const bj::value &molval,
   }
   if (params.parseConformers && molval.as_object().contains("conformers")) {
     for (const auto &confVal : molval.at("conformers").as_array()) {
-      auto *conf = new Conformer(mol->getNumAtoms());
-      readConformer(conf, confVal);
-      mol->addConformer(conf, true);
+      auto conf = std::make_unique<Conformer>(mol->getNumAtoms());
+      readConformer(conf.get(), confVal);
+      mol->addConformer(conf.release(), true);
     }
   }
 
