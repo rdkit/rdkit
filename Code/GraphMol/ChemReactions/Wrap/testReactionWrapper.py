@@ -792,21 +792,21 @@ M  END
       self.assertEqual(nrxn.GetNumProductTemplates(), 1)
 
   def testTemplatesKeepReactionAlive(self):
-    rxn = rdChemReactions.ReactionFromSmarts('[C:1]=[O:2].[N:3]>[Pd]>[C:1]([N:3])[O:2]')
-    reactant = rxn.GetReactantTemplate(1)
-    product = rxn.GetProductTemplate(0)
-    agent = rxn.GetAgentTemplate(0)
-    reactants = rxn.GetReactants()
-    products = rxn.GetProducts()
-    agents = rxn.GetAgents()
-    del rxn
-    gc.collect()
-    self.assertEqual(Chem.MolToSmarts(reactant), '[N:3]')
-    self.assertEqual(Chem.MolToSmarts(product), '[C:1]([N:3])[O:2]')
-    self.assertEqual(Chem.MolToSmarts(agent), '[#46]')
-    self.assertEqual([Chem.MolToSmarts(m) for m in reactants], ['[C:1]=[O:2]', '[N:3]'])
-    self.assertEqual([Chem.MolToSmarts(m) for m in products], ['[C:1]([N:3])[O:2]'])
-    self.assertEqual([Chem.MolToSmarts(m) for m in agents], ['[#46]'])
+    sma = '[C:1]=[O:2].[N:3]>[Pd]>[C:1]([N:3])[O:2]'
+    for getTemplates, expected in (
+      (lambda rxn: [rxn.GetReactantTemplate(1)], ['[N:3]']),
+      (lambda rxn: [rxn.GetProductTemplate(0)], ['[C:1]([N:3])[O:2]']),
+      (lambda rxn: [rxn.GetAgentTemplate(0)], ['[#46]']),
+      (lambda rxn: rxn.GetReactants(), ['[C:1]=[O:2]', '[N:3]']),
+      (lambda rxn: rxn.GetProducts(), ['[C:1]([N:3])[O:2]']),
+      (lambda rxn: rxn.GetAgents(), ['[#46]']),
+    ):
+      # use a new reaction each time, so that nothing else keeps it alive
+      rxn = rdChemReactions.ReactionFromSmarts(sma)
+      templates = getTemplates(rxn)
+      del rxn
+      gc.collect()
+      self.assertEqual([Chem.MolToSmarts(m) for m in templates], expected)
 
 
 def _getProductCXSMILES(product):
