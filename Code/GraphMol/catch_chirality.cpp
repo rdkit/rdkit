@@ -7173,6 +7173,16 @@ TEST_CASE(
   CHECK(si[0].specified == Chirality::StereoSpecified::Unknown);
 }
 
+TEST_CASE("exocyclic double bond stereo depends on the ranked ring centers") {
+  UseLegacyStereoPerceptionFixture reset_stereo_perception(false);
+  auto equivalent = "C/C=C1\\C[C@@H](O)C[C@H](O)C1"_smiles;
+  auto distinct = "C/C=C1\\C[C@@H](O)C[C@@H](O)C1"_smiles;
+  REQUIRE(equivalent);
+  REQUIRE(distinct);
+  CHECK(equivalent->getBondWithIdx(1)->getStereo() == Bond::STEREONONE);
+  CHECK(distinct->getBondWithIdx(1)->getStereo() == Bond::STEREOCIS);
+}
+
 TEST_CASE("markUnspecifiedStereoAsUnknown marks adjacent centers separately") {
   // Both centers prefer the bond between them, which can only mark one.
   auto m = "O=CC(C(=O)O)C(C=O)C(=O)N"_smiles;

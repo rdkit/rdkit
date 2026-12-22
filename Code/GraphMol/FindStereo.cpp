@@ -1214,9 +1214,11 @@ std::vector<StereoInfo> runCleanup(ROMol &mol, bool flagPossible,
     needAnotherRound = updateAtoms(
         mol, aranks, atomCompareCodes, possibleAtoms, knownAtoms, fixedAtoms,
         possibleRingStereoAtoms, possibleRingStereoBonds, res);
-    // check if any new bonds definitely now have stereo; do another loop if
-    // so
-    needAnotherRound |=
+    // Don't fix bond stereo using ranks from before the atom updates.
+    if (needAnotherRound) {
+      continue;
+    }
+    needAnotherRound =
         updateBonds(mol, aranks, bondSymbols, possibleAtoms, possibleBonds,
                     knownAtoms, knownBonds, fixedBonds, res);
   }
@@ -1267,7 +1269,10 @@ std::vector<StereoInfo> runCleanup(ROMol &mol, bool flagPossible,
       needAnotherRound = updateAtoms(
           mol, aranks, atomCompareCodes, possibleAtoms, knownAtoms, fixedAtoms,
           possibleRingStereoAtoms, possibleRingStereoBonds, res);
-      needAnotherRound |=
+      if (needAnotherRound) {
+        continue;
+      }
+      needAnotherRound =
           updateBonds(mol, aranks, bondSymbols, possibleAtoms, possibleBonds,
                       knownAtoms, knownBonds, fixedBonds, res);
     }
