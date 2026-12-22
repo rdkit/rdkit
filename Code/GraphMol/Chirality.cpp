@@ -1439,12 +1439,13 @@ void findAtomNeighborsHelper(const ROMol &mol, const Atom *atom,
 //   2) one non-ring neighbor and two ring neighbors (the ring neighbors will
 //      have the same rank)
 //   3) four ring neighbors with three different ranks
-//   4) three ring neighbors with two different ranks
+//   4) three ring neighbors with two different ranks, or one rank for
+//      three-fold symmetric bridgeheads in modern stereo perception
 //     example for this last one: C[C@H]1CC2CCCC3CCCC(C1)[C@@H]23
 // Note that N atoms are only candidates if they are in a 3-ring
 bool atomIsCandidateForRingStereochem(
     const ROMol &mol, const Atom *atom,
-    const std::vector<unsigned int> &atomRanks) {
+    const std::vector<unsigned int> &atomRanks, bool allowAllEqualBridgehead) {
   PRECONDITION(atom, "bad atom");
   bool res = false;
   if (!atom->getPropIfPresent(common_properties::_ringStereochemCand, res)) {
@@ -1490,7 +1491,9 @@ bool atomIsCandidateForRingStereochem(
         case 0:
           if (ringNbrs.size() == 4 && ringNbrRanks.size() == 3) {
             res = true;
-          } else if (ringNbrs.size() == 3 && ringNbrRanks.size() == 2) {
+          } else if (ringNbrs.size() == 3 &&
+                     (ringNbrRanks.size() == 2 ||
+                      (allowAllEqualBridgehead && ringNbrRanks.size() == 1))) {
             res = true;
           } else {
             res = false;
@@ -1519,6 +1522,8 @@ void findChiralAtomSpecialCases(ROMol &mol,
     VECT_INT_VECT sssrs;
     MolOps::symmetrizeSSSR(mol, sssrs);
   }
+  // Only invert symmetric bridgeheads as part of a complete ring stereo group.
+  const bool allowAllEqualBridgehead = !allowPartialGroups;
   boost::dynamic_bitset<> atomsSeen(mol.getNumAtoms());
   boost::dynamic_bitset<> atomsUsed(mol.getNumAtoms());
   boost::dynamic_bitset<> bondsSeen(mol.getNumBonds());
@@ -1530,7 +1535,8 @@ void findChiralAtomSpecialCases(ROMol &mol,
     if (atom->getChiralTag() == Atom::CHI_UNSPECIFIED ||
         atom->hasProp(common_properties::_CIPCode) ||
         !mol.getRingInfo()->numAtomRings(atom->getIdx()) ||
-        !atomIsCandidateForRingStereochem(mol, atom, atomRanks)) {
+        !atomIsCandidateForRingStereochem(mol, atom, atomRanks,
+                                          allowAllEqualBridgehead)) {
       continue;
     }
     // do a BFS from this ring atom along ring bonds and find other
@@ -1567,7 +1573,8 @@ void findChiralAtomSpecialCases(ROMol &mol,
       }
       if (ratom->getChiralTag() != Atom::CHI_UNSPECIFIED &&
           !ratom->hasProp(common_properties::_CIPCode) &&
-          atomIsCandidateForRingStereochem(mol, ratom, atomRanks)) {
+          atomIsCandidateForRingStereochem(mol, ratom, atomRanks,
+                                           allowAllEqualBridgehead)) {
         int same = (ratom->getChiralTag() == atom->getChiralTag()) ? 1 : -1;
         ringStereoAtoms.push_back(same * (ratom->getIdx() + 1));
         INT_VECT oringatoms(0);
