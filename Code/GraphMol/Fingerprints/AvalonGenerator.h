@@ -1,5 +1,5 @@
 //
-//  Copyright (C) 2025 RDKit contributors
+//  Copyright (C) 2026 RDKit contributors
 //
 //   @@ All Rights Reserved @@
 //  This file is part of the RDKit.
@@ -8,8 +8,8 @@
 //  of the RDKit source tree.
 //
 #include <RDGeneral/export.h>
-#ifndef RD_AVALONFPGEN_H_2025
-#define RD_AVALONFPGEN_H_2025
+#ifndef RD_AVALONFPGEN_H_2026
+#define RD_AVALONFPGEN_H_2026
 
 #include <GraphMol/Fingerprints/FingerprintGenerator.h>
 
@@ -18,7 +18,7 @@ namespace AvalonFP {
 
 //! Default feature set: all of the Avalon features that do not depend on
 //! scaffold information (the equivalent of Avalon's USE_ALL_FEATURES)
-const std::uint32_t defaultAvalonBitFlags = 0x7FFF;
+constexpr std::uint32_t defaultAvalonBitFlags = 0x7FFF;
 
 /*!
   Computes the Avalon feature counts of a molecule. This is a pure RDKit
@@ -87,8 +87,7 @@ class RDKIT_FINGERPRINTS_EXPORT AvalonAtomEnv
                       const std::vector<std::uint32_t> *, AdditionalOutput *,
                       bool hashResults = false,
                       const std::uint64_t fpSize = 0) const override;
-  void updateAdditionalOutput(AdditionalOutput *,
-                              std::uint64_t) const override;
+  void updateAdditionalOutput(AdditionalOutput *, std::uint64_t) const override;
   explicit AvalonAtomEnv(const OutputType bitId) : d_bitId(bitId) {}
 };
 

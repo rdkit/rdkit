@@ -1,5 +1,5 @@
 //
-//  Copyright (C) 2025 RDKit contributors
+//  Copyright (C) 2026 RDKit contributors
 //
 //   @@ All Rights Reserved @@
 //  This file is part of the RDKit.
@@ -82,7 +82,8 @@ TEST_CASE("Avalon bit and count fingerprints") {
   SECTION("sparse count fingerprint, 64 bit and JSON") {
     std::unique_ptr<FingerprintGenerator<std::uint64_t>> gen64(
         AvalonFP::getAvalonGenerator<std::uint64_t>());
-    auto sfp = gen64->getSparseCountFingerprint(*m1);
+    std::unique_ptr<SparseIntVect<std::uint64_t>> sfp{
+        gen64->getSparseCountFingerprint(*m1)};
     auto cnts = AvalonFP::getAvalonCounts(*m1);
     for (unsigned int i = 0; i < cnts.size(); ++i) {
       CHECK(sfp->getVal(i) == static_cast<int>(cnts[i]));
@@ -90,7 +91,8 @@ TEST_CASE("Avalon bit and count fingerprints") {
     auto json = generatorToJSON(*gen64);
     auto gen64b = generatorFromJSON(json);
     REQUIRE(gen64b);
-    auto sfp2 = gen64b->getSparseCountFingerprint(*m1);
+    std::unique_ptr<SparseIntVect<std::uint64_t>> sfp2{
+        gen64b->getSparseCountFingerprint(*m1)};
     CHECK(*sfp == *sfp2);
   }
   SECTION("query mode and empty molecules") {

@@ -1,5 +1,5 @@
 //
-//  Copyright (C) 2025 RDKit contributors
+//  Copyright (C) 2026 RDKit contributors
 //
 //   @@ All Rights Reserved @@
 //  This file is part of the RDKit.
@@ -71,44 +71,41 @@ std::vector<int> avalonCounts(const ROMol &mol, unsigned int nBits,
 }  // namespace
 
 TEST_CASE("Avalon generator bit fingerprints match the Avalon toolkit") {
-  for (unsigned int nBits : {512u, 1024u}) {
-    for (unsigned int flags :
-         {static_cast<unsigned int>(AvalonTools::avalonSSSBits),
-          static_cast<unsigned int>(AvalonTools::avalonSimilarityBits)}) {
-      std::unique_ptr<FingerprintGenerator<std::uint32_t>> gen(
-          AvalonFP::getAvalonGenerator<std::uint32_t>(nBits, flags));
-      for (const auto &smi : molSmis) {
-        INFO(smi << " nBits=" << nBits << " flags=" << flags);
-        std::unique_ptr<ROMol> mol(SmilesToMol(smi));
-        REQUIRE(mol);
-        ExplicitBitVect ref(nBits);
-        AvalonTools::getAvalonFP(*mol, ref, nBits, false, true, flags);
-        std::unique_ptr<ExplicitBitVect> fp(gen->getFingerprint(*mol));
-        CHECK(*fp == ref);
-      }
-    }
+  const auto nBits = GENERATE(512u, 1024u);
+  const auto flags =
+      GENERATE(static_cast<unsigned int>(AvalonTools::avalonSSSBits),
+               static_cast<unsigned int>(AvalonTools::avalonSimilarityBits));
+  std::unique_ptr<FingerprintGenerator<std::uint32_t>> gen(
+      AvalonFP::getAvalonGenerator<std::uint32_t>(nBits, flags));
+  for (const auto &smi : molSmis) {
+    INFO(smi << " nBits=" << nBits << " flags=" << flags);
+    std::unique_ptr<ROMol> mol(SmilesToMol(smi));
+    REQUIRE(mol);
+    ExplicitBitVect ref(nBits);
+    AvalonTools::getAvalonFP(*mol, ref, nBits, false, true, flags);
+    std::unique_ptr<ExplicitBitVect> fp(gen->getFingerprint(*mol));
+    CHECK(*fp == ref);
   }
 }
 
 TEST_CASE("Avalon generator count fingerprints match the Avalon toolkit") {
   const unsigned int nBits = 512;
-  for (unsigned int flags :
-       {static_cast<unsigned int>(AvalonTools::avalonSSSBits),
-        static_cast<unsigned int>(AvalonTools::avalonSimilarityBits)}) {
-    // the count wrapper in AvalonTools runs its accumulation pass in query mode
-    std::unique_ptr<FingerprintGenerator<std::uint32_t>> gen(
-        AvalonFP::getAvalonGenerator<std::uint32_t>(nBits, flags, false, true));
-    for (const auto &smi : molSmis) {
-      INFO(smi << " flags=" << flags);
-      std::unique_ptr<ROMol> mol(SmilesToMol(smi));
-      REQUIRE(mol);
-      auto ref = avalonCounts(*mol, nBits, flags);
-      std::unique_ptr<SparseIntVect<std::uint32_t>> fp(
-          gen->getCountFingerprint(*mol));
-      for (unsigned int i = 0; i < nBits; ++i) {
-        INFO("bit " << i);
-        CHECK(fp->getVal(i) == ref[i]);
-      }
+  const auto flags =
+      GENERATE(static_cast<unsigned int>(AvalonTools::avalonSSSBits),
+               static_cast<unsigned int>(AvalonTools::avalonSimilarityBits));
+  // the count wrapper in AvalonTools runs its accumulation pass in query mode
+  std::unique_ptr<FingerprintGenerator<std::uint32_t>> gen(
+      AvalonFP::getAvalonGenerator<std::uint32_t>(nBits, flags, false, true));
+  for (const auto &smi : molSmis) {
+    INFO(smi << " flags=" << flags);
+    std::unique_ptr<ROMol> mol(SmilesToMol(smi));
+    REQUIRE(mol);
+    auto ref = avalonCounts(*mol, nBits, flags);
+    std::unique_ptr<SparseIntVect<std::uint32_t>> fp(
+        gen->getCountFingerprint(*mol));
+    for (unsigned int i = 0; i < nBits; ++i) {
+      INFO("bit " << i);
+      CHECK(fp->getVal(i) == ref[i]);
     }
   }
 }

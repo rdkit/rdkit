@@ -13,7 +13,7 @@
 //  as closely as possible, but molecule perception (aromaticity, rings,
 //  hydrogen counts) is done with RDKit's own machinery.
 //  Comments were mainly preserved from the original Avalon code.
-//  Github Copilot was used to assist in the porting process.
+//  Github Copilot did most of the work in the porting process.
 //
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/MolOps.h>
@@ -39,7 +39,7 @@ namespace AvalonFP {
 namespace {
 
 // ---- minimal stand-ins for the data structures used by the Avalon code ----
-constexpr int NONE = 0;
+constexpr unsigned int NONE = 0;
 constexpr int ZERO_COUNT = 1;
 constexpr int SINGLE = 1;
 constexpr int DOUBLE = 2;
@@ -162,7 +162,7 @@ uint64_t hash_position(uint64_t hash, int nslots) {
   return (hash % (uint64_t)nslots);
 }
 
-// true if symbol is one of the comma separated tokens in list
+// true if symbol is in list
 bool AtomSymbolMatch(const std::string &symbol,
                      const std::vector<const char *> &list) {
   const auto symbol_cstr = symbol.c_str();
