@@ -36,6 +36,7 @@
 #include "AUTOCORR2D.h"
 #include "MolData3Ddescriptors.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace RDKit {
@@ -44,6 +45,27 @@ namespace Descriptors {
 namespace {
 
 MolData3Ddescriptors moldata3D;
+
+// The unweighted topological distance matrix is symmetric and integral.
+// Visit pairs in the original i,j order within each lag to preserve rounding.
+template <typename Accumulate>
+std::array<unsigned int, 8> accumulatePairs(const double *dist,
+                                            unsigned int numAtoms,
+                                            Accumulate accumulate) {
+  std::array<unsigned int, 8> counts{};
+  for (unsigned int i = 0; i < numAtoms; ++i) {
+    const auto *row = dist + i * numAtoms;
+    for (unsigned int j = i + 1; j < numAtoms; ++j) {
+      const auto distance = row[j];
+      if (distance >= 1 && distance <= counts.size()) {
+        const auto k = static_cast<unsigned int>(distance) - 1;
+        ++counts[k];
+        accumulate(i, j, k);
+      }
+    }
+  }
+  return counts;
+}
 
 // this is the Broto-Moreau 2D descriptors (centered or not)
 void get2DautocorrelationDesc(const double *dist, unsigned int numAtoms,
@@ -80,32 +102,28 @@ void get2DautocorrelationDesc(const double *dist, unsigned int numAtoms,
     }
   }
 
-  std::vector<double> TDBmat(48, 0.0);
-  std::vector<double> TDBmatC(48, 0.0);
-  std::vector<double> TDBmatM(48, 0.0);
-  std::vector<double> TDBmatG(48, 0.0);
+  std::array<double, 48> TDBmat{};
+  std::array<double, 48> TDBmatC{};
+  std::array<double, 48> TDBmatM{};
+  std::array<double, 48> TDBmatG{};
 
-  for (unsigned int k = 0; k < 8; k++) {
-    int maxkVertexPairs = 0;
-    for (unsigned int i = 0; i < numAtoms; ++i) {
-      for (unsigned int j = i + 1; j < numAtoms; ++j) {
-        if (dist[j * numAtoms + i] == k + 1) {
-          for (unsigned int t = 0; t < 6; ++t) {
-            TDBmatM[t * 8 + k] += (w[t * numAtoms + i] - wmean[t]) *
-                                  (w[t * numAtoms + j] - wmean[t]);  // ATSC
+  const auto counts = accumulatePairs(
+      dist, numAtoms, [&](unsigned int i, unsigned int j, unsigned int k) {
+        for (unsigned int t = 0; t < 6; ++t) {
+          TDBmatM[t * 8 + k] += (w[t * numAtoms + i] - wmean[t]) *
+                                (w[t * numAtoms + j] - wmean[t]);  // ATSC
 
-            TDBmatG[t * 8 + k] += (w[t * numAtoms + i] - w[t * numAtoms + j]) *
-                                  (w[t * numAtoms + i] - w[t * numAtoms + j]);
+          TDBmatG[t * 8 + k] += (w[t * numAtoms + i] - w[t * numAtoms + j]) *
+                                (w[t * numAtoms + i] - w[t * numAtoms + j]);
 
-            TDBmat[t * 8 + k] += w[t * numAtoms + i] * w[t * numAtoms + j];
-            TDBmatC[t * 8 + k] += fabs(w[t * numAtoms + i] - wmean[t]) *
-                                  fabs(w[t * numAtoms + j] - wmean[t]);
-          }
-          maxkVertexPairs += 1;
+          TDBmat[t * 8 + k] += w[t * numAtoms + i] * w[t * numAtoms + j];
+          TDBmatC[t * 8 + k] += fabs(w[t * numAtoms + i] - wmean[t]) *
+                                fabs(w[t * numAtoms + j] - wmean[t]);
         }
-      }
-    }
+      });
 
+  for (unsigned int k = 0; k < 8; ++k) {
+    const auto maxkVertexPairs = counts[k];
     for (unsigned int t = 0; t < 6; ++t) {
       if (maxkVertexPairs > 0 && squaresumdiff[t] > 0) {
         TDBmat[t * 8 + k] = log1p(TDBmat[t * 8 + k]);
@@ -132,11 +150,6 @@ void get2DautocorrelationDesc(const double *dist, unsigned int numAtoms,
     }
   }
 
-  TDBmat.clear();
-  TDBmatC.clear();
-  TDBmatM.clear();
-  TDBmatG.clear();
-
   wp.clear();
   wm.clear();
   wv.clear();
@@ -155,7 +168,7 @@ void get2DautocorrelationDescCustom(const double *dist, unsigned int numAtoms,
   double wmean = 0.0;
 
   for (unsigned int i = 0; i < numAtoms; i++) {
-    wmean += wc[+i] / (double)numAtoms;
+    wmean += wc[i] / (double)numAtoms;
   }
 
   double squaresumdiff = 0.0;
@@ -168,42 +181,32 @@ void get2DautocorrelationDescCustom(const double *dist, unsigned int numAtoms,
     squaresumdiff = 0.0;
   }
 
-  std::vector<double> TDBmat(8, 0.0);
-  std::vector<double> TDBmatC(8, 0.0);
-  std::vector<double> TDBmatM(8, 0.0);
-  std::vector<double> TDBmatG(8, 0.0);
+  std::array<double, 8> TDBmat{};
+  std::array<double, 8> TDBmatC{};
+  std::array<double, 8> TDBmatM{};
+  std::array<double, 8> TDBmatG{};
 
-  for (unsigned int k = 0; k < 8; k++) {
-    int maxkVertexPairs = 0;
-    for (unsigned int i = 0; i < numAtoms; ++i) {
-      for (unsigned int j = i + 1; j < numAtoms; ++j) {
-        if (dist[j * numAtoms + i] == k + 1) {
-          TDBmatM[k] += (wc[i] - wmean) * (wc[j] - wmean);
-          TDBmatG[k] += (wc[i] - wc[j]) * (wc[i] - wc[j]);
-          TDBmat[k] += wc[i] * wc[j];
-          TDBmatC[k] += fabs(wc[i] - wmean) * fabs(wc[j] - wmean);
-          maxkVertexPairs += 1;
-        }
-      }
+  const auto counts = accumulatePairs(
+      dist, numAtoms, [&](unsigned int i, unsigned int j, unsigned int k) {
+        TDBmatM[k] += (wc[i] - wmean) * (wc[j] - wmean);
+        TDBmatG[k] += (wc[i] - wc[j]) * (wc[i] - wc[j]);
+        TDBmat[k] += wc[i] * wc[j];
+        TDBmatC[k] += fabs(wc[i] - wmean) * fabs(wc[j] - wmean);
+      });
+
+  for (unsigned int k = 0; k < 8; ++k) {
+    const auto maxkVertexPairs = counts[k];
+    if (!maxkVertexPairs) {
+      continue;
     }
-
-    for (unsigned int t = 0; t < 1; ++t) {
-      if (maxkVertexPairs > 0) {
-        TDBmat[k] = log1p(TDBmat[k]);
-        if (squaresumdiff != 0.0) {
-          TDBmatG[k] = TDBmatG[k] / squaresumdiff / maxkVertexPairs *
-                       (numAtoms - 1) / 2.0;
-          TDBmatM[k] = TDBmatM[k] / squaresumdiff / maxkVertexPairs * numAtoms;
-        } else {
-          TDBmatG[k] = 0.0;
-          TDBmatM[k] = 0.0;
-        }
-      } else {
-        TDBmat[k] = 0.0;
-        TDBmatC[k] = 0.0;
-        TDBmatM[k] = 0.0;
-        TDBmatG[k] = 0.0;
-      }
+    TDBmat[k] = log1p(TDBmat[k]);
+    if (squaresumdiff != 0.0) {
+      TDBmatG[k] = TDBmatG[k] / squaresumdiff / maxkVertexPairs *
+                   (numAtoms - 1) / 2.0;
+      TDBmatM[k] = TDBmatM[k] / squaresumdiff / maxkVertexPairs * numAtoms;
+    } else {
+      TDBmatG[k] = 0.0;
+      TDBmatM[k] = 0.0;
     }
   }
 
@@ -214,13 +217,6 @@ void get2DautocorrelationDescCustom(const double *dist, unsigned int numAtoms,
     res[k + 16] = std::round(1000 * TDBmatM[k]) / 1000;
     res[k + 24] = std::round(1000 * TDBmatG[k]) / 1000;
   }
-
-  TDBmat.clear();
-  TDBmatC.clear();
-  TDBmatM.clear();
-  TDBmatG.clear();
-
-  wc.clear();
 }
 
 void Get2Dauto(const double *dist, unsigned int numAtoms, const ROMol &mol,

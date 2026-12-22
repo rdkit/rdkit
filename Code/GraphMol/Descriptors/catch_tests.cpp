@@ -896,6 +896,17 @@ TEST_CASE(
       }
     }
   }
+  SECTION("all eight lags, longer paths and disconnected atoms") {
+    auto m = "CCCCCCCCCC.C"_smiles;
+    REQUIRE(m);
+    std::vector<double> vals;
+    Descriptors::AUTOCORR2D(*m, vals, "not_set");
+    REQUIRE(vals.size() == 32);
+    // Unit weights give 10 - lag pairs in the chain and none across fragments.
+    for (unsigned int lag = 1; lag <= 8; ++lag) {
+      CHECK_THAT(vals[lag - 1], WithinAbs(std::log1p(10 - lag), 0.0005));
+    }
+  }
   SECTION("squared differences too small for a double") {
     auto m = "CCO"_smiles;
     REQUIRE(m);
