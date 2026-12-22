@@ -24,6 +24,7 @@
 #include <GraphMol/Descriptors/BCUT.h>
 #include <GraphMol/Descriptors/Property.h>
 #include <GraphMol/Descriptors/SAScore.h>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -845,6 +846,67 @@ TEST_CASE("Github #7364: BCUT descriptors failing for molecules with Hs") {
   }
 }
 #endif
+
+TEST_CASE(
+    "Github #9959: AUTOCORR2D with a custom atom property: wrong Geary values and NaNs") {
+  using Catch::Matchers::WithinAbs;
+  SECTION("Geary values, two atom orders") {
+    auto m = "CC(O)CO"_smiles;
+    REQUIRE(m);
+    const std::vector<double> props{1.5, 2.0, 3.5, 2.0, 3.5};
+    for (auto atom : m->atoms()) {
+      atom->setProp("prop", props[atom->getIdx()]);
+    }
+    // (numAtoms - 1) * sum((xi - xj)^2) / (2 * numPairs * sum((xi - mean)^2))
+    // The sums over the pairs at distances 1, 2 and 3 are 4.75, 8.75 and 4.0.
+    const double sumSquares = 3.5;
+    std::vector<double> expected{4 * 4.75 / (2 * 4 * sumSquares),
+                                 4 * 8.75 / (2 * 4 * sumSquares),
+                                 4 * 4.0 / (2 * 2 * sumSquares)};
+    expected.resize(8, 0.0);
+    const std::vector<std::vector<unsigned int>> orders{{0, 1, 2, 3, 4},
+                                                        {4, 3, 2, 1, 0}};
+    for (const auto &order : orders) {
+      std::unique_ptr<ROMol> renumbered{MolOps::renumberAtoms(*m, order)};
+      std::vector<double> vals;
+      Descriptors::AUTOCORR2D(*renumbered, vals, "prop");
+      REQUIRE(vals.size() == 32);
+      for (unsigned int k = 0; k < 8; ++k) {
+        INFO(order[0] << " " << k);
+        CHECK_THAT(vals[24 + k], WithinAbs(expected[k], 0.0005));
+      }
+    }
+  }
+  SECTION("the same value on every atom") {
+    // the calculated mean of six values of 1.0 is not exactly 1.0
+    for (const auto smiles : {"CCO", "CCCCCO"}) {
+      auto m = v2::SmilesParse::MolFromSmiles(smiles);
+      REQUIRE(m);
+      std::vector<double> vals;
+      Descriptors::AUTOCORR2D(*m, vals, "not_set");
+      REQUIRE(vals.size() == 32);
+      for (int k = 0; k < 8; ++k) {
+        INFO(smiles << " " << k);
+        const int numPairs =
+            std::max(0, static_cast<int>(m->getNumBonds()) - k);
+        CHECK_THAT(vals[k], WithinAbs(std::log1p(numPairs), 0.0005));
+        CHECK(vals[8 + k] == 0.0);
+        CHECK(vals[16 + k] == 0.0);
+        CHECK(vals[24 + k] == 0.0);
+      }
+    }
+  }
+  SECTION("squared differences too small for a double") {
+    auto m = "CCO"_smiles;
+    REQUIRE(m);
+    m->getAtomWithIdx(0)->setProp("prop", 0.0);
+    m->getAtomWithIdx(1)->setProp("prop", 0.0);
+    m->getAtomWithIdx(2)->setProp("prop", 1e-200);
+    std::vector<double> vals;
+    Descriptors::AUTOCORR2D(*m, vals, "prop");
+    CHECK(vals == std::vector<double>(32, 0.0));
+  }
+}
 
 TEST_CASE(
     "Github #6757: numAtomStereoCenters fails if molecule is sanitized a second time") {
