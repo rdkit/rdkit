@@ -20,6 +20,12 @@ Co5mos, İlker YILMAZ
   `std::span<const int>` instead of `const INT_VECT &`. These views are
   invalidated when the `RingInfo` is modified. `RingInfo::addRing()` now takes
   `std::span<const int>` arguments. The Python, Java, and C# APIs are unchanged.
+- The AUTOCORR2D descriptors now give the same kind of result for every number
+  of atoms when a property has the same value on every atom, e.g. in
+  hydrocarbons without explicit Hs: the ATS values are calculated, the ATSC,
+  MATS and GATS values are 0. Previously either the ATS values were also 0 or
+  the MATS values were 1. To reflect this, the version number of that descriptor
+  has been increased from 1.0.0 to 1.0.1.
 - `Flippers.h` has been removed from the installed headers.
 - The algorithm used to identify bridgehead atoms has changed slightly. The
   function CalcNumBridgeheadAtoms() may now return different results for some

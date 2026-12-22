@@ -7,6 +7,7 @@
 #  of the RDKit source tree.
 
 import gc
+import math
 from os import environ
 from pathlib import Path
 import re
@@ -800,6 +801,19 @@ class TestCase(unittest.TestCase):
     self.assertRaises((OverflowError, TypeError),
                       lambda: rdMD.GetHashedMorganFingerprint(mol, 0, -1))
     self.assertRaises(ValueError, lambda: rdMD.GetHashedMorganFingerprint(mol, 0, 0))
+
+  @unittest.skipIf(not hasattr(rdMD, 'CalcAUTOCORR2D'), "AUTOCORR2D descriptors not present")
+  def testGithub9961(self):
+    # the mass is the same on every atom; the mean of the masses is exact for
+    # 5 and 8 atoms and rounded for 6 and 7
+    for numAtoms in (5, 6, 7, 8):
+      vals = rdMD.CalcAUTOCORR2D(Chem.MolFromSmiles('C' * numAtoms))
+      for lag in range(1, 9):
+        # masses are relative to carbon: the sum over the pairs is their number
+        numPairs = max(numAtoms - lag, 0)
+        self.assertAlmostEqual(vals[lag - 1], math.log(1 + numPairs), delta=0.00051)
+      for block in (48, 96, 144):
+        self.assertEqual(list(vals[block:block + 8]), [0.0] * 8)
 
   @unittest.skipIf(not haveBCUT, "BCUT descriptors not present")
   def testBCUT(self):

@@ -35,6 +35,7 @@
 
 #include "AUTOCORR2D.h"
 #include "MolData3Ddescriptors.h"
+#include <algorithm>
 #include <cmath>
 
 namespace RDKit {
@@ -78,6 +79,14 @@ void get2DautocorrelationDesc(const double *dist, unsigned int numAtoms,
           (w[t * numAtoms + i] - wmean[t]) * (w[t * numAtoms + i] - wmean[t]);
     }
   }
+  // wmean is rounded, so the sum can be positive for a constant property
+  for (unsigned int t = 0; t < 6; ++t) {
+    const auto vals = w.begin() + t * numAtoms;
+    if (std::all_of(vals, vals + numAtoms,
+                    [vals](double val) { return val == *vals; })) {
+      squaresumdiff[t] = 0.0;
+    }
+  }
 
   std::vector<double> TDBmat(48, 0.0);
   std::vector<double> TDBmatC(48, 0.0);
@@ -106,14 +115,13 @@ void get2DautocorrelationDesc(const double *dist, unsigned int numAtoms,
     }
 
     for (unsigned int t = 0; t < 6; ++t) {
+      TDBmat[t * 8 + k] = log1p(TDBmat[t * 8 + k]);
       if (maxkVertexPairs > 0 && squaresumdiff[t] > 0) {
-        TDBmat[t * 8 + k] = log1p(TDBmat[t * 8 + k]);
         TDBmatG[t * 8 + k] = TDBmatG[t * 8 + k] / squaresumdiff[t] /
                              maxkVertexPairs * (numAtoms - 1) / 2.0;
         TDBmatM[t * 8 + k] =
             TDBmatM[t * 8 + k] / squaresumdiff[t] / maxkVertexPairs * numAtoms;
       } else {
-        TDBmat[t * 8 + k] = 0.0;
         TDBmatC[t * 8 + k] = 0.0;
         TDBmatM[t * 8 + k] = 0.0;
         TDBmatG[t * 8 + k] = 0.0;
