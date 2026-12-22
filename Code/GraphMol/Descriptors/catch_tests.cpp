@@ -919,6 +919,55 @@ TEST_CASE(
   }
 }
 
+TEST_CASE("AUTOCORR2D rounds near-half values away from zero") {
+  SECTION("positive and negative Moran ties in both atom orders") {
+    // NCI 41 has 16 carbons and one nitrogen. For either set of weights
+    // the centered values are proportional to -1 (C) and 16 (N).
+    // At lag 3 four of 25 pairs include N, giving (21 - 64) / (25 * 16).
+    // At lag 6 only C-C pairs contribute, giving 1 / 16.
+    auto m = "CN(C)[CH](C1=CC=CC=C1)C2=C(C)C=CC=C2"_smiles;
+    REQUIRE(m);
+    std::vector<unsigned int> order;
+    for (auto atom : m->atoms()) {
+      atom->setProp("z", static_cast<double>(atom->getAtomicNum()));
+      order.push_back(atom->getIdx());
+    }
+    std::reverse(order.begin(), order.end());
+    std::unique_ptr<ROMol> reversed{MolOps::renumberAtoms(*m, order)};
+    const ROMol *molecules[] = {m.get(), reversed.get()};
+    for (const auto *mol : molecules) {
+      std::vector<double> values;
+      Descriptors::AUTOCORR2D(*mol, values);
+      REQUIRE(values.size() == 192);
+      // Second default weight (van der Waals volume), Moran block.
+      CHECK(values[96 + 8 + 2] == -0.108);
+      CHECK(values[96 + 8 + 5] == 0.063);
+      Descriptors::AUTOCORR2D(*mol, values, "z");
+      REQUIRE(values.size() == 32);
+      CHECK(values[16 + 2] == -0.108);
+      CHECK(values[16 + 5] == 0.063);
+    }
+  }
+  SECTION("inside and outside the tolerance on either side of zero") {
+    auto m = "CC"_smiles;
+    REQUIRE(m);
+    // For a single pair ATS is log1p of the product of its weights.
+    m->getAtomWithIdx(0)->setProp("w", 1.0);
+    for (double sign : {-1.0, 1.0}) {
+      std::vector<double> values;
+      auto ats = [&](double x) {
+        m->getAtomWithIdx(1)->setProp("w", std::expm1(sign * x));
+        Descriptors::AUTOCORR2D(*m, values, "w");
+        return values.at(0);
+      };
+      CHECK(ats(0.0625 - 2e-11) == sign * 0.062);
+      CHECK(ats(0.0625 - 5e-12) == sign * 0.063);
+      CHECK(ats(0.0625) == sign * 0.063);
+      CHECK(ats(0.0625 + 2e-11) == sign * 0.063);
+    }
+  }
+}
+
 TEST_CASE(
     "Github #6757: numAtomStereoCenters fails if molecule is sanitized a second time") {
   SECTION("as reported") {

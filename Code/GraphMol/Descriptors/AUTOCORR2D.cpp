@@ -46,6 +46,17 @@ namespace {
 
 MolData3Ddescriptors moldata3D;
 
+// Allow for accumulated roundoff near a half step (1e-11 in descriptor
+// units). Round the magnitude so ties go away from zero for either sign.
+double roundDescriptor(double value) {
+  constexpr double scale = 1000.0;
+  const double scaled = scale * value;
+  const double x = std::abs(scaled);
+  const double whole = std::floor(x);
+  constexpr double tolerance = 1e-8;
+  return std::copysign(whole + (x - whole >= 0.5 - tolerance), scaled) / scale;
+}
+
 // The unweighted topological distance matrix is symmetric and integral.
 // Visit pairs in the original i,j order within each lag to preserve rounding.
 template <typename Accumulate>
@@ -143,10 +154,10 @@ void get2DautocorrelationDesc(const double *dist, unsigned int numAtoms,
   // update the Output vector!
   for (unsigned int t = 0; t < 6; ++t) {
     for (unsigned int k = 0; k < 8; ++k) {
-      res[t * 8 + k] = std::round(1000 * TDBmat[k + t * 8]) / 1000;
-      res[t * 8 + k + 48] = std::round(1000 * TDBmatC[k + t * 8]) / 1000;
-      res[t * 8 + k + 96] = std::round(1000 * TDBmatM[k + t * 8]) / 1000;
-      res[t * 8 + k + 144] = std::round(1000 * TDBmatG[k + t * 8]) / 1000;
+      res[t * 8 + k] = roundDescriptor(TDBmat[k + t * 8]);
+      res[t * 8 + k + 48] = roundDescriptor(TDBmatC[k + t * 8]);
+      res[t * 8 + k + 96] = roundDescriptor(TDBmatM[k + t * 8]);
+      res[t * 8 + k + 144] = roundDescriptor(TDBmatG[k + t * 8]);
     }
   }
 
@@ -212,10 +223,10 @@ void get2DautocorrelationDescCustom(const double *dist, unsigned int numAtoms,
 
   // update the Output vector!
   for (unsigned int k = 0; k < 8; ++k) {
-    res[k] = std::round(1000 * TDBmat[k]) / 1000;
-    res[k + 8] = std::round(1000 * TDBmatC[k]) / 1000;
-    res[k + 16] = std::round(1000 * TDBmatM[k]) / 1000;
-    res[k + 24] = std::round(1000 * TDBmatG[k]) / 1000;
+    res[k] = roundDescriptor(TDBmat[k]);
+    res[k + 8] = roundDescriptor(TDBmatC[k]);
+    res[k + 16] = roundDescriptor(TDBmatM[k]);
+    res[k + 24] = roundDescriptor(TDBmatG[k]);
   }
 }
 

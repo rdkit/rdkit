@@ -24,8 +24,9 @@ Co5mos, İlker YILMAZ
 - CalcAUTOCORR2D() with a custom atom property now returns correct Geary
   autocorrelations (the last eight values). If the property has the same value on
   every atom, the Moran and Geary autocorrelations are now always 0; before, they
-  could be NaN, or 1 for Moran. To reflect this, the version number of that
-  descriptor has been increased from 1.0.0 to 1.0.1.
+  could be NaN, or 1 for Moran. Both default and custom descriptors now treat
+  values within 1e-11 of a rounding midpoint as ties and round away from zero.
+  This can change the last decimal place. The descriptor version is now 1.0.2.
 - The algorithm used to identify bridgehead atoms has changed slightly. The
   function CalcNumBridgeheadAtoms() may now return different results for some
   molecules. To reflect this, the version number of that descriptor has been
