@@ -43,7 +43,7 @@
 namespace RDKit {
 class ROMol;
 namespace Descriptors {
-const std::string GETAWAYVersion = "1.0.0";
+const std::string GETAWAYVersion = "1.0.1";
 RDKIT_DESCRIPTORS_EXPORT void GETAWAY(
     const ROMol &, std::vector<double> &res, int confId = -1,
     unsigned int precision = 2, const std::string &customAtomPropName = "");

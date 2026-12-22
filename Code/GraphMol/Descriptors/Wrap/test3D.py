@@ -1,3 +1,4 @@
+import math
 import os
 import time
 import unittest
@@ -133,6 +134,42 @@ class TestCase(unittest.TestCase):
     for i in range(1, len(npr1s)):
       self.assertAlmostEqual(npr1s[0], npr1s[i])
       self.assertAlmostEqual(npr2s[0], npr2s[i])
+
+  @unittest.skipIf(not haveDescrs3D, "3d descriptors not present")
+  def testGithub9960(self):
+    # An atom without an entry in the property tables has the weight 0, the weight of
+    # carbon is 1. The same weights in a custom atom property have to give the same values.
+    m = Chem.MolFromSmiles('*C(C)C |(0,0,0;1.5,0,0;2,1.4,0;2,-0.7,1.2)|')
+    for atom in m.GetAtoms():
+      atom.SetDoubleProp('weight', 0.0 if atom.GetIdx() == 0 else 1.0)
+    # start of the values, start of the values for the custom property, values per property
+    blocks = (
+      (rdMD.CalcAUTOCORR3D, 0, 0, 10),
+      (rdMD.CalcRDF, 0, 0, 30),
+      (rdMD.CalcMORSE, 0, 0, 32),
+      (rdMD.CalcWHIM, 0, 0, 11),
+      (rdMD.CalcGETAWAY, 4, 4, 20),
+      (rdMD.CalcGETAWAY, 147, 27, 18),
+    )
+    for atomicNum in (0, 111, 112, 113, 114, 115, 116, 117, 118):
+      m.GetAtomWithIdx(0).SetAtomicNum(atomicNum)
+      # the mean of the weights 0, 1, 1, 1 is 3/4, as is the sum of the squared deviations
+      # from it. The first atom has one neighbor and two atoms at distance 2.
+      vals = rdMD.CalcAUTOCORR2D(m)
+      for prop in range(5):
+        for offset, expected in ((0, (math.log(3), math.log(2))), (48, (5 / 16, 7 / 16)),
+                                 (96, (-1 / 9, -5 / 9)), (144, (2 / 3, 4 / 3))):
+          for lag in range(2):
+            with self.subTest(atomicNum=atomicNum, prop=prop, offset=offset, lag=lag):
+              self.assertAlmostEqual(vals[offset + 8 * prop + lag], expected[lag], delta=0.0006)
+      for calculator, start, customStart, blockSize in blocks:
+        vals = list(calculator(m))
+        expected = list(calculator(m, CustomAtomProperty='weight'))
+        for prop in range(1, 6):
+          with self.subTest(atomicNum=atomicNum, calculator=calculator.__name__, prop=prop):
+            begin = start + prop * blockSize
+            self.assertEqual(vals[begin:begin + blockSize],
+                             expected[customStart:customStart + blockSize])
 
   @unittest.skipIf(not haveDescrs3D, "3d descriptors not present")
   def testGithub4167(self):
