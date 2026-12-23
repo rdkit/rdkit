@@ -3394,7 +3394,10 @@ TEST_CASE("Ring stereo with an exocyclic double bond") {
   REQUIRE(m1);
   REQUIRE(m2);
   CHECK(MolToSmiles(*m1) != MolToSmiles(*m2));
-  for (const auto *mol : {m1.get(), m2.get()}) {
+  auto linked =
+      "C1(=C4/C5C[C@H]6CC4C[C@H](C5)C6)/C2C[C@H]3CC1C[C@H](C2)C3"_smiles;
+  REQUIRE(linked);
+  for (const auto *mol : {m1.get(), m2.get(), linked.get()}) {
     const auto smi = MolToSmiles(*mol);
     auto roundTrip = v2::SmilesParse::MolFromSmiles(smi);
     REQUIRE(roundTrip);

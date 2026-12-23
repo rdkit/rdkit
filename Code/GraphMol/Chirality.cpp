@@ -1541,8 +1541,8 @@ void findChiralAtomSpecialCases(ROMol &mol,
     for (const auto bond : mol.atomBonds(atom)) {
       unsigned int bidx = bond->getIdx();
       if (!bondsSeen[bidx]) {
-        bondsSeen.set(bidx);
         if (mol.getRingInfo()->numBondRings(bidx)) {
+          bondsSeen.set(bidx);
           const Atom *oatom = bond->getOtherAtom(atom);
           if (!atomsSeen[oatom->getIdx()]) {
             nextAtoms.push_back(oatom);
@@ -1587,8 +1587,8 @@ void findChiralAtomSpecialCases(ROMol &mol,
       for (const auto bond : mol.atomBonds(ratom)) {
         unsigned int bidx = bond->getIdx();
         if (!bondsSeen[bidx]) {
-          bondsSeen.set(bidx);
           if (mol.getRingInfo()->numBondRings(bidx)) {
+            bondsSeen.set(bidx);
             const Atom *oatom = bond->getOtherAtom(ratom);
             if (!atomsSeen[oatom->getIdx()] && !atomsUsed[oatom->getIdx()]) {
               nextAtoms.push_back(oatom);
