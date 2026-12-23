@@ -285,6 +285,14 @@ M  END
   }
 }
 
+TEST_CASE("Removing hydrogens preserves alkene stereo across a ring closure") {
+  auto explicitHs = R"([H]/C1=C(\[H])CCCCCC1)"_smiles;
+  auto implicitHs = R"(C1=C\CCCCCC/1)"_smiles;
+  REQUIRE(explicitHs);
+  REQUIRE(implicitHs);
+  CHECK(MolToSmiles(*explicitHs) == MolToSmiles(*implicitHs));
+}
+
 TEST_CASE("cleanuporganometallics and carbon") {
   SECTION("basics") {
     std::vector<std::pair<std::string,
