@@ -1,0 +1,60 @@
+# Dictionary for the RDKit multi-format file parser fuzzer.
+# Tokens are multi-byte constructs traceable to the formats dispatched on:
+# Tripos Mol2, MDL molfile/V3000, PDB, CDXML, TDT, HELM/sequence, XYZ.
+
+# Tripos Mol2
+"@<TRIPOS>MOLECULE"
+"@<TRIPOS>ATOM"
+"@<TRIPOS>BOND"
+"@<TRIPOS>SUBSTRUCTURE"
+"@<TRIPOS>FRAGMENT"
+"GASTEIGER"
+"MMFF94"
+"UNITY"
+"C.3"
+"N.ar"
+"O.2"
+"backbone"
+# MDL molfile / V3000 / SDF properties
+"V2000"
+"V3000"
+"M  CHG"
+"M  ISO"
+"M  RAD"
+"M  RGP"
+"M  STY"
+"M  SAL"
+"M  SMT"
+"M  SDT"
+"M  SED"
+"$$$$"
+# PDB
+"ATOM  "
+"HETATM"
+"ENDMDL"
+"SEQRES"
+"HELIX"
+"SHEET"
+"CRYST1"
+"CONECT"
+"MODEL "
+# Sequence / HELM
+"PEPTIDE1{"
+"RNA1{"
+"DNA1{"
+"BLOB{"
+"mCAT"
+# CDXML
+"<CDXML"
+"</CDXML>"
+"<n "
+"<b "
+"<fragment"
+"Element=\"6\""
+"Order=\"1\""
+# TDT
+"$SMI<"
+"$DATM<"
+"2D<"
+# XYZ unit line
+"Angstrom"
