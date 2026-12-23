@@ -7640,32 +7640,6 @@ TEST_CASE("MolToV2KMolBlock") {
       CHECK_THROWS_AS(MolToV2KMolBlock(*m), ValueErrorException);
     }
   }
-  SECTION("Github #10031: atom map numbers and isotopes above 999") {
-    for (const auto &smi : {"[CH4:1000]", "[1000CH4]", "[1000*]C"}) {
-      INFO(smi);
-      auto m = v2::SmilesParse::MolFromSmiles(smi);
-      REQUIRE(m);
-      CHECK_THROWS_AS(MolToV2KMolBlock(*m), ValueErrorException);
-      // by default we get a V3K block, which keeps the values
-      auto mb = MolToMolBlock(*m);
-      CHECK(mb.find("V3000") != std::string::npos);
-      auto m2 = v2::FileParsers::MolFromMolBlock(mb);
-      REQUIRE(m2);
-      CHECK(m2->getAtomWithIdx(0)->getAtomMapNum() ==
-            m->getAtomWithIdx(0)->getAtomMapNum());
-      CHECK(m2->getAtomWithIdx(0)->getIsotope() ==
-            m->getAtomWithIdx(0)->getIsotope());
-    }
-    // 999 still fits
-    auto m = "[999CH4:999]"_smiles;
-    REQUIRE(m);
-    auto mb = MolToMolBlock(*m);
-    CHECK(mb.find("V2000") != std::string::npos);
-    auto m2 = v2::FileParsers::MolFromMolBlock(mb);
-    REQUIRE(m2);
-    CHECK(m2->getAtomWithIdx(0)->getAtomMapNum() == 999);
-    CHECK(m2->getAtomWithIdx(0)->getIsotope() == 999);
-  }
 }
 
 TEST_CASE("Github #7306: bad crossed bonds in large aromatic rings") {
@@ -8195,4 +8169,31 @@ TEST_CASE(
   std::string cml = MolToCMLBlock(*mol);
   REQUIRE(cml.find("atomParity atomRefs4=\"a0 a2 a3 a1\"") !=
           std::string::npos);
+}
+
+TEST_CASE("Github #10031: atom map numbers and isotopes above 999") {
+  for (const auto &smi : {"[CH4:1000]", "[1000CH4]", "[1000*]C"}) {
+    INFO(smi);
+    auto m = v2::SmilesParse::MolFromSmiles(smi);
+    REQUIRE(m);
+    CHECK_THROWS_AS(MolToV2KMolBlock(*m), ValueErrorException);
+    // by default we get a V3K block, which keeps the values
+    auto mb = MolToMolBlock(*m);
+    CHECK(mb.find("V3000") != std::string::npos);
+    auto m2 = v2::FileParsers::MolFromMolBlock(mb);
+    REQUIRE(m2);
+    CHECK(m2->getAtomWithIdx(0)->getAtomMapNum() ==
+          m->getAtomWithIdx(0)->getAtomMapNum());
+    CHECK(m2->getAtomWithIdx(0)->getIsotope() ==
+          m->getAtomWithIdx(0)->getIsotope());
+  }
+  // 999 still fits
+  auto m = "[999CH4:999]"_smiles;
+  REQUIRE(m);
+  auto mb = MolToMolBlock(*m);
+  CHECK(mb.find("V2000") != std::string::npos);
+  auto m2 = v2::FileParsers::MolFromMolBlock(mb);
+  REQUIRE(m2);
+  CHECK(m2->getAtomWithIdx(0)->getAtomMapNum() == 999);
+  CHECK(m2->getAtomWithIdx(0)->getIsotope() == 999);
 }

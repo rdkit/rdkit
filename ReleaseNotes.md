@@ -25,12 +25,6 @@ Co5mos, İlker YILMAZ
   function CalcNumBridgeheadAtoms() may now return different results for some
   molecules. To reflect this, the version number of that descriptor has been
   increased from 2.0 to 3.0.
-- Molecules with atom map numbers or isotopes above 999 are now written as
-  V3000 mol blocks by default, since the V2000 fields for these values only have
-  three characters. Asking for a V2000 mol block for such molecules (for
-  example with `MolToV2KMolBlock()`) now raises a `ValueError`; before, the
-  values were cut off (1000 was read back as 100). The same applies to the
-  reactant/product mol blocks in V2000 RXN blocks.
 
 ## Code removed in this release:
 
