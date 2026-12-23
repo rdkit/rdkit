@@ -180,6 +180,24 @@ class TestCase(unittest.TestCase):
                                useSVG=True, drawOptions=dopts)
     self.assertIn("class='note'", svg)
 
+  def testEmptyGrids(self):
+    # an empty input gives an image one row high (see github #1829)
+    svg = Draw.MolsToGridImage([], useSVG=True)
+    self.assertIn("width='600px' height='200px'", svg)
+    svg = Draw.MolsMatrixToGridImage([], useSVG=True)
+    self.assertIn("width='200px' height='200px'", svg)
+    svg = Draw.MolsMatrixToGridImage([[]], useSVG=True)
+    self.assertIn("width='200px' height='200px'", svg)
+    svg = Draw.DrawMorganEnvs([], useSVG=True)
+    self.assertIn("width='450px' height='150px'", svg)
+    svg = Draw.DrawRDKitEnvs([], useSVG=True)
+    self.assertIn("width='450px' height='150px'", svg)
+    if hasattr(rdMolDraw2D, 'MolDraw2DCairo'):
+      img = Draw.MolsToGridImage(tuple())
+      self.assertEqual(img.size, (600, 200))
+      png = Draw.MolsToGridImage([], returnPNG=True)
+      self.assertTrue(png.startswith(b'\x89PNG'))
+
   def testMolsMatrixToLinear(self):
     mols, molsPerRow, legends, highlightAtomLists, highlightBondLists = Draw._MolsNestedToLinear(
       self.molsMatrix, self.legendsMatrix, self.highlightAtomListsMatrix,

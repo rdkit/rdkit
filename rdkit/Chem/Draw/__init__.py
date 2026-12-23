@@ -13,6 +13,7 @@ from collections import namedtuple
 from importlib.util import find_spec
 from io import BytesIO
 import itertools
+import math
 
 import numpy
 from rdkit import Chem
@@ -321,9 +322,8 @@ def _MolsToGridImage(mols, molsPerRow=3, subImgSize=(200, 200), legends=None,
   if legends is None:
     legends = [''] * len(mols)
 
-  nRows = len(mols) // molsPerRow
-  if len(mols) % molsPerRow:
-    nRows += 1
+  # at least one row, so that an empty input gives an empty image
+  nRows = max(1, math.ceil(len(mols) / molsPerRow))
 
   if not hasattr(rdMolDraw2D, 'MolDraw2DCairo'):
     raise RuntimeError("MolsToGridImage requires that the RDKit be built with Cairo support")
@@ -416,7 +416,8 @@ def _MolsNestedToLinear(molsMatrix, legendsMatrix=None, highlightAtomListsMatrix
         err += f"while its length in highlightBondListsMatrix is {len(row)}."
         raise ValueError(err)
 
-  molsPerRow = max(len(row) for row in molsMatrix)
+  # at least one column, so that an empty matrix gives an empty image
+  molsPerRow = max([len(row) for row in molsMatrix] + [1])
 
   # Pad matrices so they're rectangular (same length for each sublist),
   #   then convert to 1D lists
@@ -553,9 +554,8 @@ def _MolsToGridSVG(mols, molsPerRow=3, subImgSize=(200, 200), legends=None, high
   if legends is None:
     legends = [''] * len(mols)
 
-  nRows = len(mols) // molsPerRow
-  if len(mols) % molsPerRow:
-    nRows += 1
+  # at least one row, so that an empty input gives an empty image
+  nRows = max(1, math.ceil(len(mols) / molsPerRow))
 
   fullSize = (molsPerRow * subImgSize[0], nRows * subImgSize[1])
 
@@ -772,9 +772,8 @@ def DrawMorganEnvs(envs, molsPerRow=3, subImgSize=(150, 150), baseRad=0.3, useSV
   if legends is None:
     legends = [''] * len(envs)
 
-  nRows = len(envs) // molsPerRow
-  if len(envs) % molsPerRow:
-    nRows += 1
+  # at least one row, so that an empty input gives an empty image
+  nRows = max(1, math.ceil(len(envs) / molsPerRow))
 
   fullSize = (molsPerRow * subImgSize[0], nRows * subImgSize[1])
   # Drawing
@@ -914,9 +913,8 @@ def DrawRDKitEnvs(envs, molsPerRow=3, subImgSize=(150, 150), baseRad=0.3, useSVG
   if legends is None:
     legends = [''] * len(envs)
 
-  nRows = len(envs) // molsPerRow
-  if len(envs) % molsPerRow:
-    nRows += 1
+  # at least one row, so that an empty input gives an empty image
+  nRows = max(1, math.ceil(len(envs) / molsPerRow))
 
   fullSize = (molsPerRow * subImgSize[0], nRows * subImgSize[1])
   # Drawing
