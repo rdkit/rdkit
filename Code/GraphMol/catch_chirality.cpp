@@ -7181,6 +7181,13 @@ TEST_CASE("exocyclic double bond stereo depends on the ranked ring centers") {
   REQUIRE(distinct);
   CHECK(equivalent->getBondWithIdx(1)->getStereo() == Bond::STEREONONE);
   CHECK(distinct->getBondWithIdx(1)->getStereo() == Bond::STEREOCIS);
+
+  auto equivalentReordered = "C/C=C1\\C[C@@H](O)C[C@@H](C1)O"_smiles;
+  auto distinctReordered = "C/C=C1\\C[C@@H](O)C[C@H](C1)O"_smiles;
+  REQUIRE(equivalentReordered);
+  REQUIRE(distinctReordered);
+  CHECK(MolToSmiles(*equivalentReordered) == MolToSmiles(*equivalent));
+  CHECK(MolToSmiles(*distinctReordered) == MolToSmiles(*distinct));
 }
 
 TEST_CASE("markUnspecifiedStereoAsUnknown marks adjacent centers separately") {
