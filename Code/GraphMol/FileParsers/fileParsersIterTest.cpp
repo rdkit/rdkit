@@ -15,6 +15,7 @@
 #include <ranges>
 #include <iostream>
 #include <filesystem>
+#include <limits>
 
 #include <GraphMol/RDKitBase.h>
 #include "MolSupplier.h"
@@ -317,6 +318,15 @@ c1cc,0
 }
 
 #if defined(RDK_BUILD_THREADSAFE_SSS) && defined(__cpp_lib_execution)
+namespace {
+// Catch2 assertions are not thread safe, so the parallel reads cannot use
+// countAtoms(). This version marks a missing molecule with missingMol and the
+// calling thread checks for that value when the parallel read is done.
+constexpr auto missingMol = std::numeric_limits<unsigned int>::max();
+unsigned int countAtomsNoAssert(const std::shared_ptr<RWMol> &mol) {
+  return mol ? mol->getNumAtoms() : missingMol;
+}
+}  // namespace
 // NOTE: will only run in parallel on linux if TBB is installed
 TEST_CASE("parallel reads") {
   // there's likely no benefit from the parallelization here,
@@ -338,7 +348,8 @@ TEST_CASE("parallel reads") {
       reader2.setCaching(true);
       std::vector<unsigned int> nAts2(reader1.length());
       std::transform(std::execution::par, reader2.begin(), reader2.end(),
-                     nAts2.begin(), countAtoms);
+                     nAts2.begin(), countAtomsNoAssert);
+      REQUIRE(std::ranges::count(nAts2, missingMol) == 0);
       REQUIRE(nAts1.size() == nAts2.size());
       REQUIRE(nAts1 == nAts2);
     }
@@ -369,7 +380,8 @@ TEST_CASE("parallel reads") {
       reader2.setCaching(true);
       std::vector<unsigned int> nAts2(reader1.length());
       std::transform(std::execution::par, reader2.begin(), reader2.end(),
-                     nAts2.begin(), countAtoms);
+                     nAts2.begin(), countAtomsNoAssert);
+      REQUIRE(std::ranges::count(nAts2, missingMol) == 0);
       REQUIRE(nAts1 == nAts2);
     }
     auto end = std::chrono::high_resolution_clock::now();
@@ -394,7 +406,8 @@ TEST_CASE("parallel reads") {
       reader2.setCaching(true);
       std::vector<unsigned int> nAts2(reader1.length());
       std::transform(std::execution::par, reader2.begin(), reader2.end(),
-                     nAts2.begin(), countAtoms);
+                     nAts2.begin(), countAtomsNoAssert);
+      REQUIRE(std::ranges::count(nAts2, missingMol) == 0);
       REQUIRE(nAts1 == nAts2);
     }
     auto end = std::chrono::high_resolution_clock::now();
