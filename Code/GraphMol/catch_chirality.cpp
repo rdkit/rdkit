@@ -7452,3 +7452,12 @@ TEST_CASE("repeated findPotentialStereo does not duplicate _ringStereoAtoms") {
   CHECK(m->getAtomWithIdx(4)->getProp<INT_VECT>(
             common_properties::_ringStereoAtoms) == expected4);
 }
+
+TEST_CASE("Renumbering a cage preserves its ring stereo candidates") {
+  UseLegacyStereoPerceptionFixture reset_stereo_perception(false);
+  auto mol = "CC12C[C@H]3C[C@H](C[C@H](C3)C1)C2"_smiles;
+  REQUIRE(mol);
+  std::unique_ptr<ROMol> renumbered(
+      MolOps::renumberAtoms(*mol, {5, 1, 4, 10, 0, 3, 6, 9, 8, 2, 7}));
+  CHECK(MolToSmiles(*renumbered) == MolToSmiles(*mol));
+}

@@ -1274,7 +1274,6 @@ std::vector<StereoInfo> runCleanup(ROMol &mol, bool flagPossible,
   }
 
   for (auto atom : mol.atoms()) {
-    atom->clearProp(common_properties::_ringStereochemCand);
     atom->clearProp(common_properties::_ringStereoAtoms);
   }
   boost::dynamic_bitset<> possibleSpecialCases(mol.getNumAtoms());
