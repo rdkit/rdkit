@@ -7195,6 +7195,11 @@ TEST_CASE("exocyclic double bond stereo depends on the ranked ring centers") {
       *bridged, {0, 4, 2, 3, 1, 5, 6, 7, 8, 9, 10, 11}));
   MolOps::assignStereochemistry(*reordered, true, true);
   CHECK(reordered->getBondWithIdx(5)->getStereo() == Bond::STEREOTRANS);
+
+  // Keep a valid center so the rejected gem-dimethyl tag isn't the only tag.
+  auto rejected = "C/C=C1/C[C@](C)(C)CC(C)(C)C1.F[C@H](Cl)Br"_smiles;
+  REQUIRE(rejected);
+  CHECK(rejected->getBondWithIdx(1)->getStereo() == Bond::STEREONONE);
 }
 
 TEST_CASE("markUnspecifiedStereoAsUnknown marks adjacent centers separately") {

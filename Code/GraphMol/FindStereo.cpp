@@ -497,6 +497,7 @@ bool areStereobondControllingAtomsDupes(
     unsigned controllingAtom2, const std::vector<unsigned> &atomRanks,
     const boost::dynamic_bitset<> &possibleAtoms,
     const boost::dynamic_bitset<> &knownAtoms,
+    const boost::dynamic_bitset<> &fixedAtoms,
     const boost::dynamic_bitset<> &possibleBonds,
     const boost::dynamic_bitset<> &knownBonds) {
   PRECONDITION(
@@ -569,13 +570,21 @@ bool areStereobondControllingAtomsDupes(
   // opposite the bond in a cycle that isn't in the SSSR. Check the tie
   // with chirality-aware ranks, ignoring cached ring stereo.
   if (bond.getBondType() == Bond::DOUBLE && knownBonds[bond.getIdx()] &&
-      knownAtoms.any() &&
+      fixedAtoms.any() &&
       ringInfo->areAtomsInSameRing(controllingAtom1, controllingAtom2)) {
+    // Rejected tags are still on the molecule until cleanMolStereo().
+    ROMol rankingMol(mol, true /* quickCopy */);
+    for (auto atom : rankingMol.atoms()) {
+      if (!fixedAtoms[atom->getIdx()]) {
+        atom->setChiralTag(Atom::CHI_UNSPECIFIED);
+      }
+    }
     std::vector<unsigned int> ranks;
-    Canon::rankMolAtoms(mol, ranks, false /* breakTies */, true /* chirality */,
-                        true /* isotopes */, false /* atom maps */,
-                        false /* chiral presence */, false /* stereo groups */,
-                        false /* non-stereo ranks */, false /* ring stereo */);
+    Canon::rankMolAtoms(rankingMol, ranks, false /* breakTies */,
+                        true /* chirality */, true /* isotopes */,
+                        false /* atom maps */, false /* chiral presence */,
+                        false /* stereo groups */, false /* non-stereo ranks */,
+                        false /* ring stereo */);
     return ranks[controllingAtom1] == ranks[controllingAtom2];
   }
   return true;
@@ -965,6 +974,7 @@ bool updateBonds(ROMol &mol, const std::vector<unsigned int> &aranks,
                  const boost::dynamic_bitset<> &possibleAtoms,
                  boost::dynamic_bitset<> &possibleBonds,
                  const boost::dynamic_bitset<> &knownAtoms,
+                 const boost::dynamic_bitset<> &fixedAtoms,
                  const boost::dynamic_bitset<> &knownBonds,
                  boost::dynamic_bitset<> &fixedBonds,
                  std::vector<StereoInfo> &sinfos) {
@@ -1003,7 +1013,7 @@ bool updateBonds(ROMol &mol, const std::vector<unsigned int> &aranks,
           if (areStereobondControllingAtomsDupes(
                   mol, *bond, sinfo.controllingAtoms[0],
                   sinfo.controllingAtoms[1], aranks, possibleAtoms, knownAtoms,
-                  possibleBonds, knownBonds)) {
+                  fixedAtoms, possibleBonds, knownBonds)) {
             haveADupe = true;
           } else if (aranks[sinfo.controllingAtoms[0]] <
                      aranks[sinfo.controllingAtoms[1]]) {
@@ -1016,7 +1026,7 @@ bool updateBonds(ROMol &mol, const std::vector<unsigned int> &aranks,
           if (areStereobondControllingAtomsDupes(
                   mol, *bond, sinfo.controllingAtoms[2],
                   sinfo.controllingAtoms[3], aranks, possibleAtoms, knownAtoms,
-                  possibleBonds, knownBonds)) {
+                  fixedAtoms, possibleBonds, knownBonds)) {
             haveADupe = true;
           } else if (aranks[sinfo.controllingAtoms[2]] <
                      aranks[sinfo.controllingAtoms[3]]) {
@@ -1233,7 +1243,7 @@ std::vector<StereoInfo> runCleanup(ROMol &mol, bool flagPossible,
     }
     needAnotherRound =
         updateBonds(mol, aranks, bondSymbols, possibleAtoms, possibleBonds,
-                    knownAtoms, knownBonds, fixedBonds, res);
+                    knownAtoms, fixedAtoms, knownBonds, fixedBonds, res);
   }
 
   if (cleanIt) {
@@ -1287,7 +1297,7 @@ std::vector<StereoInfo> runCleanup(ROMol &mol, bool flagPossible,
       }
       needAnotherRound =
           updateBonds(mol, aranks, bondSymbols, possibleAtoms, possibleBonds,
-                      knownAtoms, knownBonds, fixedBonds, res);
+                      knownAtoms, fixedAtoms, knownBonds, fixedBonds, res);
     }
   }
 
