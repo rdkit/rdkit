@@ -565,6 +565,19 @@ bool areStereobondControllingAtomsDupes(
       }
     }
   }
+  // In bridged rings the stereocenter distinguishing two paths can be
+  // opposite the bond in a cycle that isn't in the SSSR. Check the tie
+  // with chirality-aware ranks, ignoring cached ring stereo.
+  if (bond.getBondType() == Bond::DOUBLE && knownBonds[bond.getIdx()] &&
+      knownAtoms.any() &&
+      ringInfo->areAtomsInSameRing(controllingAtom1, controllingAtom2)) {
+    std::vector<unsigned int> ranks;
+    Canon::rankMolAtoms(mol, ranks, false /* breakTies */, true /* chirality */,
+                        true /* isotopes */, false /* atom maps */,
+                        false /* chiral presence */, false /* stereo groups */,
+                        false /* non-stereo ranks */, false /* ring stereo */);
+    return ranks[controllingAtom1] == ranks[controllingAtom2];
+  }
   return true;
 }
 
