@@ -40,7 +40,7 @@ namespace {
 
 // ---- minimal stand-ins for the data structures used by the Avalon code ----
 constexpr unsigned int NONE = 0;
-constexpr int ZERO_COUNT = 1;
+[[maybe_unused]] constexpr int ZERO_COUNT = 1;
 constexpr int SINGLE = 1;
 constexpr int DOUBLE = 2;
 constexpr int TRIPLE = 3;
@@ -205,7 +205,7 @@ constexpr int IGNORE_PATH_SYMBOL = 0x0008;
 constexpr int IGNORE_TERM_SYMBOL = 0x0010;
 constexpr int FORCED_RING_PATH = 0x0020;
 constexpr int STOP_AT_HEAVY_ATOM = 0x0040;
-constexpr int DEBUG_PATH = 0x0100;
+[[maybe_unused]] constexpr int DEBUG_PATH = 0x0100;
 
 constexpr int ANY_COLOR = 113;
 
