@@ -11,6 +11,7 @@
 #ifndef RD_CANON_H
 #define RD_CANON_H
 #include <boost/dynamic_bitset.hpp>
+#include <string>
 #include <vector>
 
 namespace RDKit {
@@ -130,6 +131,15 @@ RDKIT_GRAPHMOL_EXPORT bool chiralAtomNeedsTagInversion(const RDKit::ROMol &mol,
                                                        const RDKit::Atom *atom,
                                                        bool isAtomFirst,
                                                        size_t numClosures);
+
+namespace details {
+RDKIT_GRAPHMOL_EXPORT void findInvertibleRingStereoAtoms(
+    const ROMol &mol, boost::dynamic_bitset<> &invertibleAtoms,
+    const boost::dynamic_bitset<> *atomsInPlay = nullptr,
+    const boost::dynamic_bitset<> *bondsInPlay = nullptr,
+    const std::vector<std::string> *atomSymbols = nullptr,
+    const std::vector<std::string> *bondSymbols = nullptr);
+}  // namespace details
 
 //! Canonicalizes the atom stereo labels in enhanced stereo groups
 /*!
