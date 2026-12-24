@@ -10,6 +10,8 @@
 
 #include <RDGeneral/RDLog.h>
 #include "MarvinDefs.h"
+#include <unordered_map>
+#include <unordered_set>
 #include <RDGeneral/BoostStartInclude.h>
 #include <boost/algorithm/string.hpp>
 #include <RDGeneral/BoostEndInclude.h>
@@ -3554,6 +3556,8 @@ MarvinMolBase *MarvinSuperatomSgroupExpanded::convertToOneSuperAtom() {
 
   // fix up any siblings that contain all the atoms of this group.
 
+  // the parent's atoms do not change in the loop below
+  const auto contractedAtom = marvinSuperatomSgroup->findContractedAtom();
   for (auto &sibling : marvinSuperatomSgroup->parent->sgroups) {
     if (sibling.get() == marvinSuperatomSgroup) {
       continue;  // not a sibling
@@ -3565,7 +3569,8 @@ MarvinMolBase *MarvinSuperatomSgroupExpanded::convertToOneSuperAtom() {
     // superatom, or it would be a child of the superatom already
 
     auto isSgroupInSetOfAtomsResult =
-        marvinSuperatomSgroup->isSgroupInSetOfAtoms(sibling->atoms);
+        marvinSuperatomSgroup->isSgroupInSetOfAtoms(sibling->atoms,
+                                                    contractedAtom);
 
     switch (isSgroupInSetOfAtomsResult) {
       case SgroupInAtomSet:
@@ -3881,21 +3886,31 @@ IsSgroupInAtomSetResult MarvinMolBase::isSgroupInSetOfAtoms(
   return SgroupNotInAtomSet;
 }
 
-IsSgroupInAtomSetResult MarvinSuperatomSgroup::isSgroupInSetOfAtoms(
-    const std::vector<MarvinAtom *> &setOfAtoms) const {
-  // superatom sgroups are different - they are in the set if one of the
-  // condensed atom in the parent is in group
-
+MarvinAtom *MarvinSuperatomSgroup::findContractedAtom() const {
   auto dummyAtomIter = find_if(
       parent->atoms.begin(), parent->atoms.end(),
       [this](const MarvinAtom *arg) { return arg->sgroupRef == this->id; });
-  if (dummyAtomIter == parent->atoms.end()) {
+  return dummyAtomIter == parent->atoms.end() ? nullptr : *dummyAtomIter;
+}
+
+IsSgroupInAtomSetResult MarvinSuperatomSgroup::isSgroupInSetOfAtoms(
+    const std::vector<MarvinAtom *> &setOfAtoms) const {
+  return isSgroupInSetOfAtoms(setOfAtoms, findContractedAtom());
+}
+
+IsSgroupInAtomSetResult MarvinSuperatomSgroup::isSgroupInSetOfAtoms(
+    const std::vector<MarvinAtom *> &setOfAtoms,
+    const MarvinAtom *contractedAtom) const {
+  // superatom sgroups are different - they are in the set if one of the
+  // condensed atom in the parent is in group
+
+  if (contractedAtom == nullptr) {
     throw FileParseException("No contracted atom found for a superatomSgroup");
   }
 
   if (std::find_if(setOfAtoms.begin(), setOfAtoms.end(),
-                   [&, dummyAtomIter](auto a) {
-                     return a->id == (*dummyAtomIter)->id;
+                   [contractedAtom](auto a) {
+                     return a->id == contractedAtom->id;
                    }) != setOfAtoms.end()) {
     return SgroupInAtomSet;
   }
@@ -3919,19 +3934,28 @@ void MarvinMolBase::processSgroupsFromRDKit() {
 
   if (this->parent != nullptr)  // NOT the top level mol
   {
-    std::vector<std::string> sgroupsMolIdsDone;
+    // a superatom sibling is tested through its contracted atom, so index the
+    // first parent atom for each sgroupRef once instead of searching the
+    // parent's atoms for every sibling. Only sgroups move in the loop below,
+    // so the parent's atoms do not change.
+    std::unordered_map<std::string, MarvinAtom *> contractedAtoms;
+    for (auto atom : this->parent->atoms) {
+      if (!atom->sgroupRef.empty()) {
+        contractedAtoms.emplace(atom->sgroupRef, atom);
+      }
+    }
+
+    std::unordered_set<std::string> sgroupsMolIdsDone;
     for (bool allDone = false; !allDone;) {
       // until all at this level are done - but fixing one
       // child can add sgroups to this level
       allDone = true;  // until it is not true in the loop below
       for (auto &sibling : this->parent->sgroups) {
-        if (std::find(sgroupsMolIdsDone.begin(), sgroupsMolIdsDone.end(),
-                      sibling->molID) != sgroupsMolIdsDone.end()) {
+        if (!sgroupsMolIdsDone.insert(sibling->molID).second) {
           continue;  // look at the next one to see if it is done
         }
 
         allDone = false;
-        sgroupsMolIdsDone.push_back(sibling->molID);
 
         if (sibling.get() == this) {
           continue;  // cannot be a child of itself
@@ -3941,7 +3965,18 @@ void MarvinMolBase::processSgroupsFromRDKit() {
         //  1) all atoms are in this one - make the sibling into a child of
         //  this one 2) SOME atoms are NOT this one - it remains a sibling
 
-        if (sibling->isSgroupInSetOfAtoms(this->atoms) != SgroupInAtomSet) {
+        IsSgroupInAtomSetResult result;
+        if (auto superatomSibling =
+                dynamic_cast<MarvinSuperatomSgroup *>(sibling.get())) {
+          auto contractedAtom = contractedAtoms.find(superatomSibling->id);
+          result = superatomSibling->isSgroupInSetOfAtoms(
+              this->atoms, contractedAtom == contractedAtoms.end()
+                               ? nullptr
+                               : contractedAtom->second);
+        } else {
+          result = sibling->isSgroupInSetOfAtoms(this->atoms);
+        }
+        if (result != SgroupInAtomSet) {
           continue;
         }
 
@@ -3978,20 +4013,17 @@ void MarvinMolBase::processSgroupsFromRDKit() {
 
   // now fix all this groups children
 
-  std::vector<std::string> childrenSgroupsMolIdsDone;
+  std::unordered_set<std::string> childrenSgroupsMolIdsDone;
   for (bool allDone = false;
        !allDone;)  // until all at this level are done - but fixing one
                    // child can add sgroups to this level
   {
     allDone = true;  // until it is not true in the loop below
     for (auto &childSgroup : molToProcess->sgroups) {
-      if (std::find(childrenSgroupsMolIdsDone.begin(),
-                    childrenSgroupsMolIdsDone.end(),
-                    childSgroup->molID) != childrenSgroupsMolIdsDone.end()) {
+      if (!childrenSgroupsMolIdsDone.insert(childSgroup->molID).second) {
         continue;  // this one is done, look at the next one
       }
 
-      childrenSgroupsMolIdsDone.push_back(childSgroup->molID);
       childSgroup->processSgroupsFromRDKit();
       allDone = false;
       break;  // have to start the loop over - we might have changed the
