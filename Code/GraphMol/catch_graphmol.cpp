@@ -2498,6 +2498,7 @@ namespace Canon {
 namespace details {
 bool atomHasFourthValence(const Atom *atom);
 bool hasSingleHQuery(const Atom::QUERYATOM_QUERY *q);
+bool hasSingleLonePair(const Atom *atom, const ROMol &mol);
 }  // namespace details
 }  // namespace Canon
 }  // namespace RDKit
@@ -2518,6 +2519,51 @@ TEST_CASE("canon details") {
       // artificial, but causes atomHasFourthValence to always return true
       m->getAtomWithIdx(1)->setNumExplicitHs(1);
       CHECK(RDKit::Canon::details::atomHasFourthValence(m->getAtomWithIdx(1)));
+    }
+  }
+  SECTION("lone-pair centers vs incomplete 4-coordinate queries") {
+    std::vector<std::tuple<std::string, unsigned int, bool, bool>> examples{
+        {"[O-][S@@+]1SCC1", 1, false, true},
+        {"C[S@@+]1SCC1", 1, false, true},
+        {"C[N@@]1CC1O", 1, false, true},
+        {"C[P@@]1SCC1", 1, false, true},
+        {"C[P@-]1SCC1", 1, false, false},
+        {"O=[S@@]1SCC1", 1, false, true},
+        {"F[C@]1CCO1", 1, true, false},
+        {"F[N@+]1CCO1", 1, true, false},
+        {"F[N@+{1-1}]1CCO1", 1, true, false},
+        {"F[N@+{0-1}]1CCO1", 1, true, false},
+        {"F[N@+{1-}]1CCO1", 1, true, false},
+        {"F[N@;!+]1CCO1", 1, true, false},
+        {"F[N;$([N+]);@]1CCO1", 1, true, false},
+        {"F[N;$([NH]);@]1CCO1", 1, true, false},
+        {"F[C,N;@]1CCO1", 1, true, false},
+        {"[O-][S@@+]1SCC1", 1, true, true},
+        {"[O-][S@@+{1-1}]1SCC1", 1, true, true},
+        {"[O-][S@@+;$([S+])]1SCC1", 1, true, true},
+        {"[O-][$([S+]);@@]1SCC1", 1, true, true},
+        {"[O-][S@@+;!$(*1CCC1)]1SCC1", 1, true, true},
+        {"[O-][S@@+;!#6]1SCC1", 1, true, true},
+        {"[O-][S,C;@@;+;!#6]1SCC1", 1, true, true},
+        {"[O-][S@@+;!C;!O]1SCC1", 1, true, true},
+        {"[O-][S@@+;!$([C,O])]1SCC1", 1, true, true},
+        {"[O-][S@@+;!-]1SCC1", 1, true, true},
+        {"F[!#6;@]1CCO1", 1, true, false},
+        {"[C@@-{1-1}]1(F)CC1O", 0, true, true},
+        {"[+;S;@]1([O-])SCC1", 0, true, true},
+        {"[O-][S,Se;@@;+]1SCC1", 1, true, true},
+        {"[O-][S,Se;@@;+{1-1}]1SCC1", 1, true, true},
+        {"[N,P,As;@@]1(C)CC1O", 0, true, true},
+        {"[S+,N;@@]1(C)CC1O", 0, true, true},
+        {"[N,*;@@]1(C)CC1O", 0, true, false},
+    };
+    for (const auto &[text, idx, isSmarts, expected] : examples) {
+      INFO(text);
+      std::unique_ptr<RWMol> m{isSmarts ? SmartsToMol(text)
+                                        : SmilesToMol(text)};
+      REQUIRE(m);
+      CHECK(RDKit::Canon::details::hasSingleLonePair(m->getAtomWithIdx(idx),
+                                                     *m) == expected);
     }
   }
 }
@@ -5484,9 +5530,7 @@ using CountedBondQuery = CountedQuery<QueryBond::QUERYBOND_QUERY>;
 template <typename QueryType>
 class ThrowingCopyQuery : public QueryType {
  public:
-  QueryType *copy() const override {
-    throw std::runtime_error("copy failed");
-  }
+  QueryType *copy() const override { throw std::runtime_error("copy failed"); }
 };
 }  // namespace
 
@@ -5675,8 +5719,7 @@ class CountedMonomerInfo : public AtomMonomerInfo {
   CountedMonomerInfo() : AtomMonomerInfo(AtomMonomerInfo::OTHER, "counted") {
     ++live;
   }
-  CountedMonomerInfo(const CountedMonomerInfo &other)
-      : AtomMonomerInfo(other) {
+  CountedMonomerInfo(const CountedMonomerInfo &other) : AtomMonomerInfo(other) {
     ++live;
   }
   ~CountedMonomerInfo() override { --live; }

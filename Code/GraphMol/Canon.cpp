@@ -342,6 +342,433 @@ RDKIT_GRAPHMOL_EXPORT bool atomHasFourthValence(const Atom *atom) {
   }
   return false;
 }
+
+struct QueryAtomState {
+  int atomicNum{-1};
+  bool hasCharge{false};
+  int formalCharge{0};
+  bool hasRadicals{false};
+  int numRadicals{0};
+  bool unpinnedAtomicNum{false};
+  bool unpinnedCharge{false};
+  std::vector<int> excludedAtomicNums{};
+  std::vector<int> excludedCharges{};
+  std::vector<int> excludedRadicals{};
+};
+
+void mergeSortedUnique(const std::vector<int> &a, const std::vector<int> &b,
+                       std::vector<int> &out) {
+  out.clear();
+  out.reserve(a.size() + b.size());
+  std::set_union(a.begin(), a.end(), b.begin(), b.end(),
+                 std::back_inserter(out));
+}
+
+bool intersectQueryStates(const std::vector<QueryAtomState> &lhsVec,
+                          const std::vector<QueryAtomState> &rhsVec,
+                          std::vector<QueryAtomState> &out,
+                          size_t maxBranches) {
+  out.clear();
+  for (const auto &lhs : lhsVec) {
+    for (const auto &rhs : rhsVec) {
+      if (lhs.atomicNum > 0 && rhs.atomicNum > 0 &&
+          lhs.atomicNum != rhs.atomicNum) {
+        continue;
+      }
+      if (lhs.hasCharge && rhs.hasCharge &&
+          lhs.formalCharge != rhs.formalCharge) {
+        continue;
+      }
+      if (lhs.hasRadicals && rhs.hasRadicals &&
+          lhs.numRadicals != rhs.numRadicals) {
+        continue;
+      }
+      QueryAtomState merged;
+      merged.atomicNum = lhs.atomicNum > 0 ? lhs.atomicNum : rhs.atomicNum;
+      merged.hasCharge = lhs.hasCharge || rhs.hasCharge;
+      merged.formalCharge = lhs.hasCharge ? lhs.formalCharge : rhs.formalCharge;
+      merged.hasRadicals = lhs.hasRadicals || rhs.hasRadicals;
+      merged.numRadicals = lhs.hasRadicals ? lhs.numRadicals : rhs.numRadicals;
+      merged.unpinnedAtomicNum = lhs.unpinnedAtomicNum || rhs.unpinnedAtomicNum;
+      merged.unpinnedCharge = lhs.unpinnedCharge || rhs.unpinnedCharge;
+      mergeSortedUnique(lhs.excludedAtomicNums, rhs.excludedAtomicNums,
+                        merged.excludedAtomicNums);
+      if (merged.atomicNum > 0 &&
+          std::binary_search(merged.excludedAtomicNums.begin(),
+                             merged.excludedAtomicNums.end(),
+                             merged.atomicNum)) {
+        continue;
+      }
+      mergeSortedUnique(lhs.excludedCharges, rhs.excludedCharges,
+                        merged.excludedCharges);
+      if (merged.hasCharge && std::binary_search(merged.excludedCharges.begin(),
+                                                 merged.excludedCharges.end(),
+                                                 merged.formalCharge)) {
+        continue;
+      }
+      mergeSortedUnique(lhs.excludedRadicals, rhs.excludedRadicals,
+                        merged.excludedRadicals);
+      if (merged.hasRadicals &&
+          std::binary_search(merged.excludedRadicals.begin(),
+                             merged.excludedRadicals.end(),
+                             merged.numRadicals)) {
+        continue;
+      }
+      out.push_back(std::move(merged));
+      if (out.size() > maxBranches) {
+        return false;
+      }
+    }
+  }
+  return !out.empty();
+}
+
+bool queryMentionsElectronicState(const Atom::QUERYATOM_QUERY *q,
+                                  unsigned int depth = 0) {
+  PRECONDITION(q, "bad query");
+  if (depth > 8) {
+    return true;
+  }
+  const auto &descr = q->getDescription();
+  if (descr == "RecursiveStructure") {
+    const auto *rsq = dynamic_cast<const RecursiveStructureQuery *>(q);
+    const auto *qMol = rsq ? rsq->getQueryMol() : nullptr;
+    if (!qMol || qMol->getNumAtoms() == 0) {
+      return true;
+    }
+    const auto *rootAtom = qMol->getAtomWithIdx(0);
+    if (atomHasFourthValence(rootAtom) || isUnsaturated(rootAtom, *qMol) ||
+        rootAtom->getDegree() > 3) {
+      return true;
+    }
+    if (!rootAtom->hasQuery()) {
+      return rootAtom->getAtomicNum() > 0 || rootAtom->getFormalCharge() != 0 ||
+             rootAtom->getNumRadicalElectrons() != 0;
+    }
+    return queryMentionsElectronicState(rootAtom->getQuery(), depth + 1);
+  }
+  if (descr.find("AtomAtomicNum") != std::string::npos ||
+      descr.find("AtomType") != std::string::npos ||
+      descr.find("AtomFormalCharge") != std::string::npos ||
+      descr.find("AtomNegativeFormalCharge") != std::string::npos ||
+      descr.find("AtomNumRadicalElectrons") != std::string::npos) {
+    return true;
+  }
+  for (auto cIt = q->beginChildren(); cIt != q->endChildren(); ++cIt) {
+    if (queryMentionsElectronicState(cIt->get(), depth + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool collectQueryAtomStates(const Atom::QUERYATOM_QUERY *q,
+                            std::vector<QueryAtomState> &states,
+                            unsigned int maxDegree, unsigned int depth = 0,
+                            bool negated = false) {
+  PRECONDITION(q, "bad query");
+  constexpr size_t maxQueryBranches = 32;
+  constexpr int maxAtomicRangeSpan = 128;
+  if (depth > 8) {
+    return false;
+  }
+  const bool effNeg = (negated != q->getNegation());
+  const auto &descr = q->getDescription();
+  if (descr == "RecursiveStructure") {
+    if (effNeg) {
+      QueryAtomState st;
+      if (queryMentionsElectronicState(q, depth)) {
+        st.unpinnedAtomicNum = true;
+        st.unpinnedCharge = true;
+      }
+      states = {std::move(st)};
+      return true;
+    }
+    const auto *rsq = dynamic_cast<const RecursiveStructureQuery *>(q);
+    const auto *qMol = rsq ? rsq->getQueryMol() : nullptr;
+    if (!qMol || qMol->getNumAtoms() == 0) {
+      return false;
+    }
+    const auto *rootAtom = qMol->getAtomWithIdx(0);
+    if (rootAtom->getDegree() > maxDegree || atomHasFourthValence(rootAtom) ||
+        isUnsaturated(rootAtom, *qMol)) {
+      return false;
+    }
+    if (!rootAtom->hasQuery()) {
+      states = {QueryAtomState{
+          rootAtom->getAtomicNum() > 0 ? rootAtom->getAtomicNum() : -1, true,
+          rootAtom->getFormalCharge(), true,
+          static_cast<int>(rootAtom->getNumRadicalElectrons())}};
+      return true;
+    }
+    if (!collectQueryAtomStates(rootAtom->getQuery(), states, maxDegree,
+                                depth + 1, false) ||
+        states.empty()) {
+      return false;
+    }
+    for (auto &st : states) {
+      if (st.atomicNum <= 0 && !st.unpinnedAtomicNum &&
+          st.excludedAtomicNums.empty() && rootAtom->getAtomicNum() > 0) {
+        st.atomicNum = rootAtom->getAtomicNum();
+      }
+    }
+    return true;
+  }
+  if ((descr == "AtomOr" && !effNeg) || (descr == "AtomAnd" && effNeg)) {
+    std::vector<QueryAtomState> combined;
+    for (auto cIt = q->beginChildren(); cIt != q->endChildren(); ++cIt) {
+      std::vector<QueryAtomState> childStates;
+      if (!collectQueryAtomStates(cIt->get(), childStates, maxDegree, depth,
+                                  effNeg) ||
+          childStates.empty()) {
+        return false;
+      }
+      combined.insert(combined.end(), childStates.begin(), childStates.end());
+      if (combined.size() > maxQueryBranches) {
+        return false;
+      }
+    }
+    if (combined.empty()) {
+      return false;
+    }
+    states = std::move(combined);
+    return true;
+  }
+  if ((descr == "AtomAnd" && !effNeg) || (descr == "AtomOr" && effNeg)) {
+    std::vector<QueryAtomState> current = {QueryAtomState{}};
+    for (auto cIt = q->beginChildren(); cIt != q->endChildren(); ++cIt) {
+      std::vector<QueryAtomState> childStates;
+      if (!collectQueryAtomStates(cIt->get(), childStates, maxDegree, depth,
+                                  effNeg) ||
+          childStates.empty()) {
+        return false;
+      }
+      std::vector<QueryAtomState> next;
+      if (!intersectQueryStates(current, childStates, next, maxQueryBranches)) {
+        return false;
+      }
+      current = std::move(next);
+    }
+    states = std::move(current);
+    return true;
+  }
+  if (descr == "AtomXor") {
+    return false;
+  }
+  if (descr == "AtomAtomicNum") {
+    const auto *eq = dynamic_cast<const ATOM_EQUALS_QUERY *>(q);
+    if (!eq || eq->getVal() <= 0) {
+      return false;
+    }
+    QueryAtomState st;
+    if (effNeg) {
+      st.excludedAtomicNums = {eq->getVal()};
+    } else {
+      st.atomicNum = eq->getVal();
+    }
+    states = {std::move(st)};
+    return true;
+  }
+  if (descr == "range_AtomAtomicNum") {
+    const auto *rq = dynamic_cast<const ATOM_RANGE_QUERY *>(q);
+    if (!rq || rq->getTol() != 0) {
+      return false;
+    }
+    const auto [lowerOpen, upperOpen] = rq->getEndsOpen();
+    const int lo = lowerOpen ? rq->getLower() + 1 : rq->getLower();
+    const int hi = upperOpen ? rq->getUpper() - 1 : rq->getUpper();
+    if (lo <= 0 || lo > hi) {
+      return false;
+    }
+    if (effNeg) {
+      if (hi - lo + 1 > maxAtomicRangeSpan) {
+        return false;
+      }
+      QueryAtomState st;
+      st.excludedAtomicNums.reserve(static_cast<size_t>(hi - lo + 1));
+      for (int v = lo; v <= hi; ++v) {
+        st.excludedAtomicNums.push_back(v);
+      }
+      states = {std::move(st)};
+      return true;
+    }
+    if (static_cast<size_t>(hi - lo + 1) > maxQueryBranches) {
+      return false;
+    }
+    states.clear();
+    states.reserve(static_cast<size_t>(hi - lo + 1));
+    for (int v = lo; v <= hi; ++v) {
+      states.push_back(QueryAtomState{v});
+    }
+    return true;
+  }
+  if (descr == "AtomType") {
+    const auto *eq = dynamic_cast<const ATOM_EQUALS_QUERY *>(q);
+    if (!eq) {
+      return false;
+    }
+    const int atomicNum = getAtomTypeAtomicNum(eq->getVal());
+    if (atomicNum <= 0) {
+      return false;
+    }
+    if (getAtomTypeIsAromatic(eq->getVal())) {
+      if (!effNeg) {
+        return false;
+      }
+      QueryAtomState st;
+      st.unpinnedAtomicNum = true;
+      states = {std::move(st)};
+      return true;
+    }
+    QueryAtomState st;
+    if (effNeg) {
+      st.excludedAtomicNums = {atomicNum};
+    } else {
+      st.atomicNum = atomicNum;
+    }
+    states = {std::move(st)};
+    return true;
+  }
+  if (descr == "AtomFormalCharge" || descr == "AtomNegativeFormalCharge") {
+    const auto *eq = dynamic_cast<const ATOM_EQUALS_QUERY *>(q);
+    if (!eq) {
+      return false;
+    }
+    const int chg =
+        descr == "AtomNegativeFormalCharge" ? -eq->getVal() : eq->getVal();
+    QueryAtomState st;
+    if (effNeg) {
+      st.excludedCharges = {chg};
+    } else {
+      st.hasCharge = true;
+      st.formalCharge = chg;
+    }
+    states = {std::move(st)};
+    return true;
+  }
+  if (descr == "range_AtomFormalCharge" ||
+      descr == "range_AtomNegativeFormalCharge") {
+    const auto *rq = dynamic_cast<const ATOM_RANGE_QUERY *>(q);
+    if (!rq || rq->getTol() != 0) {
+      return false;
+    }
+    const auto [lowerOpen, upperOpen] = rq->getEndsOpen();
+    const int lo = lowerOpen ? rq->getLower() + 1 : rq->getLower();
+    const int hi = upperOpen ? rq->getUpper() - 1 : rq->getUpper();
+    if (lo > hi || static_cast<size_t>(hi - lo + 1) > maxQueryBranches) {
+      return false;
+    }
+    const int sign = descr == "range_AtomNegativeFormalCharge" ? -1 : 1;
+    if (effNeg) {
+      QueryAtomState st;
+      st.excludedCharges.reserve(static_cast<size_t>(hi - lo + 1));
+      for (int v = lo; v <= hi; ++v) {
+        st.excludedCharges.push_back(sign * v);
+      }
+      std::sort(st.excludedCharges.begin(), st.excludedCharges.end());
+      states = {std::move(st)};
+      return true;
+    }
+    states.clear();
+    states.reserve(static_cast<size_t>(hi - lo + 1));
+    for (int v = lo; v <= hi; ++v) {
+      states.push_back(QueryAtomState{-1, true, sign * v});
+    }
+    return true;
+  }
+  if (descr == "AtomNumRadicalElectrons") {
+    const auto *eq = dynamic_cast<const ATOM_EQUALS_QUERY *>(q);
+    if (!eq || eq->getVal() < 0) {
+      return false;
+    }
+    QueryAtomState st;
+    if (effNeg) {
+      st.excludedRadicals = {eq->getVal()};
+    } else {
+      st.hasRadicals = true;
+      st.numRadicals = eq->getVal();
+    }
+    states = {std::move(st)};
+    return true;
+  }
+  if (queryMentionsElectronicState(q, depth)) {
+    return false;
+  }
+  states = {QueryAtomState{}};
+  return true;
+}
+
+RDKIT_GRAPHMOL_EXPORT bool hasSingleLonePair(const Atom *atom,
+                                             const ROMol &mol) {
+  PRECONDITION(atom, "bad atom");
+  double bondElectrons = 0.0;
+  for (const auto bond : mol.atomBonds(atom)) {
+    const auto btype = bond->getBondType();
+    if (btype == Bond::UNSPECIFIED) {
+      bondElectrons += 1.0;
+    } else if (btype == Bond::DATIVE) {
+      if (atom->getIdx() == bond->getBeginAtomIdx()) {
+        bondElectrons += 2.0;
+      }
+    } else if (btype == Bond::DATIVEONE) {
+      if (atom->getIdx() == bond->getBeginAtomIdx()) {
+        bondElectrons += 1.0;
+      }
+    } else {
+      bondElectrons += bond->getBondTypeAsDouble();
+    }
+  }
+
+  const auto *tbl = PeriodicTable::getTable();
+  const auto stateHasSingleLonePair = [&](int atomicNum, int formalCharge,
+                                          int numRadicals) {
+    if (atomicNum <= 2 || numRadicals != 0 ||
+        tbl->getDefaultValence(atomicNum) < 0) {
+      return false;
+    }
+    const double freeElectrons =
+        tbl->getNouterElecs(atomicNum) - (bondElectrons + formalCharge);
+    return std::abs(freeElectrons - 2.0) < 1e-4;
+  };
+
+  if (!atom->hasQuery()) {
+    return stateHasSingleLonePair(
+        atom->getAtomicNum(), atom->getFormalCharge(),
+        static_cast<int>(atom->getNumRadicalElectrons()));
+  }
+
+  std::vector<QueryAtomState> states;
+  if (!collectQueryAtomStates(atom->getQuery(), states, atom->getDegree()) ||
+      states.empty()) {
+    return false;
+  }
+  for (const auto &st : states) {
+    if ((st.atomicNum <= 0 &&
+         (st.unpinnedAtomicNum || !st.excludedAtomicNums.empty())) ||
+        (!st.hasCharge && (st.unpinnedCharge || !st.excludedCharges.empty()))) {
+      return false;
+    }
+    const int atomicNum =
+        st.atomicNum > 0 ? st.atomicNum : atom->getAtomicNum();
+    const int formalCharge =
+        st.hasCharge ? st.formalCharge : atom->getFormalCharge();
+    const int numRadicals =
+        st.hasRadicals ? st.numRadicals
+                       : static_cast<int>(atom->getNumRadicalElectrons());
+    if (std::binary_search(st.excludedAtomicNums.begin(),
+                           st.excludedAtomicNums.end(), atomicNum) ||
+        std::binary_search(st.excludedCharges.begin(), st.excludedCharges.end(),
+                           formalCharge) ||
+        std::binary_search(st.excludedRadicals.begin(),
+                           st.excludedRadicals.end(), numRadicals)) {
+      return false;
+    }
+    if (!stateHasSingleLonePair(atomicNum, formalCharge, numRadicals)) {
+      return false;
+    }
+  }
+  return true;
+}
 }  // namespace details
 
 bool chiralAtomNeedsTagInversion(const RDKit::ROMol &mol,
@@ -351,7 +778,8 @@ bool chiralAtomNeedsTagInversion(const RDKit::ROMol &mol,
   bool hasFourthValence = details::atomHasFourthValence(atom);
   return atom->getDegree() == 3 && ((isAtomFirst && hasFourthValence) ||
                                     (!hasFourthValence && numClosures == 1 &&
-                                     !details::isUnsaturated(atom, mol)));
+                                     !details::isUnsaturated(atom, mol) &&
+                                     !details::hasSingleLonePair(atom, mol)));
 }
 
 auto _possibleCompare = [](const PossibleType &arg1, const PossibleType &arg2) {
