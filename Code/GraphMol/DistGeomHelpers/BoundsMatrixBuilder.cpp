@@ -1717,8 +1717,7 @@ void collectBondsAndAngles(const ROMol &mol,
           aid12 != aid22) {
         continue;
       }
-      std::vector<int> tmp(4,
-                           0);  // elements: aid1, aid2, flag for triple bonds
+      std::vector<int> tmp(4, 0);  // three atom indices and a linear-angle flag
 
       if (aid12 == aid21) {
         tmp[0] = aid11;
@@ -1738,9 +1737,9 @@ void collectBondsAndAngles(const ROMol &mol,
         tmp[2] = aid21;
       }
 
-      if (bondi->getBondType() == Bond::TRIPLE ||
-          bondj->getBondType() == Bond::TRIPLE) {
-        // triple bond
+      // An aromatic triple bond (e.g. in benzyne) follows the ring geometry.
+      if ((bondi->getBondType() == Bond::TRIPLE && !bondi->getIsAromatic()) ||
+          (bondj->getBondType() == Bond::TRIPLE && !bondj->getIsAromatic())) {
         tmp[3] = 1;
       } else if (bondi->getBondType() == Bond::DOUBLE &&
                  bondj->getBondType() == Bond::DOUBLE &&
