@@ -2631,6 +2631,38 @@ TEST_CASE("read metadata from PNG", "[reader][PNG]") {
     REQUIRE_THROWS_AS(PNGStringToMetadata(data.substr(1000)),
                       FileParseException);
   }
+  SECTION("malformed chunk lengths") {
+    // tEXt chunk declaring 1 byte but containing a longer NUL-terminated
+    // key: this used to underflow the remaining-length computation and
+    // throw std::length_error instead of FileParseException.
+    std::string keyTooLong("\x89PNG\r\n\x1a\n"
+                           "\x00\x00\x00\x01"
+                           "tEXt"
+                           "ABCD\0xy"
+                           "CRC!",
+                           8 + 4 + 4 + 7 + 4);
+    REQUIRE_THROWS_AS(PNGStringToMetadata(keyTooLong), FileParseException);
+    // zTXt chunk whose payload is only the key: there is no
+    // compression-method byte. This used to throw std::out_of_range
+    // from substr().
+    std::string noCompressionByte("\x89PNG\r\n\x1a\n"
+                                  "\x00\x00\x00\x05"
+                                  "zTXt"
+                                  "ABCD\0"
+                                  "CRC!",
+                                  8 + 4 + 4 + 5 + 4);
+    REQUIRE_THROWS_AS(PNGStringToMetadata(noCompressionByte),
+                      FileParseException);
+    // tEXt chunk declaring a huge length in a tiny file: this used to
+    // preallocate the declared length before noticing the short read.
+    std::string hugeDeclared("\x89PNG\r\n\x1a\n"
+                             "\x7f\xff\xff\xff"
+                             "tEXt"
+                             "K\0v"
+                             "CRC!",
+                             8 + 4 + 4 + 3 + 4);
+    REQUIRE_THROWS_AS(PNGStringToMetadata(hugeDeclared), FileParseException);
+  }
   SECTION("compressed metadata") {
     std::string fname =
         rdbase + "/Code/GraphMol/FileParsers/test_data/colchicine.mrv.png";
