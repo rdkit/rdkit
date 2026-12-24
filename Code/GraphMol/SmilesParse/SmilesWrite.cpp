@@ -799,8 +799,9 @@ std::string MolToCXSmiles(const ROMol &romol,
       using RDKit::common_properties::_MolFileBondCfg;
       // this is a wiggly bond
       if (auto cfg = 0u;
-          bond->getPropIfPresent<unsigned int>(_MolFileBondCfg, cfg) &&
-          cfg == 2) {
+          Chirality::detail::hasUnknownStereoAnnotation(bond) ||
+          (bond->getPropIfPresent<unsigned int>(_MolFileBondCfg, cfg) &&
+           cfg == 2)) {
         bond->setBondDir(Bond::BondDir::UNKNOWN);
       } else {
         if (bond->getBondDir() != Bond::BondDir::NONE) {

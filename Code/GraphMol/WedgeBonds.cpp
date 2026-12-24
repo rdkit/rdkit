@@ -556,6 +556,69 @@ int pickBondToWedgeImpl(
 
 }  // namespace detail
 
+const Bond *pickBondToWiggle(
+    const Bond *doubleBond,
+    const std::map<int, std::unique_ptr<WedgeInfoBase>> &wedgeBonds,
+    const std::vector<unsigned int> &bondRanks) {
+  PRECONDITION(doubleBond && doubleBond->getBondType() == Bond::DOUBLE,
+               "not a double bond");
+  const auto &mol = doubleBond->getOwningMol();
+  PRECONDITION(bondRanks.empty() || bondRanks.size() == mol.getNumBonds(),
+               "bad bond ranks");
+
+  const Bond *best = nullptr;
+  auto rank = [&bondRanks](const Bond *bond) {
+    return bondRanks.empty() ? bond->getIdx() : bondRanks[bond->getIdx()];
+  };
+  for (const auto atom :
+       {doubleBond->getBeginAtom(), doubleBond->getEndAtom()}) {
+    for (const auto bond : mol.atomBonds(atom)) {
+      if (!canHaveDirection(*bond)) {
+        continue;
+      }
+      const auto it = wedgeBonds.find(bond->getIdx());
+      unsigned int cfg = 0;
+      bond->getPropIfPresent(common_properties::_MolFileBondCfg, cfg);
+      // An existing annotation (including one selected for another unknown
+      // double bond) already expresses this double bond's unknown stereo.
+      if (detail::hasUnknownStereoAnnotation(bond) || cfg == 2 ||
+          (it != wedgeBonds.end() &&
+           it->second->getType() == WedgeInfoType::WedgeInfoTypeWiggly)) {
+        return nullptr;
+      }
+      if (bond->getBondType() != Bond::SINGLE || it != wedgeBonds.end() ||
+          bond->getBondDir() != Bond::NONE ||
+          bond->hasProp(common_properties::_MolFileBondCfg) ||
+          bond->hasProp(common_properties::_MolFileBondStereo)) {
+        continue;
+      }
+      // On parsing, a squiggle can mark double bonds adjacent to either end
+      // of the single bond. Do not introduce unknown stereo at another
+      // double bond, or an unknown annotation next to a defined atropisomer.
+      bool ambiguous = false;
+      for (const auto end : {bond->getBeginAtom(), bond->getEndAtom()}) {
+        for (const auto neighbor : mol.atomBonds(end)) {
+          if ((neighbor != doubleBond &&
+               neighbor->getBondType() == Bond::DOUBLE &&
+               neighbor->getStereo() != Bond::STEREOANY) ||
+              neighbor->getStereo() == Bond::STEREOATROPCW ||
+              neighbor->getStereo() == Bond::STEREOATROPCCW) {
+            ambiguous = true;
+            break;
+          }
+        }
+        if (ambiguous) {
+          break;
+        }
+      }
+      if (!ambiguous && (!best || rank(bond) < rank(best))) {
+        best = bond;
+      }
+    }
+  }
+  return best;
+}
+
 // returns map of bondIdx -> bond begin atom for those bonds that
 // need wedging.
 
