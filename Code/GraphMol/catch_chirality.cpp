@@ -1799,6 +1799,22 @@ TEST_CASE("addWavyBondsForStereoAny()") {
   }
 }
 
+TEST_CASE("Equivalent asymmetric rings preserve spiro handedness") {
+  UseLegacyStereoPerceptionFixture reset_stereo_perception(false);
+  auto left = "O[C@@H]1CCC[C@]12CCC[C@H]2O"_smiles;
+  auto right = "O[C@@H]1CCC[C@@]12CCC[C@H]2O"_smiles;
+  REQUIRE(left);
+  REQUIRE(right);
+  CHECK(MolToSmiles(*left) != MolToSmiles(*right));
+  std::unique_ptr<ROMol> reordered(
+      MolOps::renumberAtoms(*left, {2, 1, 0, 3, 4, 5, 6, 7, 8, 9, 10}));
+  CHECK(MolToSmiles(*reordered) == MolToSmiles(*left));
+
+  auto symmetric = "C1CCC[C@]12CCCC2"_smiles;
+  REQUIRE(symmetric);
+  CHECK(symmetric->getAtomWithIdx(4)->getChiralTag() == Atom::CHI_UNSPECIFIED);
+}
+
 TEST_CASE("Github #4215: Ring stereo being discarded in spiro systems") {
   // Note: this bug is still there when using the legacy stereochemistry
   // assignment. It's "non-trivial" to fix there and we've opted not to

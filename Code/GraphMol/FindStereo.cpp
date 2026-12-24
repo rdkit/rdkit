@@ -11,6 +11,7 @@
 #include <GraphMol/new_canon.h>
 #include <RDGeneral/types.h>
 #include <algorithm>
+#include <array>
 #include <numeric>
 #include <RDGeneral/utils.h>
 #include <RDGeneral/Invariant.h>
@@ -823,6 +824,31 @@ void flagRingStereo(ROMol &mol,
   }
 }
 
+// Exchanging two equivalent rings at a spiro atom exchanges two pairs of
+// neighbours, so it does not invert the centre. Each ring must itself have
+// distinguishable paths away from the centre.
+bool hasEquivalentSpiroRings(const Atom &atom,
+                             const std::vector<unsigned int> &ranks) {
+  const auto &mol = atom.getOwningMol();
+  const auto *rings = mol.getRingInfo();
+  if (atom.getDegree() != 4 || rings->numAtomRings(atom.getIdx()) != 2) {
+    return false;
+  }
+  std::array<std::pair<int, unsigned int>, 4> paths;
+  unsigned int i = 0;
+  for (const auto bond : mol.atomBonds(&atom)) {
+    const auto members = rings->bondMembers(bond->getIdx());
+    if (members.size() != 1) {
+      return false;
+    }
+    paths[i++] = {members.front(), ranks[bond->getOtherAtomIdx(atom.getIdx())]};
+  }
+  std::sort(paths.begin(), paths.end());
+  return paths[0].second != paths[1].second &&
+         paths[0].second == paths[2].second &&
+         paths[1].second == paths[3].second;
+}
+
 bool updateAtoms(
     ROMol &mol, const std::vector<unsigned int> &aranks,
     std::vector<Canon::AtomCompareCode> &atomCompareCodes,
@@ -846,6 +872,9 @@ bool updateAtoms(
           for (auto nbrIdx : sinfo.controllingAtoms) {
             auto rnk = aranks[nbrIdx];
             if (std::find(nbrs.begin(), nbrs.end(), rnk) != nbrs.end()) {
+              if (hasEquivalentSpiroRings(*atom, aranks)) {
+                continue;
+              }
               // ok, we just hit a duplicate rank. If the atom we're
               // concerned about is a candidate for ring stereo and the bond
               // to the atom with the duplicate rank is a ring bond
