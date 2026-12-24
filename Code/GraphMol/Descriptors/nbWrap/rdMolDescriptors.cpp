@@ -947,7 +947,7 @@ nb::ndarray<nb::numpy, double, nb::ndim<2>> computePropertiesForMolsHelper(
 }
 
 int registerPropertyHelper(
-    boost::shared_ptr<RDKit::Descriptors::PropertyFunctor> ppf) {
+    std::shared_ptr<RDKit::Descriptors::PropertyFunctor> ppf) {
   getNanobindInternalsKeyName();
 
   namespace rdkDesc = RDKit::Descriptors;
@@ -957,7 +957,7 @@ int registerPropertyHelper(
   constexpr const char *capsuleName = "__rdkit_DescPropRegistry__";
   if (getCapsulePtr(capsuleName) == nullptr) {
     auto cleanUpFn = [](void *ptr) noexcept {
-      using propFtor_t = boost::shared_ptr<rdkDesc::PropertyFunctor>;
+      using propFtor_t = std::shared_ptr<rdkDesc::PropertyFunctor>;
       auto registry = static_cast<std::vector<propFtor_t> *>(ptr);
       std::erase_if(*registry, [](const auto &propFunc) {
         return nb::find(propFunc).is_valid();

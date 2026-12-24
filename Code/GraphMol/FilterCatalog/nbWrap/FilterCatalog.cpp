@@ -43,7 +43,7 @@ namespace RDKit {
 struct FilterMatcherBaseTrampoline : FilterMatcherBase {
   NB_TRAMPOLINE(FilterMatcherBase, 4);
   // Strong reference to the Python object — keeps it alive when the C++
-  // side is held in a boost::shared_ptr without a Python wrapper.
+  // side is held in a std::shared_ptr without a Python wrapper.
   mutable nb::object d_pyObject;
 
   bool isValid() const override {
@@ -90,7 +90,7 @@ struct FilterMatcherBaseTrampoline : FilterMatcherBase {
     return nb::cast<bool>(pyObj.attr("HasMatch")(mol));
   }
 
-  boost::shared_ptr<FilterMatcherBase> copy() const override {
+  std::shared_ptr<FilterMatcherBase> copy() const override {
     nb::gil_scoped_acquire gil;
     // Capture the Python object so the copy keeps it alive.
     nb::object pyObj = d_pyObject.is_valid()
@@ -98,7 +98,7 @@ struct FilterMatcherBaseTrampoline : FilterMatcherBase {
                            : nb::borrow<nb::object>(nb_trampoline.base());
     auto *copy = new FilterMatcherBaseTrampoline(*this);
     copy->d_pyObject = pyObj;
-    return boost::shared_ptr<FilterMatcherBase>(copy);
+    return std::shared_ptr<FilterMatcherBase>(copy);
   }
 };
 
@@ -121,7 +121,7 @@ std::vector<FilterMatch> FilterCatalogEntryGetMatches(FilterCatalogEntry &fm,
 }
 
 void SetOffPatterns(ExclusionList &fc, nb::object list) {
-  std::vector<boost::shared_ptr<FilterMatcherBase>> temp;
+  std::vector<std::shared_ptr<FilterMatcherBase>> temp;
   for (auto item : list) {
     FilterMatcherBase *matcher = nb::cast<FilterMatcherBase *>(item);
     temp.push_back(matcher->copy());
@@ -152,7 +152,7 @@ nb::dict GetFlattenedFunctionalGroupHierarchyHelper(bool normalize) {
   return dict;
 }
 
-std::vector<std::vector<boost::shared_ptr<const FilterCatalogEntry>>>
+std::vector<std::vector<std::shared_ptr<const FilterCatalogEntry>>>
 RunFilterCatalogWrapper(const FilterCatalog &fc,
                         const std::vector<std::string> &smiles,
                         int numThreads) {
@@ -178,7 +178,7 @@ void wrap_filtercat(nb::module_ &m) {
 
 Note that some matches may not have atom pairs (especially matches that
 use FilterMatchOps.Not)DOC")
-      .def(nb::init<boost::shared_ptr<FilterMatcherBase>, MatchVectType>(),
+      .def(nb::init<std::shared_ptr<FilterMatcherBase>, MatchVectType>(),
            "filter"_a, "atomPairs"_a)
       .def_ro("filterMatch", &FilterMatch::filterMatch)
       .def_ro("atomPairs", &FilterMatch::atomPairs);
