@@ -94,11 +94,8 @@ class RDKIT_FINGERPRINTS_EXPORT AvalonAtomEnv
 template <typename OutputType>
 class RDKIT_FINGERPRINTS_EXPORT AvalonEnvGenerator
     : public AtomEnvironmentGenerator<OutputType> {
-  std::uint32_t d_fpSize = 512;
-
  public:
   AvalonEnvGenerator() = default;
-  explicit AvalonEnvGenerator(std::uint32_t fpSize) : d_fpSize(fpSize) {}
 
   //! fromAtoms and ignoreAtoms are not supported (an exception is thrown if
   //! they are non-empty); the other arguments are ignored

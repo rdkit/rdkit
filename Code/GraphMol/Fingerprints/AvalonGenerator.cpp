@@ -3745,35 +3745,33 @@ AvalonEnvGenerator<OutputType>::getEnvironments(
 
 template <typename OutputType>
 std::string AvalonEnvGenerator<OutputType>::infoString() const {
-  return "AvalonEnvGenerator fpSize=" + std::to_string(d_fpSize);
+  return "AvalonEnvGenerator";
 }
 
 template <typename OutputType>
 void AvalonEnvGenerator<OutputType>::toJSON(
     boost::property_tree::ptree &pt) const {
   pt.put("type", "AvalonEnvGenerator");
-  pt.put("fpSize", d_fpSize);
   AtomEnvironmentGenerator<OutputType>::toJSON(pt);
 }
 
 template <typename OutputType>
 void AvalonEnvGenerator<OutputType>::fromJSON(
     const boost::property_tree::ptree &pt) {
-  d_fpSize = pt.get<std::uint32_t>("fpSize", d_fpSize);
   AtomEnvironmentGenerator<OutputType>::fromJSON(pt);
 }
 
 template <typename OutputType>
 OutputType AvalonEnvGenerator<OutputType>::getResultSize() const {
-  return d_fpSize;
+  return std::numeric_limits<OutputType>::max();
 }
 
 template <typename OutputType>
 FingerprintGenerator<OutputType> *getAvalonGenerator(
     const AvalonArguments &args) {
   return new FingerprintGenerator<OutputType>(
-      new AvalonEnvGenerator<OutputType>(args.d_fpSize),
-      new AvalonArguments(args), nullptr, nullptr, false, false);
+      new AvalonEnvGenerator<OutputType>(), new AvalonArguments(args), nullptr,
+      nullptr, false, false);
 }
 
 template <typename OutputType>
