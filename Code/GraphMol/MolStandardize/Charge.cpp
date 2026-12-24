@@ -504,8 +504,10 @@ void Uncharger::unchargeInPlace(RWMol &mol) {
   // Compute the overall net charge for the molecule after
   // neutralizing the negatively charged sites.
   int netCharge = 0;
+  bool hasAnion = false;
   for (const auto &at : mol.atoms()) {
     netCharge += at->getFormalCharge();
+    hasAnion |= at->getFormalCharge() < 0;
   }
 
   // Neutralize the protonated sites. Stop when there is no longer a
@@ -518,6 +520,17 @@ void Uncharger::unchargeInPlace(RWMol &mol) {
       for (const auto &pair : match) {
         p_idx_matches.push_back(pair.second);
       }
+    }
+    // A persistent anion can leave only some of the cations neutralizable.
+    if (df_canonicalOrdering && !df_force && hasAnion &&
+        p_idx_matches.size() > 1) {
+      if (!needsNeutralization) {
+        Canon::rankMolAtoms(mol, atomRanks);
+      }
+      std::sort(p_idx_matches.begin(), p_idx_matches.end(),
+                [&atomRanks](auto a, auto b) {
+                  return atomRanks[a] > atomRanks[b];
+                });
     }
     for (const auto &idx : p_idx_matches) {
       Atom *atom = mol.getAtomWithIdx(idx);

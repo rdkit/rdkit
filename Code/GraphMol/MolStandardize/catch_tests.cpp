@@ -306,6 +306,10 @@ TEST_CASE(
     CHECK(outm->getAtomWithIdx(5)->getFormalCharge() == 0);
     CHECK(outm->getAtomWithIdx(9)->getFormalCharge() == 1);
     CHECK(MolToSmiles(*outm) == "F[B-](F)(F)F.NCC=C[NH3+]");
+    auto reversed = "F[B-](F)(F)F.[NH3+]C=CC[NH3+]"_smiles;
+    REQUIRE(reversed);
+    uncharger.unchargeInPlace(*reversed);
+    CHECK(MolToSmiles(*reversed) == MolToSmiles(*outm));
   }
   SECTION("make sure we don't go too far") {
     v2::SmilesParse::SmilesParserParams ps;
