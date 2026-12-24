@@ -64,14 +64,16 @@ bool checkPNGHeader(std::istream &inStream) {
 // a multi-gigabyte allocation before the short read is detected.
 std::string readBlockData(std::istream &inStream, std::size_t len) {
   std::string res;
-  char buffer[65536];
+  // Heap-allocate the scratch buffer: a 64 KiB stack array overflows
+  // the small default stack in MinimalLib/WASM builds.
+  std::vector<char> buffer(65536);
   while (len > 0) {
-    auto toRead = std::min(len, sizeof(buffer));
-    inStream.read(buffer, static_cast<std::streamsize>(toRead));
+    auto toRead = std::min(len, buffer.size());
+    inStream.read(buffer.data(), static_cast<std::streamsize>(toRead));
     if (inStream.gcount() != static_cast<std::streamsize>(toRead)) {
       throw FileParseException("error when reading from PNG");
     }
-    res.append(buffer, toRead);
+    res.append(buffer.data(), toRead);
     len -= toRead;
   }
   return res;
@@ -220,11 +222,14 @@ std::vector<std::pair<std::string, std::string>> PNGStreamToMetadata(
       if (bytes[0] == 't') {
         value = readBlockData(inStream, dataLen);
       } else {
-#if defined(RDK_USE_BOOST_IOSTREAMS) || defined(RDK_USE_STANDALONE_ZLIB)
         // A zTXt chunk needs at least the compression-method byte.
+        // Check this even in builds without zlib support, where the
+        // chunk is otherwise skipped, so malformed input is rejected
+        // consistently.
         if (dataLen == 0) {
           throw FileParseException("error when reading from PNG");
         }
+#if defined(RDK_USE_BOOST_IOSTREAMS) || defined(RDK_USE_STANDALONE_ZLIB)
         value = readBlockData(inStream, dataLen);
         value = uncompressString(value.substr(1, dataLen - 1));
 #else
