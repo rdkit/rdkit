@@ -107,6 +107,12 @@ static const char quinoline_scaffold[] =
   6  1  1  0  0  0  0\n\
 M  END\n";
 
+static const char quinoline_mrv[] = 
+  "<?xml version=\"1.0\" encoding=\"utf-8\"?><cml xmlns=\"http://www.chemaxon.com\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:schemaLocation=\"http://www.chemaxon.com http://www.chemaxon.com/marvin/schema/mrvSchema_20_20_0.xsd\"><MDocument><MChemicalStruct><molecule molID=\"m1\"><atomArray><atom id=\"a1\" elementType=\"N\" x2=\"-8.1001\" y2=\"2.8219\"/><atom id=\"a2\" elementType=\"C\" x2=\"-8.8145\" y2=\"2.4094\"/><atom id=\"a3\" elementType=\"C\" x2=\"-8.8145\" y2=\"1.5843\"/><atom id=\"a4\" elementType=\"C\" x2=\"-8.1001\" y2=\"1.1718\"/><atom id=\"a5\" elementType=\"C\" x2=\"-7.3856\" y2=\"1.5843\"/><atom id=\"a6\" elementType=\"C\" x2=\"-7.3856\" y2=\"2.4094\"/><atom id=\"a7\" elementType=\"C\" x2=\"-6.6711\" y2=\"1.1718\"/><atom id=\"a8\" elementType=\"C\" x2=\"-5.9566\" y2=\"1.5842\"/><atom id=\"a9\" elementType=\"C\" x2=\"-5.9566\" y2=\"2.4092\"/><atom id=\"a10\" elementType=\"C\" x2=\"-6.6711\" y2=\"2.8218\"/></atomArray><bondArray><bond id=\"b1\" atomRefs2=\"a2 a3\" order=\"1\"/><bond id=\"b2\" atomRefs2=\"a3 a4\" order=\"2\"/><bond id=\"b3\" atomRefs2=\"a4 a5\" order=\"1\"/><bond id=\"b4\" atomRefs2=\"a5 a6\" order=\"1\"/><bond id=\"b5\" atomRefs2=\"a7 a8\" order=\"1\"/><bond id=\"b6\" atomRefs2=\"a8 a9\" order=\"2\"/><bond id=\"b7\" atomRefs2=\"a9 a10\" order=\"1\"/><bond id=\"b8\" atomRefs2=\"a5 a7\" order=\"2\"/><bond id=\"b9\" atomRefs2=\"a10 a6\" order=\"2\"/><bond id=\"b10\" atomRefs2=\"a1 a2\" order=\"2\"/><bond id=\"b11\" atomRefs2=\"a6 a1\" order=\"1\"/></bondArray></molecule></MChemicalStruct></MDocument></cml>";
+
+static const char quinoline_cdxml[] = 
+"<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<!DOCTYPE CDXML SYSTEM \"https://static.chemistry.revvitycloud.com/cdxml/CDXML.dtd\" >\n<CDXML\n id=\"1\"\n BondLength=\"\"\n><page\n id=\"2\"\n><fragment\n id=\"3\"\n><n\n id=\"4\"\n p=\"-282.76 -98.51\"\n Element=\"7\"\n/><n\n id=\"5\"\n p=\"-307.70 -84.11\"\n/><n\n id=\"6\"\n p=\"-307.70 -55.31\"\n/><n\n id=\"7\"\n p=\"-282.76 -40.91\"\n/><n\n id=\"8\"\n p=\"-257.82 -55.31\"\n/><n\n id=\"9\"\n p=\"-257.82 -84.11\"\n/><n\n id=\"10\"\n p=\"-232.88 -40.91\"\n/><n\n id=\"11\"\n p=\"-207.94 -55.30\"\n/><n\n id=\"12\"\n p=\"-207.94 -84.10\"\n/><n\n id=\"13\"\n p=\"-232.88 -98.50\"\n/><b\n id=\"14\"\n B=\"5\"\n E=\"6\"\n/><b\n id=\"15\"\n B=\"6\"\n E=\"7\"\n Order=\"2\"\n/><b\n id=\"16\"\n B=\"7\"\n E=\"8\"\n/><b\n id=\"17\"\n B=\"8\"\n E=\"9\"\n/><b\n id=\"18\"\n B=\"10\"\n E=\"11\"\n/><b\n id=\"19\"\n B=\"11\"\n E=\"12\"\n Order=\"2\"\n/><b\n id=\"20\"\n B=\"12\"\n E=\"13\"\n/><b\n id=\"21\"\n B=\"8\"\n E=\"10\"\n Order=\"2\"\n/><b\n id=\"22\"\n B=\"13\"\n E=\"9\"\n Order=\"2\"\n/><b\n id=\"23\"\n B=\"4\"\n E=\"5\"\n Order=\"2\"\n/><b\n id=\"24\"\n B=\"9\"\n E=\"4\"\n/></fragment></page></CDXML>";
+
 void find_wedged_bonds(char *molblock, int *have1, int *have6) {
   molblock = strdup(molblock);
   assert(molblock);
@@ -497,6 +503,28 @@ M  END",
   free(pkl2);
 
   free(pkl);
+  pkl = get_mol(quinoline_mrv, &pkl_size, "");
+  assert(pkl);
+  assert(pkl_size > 0);
+
+  char *osmi = get_smiles(pkl, pkl_size, "");
+  assert(osmi);
+  assert(!strcmp(osmi, "c1ccc2ncccc2c1"));
+  free(osmi);
+
+  free(pkl);
+  pkl = get_mol(quinoline_cdxml, &pkl_size, "");
+  assert(pkl);
+  assert(pkl_size > 0);
+
+  osmi = get_smiles(pkl, pkl_size, "");
+  assert(osmi);
+  assert(!strcmp(osmi, "c1ccc2ncccc2c1"));
+  free(osmi);
+
+  free(pkl);
+
+
   pkl = NULL;
   printf("  done\n");
   printf("--------------------------\n");
@@ -579,6 +607,7 @@ void test_svg() {
   free(svg2);
 
   free(pkl);
+
   printf("  done\n");
   printf("--------------------------\n");
 }

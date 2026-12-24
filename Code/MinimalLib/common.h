@@ -52,6 +52,7 @@
 #include <GraphMol/ChemReactions/Reaction.h>
 #include <GraphMol/ChemReactions/ReactionParser.h>
 #include <GraphMol/ChemReactions/SanitizeRxn.h>
+#include <GraphMol/MarvinParse/MarvinParser.h>
 #include <GraphMol/ChemTransforms/ChemTransforms.h>
 #include <GraphMol/RGroupDecomposition/RGroupUtils.h>
 #include <RDGeneral/RDLog.h>
@@ -93,13 +94,20 @@ RWMol *mol_from_input(const std::string &input,
                       const std::string &details_json = "") {
   auto haveMolBlock = false;
   auto haveRDKitJson = false;
+  auto haveMrv = false;
+  auto haveCDXML = false;
   if (input.find("M  END") != std::string::npos) {
     haveMolBlock = true;
+  } else if (input.find("<cml") != std::string::npos &&
+             input.find("http://www.chemaxon.com") != std::string::npos) {
+    haveMrv = true;
+  } else if (input.find("<!DOCTYPE CDXML") != std::string::npos) {
+    haveCDXML = true;
   } else if (input.find("commonchem") != std::string::npos ||
              input.find("rdkitjson") != std::string::npos) {
     haveRDKitJson = true;
   }
-  auto haveSmiles = (!haveMolBlock && !haveRDKitJson);
+  auto haveSmiles = (!haveMolBlock && !haveRDKitJson && !haveMrv && !haveCDXML);
   bool sanitize = true;
   bool kekulize = true;
   bool removeHs = haveSmiles;
@@ -159,6 +167,18 @@ RWMol *mol_from_input(const std::string &input,
       if (!molVect.empty()) {
         res = new RWMol(*molVect[0]);
       }
+    } else if (haveCDXML) {
+      v2::CDXMLParser::CDXMLParserParams ps;
+      ps.sanitize = false;
+      ps.removeHs = false;
+      auto molVect = v2::CDXMLParser::MolsFromCDXML(input, ps);
+      if (!molVect.empty()) {
+        res = molVect[0].release();
+      }
+    } else if (haveMrv) {
+      v2::MarvinParser::MrvParserParams ps{.sanitize = false,
+                                           .removeHs = false};
+      res = v2::MarvinParser::MolFromMrvBlock(input, ps).release();
     } else {
       SmilesParserParams ps;
       ps.sanitize = false;
@@ -1112,9 +1132,9 @@ std::unique_ptr<ExplicitBitVect> avalon_fp_as_bitvect(
 // alignment required a flip around the Z axis).
 // If alignOnly is set to false in details_json or not specified, original
 // molblock wedging information is preserved if it only involves the invariant
-// core whose coordinates never change, and is cleared in case coordinates were
-// changed. If acceptFailure is set to true and no substructure match is found,
-// coordinates will be recomputed from scratch, hence molblock wedging
+// core whose coordinates never change, and is cleared in case coordinates
+// were changed. If acceptFailure is set to true and no substructure match is
+// found, coordinates will be recomputed from scratch, hence molblock wedging
 // information will be cleared.
 std::string generate_aligned_coords(ROMol &mol, const ROMol &templateMol,
                                     const char *details_json) {
@@ -1404,7 +1424,8 @@ class LogHandle {
       loggerState->releaseLock();
     }
   }
-  // returns nullptr if the requested log does not exist or is already captured
+  // returns nullptr if the requested log does not exist or is already
+  // captured
   static LogHandle *setLogCommon(const char *logNameCStr, bool isTee) {
     if (!logNameCStr) {
       return nullptr;
