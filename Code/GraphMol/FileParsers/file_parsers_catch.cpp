@@ -22,6 +22,7 @@
 #include <GraphMol/MolPickler.h>
 #include <GraphMol/Chirality.h>
 #include <GraphMol/FileParsers/FileParsers.h>
+#include <GraphMol/FileParsers/FileParserUtils.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
@@ -8196,4 +8197,36 @@ TEST_CASE("Github #10031: atom map numbers and isotopes above 999") {
   REQUIRE(m2);
   CHECK(m2->getAtomWithIdx(0)->getAtomMapNum() == 999);
   CHECK(m2->getAtomWithIdx(0)->getIsotope() == 999);
+}
+
+TEST_CASE("coordinate fields which fill all ten columns of a V2000 atom line") {
+  SECTION("round trip") {
+    auto m = "C"_smiles;
+    REQUIRE(m);
+    auto conf = new Conformer(m->getNumAtoms());
+    conf->setAtomPos(0, RDGeom::Point3D(12345.6789, 98765.4321, 0.0));
+    m->addConformer(conf, true);
+
+    auto mb = MolToV2KMolBlock(*m);
+    // the x and y fields are both ten characters wide, so they touch
+    CHECK(mb.find("12345.678998765.4321") != std::string::npos);
+
+    auto m2 = v2::FileParsers::MolFromMolBlock(mb);
+    REQUIRE(m2);
+    const auto &pos = m2->getConformer().getAtomPos(0);
+    CHECK_THAT(pos.x, Catch::Matchers::WithinAbs(12345.6789, 1e-9));
+    CHECK_THAT(pos.y, Catch::Matchers::WithinAbs(98765.4321, 1e-9));
+  }
+  SECTION("toDouble stops at the end of the view") {
+    std::string line = "12345.678998765.4321    0.0000 C";
+    std::string_view text = line;
+    CHECK_THAT(FileParserUtils::toDouble(text.substr(0, 10)),
+               Catch::Matchers::WithinAbs(12345.6789, 1e-9));
+    CHECK_THAT(FileParserUtils::toDouble(text.substr(10, 10)),
+               Catch::Matchers::WithinAbs(98765.4321, 1e-9));
+    // digits following the view must not be picked up either
+    std::string digits = "1234";
+    CHECK_THAT(FileParserUtils::toDouble(std::string_view(digits).substr(0, 1)),
+               Catch::Matchers::WithinAbs(1.0, 1e-9));
+  }
 }

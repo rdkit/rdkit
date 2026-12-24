@@ -136,7 +136,9 @@ double toDouble(const std::string_view input, bool acceptSpaces) {
   // unfortunately from_chars() with doubles didn't work on g++ until v11.1
   // and the status with clang is hard to figure out... we remain old-school
   // remove leading spaces
-  double res = atof(input.data());
+  // atof() stops at a NUL, which a view onto a longer line does not have, so
+  // give it a terminated copy of this field and nothing else
+  double res = atof(std::string(input).c_str());
   return res;
 }
 double toDouble(const std::string &input, bool acceptSpaces) {
