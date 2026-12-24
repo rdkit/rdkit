@@ -2631,38 +2631,6 @@ TEST_CASE("read metadata from PNG", "[reader][PNG]") {
     REQUIRE_THROWS_AS(PNGStringToMetadata(data.substr(1000)),
                       FileParseException);
   }
-  SECTION("malformed chunk lengths") {
-    // tEXt chunk declaring 1 byte but containing a longer NUL-terminated
-    // key: this used to underflow the remaining-length computation and
-    // throw std::length_error instead of FileParseException.
-    std::string keyTooLong("\x89PNG\r\n\x1a\n"
-                           "\x00\x00\x00\x01"
-                           "tEXt"
-                           "ABCD\0xy"
-                           "CRC!",
-                           8 + 4 + 4 + 7 + 4);
-    REQUIRE_THROWS_AS(PNGStringToMetadata(keyTooLong), FileParseException);
-    // zTXt chunk whose payload is only the key: there is no
-    // compression-method byte. This used to throw std::out_of_range
-    // from substr().
-    std::string noCompressionByte("\x89PNG\r\n\x1a\n"
-                                  "\x00\x00\x00\x05"
-                                  "zTXt"
-                                  "ABCD\0"
-                                  "CRC!",
-                                  8 + 4 + 4 + 5 + 4);
-    REQUIRE_THROWS_AS(PNGStringToMetadata(noCompressionByte),
-                      FileParseException);
-    // tEXt chunk declaring a huge length in a tiny file: this used to
-    // preallocate the declared length before noticing the short read.
-    std::string hugeDeclared("\x89PNG\r\n\x1a\n"
-                             "\x7f\xff\xff\xff"
-                             "tEXt"
-                             "K\0v"
-                             "CRC!",
-                             8 + 4 + 4 + 3 + 4);
-    REQUIRE_THROWS_AS(PNGStringToMetadata(hugeDeclared), FileParseException);
-  }
   SECTION("compressed metadata") {
     std::string fname =
         rdbase + "/Code/GraphMol/FileParsers/test_data/colchicine.mrv.png";
@@ -2736,6 +2704,71 @@ TEST_CASE("read molecule from PNG", "[reader][PNG]") {
   }
 }
 #endif
+
+// Not guarded by RDK_USE_BOOST_IOSTREAMS: these paths must also be
+// exercised in standalone-zlib (and no-zlib) builds.
+TEST_CASE("malformed PNG chunk lengths", "[reader][writer][PNG]") {
+  SECTION("reader") {
+    // tEXt chunk declaring 1 byte but containing a longer NUL-terminated
+    // key: this used to underflow the remaining-length computation and
+    // throw std::length_error instead of FileParseException.
+    std::string keyTooLong("\x89PNG\r\n\x1a\n"
+                           "\x00\x00\x00\x01"
+                           "tEXt"
+                           "ABCD\0xy"
+                           "CRC!",
+                           8 + 4 + 4 + 7 + 4);
+    REQUIRE_THROWS_AS(PNGStringToMetadata(keyTooLong), FileParseException);
+    // zTXt chunk whose payload is only the key: there is no
+    // compression-method byte. This used to throw std::out_of_range
+    // from substr().
+    std::string noCompressionByte("\x89PNG\r\n\x1a\n"
+                                  "\x00\x00\x00\x05"
+                                  "zTXt"
+                                  "ABCD\0"
+                                  "CRC!",
+                                  8 + 4 + 4 + 5 + 4);
+    REQUIRE_THROWS_AS(PNGStringToMetadata(noCompressionByte),
+                      FileParseException);
+    // tEXt chunk declaring a huge length in a tiny file: this used to
+    // preallocate the declared length before noticing the short read.
+    std::string hugeDeclared("\x89PNG\r\n\x1a\n"
+                             "\x7f\xff\xff\xff"
+                             "tEXt"
+                             "K\0v"
+                             "CRC!",
+                             8 + 4 + 4 + 3 + 4);
+    REQUIRE_THROWS_AS(PNGStringToMetadata(hugeDeclared), FileParseException);
+  }
+  SECTION("writer") {
+    // addMetadataToPNGStream copies chunks up to IEND; malformed chunk
+    // headers/payloads must surface as FileParseException, not as a
+    // huge preallocation or a read into uninitialized variables.
+    auto checkThrows = [](const std::string &data) {
+      std::stringstream strm(data);
+      std::vector<std::pair<std::string, std::string>> metadata{
+          {"key", "value"}};
+      REQUIRE_THROWS_AS(addMetadataToPNGStream(strm, metadata, false),
+                        FileParseException);
+    };
+    // chunk declaring a huge length in a tiny file
+    checkThrows(std::string("\x89PNG\r\n\x1a\n"
+                            "\x7f\xff\xff\xff"
+                            "IDAT"
+                            "abcd",
+                            8 + 4 + 4 + 4));
+    // chunk declaring more payload (plus CRC) than is present
+    checkThrows(std::string("\x89PNG\r\n\x1a\n"
+                            "\x00\x00\x00\x10"
+                            "IDAT"
+                            "abcd",
+                            8 + 4 + 4 + 4));
+    // partial chunk header: truncated length/type after the PNG header
+    checkThrows(std::string("\x89PNG\r\n\x1a\n"
+                            "\x00\x00",
+                            8 + 2));
+  }
+}
 
 TEST_CASE("write molecule to PNG", "[writer][PNG]") {
   std::string rdbase = getenv("RDBASE");
