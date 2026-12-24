@@ -148,6 +148,20 @@ class TestCase(unittest.TestCase):
     self.assertAlmostEqual(sim, 0.266, places=2)
     self.assertEqual(match, '*c1ccccc1')
 
+  def test_GetFraggleSimilarityTverskyThresh(self):
+    # the fingerprints of the modified query are cached, and the cache key has to
+    # include tverskyThresh: the modified query depends on it, so otherwise a call
+    # returns the result for whichever threshold was used first
+    q = Chem.MolFromSmiles('COc1cc(CN2CCC(NC(=O)c3cncc(C)c3)CC2)c(OC)c2ccccc12')
+    m = Chem.MolFromSmiles('COc1cc(CN2CCC(Nc3nc4ccccc4s3)CC2)c(OC)c2ccccc12')
+
+    FraggleSim.modified_query_fps.clear()
+    expected = FraggleSim.GetFraggleSimilarity(q, m, tverskyThresh=0.4)
+
+    FraggleSim.modified_query_fps.clear()
+    FraggleSim.GetFraggleSimilarity(q, m, tverskyThresh=0.8)
+    self.assertEqual(FraggleSim.GetFraggleSimilarity(q, m, tverskyThresh=0.4), expected)
+
 
 if __name__ == '__main__':  # pragma: nocover
   unittest.main()
