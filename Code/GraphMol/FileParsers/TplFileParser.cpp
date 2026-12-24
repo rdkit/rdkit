@@ -213,6 +213,11 @@ std::unique_ptr<RWMol> MolFromTPLDataStream(std::istream &inStream,
   // we're at the counts line:
   boost::split(splitText, tempStr, boost::is_any_of(" \t"),
                boost::token_compress_on);
+  if (splitText.size() < 2) {
+    std::ostringstream errout;
+    errout << "Counts line too small at line: " << line << std::endl;
+    throw FileParseException(errout.str());
+  }
   unsigned int nAtoms, nBonds;
   nAtoms = FileParserUtils::stripSpacesAndCast<unsigned int>(splitText[0]);
   nBonds = FileParserUtils::stripSpacesAndCast<unsigned int>(splitText[1]);
@@ -248,6 +253,11 @@ std::unique_ptr<RWMol> MolFromTPLDataStream(std::istream &inStream,
   if (tempStr.size() >= 5 && tempStr.substr(0, 5) == "CONFS") {
     boost::split(splitText, tempStr, boost::is_any_of(" \t"),
                  boost::token_compress_on);
+    if (splitText.size() < 2) {
+      std::ostringstream errout;
+      errout << "CONFS line too small at line: " << line << std::endl;
+      throw FileParseException(errout.str());
+    }
     nConfs = FileParserUtils::stripSpacesAndCast<unsigned int>(splitText[1]);
   }
   for (unsigned int i = 0; i < nConfs; ++i) {

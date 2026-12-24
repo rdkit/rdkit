@@ -476,19 +476,19 @@ void MarvinMolBase::parseAtomsAndBonds(ptree &molTree) {
       std::vector<std::string> atomRefs2s;
       boost::algorithm::split(atomRefs2s, atomRefs2,
                               boost::algorithm::is_space());
-      mrvBond->atomRefs2[0] = atomRefs2s[0];
-      mrvBond->atomRefs2[1] = atomRefs2s[1];
       if (atomRefs2s.size() != 2 ||
           std::find_if(atoms.begin(), atoms.end(),
-                       [mrvBond](auto a) {
-                         return a->id == mrvBond->atomRefs2[0];
+                       [&atomRefs2s](auto a) {
+                         return a->id == atomRefs2s[0];
                        }) == atoms.end() ||
-          std::find_if(atoms.begin(), atoms.end(), [mrvBond](auto a) {
-            return a->id == mrvBond->atomRefs2[1];
+          std::find_if(atoms.begin(), atoms.end(), [&atomRefs2s](auto a) {
+            return a->id == atomRefs2s[1];
           }) == atoms.end()) {
         throw FileParseException(
             "atomRefs2 must contain two atom refs that must appear in the atoms array in MRV file");
       }
+      mrvBond->atomRefs2[0] = atomRefs2s[0];
+      mrvBond->atomRefs2[1] = atomRefs2s[1];
 
       mrvBond->order = v.second.get<std::string>("<xmlattr>.order", "");
       if (mrvBond->order != "") {
