@@ -501,8 +501,9 @@ namespace {
 // which are part of MCS and are not fused.
 class RingBondCountVect {
  public:
-  RingBondCountVect(const ROMol &mol)
-      : d_mol(mol), d_ringInfo(mol.getRingInfo()) {
+  RingBondCountVect(const ROMol &mol, const MCSParameters &p)
+      : d_mol(mol),
+        d_ringInfo(FMCS::getSymmetrizedRingInfo(mol, &p, d_ownedRingInfo)) {
     d_ringBondCountVect.resize(d_ringInfo->numRings());
     d_isMCSBond.resize(mol.getNumBonds());
     for (auto &ringBondCount : d_ringBondCountVect) {
@@ -592,8 +593,7 @@ class RingBondCountVect {
           bondRings.begin(), bondRings.end(),
           [this, &ringBondCount](const auto bi) {
             return (d_ringInfo->numBondRings(bi) > 1 &&
-                    !ringBondCount.isMCSRingBondNonFused.test(bi) &&
-                    !ringBondCount.isMCSRingBondFused.test(bi));
+                    !ringBondCount.isMCSRingBond.test(bi));
           });
       if (numMissingFusedBonds + numFusedRingBondsInMCS +
               numNonFusedRingBondsInMCS ==
@@ -613,6 +613,7 @@ class RingBondCountVect {
     unsigned int fusedCountPass1 = 0;
   };
   const ROMol &d_mol;
+  RingInfo d_ownedRingInfo;
   const RingInfo *d_ringInfo;
   std::vector<BondCount> d_ringBondCountVect;
   boost::dynamic_bitset<> d_isMCSBond;
@@ -656,8 +657,8 @@ bool ringFusionCheck(const std::uint32_t c1[], const std::uint32_t c2[],
   if (boost::num_edges(target) < boost::num_edges(query)) {
     return true;
   }
-  RingBondCountVect mol1RingBondCountVect(mol1);
-  RingBondCountVect mol2RingBondCountVect(mol2);
+  RingBondCountVect mol1RingBondCountVect(mol1, p);
+  RingBondCountVect mol2RingBondCountVect(mol2, p);
   auto queryEdges = boost::edges(query);
   std::for_each(queryEdges.first, queryEdges.second,
                 [&c1, &c2, &query, &target, &mol1RingBondCountVect,

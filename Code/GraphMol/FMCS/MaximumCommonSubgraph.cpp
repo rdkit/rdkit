@@ -10,6 +10,7 @@
 #include <list>
 #include <algorithm>
 #include <cmath>
+#include "../MolOps.h"
 #include "../QueryAtom.h"
 #include "../QueryBond.h"
 #include "../SmilesParse/SmilesWrite.h"
@@ -438,85 +439,373 @@ void MaximumCommonSubgraph::makeInitialSeeds() {
   }
 }
 
+bool isBondRingEligible(const Bond *b, const RingInfo *ri) {
+  const auto bt = b->getBondType();
+  if (bt == Bond::ZERO || bt == Bond::HYDROGEN || isDative(bt)) {
+    return ri && ri->isInitialized() && ri->numBondRings(b->getIdx()) > 0;
+  }
+  return true;
+}
+
+void buildSymmetrizedRingInfo(const ROMol &mol, RingInfo &out) {
+  const auto *origRi = mol.getRingInfo();
+  RWMol topoMol;
+  const auto nAtoms = mol.getNumAtoms();
+  for (unsigned int ai = 0; ai < nAtoms; ++ai) {
+    topoMol.addAtom(new Atom(6), false, true);
+  }
+  const auto nBonds = mol.getNumBonds();
+  for (unsigned int bi = 0; bi < nBonds; ++bi) {
+    const auto *b = mol.getBondWithIdx(bi);
+    const auto bt =
+        isBondRingEligible(b, origRi) ? Bond::SINGLE : Bond::ZERO;
+    topoMol.addBond(b->getBeginAtomIdx(), b->getEndAtomIdx(), bt);
+  }
+  MolOps::symmetrizeSSSR(topoMol);
+  out = *topoMol.getRingInfo();
+}
+
+const RingInfo *getSymmetrizedRingInfo(const ROMol &mol,
+                                       const MCSParameters *p,
+                                       RingInfo &ownedFallback) {
+  const auto *ri = mol.getRingInfo();
+  if (!ri || !ri->isInitialized() || !ri->numRings() || ri->isSymmSssr()) {
+    return ri;
+  }
+  const auto *ip = dynamic_cast<const detail::MCSParametersInternal *>(p);
+  if (ip) {
+    const auto it = ip->SymmetrizedRingInfo.find(&mol);
+    if (it != ip->SymmetrizedRingInfo.end()) {
+      return &it->second;
+    }
+  }
+  buildSymmetrizedRingInfo(mol, ownedFallback);
+  return &ownedFallback;
+}
+
 namespace {
 
-bool checkIfRingsAreClosed(const Seed &fs, bool noLoneRingAtoms) {
+bool checkIfRingsAreClosed(const Seed &fs, bool noLoneRingAtoms,
+                           const MCSParameters &p) {
   if (fs.MoleculeFragment.Bonds.empty() && fs.MoleculeFragment.Atoms.empty()) {
     return true;
   }
   const auto &om = fs.MoleculeFragment.Atoms.front()->getOwningMol();
-  const auto ri = om.getRingInfo();
+  RingInfo fallbackRi;
+  const auto ri = getSymmetrizedRingInfo(om, &p, fallbackRi);
   if (!ri->numRings()) {
     return true;
   }
-  boost::dynamic_bitset<> mcsBonds(om.getNumBonds());
-  boost::dynamic_bitset<> mcsNonFusedRings(ri->numRings());
-  boost::dynamic_bitset<> mcsFusedRings(ri->numRings());
-  for (const auto &bond : fs.MoleculeFragment.Bonds) {
-    auto bi = bond->getIdx();
-    mcsBonds.set(bi);
-    if (ri->numBondRings(bi) == 1) {
-      mcsNonFusedRings.set(ri->bondMembers(bi).front());
-    }
+
+  const size_t nV = fs.MoleculeFragment.Atoms.size();
+  const size_t nE = fs.MoleculeFragment.Bonds.size();
+  std::vector<int> atomToLocal(om.getNumAtoms(), -1);
+  for (size_t i = 0; i < nV; ++i) {
+    atomToLocal[fs.MoleculeFragment.Atoms[i]->getIdx()] = static_cast<int>(i);
   }
-  for (unsigned int ringIdx = 0; ringIdx < mcsNonFusedRings.size(); ++ringIdx) {
-    if (!mcsNonFusedRings.test(ringIdx)) {
+
+  std::vector<std::vector<std::pair<size_t, size_t>>> adj(nV);
+  for (size_t ei = 0; ei < nE; ++ei) {
+    const auto *b = fs.MoleculeFragment.Bonds[ei];
+    const int u = atomToLocal[b->getBeginAtomIdx()];
+    const int v = atomToLocal[b->getEndAtomIdx()];
+    if (u < 0 || v < 0) {
+      return false;
+    }
+    if (!ri->numBondRings(b->getIdx())) {
       continue;
     }
-    const auto ringBonds = ri->bondRings().at(ringIdx);
-    for (const auto &bi : ringBonds) {
-      bool keepBond = false;
-      for (unsigned int memberOf : ri->bondMembers(bi)) {
-        if (memberOf == ringIdx) {
-          keepBond = true;
-        } else if (mcsNonFusedRings.test(memberOf)) {
-          keepBond = false;
+    adj[u].emplace_back(static_cast<size_t>(v), ei);
+    adj[v].emplace_back(static_cast<size_t>(u), ei);
+  }
+
+  std::vector<int> disc(nV, -1);
+  std::vector<int> low(nV, -1);
+  boost::dynamic_bitset<> isBridge(nE);
+  int timer = 0;
+  auto dfs = [&](auto &self, size_t u, size_t parentEdge) -> void {
+    disc[u] = low[u] = timer++;
+    for (const auto &[v, ei] : adj[u]) {
+      if (ei == parentEdge) {
+        continue;
+      }
+      if (disc[v] < 0) {
+        self(self, v, ei);
+        low[u] = std::min(low[u], low[v]);
+        if (low[v] > disc[u]) {
+          isBridge.set(ei);
+        }
+      } else {
+        low[u] = std::min(low[u], disc[v]);
+      }
+    }
+  };
+  for (size_t u = 0; u < nV; ++u) {
+    if (disc[u] < 0) {
+      dfs(dfs, u, nE);
+    }
+  }
+
+  boost::dynamic_bitset<> atomInCycle(nV);
+  for (size_t ei = 0; ei < nE; ++ei) {
+    const auto *b = fs.MoleculeFragment.Bonds[ei];
+    if (!ri->numBondRings(b->getIdx())) {
+      continue;
+    }
+    if (isBridge.test(ei)) {
+      return false;
+    }
+    atomInCycle.set(
+        static_cast<size_t>(atomToLocal[b->getBeginAtomIdx()]));
+    atomInCycle.set(static_cast<size_t>(atomToLocal[b->getEndAtomIdx()]));
+  }
+
+  if (noLoneRingAtoms) {
+    for (size_t u = 0; u < nV; ++u) {
+      if (ri->numAtomRings(fs.MoleculeFragment.Atoms[u]->getIdx()) > 0 &&
+          !atomInCycle.test(u)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+using CycleAtomPairs =
+    std::vector<std::vector<std::pair<unsigned int, unsigned int>>>;
+
+CycleAtomPairs extractFragmentSSSRCycles(
+    const std::vector<const Atom *> &atoms,
+    const std::vector<const Bond *> &bonds) {
+  CycleAtomPairs cycles;
+  const size_t nV = atoms.size();
+  const size_t nE = bonds.size();
+  if (nV == 0 || nE == 0) {
+    return cycles;
+  }
+  const auto &om = atoms.front()->getOwningMol();
+  const auto *omRi = om.getRingInfo();
+  std::vector<int> atomToLocal(om.getNumAtoms(), -1);
+  for (size_t i = 0; i < nV; ++i) {
+    atomToLocal[atoms[i]->getIdx()] = static_cast<int>(i);
+  }
+  std::vector<std::vector<size_t>> adj(nV);
+  size_t nRingEligible = 0;
+  for (const auto *b : bonds) {
+    const int u = atomToLocal[b->getBeginAtomIdx()];
+    const int v = atomToLocal[b->getEndAtomIdx()];
+    if (u < 0 || v < 0) {
+      return cycles;
+    }
+    if (!isBondRingEligible(b, omRi)) {
+      continue;
+    }
+    ++nRingEligible;
+    adj[static_cast<size_t>(u)].push_back(static_cast<size_t>(v));
+    adj[static_cast<size_t>(v)].push_back(static_cast<size_t>(u));
+  }
+  size_t numComps = 0;
+  std::vector<unsigned char> vis(nV, 0);
+  std::vector<size_t> stack;
+  for (size_t i = 0; i < nV; ++i) {
+    if (vis[i]) {
+      continue;
+    }
+    ++numComps;
+    vis[i] = 1;
+    stack.push_back(i);
+    while (!stack.empty()) {
+      const size_t u = stack.back();
+      stack.pop_back();
+      for (const size_t v : adj[u]) {
+        if (!vis[v]) {
+          vis[v] = 1;
+          stack.push_back(v);
+        }
+      }
+    }
+  }
+  if (nRingEligible + numComps <= nV) {
+    return cycles;
+  }
+
+  RWMol fragMol;
+  for (size_t i = 0; i < nV; ++i) {
+    fragMol.addAtom(new Atom(6), false, true);
+  }
+  for (const auto *b : bonds) {
+    if (!isBondRingEligible(b, omRi)) {
+      continue;
+    }
+    const auto u =
+        static_cast<unsigned int>(atomToLocal[b->getBeginAtomIdx()]);
+    const auto v = static_cast<unsigned int>(atomToLocal[b->getEndAtomIdx()]);
+    fragMol.addBond(u, v, Bond::SINGLE);
+  }
+  MolOps::symmetrizeSSSR(fragMol);
+  const auto *fragRi = fragMol.getRingInfo();
+  if (!fragRi || !fragRi->numRings()) {
+    return cycles;
+  }
+  cycles.reserve(fragRi->numRings());
+  for (const auto &bondRing : fragRi->bondRings()) {
+    std::vector<std::pair<unsigned int, unsigned int>> cycle;
+    cycle.reserve(bondRing.size());
+    for (const int bi : bondRing) {
+      const auto *fb = fragMol.getBondWithIdx(static_cast<unsigned int>(bi));
+      cycle.emplace_back(fb->getBeginAtomIdx(), fb->getEndAtomIdx());
+    }
+    cycles.push_back(std::move(cycle));
+  }
+  return cycles;
+}
+
+bool areCyclesSSSRRings(const CycleAtomPairs &cycles, const ROMol &mol,
+                        const std::vector<unsigned int> &fragToMolAtom,
+                        const MCSParameters *p) {
+  if (cycles.empty()) {
+    return true;
+  }
+  RingInfo fallbackRi;
+  const auto *ri = getSymmetrizedRingInfo(mol, p, fallbackRi);
+  if (!ri || !ri->isInitialized() || !ri->numRings()) {
+    return true;
+  }
+  const auto &molBondRings = ri->bondRings();
+  for (const auto &cycle : cycles) {
+    const auto *b0 = mol.getBondBetweenAtoms(
+        fragToMolAtom[cycle.front().first],
+        fragToMolAtom[cycle.front().second]);
+    if (!b0) {
+      return false;
+    }
+    bool foundRing = false;
+    for (const int ringIdx : ri->bondMembers(b0->getIdx())) {
+      if (molBondRings.at(ringIdx).size() != cycle.size()) {
+        continue;
+      }
+      bool allInRing = true;
+      for (size_t k = 1; k < cycle.size(); ++k) {
+        const auto *bk = mol.getBondBetweenAtoms(
+            fragToMolAtom[cycle[k].first], fragToMolAtom[cycle[k].second]);
+        if (!bk) {
+          return false;
+        }
+        const auto &members = ri->bondMembers(bk->getIdx());
+        if (std::find(members.begin(), members.end(), ringIdx) ==
+            members.end()) {
+          allInRing = false;
           break;
         }
       }
-      if (keepBond && !mcsBonds.test(bi)) {
-        return false;
+      if (allInRing) {
+        foundRing = true;
+        break;
       }
     }
-  }
-  if (noLoneRingAtoms) {
-    for (const auto &atom : fs.MoleculeFragment.Atoms) {
-      auto ai = atom->getIdx();
-      const auto &ringIndices = ri->atomMembers(ai);
-      if (!ringIndices.empty() &&
-          !std::any_of(ringIndices.begin(), ringIndices.end(),
-                       [&mcsNonFusedRings](const auto &ringIdx) {
-                         return mcsNonFusedRings.test(ringIdx);
-                       })) {
-        return false;
-      }
+    if (!foundRing) {
+      return false;
     }
   }
-  if (mcsNonFusedRings.none()) {
-    for (const auto &bond : fs.MoleculeFragment.Bonds) {
-      auto bi = bond->getIdx();
-      if (ri->numBondRings(bi) > 1) {
-        for (auto ringIdx : ri->bondMembers(bi)) {
-          mcsFusedRings.set(ringIdx);
-        }
-      }
-    }
+  return true;
+}
+
+struct RingFusionCycleCheckParams : public MCSParameters {
+  RingFusionCycleCheckParams(const MCSParameters *p) : MCSParameters(p) {}
+  const CycleAtomPairs *cycles = nullptr;
+  const MCSParameters *origParams = nullptr;
+};
+
+bool finalMatchWithCycleFusionCheck(const std::uint32_t c1[],
+                                    const std::uint32_t c2[],
+                                    const ROMol &mol1,
+                                    const FMCS::Graph &query,
+                                    const ROMol &mol2,
+                                    const FMCS::Graph &target,
+                                    const MCSParameters *p) {
+  const auto *rp = static_cast<const RingFusionCycleCheckParams *>(p);
+  if (rp->origParams->FinalMatchChecker &&
+      !rp->origParams->FinalMatchChecker(c1, c2, mol1, query, mol2, target,
+                                         rp->origParams)) {
+    return false;
   }
-  if (mcsFusedRings.any()) {
-    for (unsigned int ringIdx = 0; ringIdx < mcsFusedRings.size(); ++ringIdx) {
-      if (!mcsFusedRings.test(ringIdx)) {
-        continue;
-      }
-      const auto ringBondIndices = ri->bondRings().at(ringIdx);
-      if (std::all_of(
-              ringBondIndices.begin(), ringBondIndices.end(),
-              [&mcsBonds](const auto &bi) { return mcsBonds.test(bi); })) {
+  const auto nV = static_cast<unsigned int>(boost::num_vertices(query));
+  std::vector<unsigned int> fragToTargetAtom(nV);
+  for (unsigned int k = 0; k < nV; ++k) {
+    fragToTargetAtom[c1[k]] = target[c2[k]];
+  }
+  return areCyclesSSSRRings(*rp->cycles, mol2, fragToTargetAtom,
+                            rp->origParams);
+}
+
+bool prepareCycleFusionMatchParams(
+    const std::vector<const Atom *> &atoms,
+    const std::vector<const Bond *> &bonds, const ROMol &query,
+    const MCSParameters &p, CycleAtomPairs &cycles,
+    RingFusionCycleCheckParams &checkParams,
+    const MCSParameters *&effectiveParams) {
+  effectiveParams = &p;
+  if (!(p.BondCompareParameters.MatchFusedRings ||
+        p.BondCompareParameters.MatchFusedRingsStrict)) {
+    return true;
+  }
+  cycles = extractFragmentSSSRCycles(atoms, bonds);
+  if (cycles.empty()) {
+    return true;
+  }
+  std::vector<unsigned int> fragToQueryAtom(atoms.size());
+  for (size_t i = 0; i < atoms.size(); ++i) {
+    fragToQueryAtom[i] = atoms[i]->getIdx();
+  }
+  const bool queryHonors =
+      areCyclesSSSRRings(cycles, query, fragToQueryAtom, &p);
+  if (p.BondCompareParameters.MatchFusedRingsStrict && !queryHonors) {
+    return false;
+  }
+  if (p.BondCompareParameters.MatchFusedRingsStrict || !queryHonors) {
+    checkParams = RingFusionCycleCheckParams(&p);
+    checkParams.cycles = &cycles;
+    checkParams.origParams = &p;
+    checkParams.FinalMatchChecker = &finalMatchWithCycleFusionCheck;
+    effectiveParams = &checkParams;
+  }
+  return true;
+}
+
+bool checkIfRingsHonorFusion(const FMCS::MolFragment &f, const ROMol &query,
+                             const std::vector<Target> &targets,
+                             unsigned int thresholdCount,
+                             const MCSParameters &p) {
+  CycleAtomPairs cycles;
+  RingFusionCycleCheckParams checkParams(&p);
+  const MCSParameters *effectiveParams = &p;
+  if (!prepareCycleFusionMatchParams(f.Atoms, f.Bonds, query, p, cycles,
+                                     checkParams, effectiveParams)) {
+    return false;
+  }
+  if (effectiveParams == &p) {
+    return true;
+  }
+  Seed seed;
+  seed.ExcludedBonds.resize(query.getNumBonds(), false);
+  for (const auto &atom : f.Atoms) {
+    seed.addAtom(atom);
+  }
+  for (const auto &bond : f.Bonds) {
+    seed.addBond(bond);
+  }
+  unsigned int matchedTargets = 0;
+  for (const auto &target : targets) {
+    if (SubstructMatchCustomTable(
+            target.Topology, *target.Molecule, seed.Topology, query,
+            target.AtomMatchTable, target.BondMatchTable, effectiveParams,
+            nullptr)) {
+      if (++matchedTargets >= thresholdCount) {
         return true;
       }
     }
-    return false;
   }
-  return true;
+  return false;
 }
 
 bool checkIfShouldAcceptMCS(const FMCS::MolFragment &f, const ROMol &query,
@@ -534,11 +823,18 @@ bool checkIfShouldAcceptMCS(const FMCS::MolFragment &f, const ROMol &query,
   for (const auto &bond : f.Bonds) {
     seed.addBond(bond);
   }
+  CycleAtomPairs cycles;
+  RingFusionCycleCheckParams checkParams(&p);
+  const MCSParameters *effectiveParams = &p;
+  if (!prepareCycleFusionMatchParams(f.Atoms, f.Bonds, query, p, cycles,
+                                     checkParams, effectiveParams)) {
+    return false;
+  }
   for (const auto &target : targets) {
     match_V_t match;
     bool targetMatched = SubstructMatchCustomTable(
         target.Topology, *target.Molecule, seed.Topology, query,
-        target.AtomMatchTable, target.BondMatchTable, &p, &match);
+        target.AtomMatchTable, target.BondMatchTable, effectiveParams, &match);
     // it is OK to skip non-matches here as threshold could be < 1.0;
     // we only want to triage matches
     if (!targetMatched) {
@@ -619,7 +915,13 @@ bool MaximumCommonSubgraph::growSeeds() {
         // #945: test here to see if the MCS actually has all rings closed
         if (possibleMCS && Parameters.BondCompareParameters.CompleteRingsOnly) {
           possibleMCS = checkIfRingsAreClosed(
-              fs, Parameters.AtomCompareParameters.CompleteRingsOnly);
+              fs, Parameters.AtomCompareParameters.CompleteRingsOnly,
+              Parameters);
+        }
+        if (possibleMCS) {
+          possibleMCS = checkIfRingsHonorFusion(
+              fs.MoleculeFragment, *QueryMolecule, Targets, ThresholdCount,
+              Parameters);
         }
         if (possibleMCS) {
           possibleMCS = checkIfShouldAcceptMCS(
@@ -713,11 +1015,17 @@ MaximumCommonSubgraph::generateResultSMARTSAndQueryMol(
 
   std::vector<unsigned int> matchedTargetIndices;
   if (!mcsIdx.Bonds.empty()) {
+    CycleAtomPairs cycles;
+    RingFusionCycleCheckParams checkParams(&Parameters);
+    const MCSParameters *effectiveParams = &Parameters;
+    prepareCycleFusionMatchParams(mcsIdx.Atoms, mcsIdx.Bonds,
+                                  *mcsIdx.QueryMolecule, Parameters, cycles,
+                                  checkParams, effectiveParams);
     for (const auto &tag : mcsIdx.Targets) {
       match_V_t match;  // THERE IS NO Bonds match INFO !!!!
       bool target_matched = SubstructMatchCustomTable(
           tag.Topology, *tag.Molecule, seed.Topology, *QueryMolecule,
-          tag.AtomMatchTable, tag.BondMatchTable, &Parameters, &match);
+          tag.AtomMatchTable, tag.BondMatchTable, effectiveParams, &match);
       if (!target_matched) {
         continue;
       }
@@ -756,7 +1064,9 @@ MaximumCommonSubgraph::generateResultSMARTSAndQueryMol(
   // create molecule from MCS for MolToSmarts()
   auto mol = new RWMol();
   ROMOL_SPTR molSptr(mol);
-  const auto ri = mcsIdx.QueryMolecule->getRingInfo();
+  RingInfo fallbackRi;
+  const auto ri =
+      getSymmetrizedRingInfo(*mcsIdx.QueryMolecule, &Parameters, fallbackRi);
   boost::dynamic_bitset<> mcsRingIsComplete;
   bool needAtomRingQueries =
       (Parameters.AtomCompareParameters.RingMatchesRingOnly ||
@@ -875,11 +1185,19 @@ bool MaximumCommonSubgraph::createSeedFromMCS(size_t newQueryTarget,
 
   const Target &newQuery = McsIdx.Targets.at(newQueryTarget);
 
+  CycleAtomPairs cycles;
+  RingFusionCycleCheckParams checkParams(&Parameters);
+  const MCSParameters *effectiveParams = &Parameters;
+  if (!prepareCycleFusionMatchParams(McsIdx.Atoms, McsIdx.Bonds,
+                                     *McsIdx.QueryMolecule, Parameters, cycles,
+                                     checkParams, effectiveParams)) {
+    return false;
+  }
   match_V_t match;
   bool target_matched = SubstructMatchCustomTable(
       newQuery.Topology, *newQuery.Molecule, mcs.Topology,
       *McsIdx.QueryMolecule, newQuery.AtomMatchTable, newQuery.BondMatchTable,
-      &Parameters, &match);
+      effectiveParams, &match);
   if (!target_matched) {
     return false;
   }
@@ -952,9 +1270,14 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
   boost::dynamic_bitset<> faked_ring_info(src_mols.size());
   for (const auto &src_mol : src_mols) {
     Molecules.push_back(src_mol.get());
-    if (!Molecules.back()->getRingInfo()->isInitialized()) {
-      Molecules.back()->getRingInfo()->initialize();  // but do not fill out !!!
+    auto *ri = Molecules.back()->getRingInfo();
+    if (!ri->isInitialized()) {
+      ri->initialize();  // but do not fill out !!!
       faked_ring_info.set(i);
+    } else if (ri->numRings() > 0 && !ri->isSymmSssr()) {
+      buildSymmetrizedRingInfo(
+          *Molecules.back(),
+          Parameters.SymmetrizedRingInfo[Molecules.back()]);
     }
     ++i;
   }
@@ -994,6 +1317,7 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
     if (getMaxNumberBonds() == 0) {
       McsIdx = MCS();      // clear
       makeInitialSeeds();  // check all possible initial seeds
+      areSeedsEmpty = Seeds.empty();
       if (!areSeedsEmpty) {
         const Seed &fs = Seeds.front();
         if ((1 == getMaxNumberBonds() ||

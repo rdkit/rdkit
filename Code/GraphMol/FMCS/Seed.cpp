@@ -71,7 +71,8 @@ boost::dynamic_bitset<> Seed::addNewBondsToSeed(const ROMol &qmol,
 bool Seed::canAddAllNonFusedRingBondsConnectedToBond(
     const Atom &srcAtom, const Bond &bond, MaximumCommonSubgraph &mcs) const {
   const auto &mol = bond.getOwningMol();
-  const auto ri = mol.getRingInfo();
+  RingInfo fallbackRi;
+  const auto ri = getSymmetrizedRingInfo(mol, &mcs.parameters(), fallbackRi);
   int bondIdx = bond.getIdx();
   const auto bondRings = ri->bondRings().at(ri->bondMembers(bondIdx).front());
   std::set<unsigned int> nonFusedRingBondIndices;
@@ -141,7 +142,10 @@ void Seed::addNewBondFromAtom(const Atom &srcAtom, const Bond &bond) const {
 
 void Seed::fillNewBonds(const ROMol &qmol, MaximumCommonSubgraph *mcs) const {
   auto excludedBonds = ExcludedBonds;
-  const auto ri = qmol.getRingInfo();
+  RingInfo fallbackRi;
+  const auto ri =
+      mcs ? getSymmetrizedRingInfo(qmol, &mcs->parameters(), fallbackRi)
+          : qmol.getRingInfo();
   // all atoms added on previous growing only
   for (unsigned int srcAtomIdx = LastAddedAtomsBeginIdx;
        srcAtomIdx < getNumAtoms(); ++srcAtomIdx) {
