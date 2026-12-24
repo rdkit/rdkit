@@ -1,0 +1,80 @@
+#
+#  Copyright (C) 2026 Greg Landrum and other RDKit contributors
+#
+#   @@ All Rights Reserved @@
+#  This file is part of the RDKit.
+#  The contents are covered by the terms of the BSD license
+#  which is included in the file license.txt, found at the root
+#  of the RDKit source tree.
+#
+import math
+import unittest
+
+import numpy as np
+
+from rdkit import Chem, Geometry
+from rdkit.Chem import AllChem
+from rdkit.Chem import rdElectrostaticPotential as rdESP
+from rdkit.Chem import rdPartialCharges
+
+BOHR = 0.529177210903
+
+
+class TestCase(unittest.TestCase):
+
+  def testPointInputs(self):
+    mol = Chem.MolFromSmiles('[Na+].[Cl-] |(-1,0,0;1,0,0)|')
+    self.assertIsNotNone(mol)
+    charges = [0.5, -0.5]
+    pts = [(-3.0, 0.0, 0.0), (0.0, 2.0, 0.0), (2.0, 1.0, 0.5)]
+    expected = rdESP.ComputeESP(mol, charges, pts)
+    self.assertAlmostEqual(expected[0], (0.5 / 2 - 0.5 / 4) * BOHR, places=12)
+    self.assertAlmostEqual(expected[1], 0.0, places=12)
+
+    variants = [
+      [list(p) for p in pts],
+      [Geometry.Point3D(*p) for p in pts],
+      np.array(pts),
+      tuple(pts),
+    ]
+    for v in variants:
+      chgs = np.array(charges)
+      esp = rdESP.ComputeESP(mol, chgs, v)
+      np.testing.assert_allclose(esp, expected, rtol=1e-14)
+
+  def testRealMolecule(self):
+    mol = Chem.MolFromSmiles(
+      'O=C([O-])CO |(0.854493,1.63025,-0.192811;0.941006,0.396295,0.0290464;2.194,-0.226384,0.124743;-0.279758,-0.454439,0.199217;-1.35141,0.427266,0.0542741)|'
+    )
+    rdPartialCharges.ComputeGasteigerCharges(mol)
+    charges = [a.GetDoubleProp('_GasteigerCharge') for a in mol.GetAtoms()]
+    pos = mol.GetConformer().GetPositions()
+
+    rng = np.random.default_rng(42)
+    dirs = rng.normal(size=(500, 3))
+    dirs /= np.linalg.norm(dirs, axis=1)[:, np.newaxis]
+    points = pos.mean(axis=0) + 6.0 * dirs
+
+    esp = rdESP.ComputeESP(mol, charges, points)
+    dists = np.linalg.norm(points[:, np.newaxis, :] - pos[np.newaxis, :, :], axis=2)
+    ref = (np.array(charges)[np.newaxis, :] / (dists / BOHR)).sum(axis=1)
+    np.testing.assert_allclose(esp, ref, rtol=1e-10)
+    # the molecule is an anion, so the ESP is negative on average
+    self.assertLess(esp.mean(), 0.0)
+
+  def testConformers(self):
+    mol = Chem.MolFromSmiles('[Na+] |(0,0,0)|')
+    self.assertIsNotNone(mol)
+    conf = Chem.Conformer(1)
+    conf.SetAtomPosition(0, Geometry.Point3D(BOHR, 0, 0))
+    conf.SetId(5)
+    mol.AddConformer(conf)
+    pts = [(2 * BOHR, 0, 0)]
+    self.assertAlmostEqual(rdESP.ComputeESP(mol, [1.0], pts, confId=0)[0], 0.5, places=10)
+    self.assertAlmostEqual(rdESP.ComputeESP(mol, [1.0], pts, confId=5)[0], 1.0, places=10)
+    with self.assertRaises(ValueError):
+      rdESP.ComputeESP(mol, [1.0], pts, confId=3)
+
+
+if __name__ == '__main__':
+  unittest.main()
