@@ -2190,6 +2190,44 @@ std::string get_bond_config_block(
     const std::vector<unsigned int> &bondOrder, bool coordsIncluded,
     std::map<int, std::unique_ptr<RDKit::Chirality::WedgeInfoBase>> &wedgeBonds,
     bool atropisomerOnly = false) {
+  // Acyclic STEREOANY may have no existing wiggly bond (e.g. after an
+  // InChI round trip). Extend the wedge map only for CXSMILES output; mol
+  // file writing and depiction retain their own double bond conventions.
+  if (!atropisomerOnly) {
+    std::vector<unsigned int> bondRanks(mol.getNumBonds(), bondOrder.size());
+    for (unsigned int i = 0; i < bondOrder.size(); ++i) {
+      bondRanks[bondOrder[i]] = i;
+    }
+    for (auto idx : bondOrder) {
+      const auto doubleBond = mol.getBondWithIdx(idx);
+      if (doubleBond->getBondType() != Bond::DOUBLE ||
+          doubleBond->getStereo() != Bond::STEREOANY ||
+          doubleBond->getStereoAtoms().empty() ||
+          doubleBond->hasProp(common_properties::_MolFileBondStereo)) {
+        continue;
+      }
+      // Ring double bonds are serialized separately as ctu:.
+      if (!mol.getRingInfo()->isInitialized()) {
+        MolOps::findSSSR(mol);
+      }
+      if (mol.getRingInfo()->numBondRings(idx)) {
+        continue;
+      }
+      const auto bond =
+          Chirality::pickBondToWiggle(doubleBond, wedgeBonds, bondRanks);
+      if (!bond || bondRanks[bond->getIdx()] == bondOrder.size()) {
+        continue;
+      }
+      auto start = bond->getBeginAtomIdx();
+      if (start != doubleBond->getBeginAtomIdx() &&
+          start != doubleBond->getEndAtomIdx()) {
+        start = bond->getEndAtomIdx();
+      }
+      wedgeBonds.emplace(bond->getIdx(),
+                         std::make_unique<Chirality::WedgeInfoWiggly>(start));
+    }
+  }
+
   std::map<std::string, std ::vector<std::string>> wParts;
   for (unsigned int i = 0; i < bondOrder.size(); ++i) {
     auto idx = bondOrder[i];
@@ -2208,6 +2246,21 @@ std::string get_bond_config_block(
         break;
       default:
         bd = Bond::BondDir::NONE;
+    }
+
+    // Wiggly assignments have an explicit direction and start atom, so
+    // they do not require a conformer. This also covers _UnknownStereo
+    // annotations reserved by pickBondsToWedge().
+    if (!atropisomerOnly) {
+      const auto it = wedgeBonds.find(idx);
+      if (it != wedgeBonds.end() &&
+          it->second->getType() ==
+              Chirality::WedgeInfoType::WedgeInfoTypeWiggly) {
+        bd = Bond::BondDir::UNKNOWN;
+        wedgeStartAtomIdx = it->second->getIdx();
+      } else if (Chirality::detail::hasUnknownStereoAnnotation(bond)) {
+        bd = Bond::BondDir::UNKNOWN;
+      }
     }
 
     if (atropisomerOnly && bd == Bond::BondDir::NONE) {
@@ -2333,7 +2386,7 @@ std::string get_bond_config_block(
           case 1:
             bd = Bond::BondDir::BEGINWEDGE;
             break;
-          case 3:
+          case 4:
             bd = Bond::BondDir::UNKNOWN;
             break;
           case 6:

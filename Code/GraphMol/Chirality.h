@@ -360,6 +360,19 @@ RDKIT_GRAPHMOL_EXPORT void setStereoForBond(ROMol &mol, Bond *bond,
                                             bool useCXSmilesOrdering = false);
 }  // namespace detail
 
+//! Select a single bond to mark a double bond as explicitly unknown.
+//! The caller decides which double bonds should be marked. Returns nullptr
+//! if an adjacent wiggly bond already marks it or there is no unreserved,
+//! unambiguous candidate. Existing wedge assignments are never changed.
+//! If supplied, bondRanks
+//! (indexed by bond index) determines the preference between candidates;
+//! otherwise bond indices are used. The caller should start the wiggly bond
+//! at the end of the double bond shared with the selected single bond.
+RDKIT_GRAPHMOL_EXPORT const Bond *pickBondToWiggle(
+    const Bond *doubleBond,
+    const std::map<int, std::unique_ptr<WedgeInfoBase>> &wedgeBonds,
+    const std::vector<unsigned int> &bondRanks = {});
+
 //! picks the bonds which should be wedged
 /// returns a map from bond idx -> controlling atom idx
 RDKIT_GRAPHMOL_EXPORT

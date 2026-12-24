@@ -699,6 +699,209 @@ TEST_CASE("github #6050: stereogroups not combined") {
   }
 }
 
+TEST_CASE(
+    "CXSMILES writer preserves explicit acyclic double bond unknown stereo",
+    "[cxsmiles][stereoany]") {
+  const auto legacy = GENERATE(true, false);
+  UseLegacyStereoPerceptionFixture fixture(legacy);
+  CAPTURE(legacy);
+
+  auto setUnknown = [](ROMol &mol, unsigned int begin, unsigned int end,
+                       unsigned int left, unsigned int right) {
+    auto bond = mol.getBondBetweenAtoms(begin, end);
+    REQUIRE(bond);
+    bond->setStereoAtoms(left, right);
+    bond->setStereo(Bond::STEREOANY);
+  };
+  auto checkRoundTrip = [](const std::string &out, unsigned int expectedWiggly,
+                           unsigned int expectedUnknown) {
+    CAPTURE(out);
+    auto parsed = v2::SmilesParse::MolFromSmiles(out);
+    REQUIRE(parsed);
+    unsigned int wiggly = 0;
+    unsigned int unknown = 0;
+    for (const auto bond : parsed->bonds()) {
+      if (canHaveDirection(*bond) &&
+          Chirality::detail::hasUnknownStereoAnnotation(bond)) {
+        ++wiggly;
+      }
+      if (bond->getBondType() == Bond::DOUBLE &&
+          bond->getStereo() == Bond::STEREOANY) {
+        ++unknown;
+      }
+    }
+    CHECK(wiggly == expectedWiggly);
+    CHECK(unknown == expectedUnknown);
+    return parsed;
+  };
+
+  SECTION("acyclic STEREOANY with stereo atoms") {
+    auto m = "CC=CC"_smiles;
+    REQUIRE(m);
+    setUnknown(*m, 1, 2, 0, 3);
+    const auto out = MolToCXSmiles(*m);
+    CHECK(out.find("w:") != std::string::npos);
+    checkRoundTrip(out, 1, 1);
+    // The synthetic wiggly annotation is not applied to the input molecule.
+    CHECK(m->getBondWithIdx(0)->getBondDir() == Bond::NONE);
+    CHECK(m->getBondWithIdx(2)->getBondDir() == Bond::NONE);
+    CHECK(MolToCXSmiles(*m) == out);
+    CHECK(MolToCXSmiles(*m, false) == "CC=CC");
+    SmilesWriteParams ps;
+    CHECK(MolToCXSmiles(*m, ps,
+                        SmilesWrite::CXSmilesFields::CX_BOND_ATROPISOMER) ==
+          "CC=CC");
+  }
+
+  SECTION("ring STEREOANY uses ctu, not w") {
+    auto m = "C1CC=CCCCC1"_smiles;
+    REQUIRE(m);
+    setUnknown(*m, 2, 3, 1, 4);
+    const auto out = MolToCXSmiles(*m);
+    CHECK(out.find("w:") == std::string::npos);
+    CHECK(out.find("ctu:") != std::string::npos);
+    checkRoundTrip(out, 0, 1);
+  }
+
+  SECTION("existing wiggly marker is idempotent") {
+    auto m = "CC=CC |w:0.0|"_smiles;
+    REQUIRE(m);
+    const auto out = MolToCXSmiles(*m);
+    CHECK(out == "CC=CC |w:0.0|");
+    auto parsed = checkRoundTrip(out, 1, 1);
+    CHECK(MolToCXSmiles(*parsed) == out);
+  }
+
+  SECTION("empty stereo atoms and unspecified stereo are unchanged") {
+    auto m = "CC=CC"_smiles;
+    REQUIRE(m);
+    CHECK(MolToCXSmiles(*m) == "CC=CC");
+    m->getBondBetweenAtoms(1, 2)->setStereo(Bond::STEREOANY);
+    REQUIRE(m->getBondBetweenAtoms(1, 2)->getStereoAtoms().empty());
+    CHECK(MolToCXSmiles(*m) == "CC=CC");
+  }
+
+  SECTION("crossed molfile double bond retains existing behavior") {
+    auto m = "CC=CC"_smiles;
+    REQUIRE(m);
+    setUnknown(*m, 1, 2, 0, 3);
+    m->getBondBetweenAtoms(1, 2)->setProp(common_properties::_MolFileBondStereo,
+                                          3);
+    CHECK(MolToCXSmiles(*m) == "CC=CC");
+  }
+
+  SECTION("adjacent molfile CFG=2 is emitted exactly once") {
+    auto m = "CC=CC"_smiles;
+    REQUIRE(m);
+    setUnknown(*m, 1, 2, 0, 3);
+    m->getBondWithIdx(0)->setProp(common_properties::_MolFileBondCfg, 2u);
+    const auto out = MolToCXSmiles(*m);
+    CHECK(out == "CC=CC |w:0.0|");
+    checkRoundTrip(out, 1, 1);
+  }
+
+  SECTION(
+      "existing direction or property-only annotation without coordinates") {
+    auto m = "CC=CC"_smiles;
+    REQUIRE(m);
+    setUnknown(*m, 1, 2, 0, 3);
+    auto bond = m->getBondWithIdx(0);
+    // No CFG property: this covers the annotation forms recognized by #9637.
+    const bool propertyOnly = GENERATE(true, false);
+    if (propertyOnly) {
+      bond->setProp(common_properties::_UnknownStereo, 1);
+    } else {
+      bond->setBondDir(Bond::UNKNOWN);
+    }
+    const auto out = MolToCXSmiles(*m);
+    CHECK(out == "CC=CC |w:0.0|");
+    checkRoundTrip(out, 1, 1);
+  }
+
+  SECTION("with coordinate output") {
+    auto m = "CC=CC |(0,0,;1,1,;2,0,;3,1,)|"_smiles;
+    REQUIRE(m);
+    REQUIRE(m->getNumConformers() == 1);
+    setUnknown(*m, 1, 2, 0, 3);
+    checkRoundTrip(MolToCXSmiles(*m), 1, 1);
+    SmilesWriteParams ps;
+    checkRoundTrip(
+        MolToCXSmiles(*m, ps, SmilesWrite::CXSmilesFields::CX_ALL_BUT_COORDS),
+        1, 1);
+  }
+
+  SECTION("do not erase defined stereo on the next double bond") {
+    auto m = "F/C=C/C=CC"_smiles;
+    REQUIRE(m);
+    setUnknown(*m, 3, 4, 2, 5);
+    const auto plain = MolToSmiles(*m);
+    auto parsed = checkRoundTrip(MolToCXSmiles(*m), 1, 1);
+    CHECK(MolToSmiles(*parsed) == plain);
+  }
+
+  SECTION("do not clear a tetrahedral center at the wide end") {
+    auto m = "C[C@H](F)C=CC"_smiles;
+    REQUIRE(m);
+    setUnknown(*m, 3, 4, 1, 5);
+    SmilesWriteParams ps;
+    ps.canonical = false;
+    ps.rootedAtAtom = 0;
+    auto parsed = checkRoundTrip(MolToCXSmiles(*m, ps), 1, 1);
+    CHECK(MolToSmiles(*parsed) == MolToSmiles(*m));
+  }
+
+  SECTION("two adjacent unknown double bonds may share one marker") {
+    auto m = "CC=CC=CC"_smiles;
+    REQUIRE(m);
+    setUnknown(*m, 1, 2, 0, 3);
+    setUnknown(*m, 3, 4, 2, 5);
+    // Reserve both outer single bonds so only the shared bond can be used.
+    std::map<int, std::unique_ptr<Chirality::WedgeInfoBase>> reservations;
+    reservations.emplace(0, std::make_unique<Chirality::WedgeInfoChiral>(0));
+    reservations.emplace(4, std::make_unique<Chirality::WedgeInfoChiral>(5));
+    auto first =
+        Chirality::pickBondToWiggle(m->getBondWithIdx(1), reservations);
+    REQUIRE(first);
+    CHECK(first->getIdx() == 2);
+    reservations.emplace(2, std::make_unique<Chirality::WedgeInfoWiggly>(2));
+    CHECK(Chirality::pickBondToWiggle(m->getBondWithIdx(3), reservations) ==
+          nullptr);
+  }
+
+  SECTION("selection is independent of the CXSMILES eligibility policy") {
+    auto m = "CC=CC"_smiles;
+    REQUIRE(m);
+    const auto doubleBond = m->getBondWithIdx(1);
+    REQUIRE(doubleBond->getStereo() == Bond::STEREONONE);
+    std::map<int, std::unique_ptr<Chirality::WedgeInfoBase>> reservations;
+    REQUIRE(Chirality::pickBondToWiggle(doubleBond, reservations));
+    // A future opt-in depiction policy may select this bond, but normal
+    // CXSMILES output must not infer explicit unknown stereo.
+    CHECK(MolToCXSmiles(*m) == "CC=CC");
+  }
+
+  SECTION("selector skips reserved bonds and tries the other endpoint") {
+    auto m = "CC=CC"_smiles;
+    REQUIRE(m);
+    setUnknown(*m, 1, 2, 0, 3);
+    std::map<int, std::unique_ptr<Chirality::WedgeInfoBase>> reservations;
+    auto doubleBond = m->getBondWithIdx(1);
+    reservations.emplace(0, std::make_unique<Chirality::WedgeInfoChiral>(0));
+    auto picked = Chirality::pickBondToWiggle(doubleBond, reservations);
+    REQUIRE(picked);
+    CHECK(picked->getIdx() == 2);
+    reservations.emplace(2, std::make_unique<Chirality::WedgeInfoChiral>(3));
+    CHECK(Chirality::pickBondToWiggle(doubleBond, reservations) == nullptr);
+    reservations.clear();
+    m->getBondWithIdx(0)->setProp(common_properties::_MolFileBondCfg, 1u);
+    picked = Chirality::pickBondToWiggle(doubleBond, reservations);
+    REQUIRE(picked);
+    CHECK(picked->getIdx() == 2);
+    m->getBondWithIdx(0)->setProp(common_properties::_MolFileBondCfg, 2u);
+    CHECK(Chirality::pickBondToWiggle(doubleBond, reservations) == nullptr);
+  }
+}
+
 class SmilesTest {
  public:
   std::string fileName;
