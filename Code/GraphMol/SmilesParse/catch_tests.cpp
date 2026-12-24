@@ -1061,6 +1061,24 @@ TEST_CASE("Github #4319 add CXSMARTS support") {
     CHECK(MolToCXSmarts(*mol) == "[C&R][C&R][C&R][C&R] |jr:1,2,3,-0|");
   }
 
+  SECTION("joint ring atoms in a CXSMARTS round trip") {
+    auto mol = "CCCC |jr:0,1,-2,-3|"_smarts;
+    REQUIRE(mol);
+    auto cxsmarts = MolToCXSmarts(*mol);
+    CHECK(cxsmarts == "[C&R][C&R][C&R][C&R] |jr:0,1,-2,-3|");
+    std::unique_ptr<RWMol> mol2(SmartsToMol(cxsmarts));
+    REQUIRE(mol2);
+    CHECK(MolToCXSmarts(*mol2) == cxsmarts);
+    auto smol = "CCC1CCC1C1CCC1"_smiles;
+    REQUIRE(smol);
+    CHECK(SubstructMatch(*smol, *mol2).size() == 4);
+
+    // an R in the SMARTS isn't added again
+    auto mol3 = "[CR][C;R]CC |jr:0,1,2|"_smarts;
+    REQUIRE(mol3);
+    CHECK(MolToCXSmarts(*mol3) == "[C&R][C&R][C&R]C |jr:0,1,2|");
+  }
+
   SECTION("CXSMARTS parsing bug") {
     {  // no cxsmarts
       auto mol = "C[C@H]([F,Cl,Br])[C@H](C)[C@@H](C)Br"_smarts;

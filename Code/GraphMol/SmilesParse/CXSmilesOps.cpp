@@ -587,6 +587,30 @@ bool parse_unsaturation(Iterator &first, Iterator last, RDKit::RWMol &mol,
   return true;
 }
 
+namespace {
+// true if every atom matching the query has to be in a ring, i.e. the query
+// is R (AtomInRing, or AtomInNRings without a count) or an AND including it
+bool queryRequiresRing(const RDKit::Atom::QUERYATOM_QUERY *query) {
+  if (query->getNegation()) {
+    return false;
+  }
+  const auto &descr = query->getDescription();
+  if (descr == "AtomInRing") {
+    return true;
+  }
+  if (descr == "AtomInNRings") {
+    const auto *eq = dynamic_cast<const RDKit::ATOM_EQUALS_QUERY *>(query);
+    return eq && eq->getVal() < 0;
+  }
+  if (descr == "AtomAnd") {
+    return std::any_of(
+        query->beginChildren(), query->endChildren(),
+        [](const auto &child) { return queryRequiresRing(child.get()); });
+  }
+  return false;
+}
+}  // namespace
+
 template <typename Iterator>
 bool parse_atoms_in_joint_rings(Iterator &first, Iterator last,
                                 RDKit::RWMol &mol,
@@ -625,7 +649,11 @@ bool parse_atoms_in_joint_rings(Iterator &first, Iterator last,
         if (!atom->hasQuery()) {
           atom = QueryOps::replaceAtomWithQueryAtom(&mol, atom);
         }
-        atom->expandQuery(makeAtomInRingQuery(), Queries::COMPOSITE_AND);
+        // the SMARTS we write for a joint-ring query already has the R, don't
+        // add it again when that is read back
+        if (!queryRequiresRing(atom->getQuery())) {
+          atom->expandQuery(makeAtomInRingQuery(), Queries::COMPOSITE_AND);
+        }
       }
 
       if (excludeAtom) {
