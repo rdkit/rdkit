@@ -864,6 +864,64 @@ TEST_CASE(
   }
 }
 
+TEST_CASE(
+    "Github #9961: AUTOCORR2D of a constant property depends on the number of atoms") {
+  // the results are rounded to three decimals
+  constexpr double tol = 0.00051;
+  auto checkConstantProperty =
+      [](const std::vector<double> &vals, unsigned int prop,
+         const std::vector<unsigned int> &numPairs, double propVal) {
+        for (unsigned int k = 0; k < 8; ++k) {
+          INFO("property " << prop << " lag " << k + 1);
+          const auto idx = prop * 8 + k;
+          const auto ats = std::log1p(numPairs[k] * propVal * propVal);
+          CHECK_THAT(vals[idx], Catch::Matchers::WithinAbs(ats, tol));
+          CHECK(vals[idx + 48] == 0.0);
+          CHECK(vals[idx + 96] == 0.0);
+          CHECK(vals[idx + 144] == 0.0);
+        }
+      };
+  std::vector<double> vals;
+  SECTION("as reported") {
+    for (unsigned int numAtoms = 1; numAtoms < 25; ++numAtoms) {
+      INFO(numAtoms << " atoms");
+      auto m = v2::SmilesParse::MolFromSmiles(std::string(numAtoms, 'C'));
+      REQUIRE(m);
+      Descriptors::AUTOCORR2D(*m, vals);
+      REQUIRE(vals.size() == 192);
+      std::vector<unsigned int> numPairs(8, 0);
+      for (unsigned int lag = 1; lag <= 8 && lag < numAtoms; ++lag) {
+        numPairs[lag - 1] = numAtoms - lag;
+      }
+      // The first five properties are relative to carbon. The sixth one, the
+      // I-state, is by definition not the same for CH3 and CH2.
+      for (unsigned int prop = 0; prop < 5; ++prop) {
+        checkConstantProperty(vals, prop, numPairs, 1.0);
+      }
+    }
+  }
+  SECTION("only one property is constant") {
+    // P and S have the same van der Waals volume in the table. The other
+    // properties have two values which alternate along the ring, so all pairs
+    // at lags 1 and 3 are P-S and all pairs at lag 2 are P-P or S-S.
+    auto m = "P1SPSPS1"_smiles;
+    REQUIRE(m);
+    Descriptors::AUTOCORR2D(*m, vals);
+    REQUIRE(vals.size() == 192);
+    const std::vector<double> moran{-1, 1, -1, 0, 0, 0, 0, 0};
+    const std::vector<double> geary{5. / 3, 0, 5. / 3, 0, 0, 0, 0, 0};
+    checkConstantProperty(vals, 1, {6, 6, 3, 0, 0, 0, 0, 0}, 1.1871);
+    for (unsigned int prop : {0, 2, 3, 4, 5}) {
+      for (unsigned int k = 0; k < 8; ++k) {
+        INFO("property " << prop << " lag " << k + 1);
+        const auto idx = prop * 8 + k;
+        CHECK_THAT(vals[idx + 96], Catch::Matchers::WithinAbs(moran[k], tol));
+        CHECK_THAT(vals[idx + 144], Catch::Matchers::WithinAbs(geary[k], tol));
+      }
+    }
+  }
+}
+
 #ifdef RDK_BUILD_DESCRIPTORS3D
 TEST_CASE("Github #7264: GETAWAY descriptors are non-deterministic") {
   SECTION("as reported") {
