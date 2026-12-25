@@ -691,12 +691,16 @@ TEST_CASE("Github #9871: TopologicalTorsion invariance on cyclic paths") {
         gen->getSparseCountFingerprint(*tol1, &ringRoot1));
     std::unique_ptr<SparseIntVect<std::uint64_t>> fp2(
         gen->getSparseCountFingerprint(*tol2, &ringRoot2));
+    CHECK(fp1->getTotalVal() == 1);
+    CHECK(fp2->getTotalVal() == 1);
     CHECK(*fp1 == *fp2);
 
     std::unique_ptr<SparseIntVect<boost::int64_t>> lfp1(
         AtomPairs::getTopologicalTorsionFingerprint(*tol1, 7, &ringRoot1));
     std::unique_ptr<SparseIntVect<boost::int64_t>> lfp2(
         AtomPairs::getTopologicalTorsionFingerprint(*tol2, 7, &ringRoot2));
+    CHECK(lfp1->getTotalVal() == 1);
+    CHECK(lfp2->getTotalVal() == 1);
     CHECK(*lfp1 == *lfp2);
   }
 }
