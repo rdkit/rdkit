@@ -632,6 +632,7 @@ There are additional operators defined in the cartridge, but these are used for 
 -   mol\_from\_ctab(ctab, bool default false) : returns a molecule for a CTAB (mol block) string, NULL if the molecule construction fails. The optional second argument controls whether or not the molecule's coordinates are saved.
 -   mol\_from\_pkl(bytea) : returns a molecule for a binary string (bytea), NULL if the molecule construction fails. (*available from Q3 2012 (2012\_09) release*)
 -   qmol\_from\_smiles(smiles) : returns a query molecule for a SMILES string, NULL if the molecule construction fails. Explicit Hs in the SMILES are converted into query features on the attached atom.
+-   qmol\_from\_smarts(smarts) : returns a query molecule for a SMARTS string, NULL if the molecule construction fails.
 -   qmol\_from\_ctab(ctab, bool default false) : returns a query molecule for a CTAB (mol block) string, NULL if the molecule construction fails. Explicit Hs in the SMILES are converted into query features on the attached atom. The optional second argument controls whether or not the molecule's coordinates are saved.
 -   mol\_to\_smiles(mol) : returns the canonical SMILES for a molecule.
 -   mol\_to\_cxsmiles(mol) : returns the CXSMILES for a molecule (*available from 2021\_09 release*).
@@ -649,6 +650,7 @@ There are additional operators defined in the cartridge, but these are used for 
 
 -   substruct(mol,mol) : returns whether or not the second mol is a substructure of the first.
 -   substruct\_count(mol,mol,bool default true) : returns the number of substructure matches between the second molecule and the first. The third argument toggles whether or not the matches are uniquified. (*available from 2013\_03 release*)
+-   substruct\_count(mol,qmol,bool default true) : returns the number of substructure matches between the second query molecule and the first. The third argument toggles whether or not the matches are uniquified.
 -   mol_adjust_query_properties(mol,string default '') : returns a new molecule with additional query information attached. (*available from the 2016\_09 release*)
 
 ##### Descriptors
@@ -703,6 +705,17 @@ There are additional operators defined in the cartridge, but these are used for 
 -   rdkit\_toolkit\_version() : returns a string with the RDKit version number.
 
 There are additional functions defined in the cartridge, but these are used for internal purposes.
+
+### SMARTS-based queries
+
+Use `qmol_from_smarts()` or a `::qmol` cast when passing a SMARTS pattern to `substruct_count()`. Some patterns, such as `[C]-[O]`, are also valid SMILES; passing them to `mol_from_smiles()` creates a `mol` using SMILES implicit-hydrogen semantics and can return `0` even when the SMARTS query matches:
+
+```sql
+SELECT substruct_count('CCO'::mol, qmol_from_smarts('[C]-[O]')) AS smarts_matches,
+       substruct_count('CCO'::mol, mol_from_smiles('[C]-[O]')) AS smiles_matches;
+```
+
+This returns `smarts_matches = 1` and `smiles_matches = 0`.
 
 ## Using the Cartridge from Python
 
