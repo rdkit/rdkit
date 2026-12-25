@@ -138,9 +138,16 @@ TEST_CASE("HierarchicalClusterPicker Murtagh driver",
 
     CHECK(RDKit::Murtagh::checkedPairCount<std::int32_t>(0) == 0);
     CHECK(RDKit::Murtagh::checkedPairCount<std::int32_t>(1) == 0);
-    CHECK(RDKit::Murtagh::checkedPairCount<std::int32_t>(65536) == 2147450880);
-    CHECK_THROWS_AS(RDKit::Murtagh::checkedPairCount<std::int32_t>(65537),
-                    Invar::Invariant);
+    if constexpr (sizeof(std::size_t) >= 8) {
+      CHECK(RDKit::Murtagh::checkedPairCount<std::int32_t>(65536) ==
+            2147450880);
+      CHECK_THROWS_AS(RDKit::Murtagh::checkedPairCount<std::int32_t>(65537),
+                      Invar::Invariant);
+    } else {
+      CHECK(RDKit::Murtagh::checkedPairCount<std::int32_t>(32768) == 536854528);
+      CHECK_THROWS_AS(RDKit::Murtagh::checkedPairCount<std::int32_t>(32769),
+                      Invar::Invariant);
+    }
     CHECK_THROWS_AS(RDKit::Murtagh::checkedPairCount<std::int32_t>(-1),
                     Invar::Invariant);
   }

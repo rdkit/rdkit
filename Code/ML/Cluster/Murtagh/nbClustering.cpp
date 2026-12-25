@@ -55,9 +55,9 @@ static void clusterit(const real *dataP, long n, long m, long iopt, long *ia,
       pos++;
     }
   }
-  CHECK_INVARIANT(
-      distdriver_(&n, &len, dists.get(), &iopt, ia, ib, crit) == 0,
-      "failed to allocate memory");
+  const int rc = distdriver_(&n, &len, dists.get(), &iopt, ia, ib, crit);
+  CHECK_INVARIANT(rc == 0, "failed to allocate memory");
+  (void)rc;
 };
 
 static nb::tuple Clustering_MurtaghCluster(
@@ -104,9 +104,9 @@ static nb::tuple Clustering_MurtaghCluster(
 void distclusterit(real *dists, long n, long iopt, long *ia, long *ib,
                    real *crit) {
   long len = RDKit::Murtagh::checkedPairCount(n);
-  CHECK_INVARIANT(
-      distdriver_(&n, &len, dists, &iopt, ia, ib, crit) == 0,
-      "failed to allocate memory");
+  const int rc = distdriver_(&n, &len, dists, &iopt, ia, ib, crit);
+  CHECK_INVARIANT(rc == 0, "failed to allocate memory");
+  (void)rc;
 };
 
 static nb::tuple Clustering_MurtaghDistCluster(

@@ -54,9 +54,9 @@ static void clusterit(const real *dataP, long int n, long int m, long int iopt,
       pos++;
     }
   }
-  CHECK_INVARIANT(
-      distdriver_(&n, &len, dists.get(), &iopt, ia, ib, crit) == 0,
-      "failed to allocate memory");
+  const int rc = distdriver_(&n, &len, dists.get(), &iopt, ia, ib, crit);
+  CHECK_INVARIANT(rc == 0, "failed to allocate memory");
+  (void)rc;
 };
 
 static void capsule_cleanup(PyObject *capsule) {
@@ -131,9 +131,9 @@ static PyObject *Clustering_MurtaghCluster(python::object data, int nPts,
 void distclusterit(real *dists, long int n, long int iopt, long int *ia,
                    long int *ib, real *crit) {
   long int len = RDKit::Murtagh::checkedPairCount(n);
-  CHECK_INVARIANT(
-      distdriver_(&n, &len, dists, &iopt, ia, ib, crit) == 0,
-      "failed to allocate memory");
+  const int rc = distdriver_(&n, &len, dists, &iopt, ia, ib, crit);
+  CHECK_INVARIANT(rc == 0, "failed to allocate memory");
+  (void)rc;
 };
 
 static PyObject *Clustering_MurtaghDistCluster(python::object data, int nPts,
