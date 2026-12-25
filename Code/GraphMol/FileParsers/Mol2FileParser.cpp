@@ -74,45 +74,66 @@ void fixNitroSubstructureAndCharge(RWMol *res, unsigned int atIdx) {
   }
 }
 
-bool readFormalChargesFromAttr(std::istream *inStream, RWMol *res) {
+bool readFormalChargesFromAttr(std::istream *inStream, RWMol *res,
+                               const INT_VECT &idxCorresp) {
   PRECONDITION(inStream, "inStream not valid");
   PRECONDITION(!inStream->eof(), "inStream is at eof");
   PRECONDITION(res, "RWMol not valid");
   typedef boost::tokenizer<boost::char_separator<char>> tokenizer;
-  boost::char_separator<char> sep(" \t\n");
+  boost::char_separator<char> sep(" \t\r\n");
   bool readNextAtomAttribs = true;
   bool foundFormalCharges = false;
   unsigned int atomIdx = 0, noAtomAttr = 0;
 
-  // std::streampos stPos = inStream->tellg();
   std::string tempStr = getLine(inStream);
-  // there needs to be at least one entry
-  if (inStream->eof()) {
+  if (tempStr.empty() && inStream->eof()) {
     throw FileParseException("premature EOF in readFormalCharges");
   }
   while (readNextAtomAttribs) {
+    boost::trim_left(tempStr);
+    if (tempStr.empty() || tempStr[0] == '#') {
+      if (inStream->eof()) {
+        break;
+      }
+      tempStr = getLine(inStream);
+      continue;
+    }
+    if (tempStr[0] == '@') {
+      break;
+    }
     tokenizer tokens(tempStr, sep);
     tokenizer::const_iterator itemIt = tokens.begin();
     try {
+      if (itemIt == tokens.end()) {
+        throw FileParseException("Cannot process mol2 UnityAtomAttr.");
+      }
       atomIdx = boost::lexical_cast<unsigned int>(*itemIt);
       ++itemIt;
+      if (itemIt == tokens.end()) {
+        throw FileParseException("Cannot process mol2 UnityAtomAttr.");
+      }
       noAtomAttr = boost::lexical_cast<unsigned int>(*itemIt);
     } catch (boost::bad_lexical_cast &) {
       throw FileParseException("Cannot process mol2 UnityAtomAttr.");
     }
+    if (atomIdx == 0 || atomIdx > idxCorresp.size()) {
+      throw FileParseException("Cannot process mol2 UnityAtomAttr.");
+    }
     for (unsigned int i = 0; i < noAtomAttr; ++i) {
-      std::string tempStr = getLine(inStream);
-      if (inStream->eof()) {
+      std::string attrLine = getLine(inStream);
+      if (attrLine.empty() && inStream->eof()) {
         throw FileParseException("premature EOF in readFormalCharges");
       }
-      tokenizer atmTokens(tempStr, sep);
+      tokenizer atmTokens(attrLine, sep);
       itemIt = atmTokens.begin();
-      if (*itemIt == "AtomExpr") {
+      if (itemIt != atmTokens.end() &&
+          (*itemIt == "AtomExpr" || *itemIt == "charge")) {
         int formCharge = 0;
         ++itemIt;
-        // FIX:what if an atom has multiple properties? Seems like they might be
-        // separated
-        // with ";" ... need to look at that in more detail!
+        if (itemIt == atmTokens.end()) {
+          readNextAtomAttribs = false;
+          throw FileParseException("Cannot process mol2 formal charge.");
+        }
         if ((*itemIt).find("=") == std::string::npos) {
           try {
             formCharge = boost::lexical_cast<int>(*itemIt);
@@ -120,20 +141,18 @@ bool readFormalChargesFromAttr(std::istream *inStream, RWMol *res) {
             readNextAtomAttribs = false;
             throw FileParseException("Cannot process mol2 formal charge.");
           }
-          // assign the charge
-          res->getAtomWithIdx(atomIdx - 1)->setFormalCharge(formCharge);
+          if (idxCorresp[atomIdx - 1] >= 0) {
+            res->getAtomWithIdx(idxCorresp[atomIdx - 1])
+                ->setFormalCharge(formCharge);
+          }
           foundFormalCharges = true;
         }
       }
-    }  // endfor
-    // check if we have finished reading UNITY_ATOM_ATTR
+    }
     if (inStream->eof()) {
       readNextAtomAttribs = false;
     } else {
       tempStr = getLine(inStream);
-      if (tempStr == "" || tempStr[0] == '@' || tempStr[0] == '#') {
-        readNextAtomAttribs = false;
-      }
     }
   }
   return foundFormalCharges;
@@ -929,7 +948,8 @@ std::unique_ptr<RWMol> MolFromMol2DataStream(std::istream &inStream,
   bool readFormalCharges = false;
   if (chargeStart) {
     inStream.seekg(chargeStart, std::ios::beg);
-    readFormalCharges = readFormalChargesFromAttr(&inStream, res.get());
+    readFormalCharges =
+        readFormalChargesFromAttr(&inStream, res.get(), idxCorresp);
   }
   if (!readFormalCharges) {
     // the UNITY_ATOM_ATTR section either does not exist or did not contain
