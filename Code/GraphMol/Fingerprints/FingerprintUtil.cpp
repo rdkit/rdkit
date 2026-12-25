@@ -19,6 +19,7 @@
 #include <GraphMol/Chirality.h>
 #include <GraphMol/CIPLabeler/CIPLabeler.h>
 #include <algorithm>
+#include <cmath>
 #include <RDGeneral/BoostStartInclude.h>
 #include <boost/flyweight.hpp>
 #include <boost/flyweight/key_value.hpp>
@@ -261,9 +262,9 @@ void getConnectivityInvariants(const ROMol &mol, std::vector<uint32_t> &invars,
     components.push_back(atom->getTotalDegree());
     components.push_back(atom->getTotalNumHs(true));
     components.push_back(atom->getFormalCharge());
-    int deltaMass = static_cast<int>(
+    int deltaMass = static_cast<int>(std::lround(
         atom->getMass() -
-        PeriodicTable::getTable()->getAtomicWeight(atom->getAtomicNum()));
+        PeriodicTable::getTable()->getAtomicWeight(atom->getAtomicNum())));
     components.push_back(deltaMass);
 
     if (includeRingMembership &&
