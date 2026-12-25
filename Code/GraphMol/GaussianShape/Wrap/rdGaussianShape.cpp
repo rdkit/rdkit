@@ -317,6 +317,44 @@ python::tuple scoreMolAllConfs_helper(const ROMol &ref, const ROMol &fit,
 }
 }  // namespace helpers
 
+namespace {
+void setCustomStartsHelper(RDKit::GaussianShape::ShapeOverlayOptions &self,
+                           const python::object &starts) {
+  std::vector<RDKit::GaussianShape::ShapeStart> res;
+  const unsigned int n = python::extract<unsigned int>(starts.attr("__len__")());
+  res.reserve(n);
+  for (unsigned int i = 0; i < n; ++i) {
+    python::object entry = starts[i];
+    RDKit::GaussianShape::ShapeStart ss;
+    python::object rot = entry[0];
+    for (unsigned int j = 0; j < 4; ++j) {
+      ss.rotation[j] = python::extract<double>(rot[j]);
+    }
+
+    python::object trans = entry[1];
+    ss.fitTranslation = RDGeom::Point3D(python::extract<double>(trans[0]),
+                                        python::extract<double>(trans[1]),
+                                        python::extract<double>(trans[2]));
+    res.push_back(ss);    
+  }
+  self.customStarts = std::move(res);
+}
+
+python::list getCustomStartsHelper(
+    const RDKit::GaussianShape::ShapeOverlayOptions &self) {
+  python::list res;
+  for (const auto &ss : self.customStarts) {
+    res.append(python::make_tuple(
+        python::make_tuple(ss.rotation[0], ss.rotation[1], ss.rotation[2],
+                           ss.rotation[3]),
+	python::make_tuple(ss.fitTranslation.x, ss.fitTranslation.y,
+			   ss.fitTranslation.z)));
+
+  }
+  return res;
+}
+}  // namespace
+
 void wrap_rdGaussianShape() {
   python::scope().attr("__doc__") =
       "Module containing implementation of Gaussian-based shape overlay and"
@@ -337,6 +375,7 @@ void wrap_rdGaussianShape() {
       .value("ROTATE_45_FRAGMENT",
              RDKit::GaussianShape::StartMode::ROTATE_45_FRAGMENT)
       .value("A_LA_PUBCHEM", GaussianShape::StartMode::A_LA_PUBCHEM)
+      .value("CUSTOM_STARTS", GaussianShape::StartMode::CUSTOM_STARTS)
       .export_values();
 
   python::enum_<RDKit::GaussianShape::OptimMode>("OptimMode")
@@ -430,11 +469,20 @@ void wrap_rdGaussianShape() {
       .def_readwrite(
           "nSteps", &GaussianShape::ShapeOverlayOptions::nSteps,
           "Maximum number of steps for the shape overlay process. Default=100.")
+      .add_property("customStarts", &getCustomStartsHelper,
+                    &setCustomStartsHelper,
+                   "Starting points for StartMode.CUSTOM_STARTS, as a sequence"
+                    " of ((w, x, y, z), (dx, dy, dz)):  translation after rotation"
+                    " by the unit quaternion"
+                    " ((1,0,0,0), (0,0,0)) is the identity.\n"
+		    " Custom starts are in the reference frame of the fit/target and"
+		    " specify where the centroid of the probe is placed\n"
+    		    " Setting an empty list is an error")
       .def_readwrite(
           "normalize", &GaussianShape::ShapeOverlayOptions::normalize,
           "Whether to normalize the shapes before overlay by putting them into their"
           " canonical orientation (centred on the origin, aligned along its"
-          " principal axes.  Default=True.")
+          " principal axes.  If false, shapes are just moved to the origin.  Default=True.")
       .def_readwrite(
           "useDistCutoff", &GaussianShape::ShapeOverlayOptions::useDistCutoff,
           "Whether to use distance cutoff when calculating the shape volumes.  If used,"

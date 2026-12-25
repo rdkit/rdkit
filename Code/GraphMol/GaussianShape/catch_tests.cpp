@@ -1199,3 +1199,18 @@ TEST_CASE("Shape extremes not initialized : Github 9963") {
   CHECK(extremes[4] == 2);
   CHECK(extremes[5] == 6);
 }
+
+TEST_CASE("Custom starts") {
+  const auto probe = "C |(0.0000,0.0000,0.0000)|"_smiles;
+  const auto fit = "CC |(-1000.0000,-1000.0000,-1000.0000;1000.0000,1000.0000,1000.0000)|"_smiles;
+  REQUIRE(probe);
+  REQUIRE(fit);
+
+  auto scores = GaussianShape::AlignMolecule(*fit, *probe);
+  CHECK(scores[0] == 0.0);
+
+  GaussianShape::ShapeInputOptions inputOpts;
+  GaussianShape::ShapeOverlayOptions ovOpts{.startMode = GaussianShape::StartMode::CUSTOM_STARTS, .customStarts = {{{1.0,0.,0.,0.},{1000.,1000.,1000}}}};
+  scores = GaussianShape::AlignMolecule(*fit, *probe, inputOpts, inputOpts, nullptr, ovOpts);
+  CHECK(scores[0] > 0.45);
+}
