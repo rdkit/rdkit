@@ -8,6 +8,7 @@
 //  of the RDKit source tree.
 //
 #include <GraphMol/RDKitBase.h>
+#include <GraphMol/Chirality.h>
 #include <GraphMol/RDKitQueries.h>
 #include <GraphMol/MolPickler.h>
 #include <GraphMol/QueryOps.h>
@@ -1539,6 +1540,7 @@ void MolPickler::_depickle(std::istream &ss, ROMol *mol, int version,
     }
   }
 
+  bool unpickledAtomProps = false;
   while (tag != ENDMOL) {
     if (tag == BEGINPROPS) {
       int32_t blkSize = 0;
@@ -1562,6 +1564,7 @@ void MolPickler::_depickle(std::istream &ss, ROMol *mol, int version,
         for (const auto atom : mol->atoms()) {
           unpickleAtomProperties(ss, *atom, version);
         }
+        unpickledAtomProps = true;
       }
       streamRead(ss, tag, version);
     } else if (tag == BEGINBONDPROPS) {
@@ -1592,6 +1595,10 @@ void MolPickler::_depickle(std::istream &ss, ROMol *mol, int version,
   }
   if (tag != ENDMOL) {
     throw MolPicklerException("Bad pickle format: ENDMOL tag not found.");
+  }
+  if (!unpickledAtomProps &&
+      mol->hasProp(Chirality::_PossibleChiralityDone)) {
+    mol->clearProp(Chirality::_PossibleChiralityDone);
   }
 
   if (haveQuery) {

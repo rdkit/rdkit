@@ -28,6 +28,9 @@ class Conformer;
 
 namespace Chirality {
 
+inline constexpr std::string_view _PossibleChiralityDone =
+    "_PossibleChiralityDone";
+
 //! double bond stereo will be ignored/removed for rings smaller than this,
 //! and also atropisomer stereo will be removed for rings smaller than this,
 //! the general logic is that these rings become large enough to contain stereo info
