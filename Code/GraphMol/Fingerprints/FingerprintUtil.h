@@ -81,6 +81,9 @@ RDKIT_FINGERPRINTS_EXPORT std::uint64_t getTopologicalTorsionCode(
 RDKIT_FINGERPRINTS_EXPORT std::uint32_t getTopologicalTorsionHash(
     const std::vector<std::uint32_t> &pathCodes);
 
+RDKIT_FINGERPRINTS_EXPORT void canonicalizeTopologicalTorsionCycle(
+    PATH_TYPE &path, std::vector<std::uint32_t> &pathCodes);
+
 }  // namespace AtomPairs
 
 namespace MorganFingerprints {

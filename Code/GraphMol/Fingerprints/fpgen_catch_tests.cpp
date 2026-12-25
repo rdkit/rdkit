@@ -632,3 +632,71 @@ TEST_CASE("Morgan feature patterns are checked when read from JSON") {
                       ContainsSubstring("could not parse pattern SMARTS C("));
   }
 }
+
+TEST_CASE("Github #9871: TopologicalTorsion invariance on cyclic paths") {
+  const std::vector<std::string> smilesList = {
+      "CN1CC1",       "CC1CO1",      "c1ccccc1C1CC1", "CN1CCC1",
+      "CN1CCCC1",     "CN1CCCCC1",   "CC1CC2CC2C1",   "CC1CC2CCC12",
+      "CC1CC12CCC2",
+  };
+  for (std::uint32_t nAtoms : {4u, 5u, 6u, 7u}) {
+    TopologicalTorsion::TopologicalTorsionArguments args;
+    args.d_torsionAtomCount = nAtoms;
+    std::unique_ptr<FingerprintGenerator<std::uint64_t>> gen(
+        TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>(
+            args));
+    for (const auto &smi : smilesList) {
+      std::unique_ptr<ROMol> base(SmilesToMol(smi));
+      REQUIRE(base);
+      std::unique_ptr<SparseIntVect<std::uint64_t>> refSparse(
+          gen->getSparseCountFingerprint(*base));
+      std::unique_ptr<SparseIntVect<std::uint32_t>> refFolded(
+          gen->getCountFingerprint(*base));
+      std::unique_ptr<SparseIntVect<boost::int64_t>> refLegacy(
+          AtomPairs::getTopologicalTorsionFingerprint(*base, nAtoms));
+
+      std::vector<unsigned int> perm(base->getNumAtoms());
+      for (unsigned int i = 0; i < perm.size(); ++i) {
+        perm[i] = static_cast<unsigned int>(perm.size() - 1 - i);
+      }
+      for (unsigned int rot = 0; rot < perm.size(); ++rot) {
+        std::rotate(perm.begin(), perm.begin() + 1, perm.end());
+        std::unique_ptr<ROMol> renum(MolOps::renumberAtoms(*base, perm));
+        std::unique_ptr<SparseIntVect<std::uint64_t>> sp(
+            gen->getSparseCountFingerprint(*renum));
+        std::unique_ptr<SparseIntVect<std::uint32_t>> fd(
+            gen->getCountFingerprint(*renum));
+        std::unique_ptr<SparseIntVect<boost::int64_t>> lg(
+            AtomPairs::getTopologicalTorsionFingerprint(*renum, nAtoms));
+        CHECK(*sp == *refSparse);
+        CHECK(*fd == *refFolded);
+        CHECK(*lg == *refLegacy);
+      }
+    }
+  }
+
+  SECTION("rooted cyclic torsions with fromAtoms") {
+    TopologicalTorsion::TopologicalTorsionArguments args;
+    args.d_torsionAtomCount = 7;
+    std::unique_ptr<FingerprintGenerator<std::uint64_t>> gen(
+        TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>(
+            args));
+    auto tol1 = "Cc1ccccc1"_smiles;
+    auto tol2 = "c1ccc(C)cc1"_smiles;
+    REQUIRE(tol1);
+    REQUIRE(tol2);
+    std::vector<std::uint32_t> ringRoot1 = {1};  // ipso carbon in Cc1ccccc1
+    std::vector<std::uint32_t> ringRoot2 = {3};  // ipso carbon in c1ccc(C)cc1
+    std::unique_ptr<SparseIntVect<std::uint64_t>> fp1(
+        gen->getSparseCountFingerprint(*tol1, &ringRoot1));
+    std::unique_ptr<SparseIntVect<std::uint64_t>> fp2(
+        gen->getSparseCountFingerprint(*tol2, &ringRoot2));
+    CHECK(*fp1 == *fp2);
+
+    std::unique_ptr<SparseIntVect<boost::int64_t>> lfp1(
+        AtomPairs::getTopologicalTorsionFingerprint(*tol1, 7, &ringRoot1));
+    std::unique_ptr<SparseIntVect<boost::int64_t>> lfp2(
+        AtomPairs::getTopologicalTorsionFingerprint(*tol2, 7, &ringRoot2));
+    CHECK(*lfp1 == *lfp2);
+  }
+}

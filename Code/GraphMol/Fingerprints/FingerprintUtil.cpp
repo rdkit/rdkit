@@ -164,6 +164,48 @@ std::uint32_t getTopologicalTorsionHash(
   }
   return res;
 }
+
+void canonicalizeTopologicalTorsionCycle(
+    PATH_TYPE &path, std::vector<std::uint32_t> &pathCodes) {
+  if (path.size() <= 2 || path.front() != path.back() ||
+      pathCodes.size() != path.size()) {
+    return;
+  }
+  const size_t k = path.size() - 1;
+  std::vector<std::uint32_t> baseCodes(k);
+  baseCodes[0] = pathCodes[0];
+  for (size_t r = 1; r < k; ++r) {
+    baseCodes[r] = pathCodes[r] + 1;
+  }
+
+  std::vector<std::uint32_t> bestCodes;
+  PATH_TYPE bestPath;
+  std::vector<std::uint32_t> candCodes(k + 1);
+  PATH_TYPE candPath(k + 1);
+  bool first = true;
+
+  for (size_t shift = 0; shift < k; ++shift) {
+    for (int dir : {1, -1}) {
+      for (size_t step = 0; step <= k; ++step) {
+        const size_t idx =
+            (dir == 1) ? ((shift + step) % k) : ((shift + k - (step % k)) % k);
+        candPath[step] = path[idx];
+        std::uint32_t c = baseCodes[idx];
+        if (step > 0 && step < k) {
+          --c;
+        }
+        candCodes[step] = c;
+      }
+      if (first || candCodes < bestCodes) {
+        bestCodes = candCodes;
+        bestPath = candPath;
+        first = false;
+      }
+    }
+  }
+  pathCodes = std::move(bestCodes);
+  path = std::move(bestPath);
+}
 }  // namespace AtomPairs
 
 namespace MorganFingerprints {
