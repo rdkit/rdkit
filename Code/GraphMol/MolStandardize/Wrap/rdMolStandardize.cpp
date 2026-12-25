@@ -486,7 +486,7 @@ BOOST_PYTHON_MODULE(rdMolStandardize) {
   python::def("StandardizeSmiles", RDKit::MolStandardize::standardizeSmiles,
               (python::arg("smiles")), docString.c_str());
   docString =
-      "Returns the tautomer parent of a given molecule. The fragment parent is "
+      "Returns the tautomer parent of a given molecule. The tautomer parent is "
       "the standardized canonical tautomer of the molecule";
   python::def("TautomerParent", tautomerParentHelper,
               (python::arg("mol"), python::arg("params") = python::object(),
@@ -523,6 +523,9 @@ BOOST_PYTHON_MODULE(rdMolStandardize) {
                python::arg("skipStandardize") = false),
               docString.c_str());
 
+  docString =
+      "Returns the stereo parent of a given molecule. The stereo parent is "
+      "the standardized molecule with all stereochemistry removed";
   python::def("StereoParent", stereoParentHelper,
               (python::arg("mol"), python::arg("params") = python::object(),
                python::arg("skipStandardize") = false),
