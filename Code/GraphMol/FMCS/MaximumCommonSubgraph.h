@@ -43,6 +43,8 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
     std::vector<const Bond *> Bonds;
     const ROMol *QueryMolecule = nullptr;
     std::vector<Target> Targets;
+    // MCS-to-target mappings, kept only with MaxMatchSteps
+    std::vector<TargetMatch> Mappings;
   };
   unsigned long long To;
   MCSProgressData Stat;
@@ -105,6 +107,11 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
       const MCS &mcsIdx, bool &interrupted) const;
 
   bool matchIncrementalFast(Seed &seed, unsigned int itarget);
+  // allowance for a match needed to describe the result, not part of the search
+  MatchStepCounter resultMatchCounter(unsigned int numAtoms,
+                                      const Target &target) const;
+  // matches the targets still needed for the MCS; false if given up
+  bool completeTargetMatches(Seed &seed);
 };
 }  // namespace FMCS
 }  // namespace RDKit

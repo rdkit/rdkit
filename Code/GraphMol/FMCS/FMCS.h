@@ -180,7 +180,8 @@ struct RDKIT_FMCS_EXPORT MCSParameters {
   // Maximum number of atom pairs tested during substructure matching; 0 means
   // no limit. Unlike Timeout, gives reproducible results. Generating the result
   // additionally allows each molecule MaxMatchSteps, but at least
-  // 10 * (atoms in the MCS) * (atoms in the molecule).
+  // 10 * (atoms in the MCS) * (atoms in the molecule). The molecules which the
+  // MCS has to match keep the mapping found by the search if that is not enough.
   unsigned int MaxMatchSteps = 0;
   void setMCSAtomTyperFromEnum(AtomComparator atomComp);
   void setMCSAtomTyperFromConstChar(const char *atomComp);
