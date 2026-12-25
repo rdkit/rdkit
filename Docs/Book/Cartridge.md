@@ -653,15 +653,6 @@ There are additional operators defined in the cartridge, but these are used for 
 -   substruct\_count(mol,qmol,bool default true) : returns the number of substructure matches between the second query molecule and the first. The third argument toggles whether or not the matches are uniquified.
 -   mol_adjust_query_properties(mol,string default '') : returns a new molecule with additional query information attached. (*available from the 2016\_09 release*)
 
-*Note* Use `qmol_from_smarts()` or a `::qmol` cast when passing a SMARTS pattern to `substruct_count()`. Some patterns, such as `[C]-[O]`, are also valid SMILES; passing them to `mol_from_smiles()` creates a `mol` using SMILES implicit-hydrogen semantics and can return `0` even when the SMARTS query matches:
-
-```sql
-SELECT substruct_count('CCO'::mol, qmol_from_smarts('[C]-[O]')) AS smarts_matches,
-       substruct_count('CCO'::mol, mol_from_smiles('[C]-[O]')) AS smiles_matches;
-```
-
-This returns `smarts_matches = 1` and `smiles_matches = 0`.
-
 ##### Descriptors
 
 -   mol\_amw(mol) : returns the AMW for a molecule.
@@ -714,6 +705,17 @@ This returns `smarts_matches = 1` and `smiles_matches = 0`.
 -   rdkit\_toolkit\_version() : returns a string with the RDKit version number.
 
 There are additional functions defined in the cartridge, but these are used for internal purposes.
+
+### SMARTS-based queries
+
+Use `qmol_from_smarts()` or a `::qmol` cast when passing a SMARTS pattern to `substruct_count()`. Some patterns, such as `[C]-[O]`, are also valid SMILES; passing them to `mol_from_smiles()` creates a `mol` using SMILES implicit-hydrogen semantics and can return `0` even when the SMARTS query matches:
+
+```sql
+SELECT substruct_count('CCO'::mol, qmol_from_smarts('[C]-[O]')) AS smarts_matches,
+       substruct_count('CCO'::mol, mol_from_smiles('[C]-[O]')) AS smiles_matches;
+```
+
+This returns `smarts_matches = 1` and `smiles_matches = 0`.
 
 ## Using the Cartridge from Python
 
