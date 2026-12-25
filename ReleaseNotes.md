@@ -25,6 +25,10 @@ Co5mos, İlker YILMAZ
   function CalcNumBridgeheadAtoms() may now return different results for some
   molecules. To reflect this, the version number of that descriptor has been
   increased from 2.0 to 3.0.
+- `MurckoScaffold.MakeScaffoldGeneric()` now clears radical electrons along
+  with the other atomic properties it already removes. Results change for
+  molecules with radicals in the scaffold: `[N]1CCCC1` now gives `C1CCCC1`
+  instead of `[CH]1CCCC1`, matching the scaffold of the closed-shell analog.
 
 ## Code removed in this release:
 

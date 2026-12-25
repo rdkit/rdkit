@@ -33,6 +33,11 @@ def MakeScaffoldGeneric(mol):
   >>> Chem.MolToSmiles(MakeScaffoldGeneric(Chem.MolFromSmiles('C1[C@](Cl)(F)O1')))
   'CC1(C)CC1'
 
+  Radical electrons are cleared too, so a radical-containing scaffold gives the
+  same result as the closed-shell one:
+  >>> Chem.MolToSmiles(MakeScaffoldGeneric(Chem.MolFromSmiles('[N]1CCCC1')))
+  'C1CCCC1'
+
   """
   res = Chem.Mol(mol)
   for atom in res.GetAtoms():
@@ -44,6 +49,7 @@ def MakeScaffoldGeneric(mol):
     atom.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
     atom.SetNoImplicit(False)
     atom.SetNumExplicitHs(0)
+    atom.SetNumRadicalElectrons(0)
   for bond in res.GetBonds():
     bond.SetBondType(Chem.BondType.SINGLE)
     bond.SetIsAromatic(False)
