@@ -2959,7 +2959,9 @@ namespace MolOps {
 
 void assignStereochemistry(ROMol &mol, bool cleanIt, bool force,
                            bool flagPossibleStereoCenters) {
-  if (!force && mol.hasProp(common_properties::_StereochemDone)) {
+  if (!force && mol.hasProp(common_properties::_StereochemDone) &&
+      (!flagPossibleStereoCenters ||
+       mol.hasProp(Chirality::_PossibleChiralityDone))) {
     return;
   }
 
@@ -2973,6 +2975,11 @@ void assignStereochemistry(ROMol &mol, bool cleanIt, bool force,
     Chirality::legacyStereoPerception(mol, cleanIt, flagPossibleStereoCenters);
   }
   mol.setProp(common_properties::_StereochemDone, 1, true);
+  if (flagPossibleStereoCenters) {
+    mol.setProp(Chirality::_PossibleChiralityDone, 1, true);
+  } else if (mol.hasProp(Chirality::_PossibleChiralityDone)) {
+    mol.clearProp(Chirality::_PossibleChiralityDone);
+  }
 }
 
 // Find bonds than can be cis/trans in a molecule and mark them as
@@ -3455,6 +3462,9 @@ void assignChiralTypesFrom3D(ROMol &mol, int confId, bool replaceExistingTags) {
   if (mol.hasProp(common_properties::_StereochemDone)) {
     mol.clearProp(common_properties::_StereochemDone);
   }
+  if (mol.hasProp(Chirality::_PossibleChiralityDone)) {
+    mol.clearProp(Chirality::_PossibleChiralityDone);
+  }
 
   auto allowNontetrahedralStereo = Chirality::getAllowNontetrahedralChirality();
 
@@ -3573,6 +3583,9 @@ void assignChiralTypesFromMolParity(ROMol &mol, bool replaceExistingTags) {
   // that we go again.
   if (mol.hasProp(common_properties::_StereochemDone)) {
     mol.clearProp(common_properties::_StereochemDone);
+  }
+  if (mol.hasProp(Chirality::_PossibleChiralityDone)) {
+    mol.clearProp(Chirality::_PossibleChiralityDone);
   }
   // Atom-based parity
   // Number the atoms surrounding the stereo center with 1, 2, 3, and 4
@@ -3885,6 +3898,9 @@ void assignChiralTypesFromBondDirs(ROMol &mol, const int confId,
 void removeStereochemistry(ROMol &mol) {
   if (mol.hasProp(common_properties::_StereochemDone)) {
     mol.clearProp(common_properties::_StereochemDone);
+  }
+  if (mol.hasProp(Chirality::_PossibleChiralityDone)) {
+    mol.clearProp(Chirality::_PossibleChiralityDone);
   }
   for (auto atom : mol.atoms()) {
     atom->setChiralTag(Atom::CHI_UNSPECIFIED);
