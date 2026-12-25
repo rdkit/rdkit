@@ -16,6 +16,8 @@
 %ignore patternFingerprintQuery(unsigned int fpSize = 2048U) const;
 #endif
 
+// The unique_ptr constructors can't be wrapped (SWIG copies by-value
+// arguments).
 %ignore ExtendedQueryMol(std::unique_ptr<RWMol> mol);
 %ignore ExtendedQueryMol(std::unique_ptr<MolBundle> mol);
 %ignore ExtendedQueryMol(std::unique_ptr<TautomerQuery> mol);
@@ -26,7 +28,7 @@
 %include "GraphMol/GeneralizedSubstruct/XQMol.h";
 
 %extend RDKit::GeneralizedSubstruct::ExtendedQueryMol  {
-  std::vector< std::vector<std::pair<int, int> > > getSubstructMatches(RDKit::ROMol &target,RDKit::SubstructMatchParameters ps = RDKit::SubstructMatchParameters()){
+  std::vector< std::vector<std::pair<int, int> > > getSubstructMatches(RDKit::ROMol &target,RDKit::SubstructMatchParameters ps = RDKit::GeneralizedSubstruct::defaultSubstructMatchParameters){
     std::vector<RDKit::MatchVectType> mvs = SubstructMatch(target, *($self),ps);
     return mvs;
   };

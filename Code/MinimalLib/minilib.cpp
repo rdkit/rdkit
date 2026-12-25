@@ -208,6 +208,177 @@ std::string JSMolBase::get_substruct_matches(const JSMolBase &q,
   return res;
 }
 
+#ifdef RDK_BUILD_MINIMAL_LIB_GENERALIZEDSUBSTRUCT
+namespace {
+using RDKit::GeneralizedSubstruct::ExtendedQueryMol;
+
+// the query molecules an ExtendedQueryMol matches with
+std::vector<const ROMol *> getExtendedQueryMols(const ExtendedQueryMol &xqm) {
+  std::vector<const ROMol *> res;
+  const auto &xq = xqm.xqmol;
+  if (std::holds_alternative<ExtendedQueryMol::RWMol_T>(xq)) {
+    res.push_back(std::get<ExtendedQueryMol::RWMol_T>(xq).get());
+  } else if (std::holds_alternative<ExtendedQueryMol::MolBundle_T>(xq)) {
+    for (const auto &m : std::get<ExtendedQueryMol::MolBundle_T>(xq)->getMols()) {
+      res.push_back(m.get());
+    }
+  } else if (std::holds_alternative<ExtendedQueryMol::TautomerQuery_T>(xq)) {
+    res.push_back(&std::get<ExtendedQueryMol::TautomerQuery_T>(xq)
+                       ->getTemplateMolecule());
+  } else if (std::holds_alternative<ExtendedQueryMol::TautomerBundle_T>(xq)) {
+    for (const auto &tq : *std::get<ExtendedQueryMol::TautomerBundle_T>(xq)) {
+      res.push_back(&tq->getTemplateMolecule());
+    }
+  }
+  return res;
+}
+
+// SubstructMatch on an ExtendedQueryMol doesn't say which of its query
+// molecules (e.g. which link node enumeration) produced a match. Find one
+// whose atoms and bonds the match covers, so the matched bonds can be
+// reported the same way get_substruct_matches does.
+const ROMol *findMatchingQuery(const ROMol &mol,
+                               const std::vector<const ROMol *> &queries,
+                               const MatchVectType &match) {
+  for (const auto query : queries) {
+    if (query->getNumAtoms() != match.size()) {
+      continue;
+    }
+    std::vector<int> queryToMol(query->getNumAtoms(), -1);
+    bool ok = true;
+    for (const auto &pr : match) {
+      if (pr.first < 0 || pr.first >= static_cast<int>(queryToMol.size())) {
+        ok = false;
+        break;
+      }
+      queryToMol[pr.first] = pr.second;
+    }
+    for (const auto bond : query->bonds()) {
+      if (!ok) {
+        break;
+      }
+      const auto beginIdx = queryToMol[bond->getBeginAtomIdx()];
+      const auto endIdx = queryToMol[bond->getEndAtomIdx()];
+      ok = beginIdx >= 0 && endIdx >= 0 &&
+           mol.getBondBetweenAtoms(beginIdx, endIdx) != nullptr;
+    }
+    if (ok) {
+      return query;
+    }
+  }
+  return nullptr;
+}
+
+void getExtendedSssJson(const ROMol &mol,
+                        const std::vector<const ROMol *> &queries,
+                        const MatchVectType &match, bj::object &obj) {
+  if (const auto query = findMatchingQuery(mol, queries, match)) {
+    MinimalLib::get_sss_json(mol, *query, match, obj);
+    return;
+  }
+  // shouldn't happen; report the atoms and the bonds between them
+  bj::array bjAtoms;
+  std::vector<bool> inMatch(mol.getNumAtoms(), false);
+  for (const auto &pr : match) {
+    bjAtoms.push_back(pr.second);
+    inMatch[pr.second] = true;
+  }
+  obj["atoms"] = bjAtoms;
+  bj::array bjBonds;
+  for (const auto bond : mol.bonds()) {
+    if (inMatch[bond->getBeginAtomIdx()] && inMatch[bond->getEndAtomIdx()]) {
+      bjBonds.push_back(bond->getIdx());
+    }
+  }
+  obj["bonds"] = bjBonds;
+}
+}  // namespace
+
+std::string JSMolBase::get_extended_substruct_match(
+    const JSExtendedQueryMol &q, const std::string &details) const {
+  std::string res = "{}";
+  auto params = GeneralizedSubstruct::defaultSubstructMatchParameters;
+  updateSubstructMatchParamsFromJSON(params, details);
+  params.maxMatches = 1;
+
+  auto matches = GeneralizedSubstruct::SubstructMatch(get(), q.get(), params);
+  if (!matches.empty()) {
+    bj::object doc;
+    getExtendedSssJson(get(), getExtendedQueryMols(q.get()), matches[0], doc);
+    res = bj::serialize(doc);
+  }
+  return res;
+}
+
+std::string JSMolBase::get_extended_substruct_matches(
+    const JSExtendedQueryMol &q, const std::string &details) const {
+  std::string res = "{}";
+  auto params = GeneralizedSubstruct::defaultSubstructMatchParameters;
+  updateSubstructMatchParamsFromJSON(params, details);
+
+  auto matches = GeneralizedSubstruct::SubstructMatch(get(), q.get(), params);
+  if (!matches.empty()) {
+    const auto queries = getExtendedQueryMols(q.get());
+    bj::array doc;
+    for (const auto &match : matches) {
+      bj::object bjMatch;
+      getExtendedSssJson(get(), queries, match, bjMatch);
+      doc.push_back(bjMatch);
+    }
+    res = bj::serialize(doc);
+  }
+  return res;
+}
+
+namespace {
+void updateExtendedQueryMolParamsFromJSON(
+    GeneralizedSubstruct::ExtendedQueryMolParams &params,
+    const std::string &details_json) {
+  if (details_json.empty()) {
+    return;
+  }
+  const auto doc = bj::parse(details_json);
+  if (!doc.is_object()) {
+    return;
+  }
+  const auto &obj = doc.as_object();
+  for (auto [key, member] :
+       {std::make_pair("doEnumeration", &params.doEnumeration),
+        std::make_pair("doTautomers", &params.doTautomers),
+        std::make_pair("setGenericQueriesFromProps",
+                       &params.setGenericQueriesFromProps),
+        std::make_pair("adjustQueryProperties",
+                       &params.adjustQueryProperties)}) {
+    if (const auto it = obj.find(key); it != obj.end()) {
+      *member = it->value().as_bool();
+    }
+  }
+  if (const auto it = obj.find("adjustQueryParameters"); it != obj.end()) {
+    MolOps::parseAdjustQueryParametersFromJSON(params.adjustQueryParameters,
+                                               bj::serialize(it->value()));
+  }
+}
+}  // namespace
+
+JSExtendedQueryMol *get_extended_query_mol(const JSMolBase &qmol,
+                                           const std::string &details_json) {
+  GeneralizedSubstruct::ExtendedQueryMolParams params;
+  updateExtendedQueryMolParamsFromJSON(params, details_json);
+  return new JSExtendedQueryMol(
+      GeneralizedSubstruct::createExtendedQueryMol(qmol.get(), params));
+}
+
+JSExtendedQueryMol *get_extended_query_mol(const std::string &input,
+                                           const std::string &details_json) {
+  std::unique_ptr<RWMol> qmol(MinimalLib::qmol_from_input(input, details_json));
+  if (!qmol) {
+    return nullptr;
+  }
+  JSMol jsqmol(qmol.release());
+  return get_extended_query_mol(jsqmol, details_json);
+}
+#endif
+
 std::string JSMolBase::get_descriptors() const {
   return MinimalLib::get_descriptors(get());
 }

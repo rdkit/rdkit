@@ -4287,6 +4287,78 @@ function test_get_substruct_match_params() {
     assert.notEqual(JSON.stringify(res1), JSON.stringify(res2));
 }
 
+function test_extended_query_mol() {
+    // generic group: ARY only matches an aryl
+    var xqmol = RDKitModule.get_extended_query_mol('OC* |$;;ARY$|');
+    assert(xqmol);
+    var aryl = RDKitModule.get_mol('OCc1ccccc1');
+    var pyridyl = RDKitModule.get_mol('OCc1ccccn1');
+    var match = JSON.parse(aryl.get_extended_substruct_match(xqmol));
+    assert.deepEqual(match.atoms, [0, 1, 2]);
+    assert.deepEqual(match.bonds, [0, 1]);
+    assert.equal(pyridyl.get_extended_substruct_match(xqmol), '{}');
+    var matches = JSON.parse(aryl.get_extended_substruct_matches(xqmol));
+    assert.equal(matches.length, 1);
+    assert.deepEqual(matches[0].atoms, [0, 1, 2]);
+    assert.equal(pyridyl.get_extended_substruct_matches(xqmol), '{}');
+    // details are applied on top of the default parameters
+    var noGenerics = JSON.stringify({ useGenericMatchers: false, atomProperties: [] });
+    assert.notEqual(pyridyl.get_extended_substruct_match(xqmol, noGenerics), '{}');
+    assert.notEqual(pyridyl.get_extended_substruct_matches(xqmol, noGenerics), '{}');
+    assert.equal(pyridyl.get_extended_substruct_match(xqmol, JSON.stringify({ maxMatches: 5 })), '{}');
+    xqmol.delete();
+
+    // a Mol works as well as text input
+    var qmol = RDKitModule.get_qmol('OC* |$;;ARY$|');
+    xqmol = RDKitModule.get_extended_query_mol(qmol);
+    assert(xqmol);
+    assert.notEqual(aryl.get_extended_substruct_match(xqmol), '{}');
+    assert.equal(pyridyl.get_extended_substruct_match(xqmol), '{}');
+    xqmol.delete();
+    // without the generic query the label still has to match by default
+    xqmol = RDKitModule.get_extended_query_mol(qmol,
+        JSON.stringify({ setGenericQueriesFromProps: false }));
+    assert.equal(aryl.get_extended_substruct_match(xqmol), '{}');
+    assert.notEqual(aryl.get_extended_substruct_match(xqmol, noGenerics), '{}');
+    xqmol.delete();
+    qmol.delete();
+    aryl.delete();
+    pyridyl.delete();
+
+    // link node: the reported bonds come from the enumerated query that matched
+    xqmol = RDKitModule.get_extended_query_mol('NCC=O |LN:1:1.3|');
+    assert(xqmol);
+    var mol = RDKitModule.get_mol('NCCCC=O');
+    match = JSON.parse(mol.get_extended_substruct_match(xqmol));
+    assert.deepEqual(match.atoms.sort(), [0, 1, 2, 3, 4, 5]);
+    assert.equal(match.bonds.length, 5);
+    var mol2 = RDKitModule.get_mol('NCCCCCC=O');
+    assert.equal(mol2.get_extended_substruct_matches(xqmol), '{}');
+    xqmol.delete();
+    // the ExtendedQueryMolParams control the conversion
+    xqmol = RDKitModule.get_extended_query_mol('NCC=O |LN:1:1.3|',
+        JSON.stringify({ doEnumeration: false }));
+    assert.equal(mol.get_extended_substruct_match(xqmol), '{}');
+    xqmol.delete();
+    mol.delete();
+    mol2.delete();
+
+    // adjustQueryParameters are applied on top of the defaults (no degree
+    // adjustment)
+    xqmol = RDKitModule.get_extended_query_mol('c1ccccc1');
+    mol = RDKitModule.get_mol('Cc1ccccc1');
+    assert.notEqual(mol.get_extended_substruct_match(xqmol), '{}');
+    xqmol.delete();
+    xqmol = RDKitModule.get_extended_query_mol('c1ccccc1',
+        JSON.stringify({ adjustQueryParameters: { adjustDegree: true, adjustDegreeFlags: 'IGNORENONE' } }));
+    assert.equal(mol.get_extended_substruct_match(xqmol), '{}');
+    xqmol.delete();
+    mol.delete();
+
+    // queries that can't be parsed give null
+    assert.equal(RDKitModule.get_extended_query_mol('C1CC'), null);
+}
+
 initRDKitModule().then(function(instance) {
     var done = {};
     const waitAllTestsFinished = () => {
@@ -4387,6 +4459,9 @@ initRDKitModule().then(function(instance) {
     test_get_v3K_v2K_molblock();
     test_return_draw_coords();
     test_get_substruct_match_params();
+    if (RDKitModule.get_extended_query_mol) {
+        test_extended_query_mol();
+    }
 
     waitAllTestsFinished().then(() =>
         console.log("Tests finished successfully")

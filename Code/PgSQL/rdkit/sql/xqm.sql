@@ -128,3 +128,16 @@ M  V30 13 1 12 13 ENDPTS=(3 4 3 2) ATTACH=ANY
 M  V30 END BOND
 M  V30 END CTAB
 M  END'));
+
+-- default adjustQueryProperties: dummies become queries, no degree adjustment
+select 'OCC'::mol @> mol_to_xqmol('OC*'::mol);
+select 'OCC'::mol @> mol_to_xqmol('OC*'::mol, true, true, false);
+select 'Cc1ccccc1'::mol @> mol_to_xqmol('c1ccccc1'::mol);
+select 'Cc1ccccc1'::mol @> mol_to_xqmol('c1ccccc1'::mol, true, true, true,
+  '{"adjustDegree":true, "adjustDegreeFlags":"IGNORENONE"}');
+select 'Cc1ccccc1'::mol @> mol_to_xqmol('c1ccccc1'::mol, true, true, false,
+  '{"adjustDegree":true, "adjustDegreeFlags":"IGNORENONE"}');
+
+-- variable attachment points
+select 'Clc1ccccc1'::mol @> mol_to_xqmol('Cl*.c1ccccc1 |m:1:2.3.4.5.6.7|'::mol);
+select 'Brc1ccccc1'::mol @> mol_to_xqmol('Cl*.c1ccccc1 |m:1:2.3.4.5.6.7|'::mol);
