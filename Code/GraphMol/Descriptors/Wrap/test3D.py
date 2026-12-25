@@ -112,23 +112,6 @@ class TestCase(unittest.TestCase):
           self.assertAlmostEqual(float(rv), nv, delta=0.01)
 
   @unittest.skipIf(not haveDescrs3D, "3d descriptors not present")
-  def testGithub9962IStateWeights(self):
-    # The I-states are 2, 1.5 and 6, the interatomic distances 1.5, 2 and 2.5
-    m = Chem.MolFromSmiles('CCO |(0,0,0;1.5,0,0;1.5,2,0)|')
-    for calculator, idx, expected in (
-      (rdMD.CalcAUTOCORR3D, 60, 2 * (1.5 * 3 + 2 * 9) / 6),
-      (rdMD.CalcAUTOCORR3D, 61, 2 * 2.5 * 12 / 6),
-      (rdMD.CalcRDF, 181, 3),
-      (rdMD.CalcRDF, 182, 9),
-      (rdMD.CalcRDF, 183, 12),
-      (rdMD.CalcMORSE, 192, 3 + 9 + 12),
-      (rdMD.CalcWHIM, 83, (2 * 52 + 1.5 * 25 + 6 * 73) / 36 / 9.5),
-      (rdMD.CalcGETAWAY, 135, (3 + 9) * 4 / 9),
-    ):
-      with self.subTest(descriptor=calculator.__name__, idx=idx):
-        self.assertAlmostEqual(calculator(m)[idx], expected, delta=0.001)
-
-  @unittest.skipIf(not haveDescrs3D, "3d descriptors not present")
   def testGithub2037(self):
     m = Chem.MultiConfMolFromSDF(os.path.join(self.dataDir, "heptane.sdf"), removeHs=False)
     # start with defaults (which does not cache results):

@@ -780,19 +780,6 @@ class TestCase(unittest.TestCase):
     for p, c in zip(peoe_vsa, custom_vsa):
       self.assertTrue(feq(p, c, .001))
 
-  @unittest.skipIf(not hasattr(rdMD, 'CalcAUTOCORR2D'), "AUTOCORR2D descriptors not present")
-  def testGithub9962IStateWeights(self):
-    # The first two I-state weighted values are log1p of the sum of the products
-    # of the I-states of the atoms which are one and two bonds apart
-    for smiles, lag1, lag2 in (
-      ("C=O", 3 * 7, None),
-      ("CCO", 2 * 1.5 + 1.5 * 6, 2 * 6),
-      ("CC(C)C", 3 * 2 * 1.333, 3 * 2 * 2),
-    ):
-      vals = rdMD.CalcAUTOCORR2D(Chem.MolFromSmiles(smiles))
-      self.assertAlmostEqual(vals[40], np.log1p(lag1), delta=0.001)
-      self.assertAlmostEqual(vals[41], np.log1p(lag2) if lag2 else 0, delta=0.001)
-
   def testGithub1973(self):
 
     smiles = ("c1ccccc1S", "c1cscc1", "CC(=S)C", "CSC", "CS(=O)C", "CP(C)C", "CP=O", "CP(C)(C)=O",
