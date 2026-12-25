@@ -7433,3 +7433,31 @@ TEST_CASE(
     CHECK(bond->getBondDir() == Bond::BondDir::NONE);
   }
 }
+
+TEST_CASE("repeated findPotentialStereo does not duplicate _ringStereoAtoms") {
+  UseLegacyStereoPerceptionFixture reset_stereo_perception(false);
+  auto m = "F[C@H]1CC[C@@H](Cl)CC1"_smiles;
+  REQUIRE(m);
+
+  auto expected1 = m->getAtomWithIdx(1)->getProp<INT_VECT>(
+      common_properties::_ringStereoAtoms);
+  auto expected4 = m->getAtomWithIdx(4)->getProp<INT_VECT>(
+      common_properties::_ringStereoAtoms);
+  CHECK(expected1.size() == 1);
+  CHECK(expected4.size() == 1);
+
+  MolOps::assignStereochemistry(*m, true, true);
+  CHECK(m->getAtomWithIdx(1)->getProp<INT_VECT>(
+            common_properties::_ringStereoAtoms) == expected1);
+  CHECK(m->getAtomWithIdx(4)->getProp<INT_VECT>(
+            common_properties::_ringStereoAtoms) == expected4);
+}
+
+TEST_CASE("Renumbering a cage preserves its ring stereo candidates") {
+  UseLegacyStereoPerceptionFixture reset_stereo_perception(false);
+  auto mol = "CC12C[C@H]3C[C@H](C[C@H](C3)C1)C2"_smiles;
+  REQUIRE(mol);
+  std::unique_ptr<ROMol> renumbered(
+      MolOps::renumberAtoms(*mol, {5, 1, 4, 10, 0, 3, 6, 9, 8, 2, 7}));
+  CHECK(MolToSmiles(*renumbered) == MolToSmiles(*mol));
+}
