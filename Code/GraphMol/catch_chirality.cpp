@@ -7433,3 +7433,69 @@ TEST_CASE(
     CHECK(bond->getBondDir() == Bond::BondDir::NONE);
   }
 }
+
+TEST_CASE("Github #9760: 3D 4-ligand tetrahedral assignment equivariance across all 24 bond orders") {
+  const std::array<RDGeom::Point3D, 5> distortedCoords = {{
+      {3., 0., 0.},
+      {1., 0., 0.},
+      {0., 1., 0.},
+      {0., 0., 1.},
+      {-1., -1., -1.},
+  }};
+  const std::array<RDGeom::Point3D, 5> coplanarFaceCoords = {{
+      {0., 0., 0.},
+      {1., 0., 0.},
+      {0., 1., 0.},
+      {-1., -1., 0.},
+      {0., 0., 1.},
+  }};
+
+  for (const auto &coords : {distortedCoords, coplanarFaceCoords}) {
+    for (bool full3D : {false, true}) {
+      std::array<unsigned int, 4> order = {{1, 2, 3, 4}};
+      Atom::ChiralType refEvenTag = Atom::CHI_UNSPECIFIED;
+      do {
+        unsigned int inversions = 0;
+        for (size_t i = 0; i < 4; ++i) {
+          for (size_t j = i + 1; j < 4; ++j) {
+            if (order[i] > order[j]) {
+              ++inversions;
+            }
+          }
+        }
+        RWMol mol;
+        for (int anum : {6, 9, 17, 35, 53}) {
+          mol.addAtom(new Atom(anum), false, true);
+        }
+        for (unsigned int lig : order) {
+          mol.addBond(0, lig, Bond::SINGLE);
+        }
+        MolOps::sanitizeMol(mol);
+        auto *conf = new Conformer(5);
+        conf->set3D(true);
+        for (unsigned int i = 0; i < 5; ++i) {
+          conf->setAtomPos(i, coords[i]);
+        }
+        mol.addConformer(conf, true);
+        if (full3D) {
+          MolOps::assignStereochemistryFrom3D(mol, -1, true);
+        } else {
+          MolOps::assignChiralTypesFrom3D(mol, -1, true);
+        }
+        const auto tag = mol.getAtomWithIdx(0)->getChiralTag();
+        REQUIRE((tag == Atom::CHI_TETRAHEDRAL_CW ||
+                 tag == Atom::CHI_TETRAHEDRAL_CCW));
+        if (refEvenTag == Atom::CHI_UNSPECIFIED) {
+          refEvenTag = tag;
+        }
+        const auto expected =
+            (inversions % 2 == 0)
+                ? refEvenTag
+                : (refEvenTag == Atom::CHI_TETRAHEDRAL_CW
+                       ? Atom::CHI_TETRAHEDRAL_CCW
+                       : Atom::CHI_TETRAHEDRAL_CW);
+        CHECK(tag == expected);
+      } while (std::next_permutation(order.begin(), order.end()));
+    }
+  }
+}
