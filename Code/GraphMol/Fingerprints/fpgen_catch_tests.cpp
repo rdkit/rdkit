@@ -8,6 +8,13 @@
 //  of the RDKit source tree.
 //
 
+#ifdef __GNUC__
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+#ifdef _MSC_VER
+#pragma warning(disable : 4996)
+#endif
+
 #include <catch2/catch_all.hpp>
 
 #include <RDGeneral/RDLog.h>
@@ -702,5 +709,18 @@ TEST_CASE("Github #9871: TopologicalTorsion invariance on cyclic paths") {
     CHECK(lfp1->getTotalVal() == 1);
     CHECK(lfp2->getTotalVal() == 1);
     CHECK(*lfp1 == *lfp2);
+  }
+
+  SECTION("preserves canonical-SMILES cyclopropyl regression code") {
+    auto c1 = "CC1CC1"_smiles;
+    auto c2 = "C1CC1C"_smiles;
+    REQUIRE(c1);
+    REQUIRE(c2);
+    std::unique_ptr<SparseIntVect<boost::int64_t>> fp1(
+        AtomPairs::getTopologicalTorsionFingerprint(*c1));
+    std::unique_ptr<SparseIntVect<boost::int64_t>> fp2(
+        AtomPairs::getTopologicalTorsionFingerprint(*c2));
+    CHECK(*fp1 == *fp2);
+    CHECK(fp1->getVal(4571807778LL) == 1);
   }
 }

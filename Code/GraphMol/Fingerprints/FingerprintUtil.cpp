@@ -180,27 +180,32 @@ void canonicalizeTopologicalTorsionCycle(
 
   std::vector<std::uint32_t> bestCodes;
   PATH_TYPE bestPath;
-  std::vector<std::uint32_t> candCodes(k + 1);
-  PATH_TYPE candPath(k + 1);
+  std::vector<std::uint32_t> fwdCodes(k + 1), revCodes(k + 1);
+  PATH_TYPE fwdPath(k + 1), revPath(k + 1);
   bool first = true;
 
   for (size_t shift = 0; shift < k; ++shift) {
-    for (int dir : {1, -1}) {
-      for (size_t step = 0; step <= k; ++step) {
-        const size_t idx =
-            (dir == 1) ? ((shift + step) % k) : ((shift + k - (step % k)) % k);
-        candPath[step] = path[idx];
-        std::uint32_t c = baseCodes[idx];
-        if (step > 0 && step < k) {
-          --c;
-        }
-        candCodes[step] = c;
+    for (size_t step = 0; step <= k; ++step) {
+      const size_t fIdx = (shift + step) % k;
+      const size_t rIdx = (shift + k - (step % k)) % k;
+      fwdPath[step] = path[fIdx];
+      revPath[step] = path[rIdx];
+      std::uint32_t fc = baseCodes[fIdx];
+      std::uint32_t rc = baseCodes[rIdx];
+      if (step > 0 && step < k) {
+        --fc;
+        --rc;
       }
-      if (first || candCodes < bestCodes) {
-        bestCodes = candCodes;
-        bestPath = candPath;
-        first = false;
-      }
+      fwdCodes[step] = fc;
+      revCodes[step] = rc;
+    }
+    const bool useRev = revCodes < fwdCodes;
+    const auto &candCodes = useRev ? revCodes : fwdCodes;
+    const auto &candPath = useRev ? revPath : fwdPath;
+    if (first || candCodes > bestCodes) {
+      bestCodes = candCodes;
+      bestPath = candPath;
+      first = false;
     }
   }
   pathCodes = std::move(bestCodes);
