@@ -220,9 +220,17 @@ SparseIntVect<boost::int64_t> *getTopologicalTorsionFingerprint(
     }
     std::vector<std::uint32_t> pathCodes;
     const PATH_TYPE &path = *pathIt;
+    const bool isClosedCycle = path.size() > 2 && path.front() == path.back();
     if (fromAtomsBV) {
-      if (fromAtomsBV->test(static_cast<std::uint32_t>(path.front())) ||
-          fromAtomsBV->test(static_cast<std::uint32_t>(path.back()))) {
+      if (isClosedCycle) {
+        for (auto pElem : path) {
+          if (fromAtomsBV->test(static_cast<std::uint32_t>(pElem))) {
+            keepIt = true;
+            break;
+          }
+        }
+      } else if (fromAtomsBV->test(static_cast<std::uint32_t>(path.front())) ||
+                 fromAtomsBV->test(static_cast<std::uint32_t>(path.back()))) {
         keepIt = true;
       }
     }
@@ -237,10 +245,10 @@ SparseIntVect<boost::int64_t> *getTopologicalTorsionFingerprint(
     if (keepIt) {
       pAtoms.reset();
       for (auto pIt = path.begin(); pIt < path.end(); ++pIt) {
-        // look for a cycle that doesn't start at the first atom
-        // we can't effectively canonicalize these at the moment
-        // (was github #811)
-        if (pIt != path.begin() && *pIt != *(path.begin()) && pAtoms[*pIt]) {
+        // look for a cycle that doesn't close back onto the first atom
+        // at the end of the path (was github #811)
+        if (pIt != path.begin() &&
+            !(isClosedCycle && pIt + 1 == path.end()) && pAtoms[*pIt]) {
           pathCodes.clear();
           break;
         }
@@ -253,6 +261,10 @@ SparseIntVect<boost::int64_t> *getTopologicalTorsionFingerprint(
         pathCodes.push_back(code);
       }
       if (pathCodes.size()) {
+        if (isClosedCycle) {
+          PATH_TYPE atomPath = path;
+          canonicalizeTopologicalTorsionCycle(atomPath, pathCodes);
+        }
         boost::int64_t code =
             getTopologicalTorsionCode(pathCodes, includeChirality);
         updateElement(*res, code);
