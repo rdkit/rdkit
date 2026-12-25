@@ -8197,3 +8197,96 @@ TEST_CASE("Github #10031: atom map numbers and isotopes above 999") {
   CHECK(m2->getAtomWithIdx(0)->getAtomMapNum() == 999);
   CHECK(m2->getAtomWithIdx(0)->getIsotope() == 999);
 }
+
+TEST_CASE("GitHub #6716: Mol2 UNITY_ATOM_ATTR charge attribute") {
+  const std::string header = R"MOL2(@<TRIPOS>MOLECULE
+ammonium
+5 4
+SMALL
+GASTEIGER
+
+@<TRIPOS>ATOM
+  1 N   0.0000  0.0000  0.0000 N.4
+  2 H   1.0268  0.0000  0.0000 H
+  3 H  -0.3422  0.0000 -0.9681 H
+  4 H  -0.3422  0.8384  0.4840 H
+  5 H  -0.3422 -0.8384  0.4840 H
+@<TRIPOS>BOND
+  1 3 1 1
+  2 1 2 1
+  3 1 5 1
+  4 1 4 1
+
+# XXX
+@<TRIPOS>UNITY_ATOM_ATTR
+)MOL2";
+
+  SECTION("charge 1 works with and without sanitize or trailing newline") {
+    const std::string mol2 = header + "1 1\ncharge 1";
+    auto mSanitized = v2::FileParsers::MolFromMol2Block(mol2);
+    REQUIRE(mSanitized);
+    CHECK(mSanitized->getAtomWithIdx(0)->getFormalCharge() == 1);
+    CHECK(MolToSmiles(*mSanitized) == "[NH4+]");
+
+    v2::FileParsers::Mol2ParserParams unsanitized;
+    unsanitized.sanitize = false;
+    unsanitized.cleanupSubstructures = false;
+    auto mUnsanitized = v2::FileParsers::MolFromMol2Block(mol2, unsanitized);
+    REQUIRE(mUnsanitized);
+    CHECK(mUnsanitized->getAtomWithIdx(0)->getFormalCharge() == 1);
+  }
+
+  SECTION("explicit charge 0 is authoritative and suppresses charge guessing") {
+    const std::string mol2 = header + "1 1\ncharge 0\n";
+    CHECK_THROWS_AS(v2::FileParsers::MolFromMol2Block(mol2),
+                    MolSanitizeException);
+    v2::FileParsers::Mol2ParserParams unsanitized;
+    unsanitized.sanitize = false;
+    auto mUnsanitized = v2::FileParsers::MolFromMol2Block(mol2, unsanitized);
+    REQUIRE(mUnsanitized);
+    CHECK(mUnsanitized->getAtomWithIdx(0)->getFormalCharge() == 0);
+  }
+
+  SECTION("LP offset and out-of-bounds atom IDs in UNITY_ATOM_ATTR") {
+    const std::string lpMol2 = R"MOL2(@<TRIPOS>MOLECULE
+lp_nh4
+6 4
+SMALL
+NO_CHARGES
+
+@<TRIPOS>ATOM
+  1 LP  0.0000  0.0000  1.0000 LP
+  2 N   0.0000  0.0000  0.0000 N.4
+  3 H   1.0268  0.0000  0.0000 H
+  4 H  -0.3422  0.0000 -0.9681 H
+  5 H  -0.3422  0.8384  0.4840 H
+  6 H  -0.3422 -0.8384  0.4840 H
+@<TRIPOS>BOND
+  1 2 3 1
+  2 2 4 1
+  3 2 5 1
+  4 2 6 1
+@<TRIPOS>UNITY_ATOM_ATTR
+2 1
+charge 1
+)MOL2";
+    auto mLp = v2::FileParsers::MolFromMol2Block(lpMol2);
+    REQUIRE(mLp);
+    CHECK(mLp->getAtomWithIdx(0)->getFormalCharge() == 1);
+
+    // A charge attribute targeting only a discarded LP atom must not suppress
+    // cleanup and formal-charge guessing on retained atoms.
+    auto lpOnlyMol2 = lpMol2;
+    lpOnlyMol2.replace(lpOnlyMol2.find("2 1\ncharge 1"), 12, "1 1\ncharge 0");
+    auto mLpOnly = v2::FileParsers::MolFromMol2Block(lpOnlyMol2);
+    REQUIRE(mLpOnly);
+    CHECK(mLpOnly->getAtomWithIdx(0)->getFormalCharge() == 1);
+
+    CHECK_THROWS_AS(
+        v2::FileParsers::MolFromMol2Block(header + "0 1\ncharge 1\n"),
+        FileParseException);
+    CHECK_THROWS_AS(
+        v2::FileParsers::MolFromMol2Block(header + "99 1\ncharge 1\n"),
+        FileParseException);
+  }
+}
