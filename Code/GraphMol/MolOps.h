@@ -1226,6 +1226,7 @@ RDKIT_GRAPHMOL_EXPORT void clearDirFlags(ROMol &mol,
 //! Assign CIS/TRANS bond stereochemistry tags based on neighboring
 //! directions
 RDKIT_GRAPHMOL_EXPORT void setBondStereoFromDirections(ROMol &mol);
+RDKIT_GRAPHMOL_EXPORT void setBondStereoFromDirections(Atom &atom);
 
 //! Assign stereochemistry tags to atoms and bonds.
 /*!
