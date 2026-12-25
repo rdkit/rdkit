@@ -26,15 +26,12 @@
 /*  F. Murtagh, ESA/ESO/STECF, Garching, February 1986.       C */
 /*                                                            C */
 /* ------------------------------------------------------------C */
-/* Subroutine */ int hc_(n, len, iopt, ia, ib, crit, membr, nn, disnn, flag__,
-                         diss)
-integer *n, *len, *iopt, *ia, *ib;
-doublereal *crit, *membr;
-integer *nn;
-doublereal *disnn;
-logical *flag__;
-doublereal *diss;
-{
+integer ioffset_(integer *n, integer *i__, integer *j);
+
+/* Subroutine */ int hc_(integer *n, integer *len, integer *iopt, integer *ia,
+                         integer *ib, doublereal *crit, doublereal *membr,
+                         integer *nn, doublereal *disnn, logical *flag__,
+                         doublereal *diss) {
   /* Initialized data */
 
   static doublereal inf = 1e20;
@@ -50,7 +47,6 @@ doublereal *diss;
   static integer i2, j2, jj, im, jm;
   static doublereal xx;
   static integer ind, ncl;
-  extern integer ioffset_();
   static integer ind1, ind2, ind3;
 
   /* Parameter adjustments */
@@ -269,9 +265,7 @@ L400:
   return 0;
 } /* hc_ */
 
-integer ioffset_(n, i__, j)
-integer *n, *i__, *j;
-{
+integer ioffset_(integer *n, integer *i__, integer *j) {
   /* System generated locals */
   integer ret_val;
 

@@ -6,16 +6,16 @@
 #include <stdlib.h>
 
 #include "f2c.h"
+#include "HcDriver.h"
 
-int distdriver_(n, len, d__, iopt, ia, ib, crit)
-integer *n, *len;
-doublereal *d__;
-integer *iopt, *ia, *ib;
-doublereal *crit;
-{
+extern int hc_(integer *n, integer *len, integer *iopt, integer *ia,
+               integer *ib, doublereal *crit, doublereal *membr, integer *nn,
+               doublereal *disnn, logical *flag__, doublereal *diss);
+
+int distdriver_(integer *n, integer *len, doublereal *d__, integer *iopt,
+                integer *ia, integer *ib, doublereal *crit) {
   static logical *flag__;
   static doublereal *membr, *disnn;
-  extern /* Subroutine */ int hc_();
   static integer *nn;
   flag__ = (logical *)malloc(*n * sizeof(logical));
   membr = (doublereal *)malloc(*n * sizeof(doublereal));

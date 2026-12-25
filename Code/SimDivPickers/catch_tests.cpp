@@ -13,8 +13,10 @@
 #include <RDGeneral/test.h>
 #include <DataStructs/ExplicitBitVect.h>
 #include <DataStructs/BitOps.h>
+#include <SimDivPickers/HierarchicalClusterPicker.h>
 #include <SimDivPickers/LeaderPicker.h>
 
+#include <algorithm>
 #include <fstream>
 
 template <typename T>
@@ -82,4 +84,45 @@ TEST_CASE(
     }
   }
 #endif
+}
+
+TEST_CASE("HierarchicalClusterPicker Murtagh driver",
+          "[HierarchicalClusterPicker]") {
+  // 6 points in 3 tight pairs along a line: {0.0, 0.1}, {10.0, 10.1}, {25.0, 25.2}
+  const double coords[6] = {0.0, 0.1, 10.0, 10.1, 25.0, 25.2};
+  const auto buildLowerTri = [&]() {
+    std::vector<double> distMat;
+    for (unsigned int i = 1; i < 6; ++i) {
+      for (unsigned int j = 0; j < i; ++j) {
+        const double d = coords[i] - coords[j];
+        distMat.push_back(d * d);
+      }
+    }
+    return distMat;
+  };
+
+  for (auto method :
+       {RDPickers::HierarchicalClusterPicker::WARD,
+        RDPickers::HierarchicalClusterPicker::SLINK,
+        RDPickers::HierarchicalClusterPicker::CLINK,
+        RDPickers::HierarchicalClusterPicker::UPGMA}) {
+    RDPickers::HierarchicalClusterPicker picker(method);
+    auto d1 = buildLowerTri();
+    auto clusters = picker.cluster(d1.data(), 6, 3);
+    REQUIRE(clusters.size() == 3);
+    for (auto &cls : clusters) {
+      std::sort(cls.begin(), cls.end());
+      REQUIRE(cls.size() == 2);
+      CHECK(cls[0] % 2 == 0);
+      CHECK(cls[1] == cls[0] + 1);
+    }
+
+    auto d2 = buildLowerTri();
+    auto picks = picker.pick(d2.data(), 6, 3);
+    REQUIRE(picks.size() == 3);
+    std::sort(picks.begin(), picks.end());
+    CHECK(picks[0] / 2 == 0);
+    CHECK(picks[1] / 2 == 1);
+    CHECK(picks[2] / 2 == 2);
+  }
 }

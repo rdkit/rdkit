@@ -8,13 +8,11 @@
 //  of the RDKit source tree.
 //
 #include "HierarchicalClusterPicker.h"
+#include <ML/Cluster/Murtagh/HcDriver.h>
 #include <RDGeneral/Invariant.h>
 #include <RDGeneral/types.h>
 
 typedef double real;
-extern "C" int distdriver_(long int *n, long int *len, real *dists,
-                           long int *toggle, long int *ia, long int *ib,
-                           real *crit);
 
 namespace RDPickers {
 
