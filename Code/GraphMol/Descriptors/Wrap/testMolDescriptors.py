@@ -891,6 +891,25 @@ class TestCase(unittest.TestCase):
     except RuntimeError as e:
       self.assertTrue(re.search(r"[B,b]ad any[\ ,_]cast", str(e)))
 
+  @unittest.skipIf(not hasattr(rdMD, 'CalcAUTOCORR2D'), "AUTOCORR2D descriptors not present")
+  def testGithub9959AUTOCORR2DUserProps(self):
+    m = Chem.MolFromSmiles('CC(O)CO')
+    for atom, val in zip(m.GetAtoms(), (1.5, 2.0, 3.5, 2.0, 3.5)):
+      atom.SetDoubleProp('prop', val)
+    # fractions from the definition of the Geary coefficient
+    expected = (19 / 28, 5 / 4, 8 / 7, 0, 0, 0, 0, 0)
+    for order in ((0, 1, 2, 3, 4), (4, 3, 2, 1, 0)):
+      nm = Chem.RenumberAtoms(m, order)
+      geary = rdMD.CalcAUTOCORR2D(nm, CustomAtomProperty='prop')[24:]
+      self.assertEqual(len(geary), len(expected))
+      for val, ev in zip(geary, expected):
+        self.assertAlmostEqual(val, ev, delta=0.0005)
+
+    # atoms without the property get the same default value
+    for smi in ('CCO', 'CCCCCO'):
+      vals = rdMD.CalcAUTOCORR2D(Chem.MolFromSmiles(smi), CustomAtomProperty='not_set')
+      self.assertEqual(list(vals[8:]), [0.0] * 24)
+
   def testOxidationNumbers(self):
     # majority of tests are in the C++ layer.  These are just to make
     # sure the wrappers are working.
