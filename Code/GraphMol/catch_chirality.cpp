@@ -8,6 +8,7 @@
 //  of the RDKit source tree.
 //
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <optional>
@@ -7171,6 +7172,58 @@ TEST_CASE(
   REQUIRE(si.size() == 1);
   CHECK(si[0].centeredOn == 1);
   CHECK(si[0].specified == Chirality::StereoSpecified::Unknown);
+}
+
+TEST_CASE("exocyclic double bond stereo depends on the ranked ring centers") {
+  UseLegacyStereoPerceptionFixture reset_stereo_perception(false);
+  auto equivalent = "C/C=C1\\C[C@@H](O)C[C@H](O)C1"_smiles;
+  auto distinct = "C/C=C1\\C[C@@H](O)C[C@@H](O)C1"_smiles;
+  REQUIRE(equivalent);
+  REQUIRE(distinct);
+  CHECK(equivalent->getBondWithIdx(1)->getStereo() == Bond::STEREONONE);
+  CHECK(distinct->getBondWithIdx(1)->getStereo() == Bond::STEREOCIS);
+
+  auto equivalentReordered = "C/C=C1\\C[C@@H](O)C[C@@H](C1)O"_smiles;
+  auto distinctReordered = "C/C=C1\\C[C@@H](O)C[C@H](C1)O"_smiles;
+  REQUIRE(equivalentReordered);
+  REQUIRE(distinctReordered);
+  CHECK(MolToSmiles(*equivalentReordered) == MolToSmiles(*equivalent));
+  CHECK(MolToSmiles(*distinctReordered) == MolToSmiles(*distinct));
+
+  auto bridged = "C[C@H]1C[C@H]2C/C(=C/C)C[C@@H](C1)C2"_smiles;
+  REQUIRE(bridged);
+  std::unique_ptr<ROMol> reordered(MolOps::renumberAtoms(
+      *bridged, {0, 4, 2, 3, 1, 5, 6, 7, 8, 9, 10, 11}));
+  MolOps::assignStereochemistry(*reordered, true, true);
+  CHECK(reordered->getBondWithIdx(5)->getStereo() == Bond::STEREOTRANS);
+
+  MolOps::clearSingleBondDirFlags(*reordered);
+  reordered->getBondWithIdx(5)->setStereo(Bond::STEREONONE);
+  const auto potential = Chirality::findPotentialStereo(*reordered, true);
+  CHECK(std::ranges::any_of(potential, [](const auto &info) {
+    return info.type == Chirality::StereoType::Bond_Double &&
+           info.centeredOn == 5 &&
+           info.specified == Chirality::StereoSpecified::Unspecified;
+  }));
+
+  // A rejected tag opposite the double bond cannot distinguish the paths.
+  auto rejected = "C/C=C1/CC[C@](C)(C)CC1"_smiles;
+  REQUIRE(rejected);
+  CHECK(rejected->getBondWithIdx(1)->getStereo() == Bond::STEREONONE);
+}
+
+TEST_CASE("Reporting possible bonds does not change ring atom stereo") {
+  UseLegacyStereoPerceptionFixture reset_stereo_perception(false);
+  const auto flagPossible = GENERATE(false, true);
+  auto mol = "C/C=C1/C[C@@H](O)[C@@H](C)[C@H](O)C1"_smiles;
+  REQUIRE(mol);
+  REQUIRE(mol->getAtomWithIdx(6)->getChiralTag() != Atom::CHI_UNSPECIFIED);
+
+  // Without the bond geometry the two paths from atom 6 are equivalent.
+  MolOps::clearSingleBondDirFlags(*mol);
+  mol->getBondWithIdx(1)->setStereo(Bond::STEREONONE);
+  Chirality::findPotentialStereo(*mol, true, flagPossible);
+  CHECK(mol->getAtomWithIdx(6)->getChiralTag() == Atom::CHI_UNSPECIFIED);
 }
 
 TEST_CASE("markUnspecifiedStereoAsUnknown marks adjacent centers separately") {
