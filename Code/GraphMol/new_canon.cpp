@@ -10,6 +10,7 @@
 //
 
 #include "new_canon.h"
+#include "Canon.h"
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/QueryOps.h>
 #include <GraphMol/Atropisomers.h>
@@ -401,12 +402,13 @@ void rankWithFunctor(T &ftor, bool breakTies, std::vector<int> &order,
 }
 }  // namespace detail
 namespace {
-bool hasRingNbr(const ROMol &mol, const Atom *at) {
+bool hasRingNbr(const ROMol &mol, const Atom *at,
+                const boost::dynamic_bitset<> &invertibleRingStereo) {
   PRECONDITION(at, "bad pointer");
   for (const auto nbr : mol.atomNeighbors(at)) {
     if ((nbr->getChiralTag() == Atom::CHI_TETRAHEDRAL_CW ||
          nbr->getChiralTag() == Atom::CHI_TETRAHEDRAL_CCW) &&
-        nbr->hasProp(common_properties::_ringStereoAtoms)) {
+        invertibleRingStereo[nbr->getIdx()]) {
       return true;
     }
   }
@@ -622,14 +624,15 @@ void basicInitCanonAtom(const ROMol &mol, Canon::canon_atom &atom,
   getNbrs(mol, atom.atom, atom.nbrIds);
 }
 
-void advancedInitCanonAtom(const ROMol &mol, Canon::canon_atom &atom,
-                           const int &) {
+void advancedInitCanonAtom(
+    const ROMol &mol, Canon::canon_atom &atom,
+    const boost::dynamic_bitset<> &invertibleRingStereo) {
   atom.totalNumHs = atom.atom->getTotalNumHs();
   atom.isRingStereoAtom =
       (atom.atom->getChiralTag() == Atom::CHI_TETRAHEDRAL_CW ||
        atom.atom->getChiralTag() == Atom::CHI_TETRAHEDRAL_CCW) &&
-      atom.atom->hasProp(common_properties::_ringStereoAtoms);
-  atom.hasRingNbr = hasRingNbr(mol, atom.atom);
+      invertibleRingStereo[atom.atom->getIdx()];
+  atom.hasRingNbr = hasRingNbr(mol, atom.atom, invertibleRingStereo);
 }
 }  // end anonymous namespace
 
@@ -638,10 +641,14 @@ void initCanonAtoms(const ROMol &mol, std::vector<Canon::canon_atom> &atoms,
                     bool includeStereoGroups) {
   PRECONDITION(neighborIds.size() >= 2 * mol.getNumBonds(),
                "neighbor ID storage is too small");
+  boost::dynamic_bitset<> invertibleRingStereo(mol.getNumAtoms());
+  if (includeChirality) {
+    Canon::details::findInvertibleRingStereoAtoms(mol, invertibleRingStereo);
+  }
   for (unsigned int i = 0; i < mol.getNumAtoms(); ++i) {
     basicInitCanonAtom(mol, atoms[i], i, neighborIds);
     neighborIds = neighborIds.subspan(atoms[i].degree);
-    advancedInitCanonAtom(mol, atoms[i], i);
+    advancedInitCanonAtom(mol, atoms[i], invertibleRingStereo);
     atoms[i].bonds.reserve(atoms[i].degree);
     getBonds(mol, atoms[i].atom, atoms[i].bonds, includeChirality, atoms);
   }
@@ -674,6 +681,12 @@ void initFragmentCanonAtoms(const ROMol &mol,
                "bad bond symbols");
   PRECONDITION(neighborIds.size() >= 2 * mol.getNumBonds(),
                "neighbor ID storage is too small");
+  boost::dynamic_bitset<> invertibleRingStereo(mol.getNumAtoms());
+  if (includeChirality && needsInit) {
+    Canon::details::findInvertibleRingStereoAtoms(mol, invertibleRingStereo,
+                                                  &atomsInPlay, &bondsInPlay,
+                                                  atomSymbols, bondSymbols);
+  }
   // start by initializing the atoms
   for (const auto atom : mol.atoms()) {
     auto i = atom->getIdx();
@@ -692,7 +705,7 @@ void initFragmentCanonAtoms(const ROMol &mol,
       if (needsInit) {
         atomsi.nbrIds = neighborIds.first(atom->getDegree());
         neighborIds = neighborIds.subspan(atom->getDegree());
-        advancedInitCanonAtom(mol, atomsi, i);
+        advancedInitCanonAtom(mol, atomsi, invertibleRingStereo);
         atomsi.bonds.reserve(4);
       }
     }

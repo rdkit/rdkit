@@ -342,6 +342,742 @@ RDKIT_GRAPHMOL_EXPORT bool atomHasFourthValence(const Atom *atom) {
   }
   return false;
 }
+
+namespace {
+struct RingAutoAtomKey {
+  int atomicNum{0};
+  int formalCharge{0};
+  unsigned int isotope{0};
+  unsigned int numRadicals{0};
+  unsigned int totalHs{0};
+  bool isAromatic{false};
+  unsigned int degree{0};
+  std::string symbol;
+
+  auto operator<=>(const RingAutoAtomKey &) const = default;
+};
+
+struct RingAutoEdgeKey {
+  int bondType{0};
+  bool isAromatic{false};
+  std::string symbol;
+
+  auto operator<=>(const RingAutoEdgeKey &) const = default;
+};
+
+struct PeeledTreeNodeKey {
+  RingAutoAtomKey atom;
+  RingAutoEdgeKey parentEdge;
+  int chiralCode{0};
+  std::vector<std::pair<RingAutoEdgeKey, int>> children;
+
+  auto operator<=>(const PeeledTreeNodeKey &) const = default;
+};
+
+struct CoreVertexSig {
+  RingAutoAtomKey atom;
+  unsigned int coreDegree{0};
+  std::vector<std::pair<RingAutoEdgeKey, int>> peeledBranches;
+
+  auto operator<=>(const CoreVertexSig &) const = default;
+};
+
+struct PeeledAttachment {
+  RingAutoEdgeKey edge;
+  int tid{0};
+  int bondIdx{0};
+};
+
+struct ComponentCoreData {
+  std::vector<unsigned int> core;
+  std::vector<std::vector<PeeledAttachment>> peeledAttachments;
+  std::vector<std::vector<std::pair<unsigned int, const Bond *>>> coreAdj;
+  std::vector<std::vector<unsigned int>> sigBuckets;
+  std::vector<unsigned int> vertexBucket;
+  std::vector<const Bond *> coreStereoBonds;
+};
+
+Atom::ChiralType invertTetTagIf(Atom::ChiralType tag, bool flip) {
+  if (!flip) {
+    return tag;
+  }
+  if (tag == Atom::CHI_TETRAHEDRAL_CW) {
+    return Atom::CHI_TETRAHEDRAL_CCW;
+  }
+  if (tag == Atom::CHI_TETRAHEDRAL_CCW) {
+    return Atom::CHI_TETRAHEDRAL_CW;
+  }
+  return tag;
+}
+
+bool isTetrahedralTag(Atom::ChiralType tag) {
+  return tag == Atom::CHI_TETRAHEDRAL_CW || tag == Atom::CHI_TETRAHEDRAL_CCW;
+}
+
+bool isRingStereoGroupInvertible(
+    const ROMol &mol, const ComponentCoreData &cd,
+    const std::vector<unsigned int> &group, const std::vector<int> &atomCompId,
+    int compId, const std::vector<int> &coreLocalIdx,
+    const boost::dynamic_bitset<> &peeled,
+    const boost::dynamic_bitset<> *atomsInPlay,
+    const boost::dynamic_bitset<> *bondsInPlay,
+    const std::vector<std::string> *bondSymbols) {
+  const size_t k = cd.core.size();
+  if (k == 0) {
+    return false;
+  }
+  auto atomActive = [&](unsigned int idx) {
+    return !atomsInPlay || (*atomsInPlay)[idx];
+  };
+  auto bondActive = [&](const Bond *b) {
+    return (!bondsInPlay || (*bondsInPlay)[b->getIdx()]) &&
+           atomActive(b->getBeginAtomIdx()) && atomActive(b->getEndAtomIdx());
+  };
+  auto makeEdgeKey = [&](const Bond *b) {
+    return RingAutoEdgeKey{
+        static_cast<int>(b->getBondType()), b->getIsAromatic(),
+        bondSymbols ? (*bondSymbols)[b->getIdx()] : std::string{}};
+  };
+
+  std::vector<uint8_t> inGroupLocal(k, 0);
+  unsigned int startLu = 0;
+  size_t startCandSize = std::numeric_limits<size_t>::max();
+  for (auto u : group) {
+    if (atomCompId[u] != compId || coreLocalIdx[u] < 0) {
+      return false;
+    }
+    const auto lu = static_cast<unsigned int>(coreLocalIdx[u]);
+    inGroupLocal[lu] = 1;
+    const size_t cSize = cd.sigBuckets[cd.vertexBucket[lu]].size();
+    if (cSize == 0) {
+      return false;
+    }
+    if (cSize < startCandSize) {
+      startCandSize = cSize;
+      startLu = lu;
+    }
+  }
+
+  for (size_t lu = 0; lu < k; ++lu) {
+    if (cd.sigBuckets[cd.vertexBucket[lu]].empty()) {
+      return false;
+    }
+  }
+
+  // Order core vertices greedily in O(|E_core| log |V_core|) by most placed
+  // neighbors, then fewest candidates, then lowest local index.
+  std::vector<unsigned int> order;
+  order.reserve(k);
+  std::vector<uint8_t> inOrder(k, 0);
+  std::vector<int> placedNbrs(k, 0);
+  using OrderEntry = std::tuple<int, ptrdiff_t, int>;
+  std::priority_queue<OrderEntry> pq;
+
+  auto placeInOrder = [&](unsigned int lu) {
+    inOrder[lu] = 1;
+    order.push_back(lu);
+    for (const auto &[nw, _] : cd.coreAdj[lu]) {
+      if (!inOrder[nw]) {
+        ++placedNbrs[nw];
+        const auto cSize =
+            static_cast<ptrdiff_t>(cd.sigBuckets[cd.vertexBucket[nw]].size());
+        pq.emplace(placedNbrs[nw], -cSize, -static_cast<int>(nw));
+      }
+    }
+  };
+
+  placeInOrder(startLu);
+  for (unsigned int lu = 0; lu < k; ++lu) {
+    if (!inOrder[lu]) {
+      const auto cSize =
+          static_cast<ptrdiff_t>(cd.sigBuckets[cd.vertexBucket[lu]].size());
+      pq.emplace(placedNbrs[lu], -cSize, -static_cast<int>(lu));
+    }
+  }
+  while (order.size() < k && !pq.empty()) {
+    const auto [pNbrs, negCand, negLu] = pq.top();
+    pq.pop();
+    const auto lu = static_cast<unsigned int>(-negLu);
+    if (inOrder[lu] || pNbrs != placedNbrs[lu]) {
+      continue;
+    }
+    placeInOrder(lu);
+  }
+
+  std::vector<int> phiLocal(k, -1);
+  std::vector<uint8_t> usedTarget(k, 0);
+  unsigned int steps = 0;
+  constexpr unsigned int maxSteps = 8192;
+
+  auto findCoreBond = [&](unsigned int la, unsigned int lb) -> const Bond * {
+    for (const auto &[lw, bnd] : cd.coreAdj[la]) {
+      if (lw == lb) {
+        return bnd;
+      }
+    }
+    return nullptr;
+  };
+
+  auto checkBondStereo = [&](const Bond *b) -> bool {
+    if (b->getStereo() <= Bond::STEREOANY) {
+      return true;
+    }
+    const unsigned int u0 = b->getBeginAtomIdx();
+    const unsigned int u1 = b->getEndAtomIdx();
+    const int lu0 = coreLocalIdx[u0];
+    const int lu1 = coreLocalIdx[u1];
+    if (lu0 < 0 || lu1 < 0) {
+      return false;
+    }
+    if (phiLocal[lu0] < 0 || phiLocal[lu1] < 0) {
+      return true;
+    }
+    const auto &sAtoms = b->getStereoAtoms();
+    for (int sa : sAtoms) {
+      if (sa < 0 || static_cast<unsigned int>(sa) >= mol.getNumAtoms() ||
+          coreLocalIdx[sa] < 0) {
+        return false;
+      }
+      if (phiLocal[coreLocalIdx[sa]] < 0) {
+        return true;
+      }
+    }
+    const auto lv0 = static_cast<unsigned int>(phiLocal[lu0]);
+    const auto lv1 = static_cast<unsigned int>(phiLocal[lu1]);
+    const Bond *mb = findCoreBond(lv0, lv1);
+    if (!mb || mb->getStereo() <= Bond::STEREOANY) {
+      return false;
+    }
+    if (b->getBondType() == Bond::DOUBLE) {
+      if (sAtoms.size() != 2 || mb->getStereoAtoms().size() != 2) {
+        return false;
+      }
+      const unsigned int msa0 =
+          cd.core[phiLocal[coreLocalIdx[static_cast<unsigned int>(sAtoms[0])]]];
+      const unsigned int msa1 =
+          cd.core[phiLocal[coreLocalIdx[static_cast<unsigned int>(sAtoms[1])]]];
+      unsigned int tsa0 = static_cast<unsigned int>(mb->getStereoAtoms()[0]);
+      unsigned int tsa1 = static_cast<unsigned int>(mb->getStereoAtoms()[1]);
+      if (cd.core[lv0] != mb->getBeginAtomIdx()) {
+        std::swap(tsa0, tsa1);
+      }
+      const bool flip = (msa0 != tsa0) ^ (msa1 != tsa1);
+      auto normBondStereo = [](Bond::BondStereo s) {
+        if (s == Bond::STEREOE || s == Bond::STEREOZ) {
+          return Chirality::translateEZLabelToCisTrans(s);
+        }
+        return s;
+      };
+      auto srcStereo = normBondStereo(b->getStereo());
+      const auto dstStereo = normBondStereo(mb->getStereo());
+      if (flip) {
+        srcStereo = (srcStereo == Bond::STEREOCIS) ? Bond::STEREOTRANS
+                                                   : Bond::STEREOCIS;
+      }
+      if (srcStereo != dstStereo) {
+        return false;
+      }
+    } else if (b->getStereo() == Bond::STEREOATROPCW ||
+               b->getStereo() == Bond::STEREOATROPCCW) {
+      // Conservatively accept only identity mapping on atropisomeric axes.
+      if (cd.core[lv0] != u0 || cd.core[lv1] != u1 ||
+          b->getStereo() != mb->getStereo()) {
+        return false;
+      }
+      for (const auto *nb : mol.atomBonds(b->getBeginAtom())) {
+        if (bondActive(nb)) {
+          const auto w = nb->getOtherAtomIdx(u0);
+          const int lw = coreLocalIdx[w];
+          if (lw < 0 || (phiLocal[lw] >= 0 && cd.core[phiLocal[lw]] != w)) {
+            return false;
+          }
+        }
+      }
+      for (const auto *nb : mol.atomBonds(b->getEndAtom())) {
+        if (bondActive(nb)) {
+          const auto w = nb->getOtherAtomIdx(u1);
+          const int lw = coreLocalIdx[w];
+          if (lw < 0 || (phiLocal[lw] >= 0 && cd.core[phiLocal[lw]] != w)) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  };
+
+  auto checkVertexStereo = [&](unsigned int lx) -> bool {
+    const int lySigned = phiLocal[lx];
+    if (lySigned < 0) {
+      return true;
+    }
+    for (const auto &[lnx, _] : cd.coreAdj[lx]) {
+      if (phiLocal[lnx] < 0) {
+        return true;  // wait until all core neighbors of lx are mapped
+      }
+    }
+    const auto ly = static_cast<unsigned int>(lySigned);
+    const unsigned int x = cd.core[lx];
+    const unsigned int y = cd.core[ly];
+    const auto *xAtom = mol.getAtomWithIdx(x);
+    const auto *yAtom = mol.getAtomWithIdx(y);
+
+    const bool xTet = isTetrahedralTag(xAtom->getChiralTag()) &&
+                      !xAtom->hasProp(common_properties::_brokenChirality);
+    const bool yTet = isTetrahedralTag(yAtom->getChiralTag()) &&
+                      !yAtom->hasProp(common_properties::_brokenChirality);
+    if (xTet != yTet) {
+      return false;
+    }
+    if (xTet) {
+      bool dupPeeled = false;
+      const auto &px = cd.peeledAttachments[lx];
+      const auto &py = cd.peeledAttachments[ly];
+      for (size_t i = 1; i < px.size(); ++i) {
+        if (px[i].edge == px[i - 1].edge && px[i].tid == px[i - 1].tid) {
+          dupPeeled = true;
+          break;
+        }
+      }
+      if (!dupPeeled) {
+        INT_LIST mappedBonds;
+        for (const auto *b : mol.atomBonds(xAtom)) {
+          if (!bondActive(b)) {
+            continue;
+          }
+          const unsigned int w = b->getOtherAtomIdx(x);
+          if (peeled[w]) {
+            const int bIdx = static_cast<int>(b->getIdx());
+            size_t slot = 0;
+            while (slot < px.size() && px[slot].bondIdx != bIdx) {
+              ++slot;
+            }
+            if (slot >= py.size()) {
+              return false;
+            }
+            mappedBonds.push_back(py[slot].bondIdx);
+          } else {
+            const int lw = coreLocalIdx[w];
+            if (lw < 0 || phiLocal[lw] < 0) {
+              return false;
+            }
+            const Bond *mb =
+                findCoreBond(ly, static_cast<unsigned int>(phiLocal[lw]));
+            if (!mb) {
+              return false;
+            }
+            mappedBonds.push_back(static_cast<int>(mb->getIdx()));
+          }
+        }
+        if (mappedBonds.size() == yAtom->getDegree()) {
+          const int nSwaps = yAtom->getPerturbationOrder(mappedBonds);
+          const auto mappedTag =
+              invertTetTagIf(xAtom->getChiralTag(), (nSwaps % 2) != 0);
+          const auto targetTag =
+              invertTetTagIf(yAtom->getChiralTag(), inGroupLocal[ly] != 0);
+          if (mappedTag != targetTag) {
+            return false;
+          }
+        }
+      }
+    } else if (Chirality::hasNonTetrahedralStereo(xAtom) ||
+               Chirality::hasNonTetrahedralStereo(yAtom)) {
+      return false;
+    }
+
+    for (const auto &[_, b] : cd.coreAdj[lx]) {
+      if (!checkBondStereo(b)) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  auto dfs = [&](auto &self, size_t pos) -> bool {
+    if (pos == k) {
+      for (const Bond *sb : cd.coreStereoBonds) {
+        if (!checkBondStereo(sb)) {
+          return false;
+        }
+      }
+      return true;
+    }
+    if (++steps > maxSteps) {
+      return false;
+    }
+    const unsigned int lu = order[pos];
+    for (unsigned int lv : cd.sigBuckets[cd.vertexBucket[lu]]) {
+      if (usedTarget[lv]) {
+        continue;
+      }
+      bool adjOk = true;
+      for (const auto &[lnu, b] : cd.coreAdj[lu]) {
+        if (phiLocal[lnu] >= 0) {
+          const Bond *mb =
+              findCoreBond(lv, static_cast<unsigned int>(phiLocal[lnu]));
+          if (!mb || !(makeEdgeKey(b) == makeEdgeKey(mb)) ||
+              (b->getStereo() > Bond::STEREOANY) !=
+                  (mb->getStereo() > Bond::STEREOANY)) {
+            adjOk = false;
+            break;
+          }
+        }
+      }
+      if (!adjOk) {
+        continue;
+      }
+
+      phiLocal[lu] = static_cast<int>(lv);
+      usedTarget[lv] = 1;
+
+      bool stereoOk = checkVertexStereo(lu);
+      if (stereoOk) {
+        for (const auto &[lnu, _] : cd.coreAdj[lu]) {
+          if (phiLocal[lnu] >= 0 && !checkVertexStereo(lnu)) {
+            stereoOk = false;
+            break;
+          }
+        }
+      }
+      if (stereoOk && self(self, pos + 1)) {
+        return true;
+      }
+
+      phiLocal[lu] = -1;
+      usedTarget[lv] = 0;
+    }
+    return false;
+  };
+
+  return dfs(dfs, 0);
+}
+}  // namespace
+
+RDKIT_GRAPHMOL_EXPORT void findInvertibleRingStereoAtoms(
+    const ROMol &mol, boost::dynamic_bitset<> &invertibleAtoms,
+    const boost::dynamic_bitset<> *atomsInPlay,
+    const boost::dynamic_bitset<> *bondsInPlay,
+    const std::vector<std::string> *atomSymbols,
+    const std::vector<std::string> *bondSymbols) {
+  const unsigned int nAtoms = mol.getNumAtoms();
+  invertibleAtoms.resize(nAtoms);
+  invertibleAtoms.reset();
+
+  auto atomActive = [&](unsigned int idx) {
+    return !atomsInPlay || (*atomsInPlay)[idx];
+  };
+  auto bondActive = [&](const Bond *b) {
+    return (!bondsInPlay || (*bondsInPlay)[b->getIdx()]) &&
+           atomActive(b->getBeginAtomIdx()) && atomActive(b->getEndAtomIdx());
+  };
+
+  std::vector<std::vector<unsigned int>> groups;
+  boost::dynamic_bitset<> visitedGroup(nAtoms);
+  boost::dynamic_bitset<> allGroupAtoms(nAtoms);
+
+  for (const auto *atom : mol.atoms()) {
+    const unsigned int seedIdx = atom->getIdx();
+    if (visitedGroup[seedIdx] || !atomActive(seedIdx) ||
+        !isTetrahedralTag(atom->getChiralTag()) ||
+        !atom->hasProp(common_properties::_ringStereoAtoms)) {
+      continue;
+    }
+
+    std::vector<unsigned int> group;
+    boost::dynamic_bitset<> inGroup(nAtoms);
+    bool validGroup = true;
+    group.push_back(seedIdx);
+    inGroup.set(seedIdx);
+    visitedGroup.set(seedIdx);
+
+    for (size_t gi = 0; gi < group.size(); ++gi) {
+      const auto *gAtom = mol.getAtomWithIdx(group[gi]);
+      if (!atomActive(group[gi]) ||
+          gAtom->hasProp(common_properties::_brokenChirality) ||
+          !isTetrahedralTag(gAtom->getChiralTag())) {
+        validGroup = false;
+      }
+      INT_VECT partners;
+      if (gAtom->getPropIfPresent(common_properties::_ringStereoAtoms,
+                                  partners)) {
+        for (int entry : partners) {
+          const int pSigned = std::abs(entry) - 1;
+          if (pSigned < 0 || static_cast<unsigned int>(pSigned) >= nAtoms) {
+            validGroup = false;
+            continue;
+          }
+          const auto pIdx = static_cast<unsigned int>(pSigned);
+          if (!inGroup[pIdx]) {
+            inGroup.set(pIdx);
+            visitedGroup.set(pIdx);
+            group.push_back(pIdx);
+          }
+        }
+      }
+    }
+
+    if (validGroup && group.size() >= 2) {
+      for (auto u : group) {
+        allGroupAtoms.set(u);
+      }
+      groups.push_back(std::move(group));
+    }
+  }
+
+  if (groups.empty()) {
+    return;
+  }
+
+  auto makeAtomKey = [&](unsigned int idx) {
+    const auto *at = mol.getAtomWithIdx(idx);
+    unsigned int deg = 0;
+    for (const auto *b : mol.atomBonds(at)) {
+      if (bondActive(b)) {
+        ++deg;
+      }
+    }
+    return RingAutoAtomKey{at->getAtomicNum(),
+                           at->getFormalCharge(),
+                           at->getIsotope(),
+                           at->getNumRadicalElectrons(),
+                           at->getTotalNumHs(),
+                           at->getIsAromatic(),
+                           deg,
+                           atomSymbols ? (*atomSymbols)[idx] : std::string{}};
+  };
+  auto makeEdgeKey = [&](const Bond *b) {
+    return RingAutoEdgeKey{
+        static_cast<int>(b->getBondType()), b->getIsAromatic(),
+        bondSymbols ? (*bondSymbols)[b->getIdx()] : std::string{}};
+  };
+
+  // Shared per-molecule peeling and core buffers; each connected component is
+  // peeled and signature-bucketed at most once even when multiple
+  // _ringStereoAtoms groups share that component.
+  std::vector<int> atomCompId(nAtoms, -1);
+  std::vector<unsigned int> remDeg(nAtoms, 0);
+  boost::dynamic_bitset<> pinned(nAtoms);
+  boost::dynamic_bitset<> peeled(nAtoms);
+  std::vector<int> treeId(nAtoms, -1);
+  std::vector<int> coreLocalIdx(nAtoms, -1);
+  std::map<PeeledTreeNodeKey, int> internMap;
+  std::vector<ComponentCoreData> compDataList;
+
+  auto getOrBuildComponent = [&](unsigned int seedAtom) -> int {
+    if (atomCompId[seedAtom] >= 0) {
+      return atomCompId[seedAtom];
+    }
+    const int compId = static_cast<int>(compDataList.size());
+    std::vector<unsigned int> comp;
+    atomCompId[seedAtom] = compId;
+    comp.push_back(seedAtom);
+    for (size_t qi = 0; qi < comp.size(); ++qi) {
+      const auto u = comp[qi];
+      for (const auto *b : mol.atomBonds(mol.getAtomWithIdx(u))) {
+        if (!bondActive(b)) {
+          continue;
+        }
+        const unsigned int w = b->getOtherAtomIdx(u);
+        if (atomCompId[w] < 0) {
+          atomCompId[w] = compId;
+          comp.push_back(w);
+        }
+      }
+    }
+
+    ComponentCoreData cd;
+    for (auto u : comp) {
+      if (allGroupAtoms[u]) {
+        pinned.set(u);
+      }
+      const auto *at = mol.getAtomWithIdx(u);
+      if (Chirality::hasNonTetrahedralStereo(at)) {
+        pinned.set(u);
+      }
+      for (const auto *b : mol.atomBonds(at)) {
+        if (!bondActive(b)) {
+          continue;
+        }
+        ++remDeg[u];
+        if (b->getStereo() > Bond::STEREOANY) {
+          if (b->getBeginAtomIdx() == u) {
+            cd.coreStereoBonds.push_back(b);
+          }
+          pinned.set(b->getBeginAtomIdx());
+          pinned.set(b->getEndAtomIdx());
+          for (int sa : b->getStereoAtoms()) {
+            if (sa >= 0 && static_cast<unsigned int>(sa) < nAtoms &&
+                atomCompId[sa] == compId) {
+              pinned.set(static_cast<unsigned int>(sa));
+            }
+          }
+          if (b->getStereo() == Bond::STEREOATROPCW ||
+              b->getStereo() == Bond::STEREOATROPCCW) {
+            for (const auto *nb : mol.atomBonds(b->getBeginAtom())) {
+              if (bondActive(nb)) {
+                pinned.set(nb->getOtherAtomIdx(b->getBeginAtomIdx()));
+              }
+            }
+            for (const auto *nb : mol.atomBonds(b->getEndAtom())) {
+              if (bondActive(nb)) {
+                pinned.set(nb->getOtherAtomIdx(b->getEndAtomIdx()));
+              }
+            }
+          }
+        }
+      }
+    }
+
+    std::queue<unsigned int> leafQ;
+    for (auto u : comp) {
+      if (!pinned[u] && remDeg[u] <= 1) {
+        leafQ.push(u);
+      }
+    }
+
+    while (!leafQ.empty()) {
+      const unsigned int c = leafQ.front();
+      leafQ.pop();
+      if (peeled[c] || pinned[c] || remDeg[c] != 1) {
+        continue;
+      }
+      const auto *cAtom = mol.getAtomWithIdx(c);
+      const Bond *parentBond = nullptr;
+      unsigned int parentIdx = 0;
+      struct ChildInfo {
+        RingAutoEdgeKey edge;
+        int tid;
+        int bondIdx;
+      };
+      std::vector<ChildInfo> children;
+      for (const auto *b : mol.atomBonds(cAtom)) {
+        if (!bondActive(b)) {
+          continue;
+        }
+        const unsigned int w = b->getOtherAtomIdx(c);
+        if (!peeled[w]) {
+          parentBond = b;
+          parentIdx = w;
+        } else {
+          children.push_back(
+              {makeEdgeKey(b), treeId[w], static_cast<int>(b->getIdx())});
+        }
+      }
+      if (!parentBond) {
+        continue;
+      }
+      std::sort(children.begin(), children.end(),
+                [](const ChildInfo &a, const ChildInfo &b) {
+                  return std::tie(a.edge, a.tid) < std::tie(b.edge, b.tid);
+                });
+
+      int chiralCode = 0;
+      if (isTetrahedralTag(cAtom->getChiralTag()) &&
+          !cAtom->hasProp(common_properties::_brokenChirality)) {
+        bool dupChild = false;
+        for (size_t i = 1; i < children.size(); ++i) {
+          if (children[i].edge == children[i - 1].edge &&
+              children[i].tid == children[i - 1].tid) {
+            dupChild = true;
+            break;
+          }
+        }
+        if (!dupChild && children.size() + 1 == cAtom->getDegree()) {
+          INT_LIST canonBonds;
+          canonBonds.push_back(static_cast<int>(parentBond->getIdx()));
+          for (const auto &ch : children) {
+            canonBonds.push_back(ch.bondIdx);
+          }
+          const int nSwaps = cAtom->getPerturbationOrder(canonBonds);
+          const auto normTag =
+              invertTetTagIf(cAtom->getChiralTag(), (nSwaps % 2) != 0);
+          chiralCode = (normTag == Atom::CHI_TETRAHEDRAL_CW) ? 2 : 1;
+        }
+      }
+
+      PeeledTreeNodeKey key;
+      key.atom = makeAtomKey(c);
+      key.parentEdge = makeEdgeKey(parentBond);
+      key.chiralCode = chiralCode;
+      key.children.reserve(children.size());
+      for (const auto &ch : children) {
+        key.children.emplace_back(ch.edge, ch.tid);
+      }
+      auto [it, _] =
+          internMap.emplace(std::move(key), static_cast<int>(internMap.size()));
+      treeId[c] = it->second;
+      peeled.set(c);
+      if (--remDeg[parentIdx] <= 1 && !pinned[parentIdx]) {
+        leafQ.push(parentIdx);
+      }
+    }
+
+    cd.core.reserve(comp.size());
+    for (auto u : comp) {
+      if (!peeled[u]) {
+        coreLocalIdx[u] = static_cast<int>(cd.core.size());
+        cd.core.push_back(u);
+      }
+    }
+
+    const size_t k = cd.core.size();
+    cd.peeledAttachments.resize(k);
+    cd.coreAdj.resize(k);
+    cd.vertexBucket.resize(k);
+    std::map<CoreVertexSig, unsigned int> sigToBucket;
+
+    for (size_t lu = 0; lu < k; ++lu) {
+      const unsigned int u = cd.core[lu];
+      const auto *at = mol.getAtomWithIdx(u);
+      for (const auto *b : mol.atomBonds(at)) {
+        if (!bondActive(b)) {
+          continue;
+        }
+        const unsigned int w = b->getOtherAtomIdx(u);
+        if (peeled[w]) {
+          cd.peeledAttachments[lu].push_back(
+              {makeEdgeKey(b), treeId[w], static_cast<int>(b->getIdx())});
+        } else {
+          cd.coreAdj[lu].emplace_back(static_cast<unsigned int>(coreLocalIdx[w]),
+                                      b);
+        }
+      }
+      std::sort(cd.peeledAttachments[lu].begin(),
+                cd.peeledAttachments[lu].end(),
+                [](const PeeledAttachment &a, const PeeledAttachment &b) {
+                  return std::tie(a.edge, a.tid) < std::tie(b.edge, b.tid);
+                });
+      CoreVertexSig sig;
+      sig.atom = makeAtomKey(u);
+      sig.coreDegree = static_cast<unsigned int>(cd.coreAdj[lu].size());
+      sig.peeledBranches.reserve(cd.peeledAttachments[lu].size());
+      for (const auto &pa : cd.peeledAttachments[lu]) {
+        sig.peeledBranches.emplace_back(pa.edge, pa.tid);
+      }
+      auto [it, inserted] = sigToBucket.emplace(
+          std::move(sig), static_cast<unsigned int>(cd.sigBuckets.size()));
+      if (inserted) {
+        cd.sigBuckets.emplace_back();
+      }
+      cd.vertexBucket[lu] = it->second;
+      cd.sigBuckets[it->second].push_back(static_cast<unsigned int>(lu));
+    }
+
+    compDataList.push_back(std::move(cd));
+    return compId;
+  };
+
+  for (const auto &group : groups) {
+    const int compId = getOrBuildComponent(group[0]);
+    if (isRingStereoGroupInvertible(mol, compDataList[compId], group,
+                                    atomCompId, compId, coreLocalIdx, peeled,
+                                    atomsInPlay, bondsInPlay, bondSymbols)) {
+      for (auto u : group) {
+        invertibleAtoms.set(u);
+      }
+    }
+  }
+}
 }  // namespace details
 
 bool chiralAtomNeedsTagInversion(const RDKit::ROMol &mol,
@@ -1549,6 +2285,13 @@ RDKIT_GRAPHMOL_EXPORT void canonicalizeFragment(
     ++pos;
   }
 
+  boost::dynamic_bitset<> invertibleRingStereo(nAtoms);
+  if (doIsomericSmiles) {
+    details::findInvertibleRingStereoAtoms(mol, invertibleRingStereo,
+                                           atomsInPlay, bondsInPlay, nullptr,
+                                           bondSymbols);
+  }
+
   std::vector<int8_t> bondDirCounts(mol.getNumBonds(), 0);
   std::vector<int8_t> atomDirCounts(nAtoms, 0);
   canonicalizeDoubleBonds(mol, bondVisitOrders, atomVisitOrders, bondDirCounts,
@@ -1561,7 +2304,8 @@ RDKIT_GRAPHMOL_EXPORT void canonicalizeFragment(
       if (msI.type == MOL_STACK_ATOM &&
           msI.obj.atom->getChiralTag() != Atom::CHI_UNSPECIFIED &&
           !msI.obj.atom->hasProp(common_properties::_brokenChirality)) {
-        if (msI.obj.atom->hasProp(common_properties::_ringStereoAtoms)) {
+        if (invertibleRingStereo[msI.obj.atom->getIdx()] &&
+            msI.obj.atom->hasProp(common_properties::_ringStereoAtoms)) {
           // FIX: handle stereogroups here too
           if (!ringStereoChemAdjusted[msI.obj.atom->getIdx()]) {
             msI.obj.atom->setChiralTag(Atom::CHI_TETRAHEDRAL_CCW);
