@@ -326,3 +326,59 @@ TEST_CASE("@{n} SMARTS bond ring count") {
     CHECK(qbG1->QueryMatch(qbL1));
   }
 }
+
+TEST_CASE("Github #10022: double-bond stereo inside recursive SMARTS") {
+  auto fumaric = "OC(=O)/C=C/C(=O)O"_smiles;
+  auto maleic = R"(OC(=O)/C=C\C(=O)O)"_smiles;
+  REQUIRE(fumaric);
+  REQUIRE(maleic);
+
+  SubstructMatchParameters params;
+  params.useChirality = true;
+
+  SECTION("simple E and Z recursive patterns") {
+    auto qE = "[$(OC(=O)/C=C/C(=O)O)]"_smarts;
+    auto qZ = R"([$(OC(=O)/C=C\C(=O)O)])"_smarts;
+    REQUIRE(qE);
+    REQUIRE(qZ);
+    CHECK(!SubstructMatch(*fumaric, *qE, params).empty());
+    CHECK(SubstructMatch(*maleic, *qE, params).empty());
+    CHECK(SubstructMatch(*fumaric, *qZ, params).empty());
+    CHECK(!SubstructMatch(*maleic, *qZ, params).empty());
+  }
+
+  SECTION("nested and boolean-combined recursive patterns") {
+    auto qNested = "[$(O[$(C(=O)/C=C/C(=O)O)])]"_smarts;
+    auto qNeg = R"([OH1;!$(OC(=O)/C=C\C(=O)O)])"_smarts;
+    REQUIRE(qNested);
+    REQUIRE(qNeg);
+    CHECK(!SubstructMatch(*fumaric, *qNested, params).empty());
+    CHECK(SubstructMatch(*maleic, *qNested, params).empty());
+    CHECK(!SubstructMatch(*fumaric, *qNeg, params).empty());
+    CHECK(SubstructMatch(*maleic, *qNeg, params).empty());
+  }
+
+  SECTION("mergeHs with recursive double-bond stereo") {
+    v2::SmilesParse::SmartsParserParams sp;
+    sp.mergeHs = true;
+    auto qMerged =
+        v2::SmilesParse::MolFromSmarts("[$(F/C([H])=C([H])/F)]", sp);
+    REQUIRE(qMerged);
+    auto transDifluoro = "F/C=C/F"_smiles;
+    auto cisDifluoro = R"(F/C=C\F)"_smiles;
+    REQUIRE(transDifluoro);
+    REQUIRE(cisDifluoro);
+    CHECK(!SubstructMatch(*transDifluoro, *qMerged, params).empty());
+    CHECK(SubstructMatch(*cisDifluoro, *qMerged, params).empty());
+  }
+
+  SECTION("AtomFromSmarts with recursive double-bond stereo") {
+    std::unique_ptr<Atom> qAtom(
+        v2::SmilesParse::AtomFromSmarts("[$(OC(=O)/C=C/C(=O)O)]"));
+    REQUIRE(qAtom);
+    RWMol qMol;
+    qMol.addAtom(qAtom.release(), true, true);
+    CHECK(!SubstructMatch(*fumaric, qMol, params).empty());
+    CHECK(SubstructMatch(*maleic, qMol, params).empty());
+  }
+}
