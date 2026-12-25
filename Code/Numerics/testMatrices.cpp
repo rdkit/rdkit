@@ -250,11 +250,14 @@ TEST_CASE("GitHub #9647: matrix dimension overflow throws bad_array_new_length")
         static_cast<std::size_t>(2147516416ULL));
   CHECK(SymmIndexProbe::symmIndex(65536, 65536) ==
         static_cast<std::size_t>(2147581952ULL));
-  CHECK(SymmIndexProbe::checkedDataSize(92681) == 4294930221U);
   CHECK(SymmIndexProbe::symmIndex(92680, 92680) ==
         static_cast<std::size_t>(4294930220ULL));
   if constexpr (sizeof(std::size_t) >= 8) {
+    CHECK(SymmIndexProbe::checkedDataSize(92681) == 4294930221U);
     CHECK(SymmIndexProbe::symmIndex(100000, 99999) ==
           static_cast<std::size_t>(5000149999ULL));
+  } else {
+    CHECK_THROWS_AS(SymmIndexProbe::checkedDataSize(92681),
+                    std::bad_array_new_length);
   }
 }
