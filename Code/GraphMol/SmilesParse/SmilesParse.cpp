@@ -514,10 +514,35 @@ std::unique_ptr<RWMol> MolFromSmiles(const std::string &smiles,
   return res;
 };
 
+namespace {
+void setRecursiveAtomQueryBondStereo(Atom::QUERYATOM_QUERY *query) {
+  if (!query) {
+    return;
+  }
+  if (query->getDescription() == "RecursiveStructure") {
+    auto *rsq = dynamic_cast<RecursiveStructureQuery *>(query);
+    CHECK_INVARIANT(rsq, "could not convert recursive structure query");
+    if (rsq->getQueryMol()) {
+      auto rqm = std::make_unique<ROMol>(*rsq->getQueryMol());
+      MolOps::setBondStereoFromDirections(*rqm);
+      rsq->setQueryMol(rqm.release());
+    }
+  }
+  for (auto childIt = query->beginChildren(); childIt != query->endChildren();
+       ++childIt) {
+    setRecursiveAtomQueryBondStereo(childIt->get());
+  }
+}
+}  // namespace
+
 std::unique_ptr<Atom> AtomFromSmarts(const std::string &smiles) {
   yysmarts_debug = false;
 
-  return toAtom(smiles, smarts_atom_parse);
+  auto res = toAtom(smiles, smarts_atom_parse);
+  if (res && res->hasQuery()) {
+    setRecursiveAtomQueryBondStereo(res->getQuery());
+  }
+  return res;
 };
 
 std::unique_ptr<Bond> BondFromSmarts(const std::string &smiles) {
