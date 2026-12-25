@@ -6540,6 +6540,21 @@ TEST_CASE("extra ring stereo with new stereo perception") {
     CHECK(roundtrip2 != roundtrip1);
   }
 }
+TEST_CASE("Three-fold symmetric bridgeheads with modern stereo perception") {
+  UseLegacyStereoPerceptionFixture reset_stereo_perception(false);
+  auto m1 = "C1C[C@H]2CC[C@@H]1CC2"_smiles;
+  auto m2 = "C1C[C@@H]2CC[C@H]1CC2"_smiles;
+  auto m3 = "C1C[C@H]2CC[C@H]1CC2"_smiles;
+  auto m4 = "C1C[C@@H]2CC[C@@H]1CC2"_smiles;
+  REQUIRE(m1);
+  REQUIRE(m2);
+  REQUIRE(m3);
+  REQUIRE(m4);
+  CHECK(MolToSmiles(*m1) == MolToSmiles(*m2));
+  CHECK(MolToSmiles(*m3) == MolToSmiles(*m4));
+  CHECK(MolToSmiles(*m1) != MolToSmiles(*m3));
+}
+
 TEST_CASE("ring stereo basics with new stereo") {
   UseLegacyStereoPerceptionFixture reset_stereo_perception(false);
   auto m = "CC(C)[C@H]1CCCCN1C(=O)[C@H]1CC[C@@H](C)CC1 |a:3,11,&1:14|"_smiles;
