@@ -11,6 +11,11 @@
 #define RD_HCDRIVER_H
 
 #ifdef __cplusplus
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <RDGeneral/Invariant.h>
+
 extern "C" {
 #endif
 
@@ -19,6 +24,22 @@ int distdriver_(long int *n, long int *len, double *d__, long int *iopt,
 
 #ifdef __cplusplus
 }
+
+namespace RDKit {
+namespace Murtagh {
+template <typename IndexT = long int>
+inline IndexT checkedPairCount(long int n) {
+  PRECONDITION(n >= 0, "number of points must be non-negative");
+  const auto un = static_cast<std::uint64_t>(n);
+  const std::uint64_t pairs = un > 1 ? (un * (un - 1)) / 2 : 0;
+  CHECK_INVARIANT(
+      pairs <= static_cast<std::uint64_t>(std::numeric_limits<IndexT>::max()) &&
+          pairs <= std::numeric_limits<std::size_t>::max() / sizeof(double),
+      "number of points exceeds supported Murtagh f2c range");
+  return static_cast<IndexT>(pairs);
+}
+}  // namespace Murtagh
+}  // namespace RDKit
 #endif
 
 #endif

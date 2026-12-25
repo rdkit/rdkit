@@ -17,10 +17,22 @@ int distdriver_(integer *n, integer *len, doublereal *d__, integer *iopt,
   static logical *flag__;
   static doublereal *membr, *disnn;
   static integer *nn;
-  flag__ = (logical *)malloc(*n * sizeof(logical));
-  membr = (doublereal *)malloc(*n * sizeof(doublereal));
-  disnn = (doublereal *)malloc(*n * sizeof(doublereal));
-  nn = (integer *)malloc(*n * sizeof(integer));
+  size_t count;
+  if (*n <= 1) {
+    return 0;
+  }
+  count = (size_t)(*n);
+  flag__ = (logical *)malloc(count * sizeof(logical));
+  membr = (doublereal *)malloc(count * sizeof(doublereal));
+  disnn = (doublereal *)malloc(count * sizeof(doublereal));
+  nn = (integer *)malloc(count * sizeof(integer));
+  if (!flag__ || !membr || !disnn || !nn) {
+    free(membr);
+    free(nn);
+    free(disnn);
+    free(flag__);
+    return -1;
+  }
 
   /* Parameter adjustments */
   --crit;

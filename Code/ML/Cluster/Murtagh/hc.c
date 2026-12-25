@@ -70,7 +70,7 @@ integer ioffset_(integer *n, integer *i__, integer *j);
   }
   ncl = *n;
   if (*iopt == 1) {
-    i__1 = *n * (*n - 1) / 2;
+    i__1 = (*n % 2 == 0) ? ((*n / 2) * (*n - 1)) : (*n * ((*n - 1) / 2));
     for (ind = 1; ind <= i__1; ++ind) {
       diss[ind] /= (float)2.;
     }
@@ -273,9 +273,15 @@ integer ioffset_(integer *n, integer *i__, integer *j) {
   /*  onto vector. */
   /*ret_val = *j + (*i__ - 1) * *n - *i__ * (*i__ + 1) / 2;*/
   if (*j > *i__) {
-    ret_val = (*j - 1) * (*j - 2) / 2 + *i__;
+    integer jm1 = *j - 1;
+    ret_val =
+        ((jm1 % 2 == 0) ? ((jm1 / 2) * (*j - 2)) : (jm1 * ((*j - 2) / 2))) +
+        *i__;
   } else {
-    ret_val = (*i__ - 1) * (*i__ - 2) / 2 + *j;
+    integer im1 = *i__ - 1;
+    ret_val =
+        ((im1 % 2 == 0) ? ((im1 / 2) * (*i__ - 2)) : (im1 * ((*i__ - 2) / 2))) +
+        *j;
   }
   return ret_val;
 } /* ioffset_ */

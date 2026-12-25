@@ -13,10 +13,12 @@
 #include <RDGeneral/test.h>
 #include <DataStructs/ExplicitBitVect.h>
 #include <DataStructs/BitOps.h>
+#include <ML/Cluster/Murtagh/HcDriver.h>
 #include <SimDivPickers/HierarchicalClusterPicker.h>
 #include <SimDivPickers/LeaderPicker.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <fstream>
 
 template <typename T>
@@ -124,5 +126,22 @@ TEST_CASE("HierarchicalClusterPicker Murtagh driver",
     CHECK(picks[0] / 2 == 0);
     CHECK(picks[1] / 2 == 1);
     CHECK(picks[2] / 2 == 2);
+  }
+
+  SECTION("single-point degenerate input and 32-bit f2c pair-count bounds") {
+    RDPickers::HierarchicalClusterPicker picker(
+        RDPickers::HierarchicalClusterPicker::WARD);
+    double dummy = 0.0;
+    auto singleCluster = picker.cluster(&dummy, 1, 1);
+    REQUIRE(singleCluster.size() == 1);
+    CHECK(singleCluster[0] == RDKit::INT_VECT{0});
+
+    CHECK(RDKit::Murtagh::checkedPairCount<std::int32_t>(0) == 0);
+    CHECK(RDKit::Murtagh::checkedPairCount<std::int32_t>(1) == 0);
+    CHECK(RDKit::Murtagh::checkedPairCount<std::int32_t>(65536) == 2147450880);
+    CHECK_THROWS_AS(RDKit::Murtagh::checkedPairCount<std::int32_t>(65537),
+                    Invar::Invariant);
+    CHECK_THROWS_AS(RDKit::Murtagh::checkedPairCount<std::int32_t>(-1),
+                    Invar::Invariant);
   }
 }
