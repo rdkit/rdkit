@@ -3793,7 +3793,7 @@ void setRecursiveQueryBondStereoFromDirections(Atom::QUERYATOM_QUERY *query) {
 }
 }  // namespace
 
-void setBondStereoFromDirections(Atom &atom) {
+void setRecursiveQueryBondStereoFromDirections(Atom &atom) {
   if (atom.hasQuery()) {
     setRecursiveQueryBondStereoFromDirections(atom.getQuery());
   }
@@ -3839,7 +3839,7 @@ void setBondStereoFromDirections(ROMol &mol) {
     }
   }
   for (auto *atom : mol.atoms()) {
-    setBondStereoFromDirections(*atom);
+    setRecursiveQueryBondStereoFromDirections(*atom);
   }
 }
 

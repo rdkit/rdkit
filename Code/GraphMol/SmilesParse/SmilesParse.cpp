@@ -519,7 +519,7 @@ std::unique_ptr<Atom> AtomFromSmarts(const std::string &smiles) {
 
   auto res = toAtom(smiles, smarts_atom_parse);
   if (res) {
-    MolOps::setBondStereoFromDirections(*res);
+    MolOps::setRecursiveQueryBondStereoFromDirections(*res);
   }
   return res;
 };
