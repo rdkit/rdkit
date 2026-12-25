@@ -11820,23 +11820,31 @@ TEST_CASE("colourScheme option from JSON", "[drawing]") {
 }
 
 TEST_CASE("Github 9779 - No wedge for chiral P and S") {
-  auto mol = "C[C@@H]1CC[P@]1C(C)(C)C"_smiles;
-  REQUIRE(mol);
-  MolDraw2DSVG drawer(250, 200, -1, -1, NO_FREETYPE);
-  drawer.drawOptions().addAtomIndices = true;
-  drawer.drawOptions().addBondIndices = true;
-  MolDraw2DUtils::prepareAndDrawMolecule(drawer, *mol);
-  drawer.finishDrawing();
-  auto text = drawer.getDrawingText();
-  std::ofstream outs("testGithub9779_MissingWedgeToP.svg");
-  outs << text;
-  outs.close();
-  // Bond 4, the wedge from P to the t-butyl wasn't being drawn at all,
-  // so just test that it comes in twice in the text - one for the
-  // black bit, one for the orange bit.
+  // Github #10048 corrected ring-closure parity on 3-coordinate lone-pair
+  // centers, so C[C@@H]1CC[P@@]1C(C)(C)C is now the solid-wedge stereoisomer
+  // originally tested here (2 paths: black + orange), while
+  // C[C@@H]1CC[P@]1C(C)(C)C draws the hashed wedge (13 paths).
   const static std::regex bond4("<path class='bond-4 atom-4 atom-5'");
-  std::ptrdiff_t const bond4_count(
-      std::distance(std::sregex_iterator(text.begin(), text.end(), bond4),
-                    std::sregex_iterator()));
-  CHECK(bond4_count == 2);
+  for (const auto &[smi, expectedCount] :
+       std::vector<std::pair<const char *, std::ptrdiff_t>>{
+           {"C[C@@H]1CC[P@@]1C(C)(C)C", 2},
+           {"C[C@@H]1CC[P@]1C(C)(C)C", 13},
+       }) {
+    INFO(smi);
+    auto mol = v2::SmilesParse::MolFromSmiles(smi);
+    REQUIRE(mol);
+    MolDraw2DSVG drawer(250, 200, -1, -1, NO_FREETYPE);
+    drawer.drawOptions().addAtomIndices = true;
+    drawer.drawOptions().addBondIndices = true;
+    MolDraw2DUtils::prepareAndDrawMolecule(drawer, *mol);
+    drawer.finishDrawing();
+    auto text = drawer.getDrawingText();
+    std::ofstream outs("testGithub9779_MissingWedgeToP.svg");
+    outs << text;
+    outs.close();
+    std::ptrdiff_t const bond4_count(
+        std::distance(std::sregex_iterator(text.begin(), text.end(), bond4),
+                      std::sregex_iterator()));
+    CHECK(bond4_count == expectedCount);
+  }
 }

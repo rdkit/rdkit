@@ -3256,6 +3256,36 @@ TEST_CASE(
 }
 
 TEST_CASE(
+    "testing github issue 10048: CIP parity for ring closures on saturated 3-coordinate lone-pair centers") {
+  const std::vector<std::tuple<const char *, const char *, unsigned int,
+                               unsigned int, const char *>>
+      cases = {
+          {"[O-][S@@+]1SCC1", "C1S[S@@+]([O-])C1", 1, 2, "R"},
+          {"C[S@+]2[O-].Cl2", "C[S@+](Cl)[O-]", 1, 1, "S"},
+          {"C[S@@+]1SCC1", "C1S[S@@+](C)C1", 1, 2, "S"},
+          {"C[N@@]1CC1O", "C1[N@@](C)C1O", 1, 1, "R"},
+          {"C[P@@]1SCC1", "C1S[P@@](C)C1", 1, 2, "S"},
+      };
+  for (const auto &[s1, s2, idx1, idx2, expectedCip] : cases) {
+    INFO(s1);
+    auto m1 = v2::SmilesParse::MolFromSmiles(s1);
+    auto m2 = v2::SmilesParse::MolFromSmiles(s2);
+    REQUIRE(m1);
+    REQUIRE(m2);
+    CIPLabeler::assignCIPLabels(*m1);
+    CIPLabeler::assignCIPLabels(*m2);
+    std::string cip1;
+    std::string cip2;
+    REQUIRE(m1->getAtomWithIdx(idx1)->getPropIfPresent(
+        common_properties::_CIPCode, cip1));
+    REQUIRE(m2->getAtomWithIdx(idx2)->getPropIfPresent(
+        common_properties::_CIPCode, cip2));
+    CHECK(cip1 == expectedCip);
+    CHECK(cip2 == expectedCip);
+  }
+}
+
+TEST_CASE(
     "testing github issue 786: chiral order for ring closure after branch") {
   {
     std::string smiles = "C1CN[C@H]1O";

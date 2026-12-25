@@ -3624,25 +3624,30 @@ TEST_CASE(
   SECTION("bridgehead atom opening two ring closures") {
     // the case reported in the issue: an oxanorbornene bridgehead
     RWMol mol;
-    auto tags = std::vector<Atom::ChiralType>{
-        Atom::ChiralType::CHI_UNSPECIFIED, Atom::ChiralType::CHI_UNSPECIFIED,
-        Atom::ChiralType::CHI_TETRAHEDRAL_CCW,
-        Atom::ChiralType::CHI_UNSPECIFIED,
-        Atom::ChiralType::CHI_TETRAHEDRAL_CW,
-        Atom::ChiralType::CHI_TETRAHEDRAL_CW,
-        Atom::ChiralType::CHI_TETRAHEDRAL_CCW};
+    auto tags =
+        std::vector<Atom::ChiralType>{Atom::ChiralType::CHI_UNSPECIFIED,
+                                      Atom::ChiralType::CHI_UNSPECIFIED,
+                                      Atom::ChiralType::CHI_TETRAHEDRAL_CCW,
+                                      Atom::ChiralType::CHI_UNSPECIFIED,
+                                      Atom::ChiralType::CHI_TETRAHEDRAL_CW,
+                                      Atom::ChiralType::CHI_TETRAHEDRAL_CW,
+                                      Atom::ChiralType::CHI_TETRAHEDRAL_CCW};
     auto symbols = std::vector<unsigned int>{6, 6, 6, 8, 6, 6, 6};
     for (unsigned int i = 0; i < symbols.size(); ++i) {
       auto *atom = new Atom(symbols[i]);
       atom->setChiralTag(tags[i]);
       mol.addAtom(atom, true, true);
     }
-    for (const auto &bnd : std::vector<std::tuple<unsigned int, unsigned int,
-                                                  Bond::BondType>>{
-             {2, 3, Bond::BondType::SINGLE}, {3, 4, Bond::BondType::SINGLE},
-             {2, 1, Bond::BondType::SINGLE}, {4, 0, Bond::BondType::SINGLE},
-             {1, 0, Bond::BondType::DOUBLE}, {5, 6, Bond::BondType::SINGLE},
-             {2, 6, Bond::BondType::SINGLE}, {4, 5, Bond::BondType::SINGLE}}) {
+    for (const auto &bnd :
+         std::vector<std::tuple<unsigned int, unsigned int, Bond::BondType>>{
+             {2, 3, Bond::BondType::SINGLE},
+             {3, 4, Bond::BondType::SINGLE},
+             {2, 1, Bond::BondType::SINGLE},
+             {4, 0, Bond::BondType::SINGLE},
+             {1, 0, Bond::BondType::DOUBLE},
+             {5, 6, Bond::BondType::SINGLE},
+             {2, 6, Bond::BondType::SINGLE},
+             {4, 5, Bond::BondType::SINGLE}}) {
       mol.addBond(std::get<0>(bnd), std::get<1>(bnd), std::get<2>(bnd));
     }
     MolOps::sanitizeMol(mol);
@@ -3662,5 +3667,151 @@ TEST_CASE(
     std::string cip2;
     mol2->getAtomWithIdx(0)->getProp(common_properties::_CIPCode, cip2);
     CHECK(cip2 == cip);
+  }
+}
+
+TEST_CASE(
+    "Github #10048: reversed stereochemistry with ring closures on "
+    "3-coordinate lone-pair stereocenters",
+    "[SMILES][SMARTS][bug]") {
+  SECTION("OpenSMILES-equivalent ring-closure pairs and canonical SMILES") {
+    struct Case {
+      const char *label;
+      const char *withClosureOnCenter;
+      const char *withoutClosureOnCenter;
+      const char *expectedCanonical;
+    };
+    const std::vector<Case> cases = {
+        {"zwitterionic sulfoxide dot", "C[S@+]2[O-].Cl2", "C[S@+](Cl)[O-]",
+         "C[S@@+]([O-])Cl"},
+        {"zwitterionic sulfoxide ring", "[O-][S@@+]1SCC1", "C1S[S@@+]([O-])C1",
+         "[O-][S@+]1CCS1"},
+        {"zwitterionic selenoxide ring", "[O-][Se@@+]1SCC1",
+         "C1S[Se@@+]([O-])C1", "[O-][Se@+]1CCS1"},
+        {"sulfonium ring", "C[S@@+]1SCC1", "C1S[S@@+](C)C1", "C[S@+]1CCS1"},
+        {"pyramidal aziridine N", "C[N@@]1CC1O", "C1[N@@](C)C1O",
+         "C[N@@]1CC1O"},
+        {"pyramidal phosphine P", "C[P@@]1SCC1", "C1S[P@@](C)C1", "C[P@]1CCS1"},
+        {"pyramidal arsine As", "C[As@@]1SCC1", "C1S[As@@](C)C1",
+         "C[As@]1CCS1"},
+        {"COCONUT chiral sulfoxide", "[O-][S@@+]1SC[C@@H](O)[C@H]1CO",
+         "C1S[S@@+]([O-])[C@H](CO)[C@@H]1O", "[O-][S@@+]1SC[C@@H](O)[C@H]1CO"},
+    };
+    for (const auto &tc : cases) {
+      INFO(tc.label);
+      auto m1 = v2::SmilesParse::MolFromSmiles(tc.withClosureOnCenter);
+      auto m2 = v2::SmilesParse::MolFromSmiles(tc.withoutClosureOnCenter);
+      REQUIRE(m1);
+      REQUIRE(m2);
+      CHECK(MolToSmiles(*m1) == tc.expectedCanonical);
+      CHECK(MolToSmiles(*m2) == tc.expectedCanonical);
+    }
+  }
+
+  SECTION("non-canonical rootedAtAtom round-trips preserve stereo") {
+    const std::vector<std::string> baseSmiles = {
+        "C1S[S@@+]([O-])C1",
+        "C1S[S@@+](C)C1",
+        "C1[N@@](C)C1O",
+        "C1S[P@@](C)C1",
+        "C[P@-]1SCC1",
+    };
+    for (const auto &base : baseSmiles) {
+      INFO(base);
+      auto refMol = v2::SmilesParse::MolFromSmiles(base);
+      REQUIRE(refMol);
+      const auto refCanon = MolToSmiles(*refMol);
+      for (unsigned int root = 0; root < refMol->getNumAtoms(); ++root) {
+        SmilesWriteParams ps;
+        ps.canonical = false;
+        ps.rootedAtAtom = static_cast<int>(root);
+        const auto rootedSmi = MolToSmiles(*refMol, ps);
+        INFO(rootedSmi);
+        auto roundTrip = v2::SmilesParse::MolFromSmiles(rootedSmi);
+        REQUIRE(roundTrip);
+        CHECK(MolToSmiles(*roundTrip) == refCanon);
+      }
+    }
+  }
+
+  SECTION("SMARTS queries on lone-pair centers vs incomplete 4-coord queries") {
+    SubstructMatchParameters sssParams;
+    sssParams.useChirality = true;
+
+    {
+      auto mol = v2::SmilesParse::MolFromSmiles("C1S[S@@+]([O-])C1");
+      auto opp = v2::SmilesParse::MolFromSmiles("C1S[S@+]([O-])C1");
+      auto seMol = v2::SmilesParse::MolFromSmiles("C1S[Se@@+]([O-])C1");
+      auto seOpp = v2::SmilesParse::MolFromSmiles("C1S[Se@+]([O-])C1");
+      auto q1 = v2::SmilesParse::MolFromSmarts("[O-][S@@+]1SCC1");
+      auto q2 = v2::SmilesParse::MolFromSmarts("[+;S;@]1([O-])SCC1");
+      auto qElemList = v2::SmilesParse::MolFromSmarts("[O-][S,Se;@@;+]1SCC1");
+      auto qChgRange = v2::SmilesParse::MolFromSmarts("[O-][S@@+{1-1}]1SCC1");
+      auto qRec = v2::SmilesParse::MolFromSmarts("[O-][S@@+;$([S+])]1SCC1");
+      auto qNegElem = v2::SmilesParse::MolFromSmarts("[O-][S@@+;!#6]1SCC1");
+      auto qNegNarrow =
+          v2::SmilesParse::MolFromSmarts("[O-][S,C;@@;+;!#6]1SCC1");
+      REQUIRE(mol);
+      REQUIRE(opp);
+      REQUIRE(seMol);
+      REQUIRE(seOpp);
+      REQUIRE(q1);
+      REQUIRE(q2);
+      REQUIRE(qElemList);
+      REQUIRE(qChgRange);
+      REQUIRE(qRec);
+      REQUIRE(qNegElem);
+      REQUIRE(qNegNarrow);
+      CHECK(!SubstructMatch(*mol, *q1, sssParams).empty());
+      CHECK(SubstructMatch(*opp, *q1, sssParams).empty());
+      CHECK(!SubstructMatch(*mol, *q2, sssParams).empty());
+      CHECK(SubstructMatch(*opp, *q2, sssParams).empty());
+      CHECK(!SubstructMatch(*mol, *qElemList, sssParams).empty());
+      CHECK(SubstructMatch(*opp, *qElemList, sssParams).empty());
+      CHECK(!SubstructMatch(*seMol, *qElemList, sssParams).empty());
+      CHECK(SubstructMatch(*seOpp, *qElemList, sssParams).empty());
+      CHECK(!SubstructMatch(*mol, *qChgRange, sssParams).empty());
+      CHECK(SubstructMatch(*opp, *qChgRange, sssParams).empty());
+      CHECK(!SubstructMatch(*mol, *qRec, sssParams).empty());
+      CHECK(SubstructMatch(*opp, *qRec, sssParams).empty());
+      CHECK(!SubstructMatch(*mol, *qNegElem, sssParams).empty());
+      CHECK(SubstructMatch(*opp, *qNegElem, sssParams).empty());
+      CHECK(!SubstructMatch(*mol, *qNegNarrow, sssParams).empty());
+      CHECK(SubstructMatch(*opp, *qNegNarrow, sssParams).empty());
+    }
+    {
+      auto mol = v2::SmilesParse::MolFromSmiles("C1[N@@](C)C1O");
+      auto opp = v2::SmilesParse::MolFromSmiles("C1[N@](C)C1O");
+      auto q = v2::SmilesParse::MolFromSmarts("C[N@@]1CC1O");
+      REQUIRE(mol);
+      REQUIRE(opp);
+      REQUIRE(q);
+      CHECK(!SubstructMatch(*mol, *q, sssParams).empty());
+      CHECK(SubstructMatch(*opp, *q, sssParams).empty());
+    }
+    {
+      // Incomplete 3-bond SMARTS queries for 4-coordinate centers must remain @
+      auto molCcw = v2::SmilesParse::MolFromSmiles("F[C@]1(Cl)CCO1");
+      auto molCw = v2::SmilesParse::MolFromSmiles("F[C@@]1(Cl)CCO1");
+      auto qCarbon = v2::SmilesParse::MolFromSmarts("F[C@]1CCO1");
+      REQUIRE(molCcw);
+      REQUIRE(molCw);
+      REQUIRE(qCarbon);
+      CHECK(!SubstructMatch(*molCcw, *qCarbon, sssParams).empty());
+      CHECK(SubstructMatch(*molCw, *qCarbon, sssParams).empty());
+
+      auto nCcw = v2::SmilesParse::MolFromSmiles("F[N@+]1(Cl)CCO1");
+      auto nCw = v2::SmilesParse::MolFromSmiles("F[N@@+]1(Cl)CCO1");
+      auto qNPlus = v2::SmilesParse::MolFromSmarts("F[N@+]1CCO1");
+      auto qNRange = v2::SmilesParse::MolFromSmarts("F[N@+{1-1}]1CCO1");
+      REQUIRE(nCcw);
+      REQUIRE(nCw);
+      REQUIRE(qNPlus);
+      REQUIRE(qNRange);
+      CHECK(!SubstructMatch(*nCcw, *qNPlus, sssParams).empty());
+      CHECK(SubstructMatch(*nCw, *qNPlus, sssParams).empty());
+      CHECK(!SubstructMatch(*nCcw, *qNRange, sssParams).empty());
+      CHECK(SubstructMatch(*nCw, *qNRange, sssParams).empty());
+    }
   }
 }

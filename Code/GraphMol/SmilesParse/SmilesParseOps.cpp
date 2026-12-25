@@ -307,9 +307,11 @@ void AdjustAtomChiralityFlags(RWMol *mol) {
       //      F[C@]1CCO1. In this case we otherwise end up looking like we need
       //      to invert the chirality, which is bogus. The chirality here needs
       //      to remain @ just as it does in F[C@](Cl)CCO1
-      //   - We have to be careful with the second part to not sweep things like
-      //      C[S@]2(=O).Cl2 into the same bin (was github #760). We detect
-      //      those cases by looking for unsaturated atoms
+      //   - We have to be careful with the second part to not sweep
+      //   3-coordinate
+      //      lone-pair stereocenters such as C[S@]2(=O).Cl2 (github #760) or
+      //      [O-][S@@+]1SCC1 / C[N@@]1CC1O / C[P@@]1SCC1 (github #10048) into
+      //      the same bin.
       //
       if (Canon::chiralAtomNeedsTagInversion(
               *mol, atom, atom->hasProp(common_properties::_SmilesStart),
