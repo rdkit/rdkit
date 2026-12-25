@@ -8274,6 +8274,14 @@ charge 1
     REQUIRE(mLp);
     CHECK(mLp->getAtomWithIdx(0)->getFormalCharge() == 1);
 
+    // A charge attribute targeting only a discarded LP atom must not suppress
+    // cleanup and formal-charge guessing on retained atoms.
+    auto lpOnlyMol2 = lpMol2;
+    lpOnlyMol2.replace(lpOnlyMol2.find("2 1\ncharge 1"), 12, "1 1\ncharge 0");
+    auto mLpOnly = v2::FileParsers::MolFromMol2Block(lpOnlyMol2);
+    REQUIRE(mLpOnly);
+    CHECK(mLpOnly->getAtomWithIdx(0)->getFormalCharge() == 1);
+
     CHECK_THROWS_AS(
         v2::FileParsers::MolFromMol2Block(header + "0 1\ncharge 1\n"),
         FileParseException);

@@ -144,8 +144,8 @@ bool readFormalChargesFromAttr(std::istream *inStream, RWMol *res,
           if (idxCorresp[atomIdx - 1] >= 0) {
             res->getAtomWithIdx(idxCorresp[atomIdx - 1])
                 ->setFormalCharge(formCharge);
+            foundFormalCharges = true;
           }
-          foundFormalCharges = true;
         }
       }
     }
