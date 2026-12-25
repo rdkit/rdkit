@@ -139,7 +139,7 @@ struct returns_references_to {
       throw std::runtime_error("return value should be a sequence");
     }
     for (nb::handle nurse : ret) {
-      nb::detail::keep_alive(nurse.ptr(), args[I - 1]);
+      NB_CALL(keep_alive_py)(NB_CTX, nurse.ptr(), args[I - 1]);
     }
   }
 };
@@ -267,15 +267,6 @@ RDKIT_RDBOOST_EXPORT std::vector<unsigned int> *translateIntSeq(
 #else
 #define RDUNUSED
 #endif
-
-class PyGILStateHolder {
- public:
-  PyGILStateHolder() : d_gstate(PyGILState_Ensure()) {}
-  ~PyGILStateHolder() { PyGILState_Release(d_gstate); }
-
- private:
-  PyGILState_STATE d_gstate;
-};
 
 #ifdef RDK_BUILD_THREADSAFE_SSS
 // Release the Global Interpreter lock at certain places

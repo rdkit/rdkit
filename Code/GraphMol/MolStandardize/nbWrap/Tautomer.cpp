@@ -49,17 +49,17 @@ std::vector<std::shared_ptr<RDKit::ROMol>> tERTautomersGetterHelper(
 
 template <typename T>
 nb::tuple bitsetToTuple(const boost::dynamic_bitset<T> &bs) {
-  nb::list atList;
+  nb::tuple_builder atList(bs.count());
   for (auto i = bs.find_first(); i != boost::dynamic_bitset<T>::npos;
        i = bs.find_next(i)) {
-    atList.append(i);
+    atList.put(i);
   }
-  return nb::tuple(atList);
+  return atList.commit();
 }
 
 struct TautomerEnumeratorCallbackTrampoline
     : public MolStandardize::TautomerEnumeratorCallback {
-  NB_TRAMPOLINE(MolStandardize::TautomerEnumeratorCallback, 1);
+  NB_TRAMPOLINE(MolStandardize::TautomerEnumeratorCallback);
 
   bool operator()(
       const ROMol &mol,
@@ -70,32 +70,30 @@ struct TautomerEnumeratorCallbackTrampoline
 
 nb::tuple smilesTautomerMapKeysHelper(
     const MolStandardize::SmilesTautomerMap &self) {
-  nb::list keys;
+  nb::tuple_builder keys(self.size());
   for (const auto &pair : self) {
-    keys.append(pair.first);
+    keys.put(pair.first);
   }
-  return nb::tuple(keys);
+  return keys.commit();
 }
 
 nb::tuple smilesTautomerMapValuesHelper(
     const MolStandardize::SmilesTautomerMap &self) {
-  nb::list values;
+  nb::tuple_builder values(self.size());
   for (const auto &pair : self) {
-    auto *t = new MolStandardize::Tautomer(pair.second);
-    values.append(nb::cast(t, nb::rv_policy::take_ownership));
+    values.put(nb::cast(pair.second, nb::rv_policy::copy));
   }
-  return nb::tuple(values);
+  return values.commit();
 }
 
 nb::tuple smilesTautomerMapItemsHelper(
     const MolStandardize::SmilesTautomerMap &self) {
-  nb::list items;
+  nb::tuple_builder items(self.size());
   for (const auto &pair : self) {
-    auto *t = new MolStandardize::Tautomer(pair.second);
-    items.append(
-        nb::make_tuple(pair.first, nb::cast(t, nb::rv_policy::take_ownership)));
+    items.put(nb::make_tuple(pair.first,
+                             nb::cast(pair.second, nb::rv_policy::copy)));
   }
-  return nb::tuple(items);
+  return items.commit();
 }
 
 nb::object getCallbackHelper(const MolStandardize::TautomerEnumerator &te) {
@@ -128,17 +126,13 @@ void setCallbackHelper(MolStandardize::TautomerEnumerator &te,
   // Verify that the Python subclass has a properly overridden __call__:
   // - it must be defined in the immediate class dict (not just inherited)
   // - it must be callable
-  nb::handle cls(PyObject_Type(callback.ptr()));
-  nb::object cls_dict = cls.attr("__dict__");
-  cls.dec_ref();
-
-  if (!cls_dict.is_valid() ||
-      !nb::cast<bool>(cls_dict.attr("__contains__")("__call__"))) {
+  nb::dict cls_dict = nb::type_dict(callback.type());
+  if (!cls_dict.is_valid() || !cls_dict.contains("__call__")) {
     throw nb::attribute_error(
         "TautomerEnumeratorCallback subclass must override __call__");
   }
 
-  nb::object call_attr = cls_dict.attr("__getitem__")("__call__");
+  nb::object call_attr = cls_dict["__call__"];
   if (!PyCallable_Check(call_attr.ptr())) {
     throw nb::attribute_error(
         "TautomerEnumeratorCallback.__call__ must be callable");
@@ -153,11 +147,11 @@ class pyobjFunctor {
   ~pyobjFunctor() = default;
   int operator()(const ROMol &m) {
     nb::object result = dp_obj(m);
-    try {
-      return nb::cast<int>(result);
-    } catch (const nb::cast_error &) {
+    int score = 0;
+    if (!nb::try_cast<int>(result, score)) {
       throw nb::type_error("scoring function must return a numeric value");
     }
+    return score;
   }
 
  private:
@@ -183,9 +177,7 @@ inline std::vector<ROMOL_SPTR> extractPythonIterable(const nb::object &o) {
   std::vector<ROMOL_SPTR> result;
   for (nb::handle h : o) {
     RDKit::ROMol *molPtr = nullptr;
-    try {
-      molPtr = nb::cast<RDKit::ROMol *>(h);
-    } catch (const nb::cast_error &) {
+    if (!nb::try_cast<RDKit::ROMol *>(h, molPtr) || !molPtr) {
       throw nb::type_error(
           "the passed object should be an iterable of Mol objects");
     }
@@ -198,23 +190,21 @@ inline std::vector<ROMOL_SPTR> extractPythonIterable(const nb::object &o) {
 
 ROMol *pickCanonicalHelper(const MolStandardize::TautomerEnumerator &self,
                            const nb::object &o) {
-  try {
-    auto e = nb::cast<MolStandardize::TautomerEnumeratorResult *>(o);
+  MolStandardize::TautomerEnumeratorResult *e = nullptr;
+  if (nb::try_cast(o, e) && e) {
     return self.pickCanonical(*e);
-  } catch (const nb::cast_error &) {
-    return self.pickCanonical(extractPythonIterable(o));
   }
+  return self.pickCanonical(extractPythonIterable(o));
 }
 
 ROMol *pickCanonicalHelper2(const MolStandardize::TautomerEnumerator &self,
                             const nb::object &o, nb::object scoreFunc) {
   pyobjFunctor ftor(scoreFunc);
-  try {
-    auto e = nb::cast<MolStandardize::TautomerEnumeratorResult *>(o);
+  MolStandardize::TautomerEnumeratorResult *e = nullptr;
+  if (nb::try_cast(o, e) && e) {
     return self.pickCanonical(*e, ftor);
-  } catch (const nb::cast_error &) {
-    return self.pickCanonical(extractPythonIterable(o), ftor);
   }
+  return self.pickCanonical(extractPythonIterable(o), ftor);
 }
 
 MolStandardize::TautomerEnumeratorResult enumerateHelper(
@@ -363,13 +353,13 @@ The enumeration rules are inspired by the publication:
 M. Sitzmann et al., "Tautomerism in Large Databases.", JCAMD 24:521 (2010)
 https://doi.org/10.1007/s10822-010-9346-4
 
-Note: 
+Note:
 - the definitions used here are that the atoms modified during
   tautomerization are the atoms at the beginning and end of each tautomer
   transform (the H "donor" and H "acceptor" in the transform) and the bonds
   modified during transformation are any bonds whose order is changed during
-  the tautomer transform (these are the bonds between the "donor" and the 
-  "acceptor").   
+  the tautomer transform (these are the bonds between the "donor" and the
+  "acceptor").
 - if any atoms in the molecule have the "_protected" property set, they
   will not be considered for tautomerization. Any transformations
   involving these atoms will be skipped.)DOC")

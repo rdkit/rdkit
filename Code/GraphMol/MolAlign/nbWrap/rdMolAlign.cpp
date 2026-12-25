@@ -109,11 +109,11 @@ nb::object makeRmsdTransResult(double rmsd, const RDGeom::Transform3D &trans,
   if (!match) {
     return nb::make_tuple(rmsd, transArr);
   }
-  nb::list matchList;
+  nb::list_builder matchList(match->size());
   for (const auto &p : *match) {
-    matchList.append(nb::make_tuple(p.first, p.second));
+    matchList.put(nb::make_tuple(p.first, p.second));
   }
-  return nb::make_tuple(rmsd, transArr, matchList);
+  return nb::make_tuple(rmsd, transArr, matchList.commit());
 }
 
 // -- Constraint parsing and validation --
@@ -193,24 +193,24 @@ struct NbO3A {
   double score() { return o3a->score(); }
 
   nb::list matches() {
-    nb::list result;
     const MatchVectType *m = o3a->matches();
+    nb::list_builder result(m->size());
     for (const auto &p : *m) {
-      nb::list pair;
-      pair.append(p.first);
-      pair.append(p.second);
-      result.append(pair);
+      nb::list_builder pair(2);
+      pair.put(p.first);
+      pair.put(p.second);
+      result.put(pair.commit());
     }
-    return result;
+    return result.commit();
   }
 
   nb::list weights() {
-    nb::list result;
     const RDNumeric::DoubleVector *w = o3a->weights();
+    nb::list_builder result(w->size());
     for (unsigned int i = 0; i < w->size(); ++i) {
-      result.append((*w)[i]);
+      result.put((*w)[i]);
     }
-    return result;
+    return result.commit();
   }
 };
 
@@ -363,11 +363,11 @@ nb::tuple getAllConformerBestRMS(ROMol &mol, int numThreads, nb::object map,
     nb::gil_scoped_release release;
     rmsds = MolAlign::getAllConformerBestRMS(mol, params);
   }
-  nb::list res;
+  nb::tuple_builder res(rmsds.size());
   for (double v : rmsds) {
-    res.append(v);
+    res.put(v);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple getAllConformerBestRMSParams(ROMol &mol,
@@ -378,11 +378,11 @@ nb::tuple getAllConformerBestRMSParams(ROMol &mol,
     nb::gil_scoped_release release;
     rmsds = MolAlign::getAllConformerBestRMS(mol, params);
   }
-  nb::list res;
+  nb::tuple_builder res(rmsds.size());
   for (double v : rmsds) {
-    res.append(v);
+    res.put(v);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::tuple getAllConformerBestRMSToRef(
@@ -400,11 +400,11 @@ nb::tuple getAllConformerBestRMSToRef(
     nb::gil_scoped_release release;
     rmsds = MolAlign::getAllConformerBestRMSToRef(prbMol, refMol, params);
   }
-  nb::list res;
+  nb::tuple_builder res(rmsds.size());
   for (const double v : rmsds) {
-    res.append(v);
+    res.put(v);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 double calcRMS(ROMol &prbMol, ROMol &refMol, int prbCid, int refCid,
@@ -528,12 +528,12 @@ nb::tuple getMMFFO3AForConfs(ROMol &prbMol, ROMol &refMol, int numThreads,
                                   MolAlign::O3A::MMFF94, refCid, reflect,
                                   maxIters, options, cMap.get(), cWts.get());
   }
-  nb::list pyres;
+  nb::tuple_builder pyres(res.size());
   for (auto &i : res) {
-    pyres.append(NbO3A{
+    pyres.put(NbO3A{
         std::shared_ptr<MolAlign::O3A>(i.get(), [b = i](MolAlign::O3A *) {})});
   }
-  return nb::tuple(pyres);
+  return pyres.commit();
 }
 
 NbO3A getCrippenO3A(ROMol &prbMol, ROMol &refMol, nb::object prbCrippenContribs,
@@ -641,12 +641,12 @@ nb::tuple getCrippenO3AForConfs(ROMol &prbMol, ROMol &refMol, int numThreads,
                                   MolAlign::O3A::CRIPPEN, refCid, reflect,
                                   maxIters, options, cMap.get(), cWts.get());
   }
-  nb::list pyres;
+  nb::tuple_builder pyres(res.size());
   for (auto &i : res) {
-    pyres.append(NbO3A{
+    pyres.put(NbO3A{
         std::shared_ptr<MolAlign::O3A>(i.get(), [b = i](MolAlign::O3A *) {})});
   }
-  return nb::tuple(pyres);
+  return pyres.commit();
 }
 
 }  // namespace
@@ -674,15 +674,15 @@ will be considered symmetrically.)DOC")
       .def_prop_rw(
           "map",
           [](const NbBestAlignmentParams &p) {
-            nb::list result;
+            nb::tuple_builder result(p.map.size());
             for (const auto &matchVect : p.map) {
-              nb::list matchList;
+              nb::list_builder matchList(matchVect.size());
               for (const auto &pair : matchVect) {
-                matchList.append(nb::make_tuple(pair.first, pair.second));
+                matchList.put(nb::make_tuple(pair.first, pair.second));
               }
-              result.append(matchList);
+              result.put(matchList.commit());
             }
-            return nb::tuple(result);
+            return result.commit();
           },
           [](NbBestAlignmentParams &p, nb::object obj) {
             p.map = nbTranslateAtomMapSeq(obj);
@@ -691,11 +691,11 @@ will be considered symmetrically.)DOC")
       .def_prop_rw(
           "weights",
           [](const NbBestAlignmentParams &p) {
-            nb::list result;
+            nb::tuple_builder result(p.weights.size());
             for (double w : p.weights) {
-              result.append(w);
+              result.put(w);
             }
-            return nb::tuple(result);
+            return result.commit();
           },
           [](NbBestAlignmentParams &p, nb::object obj) {
             p.weights = nbTranslateDoubleVec(obj);
@@ -1123,14 +1123,14 @@ A vector of O3A objects)DOC");
 and all the conformers of prbMol.
 getBestRMS() is used to calculate the inter-conformer distances
   This function will attempt to align all permutations of matching atom
-  orders in both molecules, for some molecules it will lead to 'combinatorial' 
+  orders in both molecules, for some molecules it will lead to 'combinatorial'
   explosion' especially if hydrogens are present.
 
 ARGUMENTS
  - prbMol        the probe molecule\n\
  - refMol        the reference molecule\n\
  - params     parameters for the matching\n\
- 
+
 RETURNS
  Vector with the RMSD values stored in the order:
  [(0, 0), (0, 1), (0, 2), (1, 0), (2, 1), ...]

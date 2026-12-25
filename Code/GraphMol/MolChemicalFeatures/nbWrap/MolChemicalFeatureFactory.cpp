@@ -59,11 +59,11 @@ nb::tuple getFeatureFamilies(const MolChemicalFeatureFactory &factory) {
       fams.push_back(fam);
     }
   }
-  nb::list res;
+  nb::tuple_builder res(fams.size());
   for (const auto &f : fams) {
-    res.append(f);
+    res.put(f);
   }
-  return nb::tuple(res);
+  return res.commit();
 }
 
 nb::dict getFeatureDefs(const MolChemicalFeatureFactory &factory) {
