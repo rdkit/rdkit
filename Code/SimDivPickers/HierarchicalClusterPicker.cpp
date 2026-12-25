@@ -8,13 +8,11 @@
 //  of the RDKit source tree.
 //
 #include "HierarchicalClusterPicker.h"
+#include <ML/Cluster/Murtagh/HcDriver.h>
 #include <RDGeneral/Invariant.h>
 #include <RDGeneral/types.h>
 
 typedef double real;
-extern "C" int distdriver_(long int *n, long int *len, real *dists,
-                           long int *toggle, long int *ia, long int *ib,
-                           real *crit);
 
 namespace RDPickers {
 
@@ -25,12 +23,16 @@ RDKit::VECT_INT_VECT HierarchicalClusterPicker::cluster(
                "pickSize cannot be larger than the poolSize");
 
   // Do the clustering
-  auto method = (long int)d_method;
-  long int len = poolSize * (poolSize - 1);
+  PRECONDITION(
+      static_cast<std::uint64_t>(poolSize) <=
+          static_cast<std::uint64_t>(std::numeric_limits<long int>::max()),
+      "poolSize exceeds supported Murtagh f2c range");
+  auto method = static_cast<long int>(d_method);
+  auto poolSize2 = static_cast<long int>(poolSize);
+  long int len = RDKit::Murtagh::checkedPairCount(poolSize2);
   std::vector<long int> ia(poolSize, 0);
   std::vector<long int> ib(poolSize, 0);
   std::vector<real> crit(poolSize, 0.0);
-  auto poolSize2 = static_cast<long int>(poolSize);
 
   distdriver_(&poolSize2,       // number of items in the pool
               &len,             // number of entries in the distance matrix
