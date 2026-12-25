@@ -295,3 +295,81 @@ TEST_CASE("do not read from/write to SMILES when disabled") {
     CHECK(smi == "C[CH2][Pt]([CH3])([OH])[F]");
   }
 }
+
+TEST_CASE("Github #9761: 4-ligand octahedral seesaw 3D permutation consistency") {
+  Chirality::setAllowNontetrahedralChirality(true);
+  const std::array<RDGeom::Point3D, 6> axes = {{
+      {1., 0., 0.},
+      {-1., 0., 0.},
+      {0., 1., 0.},
+      {0., -1., 0.},
+      {0., 0., 1.},
+      {0., 0., -1.},
+  }};
+  const std::array<int, 6> ligandAtomicNums = {{9, 17, 35, 53, 7, 8}};
+
+  auto perceivePerm = [&](const std::vector<RDGeom::Point3D> &pts,
+                          bool full3D) {
+    RWMol mol;
+    auto *center = new Atom(45);  // Rh
+    center->setNoImplicit(true);
+    mol.addAtom(center, false, true);
+    for (size_t i = 0; i < pts.size(); ++i) {
+      auto *lig = new Atom(ligandAtomicNums[i]);
+      lig->setNoImplicit(true);
+      mol.addAtom(lig, false, true);
+      mol.addBond(0, static_cast<unsigned int>(i + 1), Bond::SINGLE);
+    }
+    mol.updatePropertyCache(false);
+    auto *conf = new Conformer(static_cast<unsigned int>(pts.size() + 1));
+    conf->set3D(true);
+    conf->setAtomPos(0, {0., 0., 0.});
+    for (size_t i = 0; i < pts.size(); ++i) {
+      conf->setAtomPos(static_cast<unsigned int>(i + 1), pts[i]);
+    }
+    mol.addConformer(conf, true);
+    if (full3D) {
+      MolOps::assignStereochemistryFrom3D(mol, -1, true);
+    } else {
+      MolOps::assignChiralTypesFrom3D(mol, -1, true);
+    }
+    REQUIRE(mol.getAtomWithIdx(0)->getChiralTag() ==
+            Atom::ChiralType::CHI_OCTAHEDRAL);
+    unsigned int perm = 0;
+    REQUIRE(mol.getAtomWithIdx(0)->getPropIfPresent(
+        common_properties::_chiralPermutation, perm));
+    return perm;
+  };
+
+  std::array<int, 6> order = {{0, 1, 2, 3, 4, 5}};
+  unsigned int checkedSeesaws = 0;
+  do {
+    unsigned int transPairsInFirst4 = 0;
+    for (int i = 0; i < 4; ++i) {
+      for (int j = i + 1; j < 4; ++j) {
+        if (axes[order[i]].dotProduct(axes[order[j]]) < -0.9) {
+          ++transPairsInFirst4;
+        }
+      }
+    }
+    if (transPairsInFirst4 != 1) {
+      continue;
+    }
+    ++checkedSeesaws;
+    std::vector<RDGeom::Point3D> occ = {
+        axes[order[0]], axes[order[1]], axes[order[2]], axes[order[3]]};
+    std::vector<RDGeom::Point3D> fullA = occ;
+    fullA.push_back(axes[order[4]]);
+    fullA.push_back(axes[order[5]]);
+    for (bool full3D : {false, true}) {
+      const auto actual = perceivePerm(occ, full3D);
+      const auto expA = perceivePerm(fullA, full3D);
+      std::vector<RDGeom::Point3D> fullB = occ;
+      fullB.push_back(axes[order[5]]);
+      fullB.push_back(axes[order[4]]);
+      const auto expB = perceivePerm(fullB, full3D);
+      CHECK((actual == expA || actual == expB));
+    }
+  } while (std::next_permutation(order.begin(), order.end()));
+  CHECK(checkedSeesaws == 576);
+}
