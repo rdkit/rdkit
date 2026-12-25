@@ -230,8 +230,31 @@ TEST_CASE("test4SymmMatrix") {
 }
 
 TEST_CASE("GitHub #9647: matrix dimension overflow throws bad_array_new_length") {
+  struct SymmIndexProbe : public DoubleSymmMatrix {
+    using DoubleSymmMatrix::checkedDataSize;
+    using DoubleSymmMatrix::symmIndex;
+  };
+
   CHECK_THROWS_AS((DoubleMatrix(65536, 65536)), std::bad_array_new_length);
   CHECK_THROWS_AS((DoubleMatrix(65536, 65536, 0.0)), std::bad_array_new_length);
   CHECK_THROWS_AS((DoubleSymmMatrix(92682)), std::bad_array_new_length);
   CHECK_THROWS_AS((DoubleSymmMatrix(92682, 0.0)), std::bad_array_new_length);
+
+  // Allocation-free boundary checks across the i = 65536 32-bit product wrap
+  // and up to the maximum valid 32-bit SymmMatrix dimension (N = 92681).
+  CHECK(SymmIndexProbe::symmIndex(65535, 65535) ==
+        static_cast<std::size_t>(2147516415ULL));
+  CHECK(SymmIndexProbe::symmIndex(65536, 0) ==
+        static_cast<std::size_t>(2147516416ULL));
+  CHECK(SymmIndexProbe::symmIndex(0, 65536) ==
+        static_cast<std::size_t>(2147516416ULL));
+  CHECK(SymmIndexProbe::symmIndex(65536, 65536) ==
+        static_cast<std::size_t>(2147581952ULL));
+  CHECK(SymmIndexProbe::checkedDataSize(92681) == 4294930221U);
+  CHECK(SymmIndexProbe::symmIndex(92680, 92680) ==
+        static_cast<std::size_t>(4294930220ULL));
+  if constexpr (sizeof(std::size_t) >= 8) {
+    CHECK(SymmIndexProbe::symmIndex(100000, 99999) ==
+          static_cast<std::size_t>(5000149999ULL));
+  }
 }
