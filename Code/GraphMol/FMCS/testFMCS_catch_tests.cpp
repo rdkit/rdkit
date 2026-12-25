@@ -7,7 +7,11 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 
+#include <algorithm>
+#include <set>
+
 #include <GraphMol/SmilesParse/SmilesParse.h>
+#include <GraphMol/Substruct/SubstructMatch.h>
 
 #include "FMCS.h"
 
@@ -35,4 +39,286 @@ TEST_CASE("Github9034") {
   for (const auto &r : res.DegenerateSmartsQueryMolDict) {
     CHECK(r.second->getNumAtoms() == 5);
   }
+}
+TEST_CASE("MaxMatchSteps") {
+  std::vector<ROMOL_SPTR> mols;
+  for (const auto *smi : {"CC(C)Cc1ccc(cc1)C(C)C(=O)NCCc1ccc2ccccc2c1",
+                          "CC(C)Cc1ccc(cc1)C(C)C(=O)OCCc1ccc2ncccc2c1"}) {
+    mols.emplace_back(v2::SmilesParse::MolFromSmiles(smi));
+  }
+  unsigned int steps = 0;
+  MCSParameters p;
+  p.ProgressCallbackUserData = &steps;
+  p.ProgressCallback = [](const MCSProgressData &stat, const MCSParameters &,
+                          void *userData) {
+    *static_cast<unsigned int *>(userData) = stat.MatchSteps;
+    return true;
+  };
+  const auto full = findMCS(mols, &p);
+  CHECK(!full.Canceled);
+  const auto numNeeded = steps;
+  REQUIRE(numNeeded > 1000);
+
+  SECTION("every limit gives a reproducible partial or full result") {
+    for (unsigned int limit = 1; limit < numNeeded; limit += numNeeded / 37) {
+      INFO(limit);
+      p.MaxMatchSteps = limit;
+      steps = 0;
+      const auto res1 = findMCS(mols, &p);
+      const auto steps1 = steps;
+      const auto res2 = findMCS(mols, &p);
+      CHECK(res1.Canceled);
+      CHECK(res1.NumBonds > 0);
+      CHECK(res1.NumBonds <= full.NumBonds);
+      CHECK(res1.SmartsString == res2.SmartsString);
+      CHECK(steps1 == steps);
+    }
+  }
+  SECTION("a small limit gives a partial result") {
+    p.MaxMatchSteps = 100;
+    const auto res = findMCS(mols, &p);
+    CHECK(res.Canceled);
+    CHECK(res.NumBonds < full.NumBonds);
+  }
+  SECTION("a large limit does not change the result") {
+    p.MaxMatchSteps = 2 * numNeeded;
+    const auto res = findMCS(mols, &p);
+    CHECK(!res.Canceled);
+    CHECK(res.SmartsString == full.SmartsString);
+  }
+  SECTION("JSON") {
+    MCSParameters jp;
+    parseMCSParametersJSON(R"({"MaxMatchSteps": 100})", &jp);
+    CHECK(jp.MaxMatchSteps == 100);
+    CHECK(findMCS(mols, &jp).Canceled);
+  }
+}
+
+TEST_CASE("MaxMatchSteps: the MCS found depends on the limit") {
+  const auto sildenafil =
+      "CCCc1nn(C)c2c1nc([nH]c2=O)-c1cc(ccc1OCC)S(=O)(=O)N1CCN(C)CC1";
+  const auto vardenafil =
+      "CCCc1nc(C)c2c(=O)[nH]c(-c3cc(S(=O)(=O)N4CCN(CC)CC4)ccc3OCC)nn12";
+  std::vector<ROMOL_SPTR> mols;
+  for (const auto *smi : {sildenafil, vardenafil}) {
+    mols.emplace_back(v2::SmilesParse::MolFromSmiles(smi));
+  }
+
+  struct Expected {
+    unsigned int limit;
+    unsigned int numAtoms;
+    unsigned int numBonds;
+    bool canceled;
+  };
+  // these are exact values: they must not depend on the machine
+  const std::vector<Expected> expected{
+      {100, 2, 1, true},      {400, 4, 3, true},     {640, 6, 5, true},
+      {3000, 13, 12, true},   {10000, 16, 15, true}, {50000, 27, 28, true},
+      {200000, 30, 31, false}};
+  std::set<std::string> smarts;
+  for (const auto &e : expected) {
+    INFO(e.limit);
+    MCSParameters p;
+    p.MaxMatchSteps = e.limit;
+    const auto res = findMCS(mols, &p);
+    CHECK(res.NumAtoms == e.numAtoms);
+    CHECK(res.NumBonds == e.numBonds);
+    CHECK(res.Canceled == e.canceled);
+    smarts.insert(res.SmartsString);
+    // a partial result is still a common substructure
+    REQUIRE(res.QueryMol);
+    for (const auto &mol : mols) {
+      MatchVectType match;
+      CHECK(SubstructMatch(*mol, *res.QueryMol, match));
+    }
+  }
+  CHECK(smarts.size() == expected.size());
+}
+
+namespace {
+struct StepLog {
+  std::vector<unsigned int> steps;  // MatchSteps at each progress callback
+};
+
+bool logSteps(const MCSProgressData &stat, const MCSParameters &,
+              void *userData) {
+  static_cast<StepLog *>(userData)->steps.push_back(stat.MatchSteps);
+  return true;
+}
+
+std::vector<ROMOL_SPTR> toMols(const std::vector<std::string> &smiles) {
+  std::vector<ROMOL_SPTR> res;
+  for (const auto &smi : smiles) {
+    res.emplace_back(v2::SmilesParse::MolFromSmiles(smi));
+  }
+  return res;
+}
+
+struct Scenario {
+  std::string name;
+  std::vector<std::string> smiles;
+  MCSParameters params;
+  unsigned int minMatches;  // number of molecules which must contain the MCS
+};
+
+std::vector<Scenario> scenarios() {
+  const std::string sildenafil =
+      "CCCc1nn(C)c2c1nc([nH]c2=O)-c1cc(ccc1OCC)S(=O)(=O)N1CCN(C)CC1";
+  const std::string vardenafil =
+      "CCCc1nc(C)c2c(=O)[nH]c(-c3cc(S(=O)(=O)N4CCN(CC)CC4)ccc3OCC)nn12";
+  const std::string imatinib =
+      "Cc1ccc(NC(=O)c2ccc(CN3CCN(C)CC3)cc2)cc1Nc1nccc(-c2cccnc2)n1";
+  const std::string nilotinib =
+      "Cc1ccc(C(=O)Nc2cc(C(F)(F)F)cc(-n3cnc(C)c3)c2)cc1Nc1nccc(-c2cccnc2)n1";
+
+  std::vector<Scenario> res;
+  res.push_back({"default", {sildenafil, vardenafil}, {}, 2});
+
+  Scenario rings{"CompleteRingsOnly", {imatinib, nilotinib}, {}, 2};
+  rings.params.BondCompareParameters.CompleteRingsOnly = true;
+  res.push_back(rings);
+
+  Scenario threshold{
+      "Threshold", {sildenafil, vardenafil, imatinib, nilotinib}, {}, 2};
+  threshold.params.Threshold = 0.5;
+  res.push_back(threshold);
+
+  Scenario any{"CompareAny", {imatinib, sildenafil}, {}, 2};
+  any.params.AtomTyper = MCSAtomCompareAny;
+  any.params.BondTyper = MCSBondCompareAny;
+  res.push_back(any);
+  return res;
+}
+}  // namespace
+
+TEST_CASE("MaxMatchSteps: boundary of the limit") {
+  for (const auto &scenario : scenarios()) {
+    INFO(scenario.name);
+    const auto mols = toMols(scenario.smiles);
+    StepLog log;
+    auto p = scenario.params;
+    p.ProgressCallback = logSteps;
+    p.ProgressCallbackUserData = &log;
+    const auto full = findMCS(mols, &p);
+    REQUIRE(!full.Canceled);
+    const auto total = log.steps.back();
+
+    p.MaxMatchSteps = total;
+    const auto enough = findMCS(mols, &p);
+    CHECK(!enough.Canceled);
+    CHECK(enough.SmartsString == full.SmartsString);
+
+    p.MaxMatchSteps = total - 1;
+    CHECK(findMCS(mols, &p).Canceled);
+  }
+}
+
+TEST_CASE("MaxMatchSteps: partial results are valid") {
+  for (const auto &scenario : scenarios()) {
+    INFO(scenario.name);
+    const auto mols = toMols(scenario.smiles);
+    unsigned int lastNumBonds = 0;
+    bool completed = false;
+    for (unsigned int limit = 16; !completed; limit *= 2) {
+      INFO(limit);
+      auto p = scenario.params;
+      p.MaxMatchSteps = limit;
+      const auto res = findMCS(mols, &p);
+      completed = !res.Canceled;
+
+      CHECK(findMCS(mols, &p).SmartsString == res.SmartsString);
+      // more steps never give a smaller result
+      CHECK(res.NumBonds >= lastNumBonds);
+      lastNumBonds = res.NumBonds;
+
+      REQUIRE(res.QueryMol);
+      const auto numMatched =
+          std::count_if(mols.begin(), mols.end(), [&res](const auto &mol) {
+            MatchVectType match;
+            return SubstructMatch(*mol, *res.QueryMol, match);
+          });
+      CHECK(numMatched >= scenario.minMatches);
+
+      if (p.BondCompareParameters.CompleteRingsOnly) {
+        // a ring bond of a molecule must not be matched by a chain bond of the
+        // MCS, which is what a partly matched ring would look like
+        RWMol query(*res.QueryMol);
+        MolOps::findSSSR(query);
+        for (const auto &mol : mols) {
+          MatchVectType match;
+          REQUIRE(SubstructMatch(*mol, query, match));
+          std::vector<int> molIdx(query.getNumAtoms());
+          for (const auto &[queryAtom, molAtom] : match) {
+            molIdx[queryAtom] = molAtom;
+          }
+          for (const auto bond : query.bonds()) {
+            const auto molBond = mol->getBondBetweenAtoms(
+                molIdx[bond->getBeginAtomIdx()], molIdx[bond->getEndAtomIdx()]);
+            REQUIRE(molBond);
+            CHECK((query.getRingInfo()->numBondRings(bond->getIdx()) > 0) ==
+                  (mol->getRingInfo()->numBondRings(molBond->getIdx()) > 0));
+          }
+        }
+      }
+    }
+  }
+}
+
+TEST_CASE("MaxMatchSteps: stops between two progress callbacks") {
+  // what a ProgressCallback cannot do: it is only called between growing steps
+  for (const auto &scenario : scenarios()) {
+    INFO(scenario.name);
+    const auto mols = toMols(scenario.smiles);
+    StepLog log;
+    auto p = scenario.params;
+    p.ProgressCallback = logSteps;
+    p.ProgressCallbackUserData = &log;
+    findMCS(mols, &p);
+
+    // the longest stretch of work without a callback
+    unsigned int start = 0;
+    unsigned int length = 0;
+    for (size_t i = 1; i < log.steps.size(); ++i) {
+      if (log.steps[i] - log.steps[i - 1] > length) {
+        start = log.steps[i - 1];
+        length = log.steps[i] - start;
+      }
+    }
+    REQUIRE(length > 1);
+
+    p.MaxMatchSteps = start + length / 2;
+    log.steps.clear();
+    const auto res = findMCS(mols, &p);
+    CHECK(res.Canceled);
+    REQUIRE(!log.steps.empty());
+    CHECK(log.steps.back() == p.MaxMatchSteps);
+  }
+}
+
+TEST_CASE("MaxMatchSteps: a single growing step which does not end") {
+  // Timeout cannot stop this search for minutes, but MaxMatchSteps can.
+  const std::string arm = "C(C(C)(C)C)(C(C)(C)C)C(C)(C)C";
+  const auto smiles = "C(" + arm + ")(" + arm + ")(" + arm + ")" + arm;
+  auto modified = smiles;
+  modified.back() = 'O';
+  const auto mols = toMols({smiles, modified});
+  REQUIRE(mols[0]->getNumAtoms() == 53);
+
+  StepLog log;
+  MCSParameters p;
+  p.ProgressCallback = logSteps;
+  p.ProgressCallbackUserData = &log;
+  p.MaxMatchSteps = 1000000;
+  const auto res = findMCS(mols, &p);
+  CHECK(res.Canceled);
+  CHECK(res.NumBonds == 25);
+  REQUIRE(res.QueryMol);
+  for (const auto &mol : mols) {
+    MatchVectType match;
+    CHECK(SubstructMatch(*mol, *res.QueryMol, match));
+  }
+  // almost all of the work is done without a single callback
+  REQUIRE(log.steps.size() >= 2);
+  CHECK(log.steps.back() == p.MaxMatchSteps);
+  CHECK(log.steps[log.steps.size() - 2] < 1000);
 }

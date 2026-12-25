@@ -587,8 +587,13 @@ bool MaximumCommonSubgraph::growSeeds() {
   bool canceled = false;
   // Find MCS -- SDF Seed growing OPTIMISATION (it works in 3 times
   // faster)
+  StepCounter.Enforce = true;
   while (!Seeds.empty()) {
     if (getMaxNumberBonds() == QueryMoleculeMatchedBonds) {  // MCS == Query
+      break;
+    }
+    if (StepCounter.Refused) {
+      canceled = true;
       break;
     }
 #ifdef VERBOSE_STATISTICS_ON
@@ -665,6 +670,7 @@ bool MaximumCommonSubgraph::growSeeds() {
     if (Parameters.ProgressCallback) {
       Stat.NumAtoms = getMaxNumberAtoms();
       Stat.NumBonds = getMaxNumberBonds();
+      Stat.MatchSteps = StepCounter.Count;
       if (!Parameters.ProgressCallback(Stat, Parameters,
                                        Parameters.ProgressCallbackUserData)) {
         canceled = true;
@@ -672,6 +678,11 @@ bool MaximumCommonSubgraph::growSeeds() {
       }
     }
   }
+
+  // the rest (result generation etc.) must not be limited
+  StepCounter.Enforce = false;
+  // a refused step means that part of the search has been skipped
+  canceled = canceled || StepCounter.Refused;
 
   if (mcsFound) {  // postponed copy of current set of molecules for
                    // threshold < 1.
@@ -912,6 +923,8 @@ bool MaximumCommonSubgraph::createSeedFromMCS(size_t newQueryTarget,
 
 MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
   clear();
+  StepCounter = MatchStepCounter();
+  StepCounter.Limit = Parameters.MaxMatchSteps;
   MCSResult res;
 
   if (src_mols.size() < 2) {
@@ -1138,6 +1151,10 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
 }
 
 bool MaximumCommonSubgraph::checkIfMatchAndAppend(Seed &seed) {
+  // a step for the seed itself: not every check needs a substructure match
+  if (!StepCounter.step()) {
+    return false;
+  }
 #ifdef VERBOSE_STATISTICS_ON
   ++VerboseStatistics.SeedCheck;
 #endif
@@ -1187,7 +1204,8 @@ bool MaximumCommonSubgraph::checkIfMatchAndAppend(Seed &seed) {
           // EXACT MATCH
           foundInCache = SubstructMatchCustomTable(
               g, *QueryMolecule, seed.Topology, *QueryMolecule,
-              QueryAtomMatchTable, QueryBondMatchTable, &Parameters);
+              QueryAtomMatchTable, QueryBondMatchTable, &Parameters, nullptr,
+              &StepCounter);
 #ifdef VERBOSE_STATISTICS_ON
           if (foundInCache) {
             ++VerboseStatistics.ExactMatchCallTrue;
@@ -1265,7 +1283,8 @@ bool MaximumCommonSubgraph::match(Seed &seed) {
       match_V_t match;      // THERE IS NO Bonds match INFO !!!!
       target_matched = SubstructMatchCustomTable(
           tag.Topology, *tag.Molecule, seed.Topology, *QueryMolecule,
-          tag.AtomMatchTable, tag.BondMatchTable, &Parameters, &match);
+          tag.AtomMatchTable, tag.BondMatchTable, &Parameters, &match,
+          &StepCounter);
       // save current match info
       if (target_matched) {
         if (seed.MatchResult.empty()) {
@@ -1393,6 +1412,9 @@ bool MaximumCommonSubgraph::matchIncrementalFast(Seed &seed,
           continue;
         }
         // check OtherAtom and bond
+        if (!StepCounter.step()) {
+          break;
+        }
         matched = target.AtomMatchTable.at(newBondOtherAtomQueryIdx,
                                            newBondOtherAtomTargetIdx) &&
                   target.BondMatchTable.at(

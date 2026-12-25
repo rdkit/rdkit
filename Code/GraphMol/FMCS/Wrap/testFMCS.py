@@ -1323,5 +1323,55 @@ class TestCase(unittest.TestCase):
         para)
 
 
+  def testMaxMatchSteps(self):
+    ms = [
+      Chem.MolFromSmiles(smi) for smi in ("CC(C)Cc1ccc(cc1)C(C)C(=O)NCCc1ccc2ccccc2c1",
+                                          "CC(C)Cc1ccc(cc1)C(C)C(=O)OCCc1ccc2ncccc2c1")
+    ]
+    params = rdFMCS.MCSParameters()
+    self.assertEqual(params.MaxMatchSteps, 0)
+    full = rdFMCS.FindMCS(ms, params)
+    self.assertFalse(full.canceled)
+    params.MaxMatchSteps = 100
+    self.assertEqual(params.MaxMatchSteps, 100)
+    res = rdFMCS.FindMCS(ms, params)
+    self.assertTrue(res.canceled)
+    self.assertLess(res.numBonds, full.numBonds)
+    self.assertEqual(res.smartsString, rdFMCS.FindMCS(ms, params).smartsString)
+
+
+  def testMaxMatchStepsChangesResult(self):
+    ms = [
+      Chem.MolFromSmiles(smi)
+      for smi in ("CCCc1nn(C)c2c1nc([nH]c2=O)-c1cc(ccc1OCC)S(=O)(=O)N1CCN(C)CC1",
+                  "CCCc1nc(C)c2c(=O)[nH]c(-c3cc(S(=O)(=O)N4CCN(CC)CC4)ccc3OCC)nn12")
+    ]
+    params = rdFMCS.MCSParameters()
+    for limit, numAtoms, numBonds, canceled in ((100, 2, 1, True), (400, 4, 3, True),
+                                                (640, 6, 5, True), (3000, 13, 12, True),
+                                                (10000, 16, 15, True), (50000, 27, 28, True),
+                                                (200000, 30, 31, False)):
+      with self.subTest(limit=limit):
+        params.MaxMatchSteps = limit
+        res = rdFMCS.FindMCS(ms, params)
+        self.assertEqual((res.numAtoms, res.numBonds, res.canceled), (numAtoms, numBonds, canceled))
+        for m in ms:
+          self.assertTrue(m.HasSubstructMatch(res.queryMol))
+
+
+  def testMaxMatchStepsStopsLongGrowingStep(self):
+    # Timeout cannot stop this search for minutes, but MaxMatchSteps can.
+    arm = "C(C(C)(C)C)(C(C)(C)C)C(C)(C)C"
+    smi = f"C({arm})({arm})({arm}){arm}"
+    ms = [Chem.MolFromSmiles(smi), Chem.MolFromSmiles(smi[:-1] + "O")]
+    params = rdFMCS.MCSParameters()
+    params.MaxMatchSteps = 1000000
+    res = rdFMCS.FindMCS(ms, params)
+    self.assertTrue(res.canceled)
+    self.assertEqual(res.numBonds, 25)
+    for m in ms:
+      self.assertTrue(m.HasSubstructMatch(res.queryMol))
+
+
 if __name__ == "__main__":
   unittest.main()

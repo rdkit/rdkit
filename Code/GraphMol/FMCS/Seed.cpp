@@ -286,6 +286,9 @@ void Seed::grow(MaximumCommonSubgraph &mcs) const {
     BitSet failedCombinationsMask = 0uLL;
 #endif
     while (composition.generateNext()) {
+      if (mcs.matchStepRefused()) {
+        break;  // there may be a huge number of compositions left
+      }
       // exclude already processed individual external bond combinations
       if (composition.is2Power()) {
         continue;

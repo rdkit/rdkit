@@ -17,6 +17,7 @@
 #include "DebugTrace.h"  // algorithm filter definitions
 #include "SeedSet.h"
 #include "Target.h"
+#include "SubstructMatchCustom.h"
 #include "SubstructureCache.h"
 #include "DuplicatedSeedCache.h"
 #include "MatchTable.h"
@@ -45,6 +46,7 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
   };
   unsigned long long To;
   MCSProgressData Stat;
+  MatchStepCounter StepCounter;  // limited by Parameters.MaxMatchSteps
   detail::MCSParametersInternal Parameters;
   // min number of matches
   unsigned int ThresholdCount = 0;
@@ -84,6 +86,7 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
   unsigned int getMaxNumberAtoms() const { return McsIdx.Atoms.size(); }
   bool checkIfMatchAndAppend(Seed &seed);
   bool match(Seed &seed);
+  bool matchStepRefused() const { return StepCounter.Refused; }
   const MCSParameters &parameters() const { return Parameters; }
   MCSParameters &parameters() { return Parameters; }
 
