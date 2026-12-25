@@ -404,8 +404,12 @@ void Uncharger::unchargeInPlace(RWMol &mol) {
   bool needsNeutralization =
       (q_matched > 0 && (n_matched > 0 || a_matched > 0));
   std::vector<unsigned int> atomRanks(mol.getNumAtoms());
+  auto rankSites = [&]() {
+    Canon::rankMolAtoms(mol, atomRanks, true, true, true,
+                        /*includeAtomMaps=*/false);
+  };
   if (df_canonicalOrdering && needsNeutralization) {
-    Canon::rankMolAtoms(mol, atomRanks);
+    rankSites();
   } else {
     std::iota(atomRanks.begin(), atomRanks.end(), 0);
   }
@@ -525,7 +529,7 @@ void Uncharger::unchargeInPlace(RWMol &mol) {
     if (df_canonicalOrdering && !df_force && hasAnion &&
         p_idx_matches.size() > 1) {
       if (!needsNeutralization) {
-        Canon::rankMolAtoms(mol, atomRanks);
+        rankSites();
       }
       std::sort(p_idx_matches.begin(), p_idx_matches.end(),
                 [&atomRanks](auto a, auto b) {
