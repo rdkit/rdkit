@@ -13,8 +13,11 @@
 
 #include <RDGeneral/Invariant.h>
 #include "Vector.h"
+#include <cstdint>
 #include <iomanip>
 #include <cstring>
+#include <limits>
+#include <new>
 #include <boost/smart_ptr.hpp>
 
 // #ifndef INVARIANT_SILENT_METHOD
@@ -31,15 +34,20 @@ class Matrix {
 
   //! Initialize with a size.
   Matrix(unsigned int nRows, unsigned int nCols)
-      : d_nRows(nRows), d_nCols(nCols), d_dataSize(nRows * nCols) {
+      : d_nRows(nRows),
+        d_nCols(nCols),
+        d_dataSize(checkedDataSize(nRows, nCols)) {
     TYPE *data = new TYPE[d_dataSize];
-    memset(static_cast<void *>(data), 0, d_dataSize * sizeof(TYPE));
+    memset(static_cast<void *>(data), 0,
+           static_cast<std::size_t>(d_dataSize) * sizeof(TYPE));
     d_data.reset(data);
   }
 
   //! Initialize with a size and default value.
   Matrix(unsigned int nRows, unsigned int nCols, TYPE val)
-      : d_nRows(nRows), d_nCols(nCols), d_dataSize(nRows * nCols) {
+      : d_nRows(nRows),
+        d_nCols(nCols),
+        d_dataSize(checkedDataSize(nRows, nCols)) {
     TYPE *data = new TYPE[d_dataSize];
     unsigned int i;
     for (i = 0; i < d_dataSize; i++) {
@@ -54,7 +62,9 @@ class Matrix {
     if you delete the data externally, this Matrix will be sad.
   */
   Matrix(unsigned int nRows, unsigned int nCols, DATA_SPTR data)
-      : d_nRows(nRows), d_nCols(nCols), d_dataSize(nRows * nCols) {
+      : d_nRows(nRows),
+        d_nCols(nCols),
+        d_dataSize(checkedDataSize(nRows, nCols)) {
     d_data = data;
   }
 
@@ -64,11 +74,11 @@ class Matrix {
   Matrix(const Matrix<TYPE> &other)
       : d_nRows(other.numRows()),
         d_nCols(other.numCols()),
-        d_dataSize(d_nRows * d_nCols) {
+        d_dataSize(checkedDataSize(d_nRows, d_nCols)) {
     TYPE *data = new TYPE[d_dataSize];
     const TYPE *otherData = other.getData();
     memcpy(static_cast<void *>(data), static_cast<const void *>(otherData),
-           d_dataSize * sizeof(TYPE));
+           static_cast<std::size_t>(d_dataSize) * sizeof(TYPE));
     d_data.reset(data);
   }
   Matrix(Matrix<TYPE> &&other) = default;
@@ -162,7 +172,7 @@ class Matrix {
     const TYPE *otherData = other.getData();
     TYPE *data = d_data.get();
     memcpy(static_cast<void *>(data), static_cast<const void *>(otherData),
-           d_dataSize * sizeof(TYPE));
+           static_cast<std::size_t>(d_dataSize) * sizeof(TYPE));
     return *this;
   }
 
@@ -249,6 +259,15 @@ class Matrix {
   }
 
  protected:
+  static unsigned int checkedDataSize(unsigned int nRows, unsigned int nCols) {
+    const auto prod = static_cast<std::uint64_t>(nRows) * nCols;
+    if (prod > std::numeric_limits<unsigned int>::max() ||
+        prod > std::numeric_limits<std::size_t>::max() / sizeof(TYPE)) {
+      throw std::bad_array_new_length();
+    }
+    return static_cast<unsigned int>(prod);
+  }
+
   Matrix() : d_data() {}
   unsigned int d_nRows{0};
   unsigned int d_nCols{0};

@@ -16,6 +16,9 @@
 #include <boost/shared_array.hpp>
 #include <algorithm>
 #include <cstring>
+#include <limits>
+#include <new>
+#include <utility>
 
 namespace RDKit {
 
@@ -36,38 +39,51 @@ pathMat: the path matrix, should be dim x dim
 
 -----------------------------------------------*/
 template <class T>
+std::size_t checkedSquareSize(std::size_t dim) {
+  if (dim > 0 &&
+      (dim > std::numeric_limits<std::size_t>::max() / dim ||
+       dim * dim > std::numeric_limits<std::size_t>::max() / sizeof(T))) {
+    throw std::bad_array_new_length();
+  }
+  return dim * dim;
+}
+
+template <class T>
 void FloydWarshall(int dim, T *adjMat, int *pathMat) {
-  int k, i, j;
-  T *currD, *lastD, *tTemp;
-  int *currP, *lastP, *iTemp;
+  if (dim < 0) {
+    throw std::bad_array_new_length();
+  }
+  const auto n = static_cast<std::size_t>(dim);
+  const auto n2 = checkedSquareSize<T>(n);
+  checkedSquareSize<int>(n);
 
-  currD = new T[dim * dim];
-  currP = new int[dim * dim];
-  lastD = new T[dim * dim];
-  lastP = new int[dim * dim];
+  std::unique_ptr<T[]> currD(new T[n2]);
+  std::unique_ptr<int[]> currP(new int[n2]);
+  std::unique_ptr<T[]> lastD(new T[n2]);
+  std::unique_ptr<int[]> lastP(new int[n2]);
 
-  memcpy(static_cast<void *>(lastD), static_cast<void *>(adjMat),
-         dim * dim * sizeof(T));
+  memcpy(static_cast<void *>(lastD.get()), static_cast<void *>(adjMat),
+         n2 * sizeof(T));
 
   // initialize the paths
-  for (i = 0; i < dim; i++) {
-    int itab = i * dim;
-    for (j = 0; j < dim; j++) {
+  for (std::size_t i = 0; i < n; i++) {
+    const std::size_t itab = i * n;
+    for (std::size_t j = 0; j < n; j++) {
       if (i == j || adjMat[itab + j] == LOCAL_INF) {
         pathMat[itab + j] = -1;
       } else {
-        pathMat[itab + j] = i;
+        pathMat[itab + j] = static_cast<int>(i);
       }
     }
   }
-  memcpy(static_cast<void *>(lastP), static_cast<void *>(pathMat),
-         dim * dim * sizeof(int));
+  memcpy(static_cast<void *>(lastP.get()), static_cast<void *>(pathMat),
+         n2 * sizeof(int));
 
-  for (k = 0; k < dim; k++) {
-    int ktab = k * dim;
-    for (i = 0; i < dim; i++) {
-      int itab = i * dim;
-      for (j = 0; j < dim; j++) {
+  for (std::size_t k = 0; k < n; k++) {
+    const std::size_t ktab = k * n;
+    for (std::size_t i = 0; i < n; i++) {
+      const std::size_t itab = i * n;
+      for (std::size_t j = 0; j < n; j++) {
         T v1 = lastD[itab + j];
         T v2 = lastD[itab + k] + lastD[ktab + j];
         if (v1 <= v2) {
@@ -79,86 +95,72 @@ void FloydWarshall(int dim, T *adjMat, int *pathMat) {
         }
       }
     }
-    tTemp = currD;
-    currD = lastD;
-    lastD = tTemp;
-
-    iTemp = currP;
-    currP = lastP;
-    lastP = iTemp;
+    std::swap(currD, lastD);
+    std::swap(currP, lastP);
   }
-  memcpy(static_cast<void *>(adjMat), static_cast<void *>(lastD),
-         dim * dim * sizeof(T));
-  memcpy(static_cast<void *>(pathMat), static_cast<void *>(lastP),
-         dim * dim * sizeof(int));
-
-  delete[] currD;
-  delete[] currP;
-  delete[] lastD;
-  delete[] lastP;
+  memcpy(static_cast<void *>(adjMat), static_cast<void *>(lastD.get()),
+         n2 * sizeof(T));
+  memcpy(static_cast<void *>(pathMat), static_cast<void *>(lastP.get()),
+         n2 * sizeof(int));
 }
 
 template <class T>
 void FloydWarshall(int dim, T *adjMat, int *pathMat,
                    const std::vector<int> &activeAtoms) {
-  T *currD, *lastD, *tTemp;
-  int *currP, *lastP, *iTemp;
+  if (dim < 0) {
+    throw std::bad_array_new_length();
+  }
+  const auto n = static_cast<std::size_t>(dim);
+  const auto n2 = checkedSquareSize<T>(n);
+  checkedSquareSize<int>(n);
 
-  currD = new T[dim * dim];
-  currP = new int[dim * dim];
-  lastD = new T[dim * dim];
-  lastP = new int[dim * dim];
+  std::unique_ptr<T[]> currD(new T[n2]);
+  std::unique_ptr<int[]> currP(new int[n2]);
+  std::unique_ptr<T[]> lastD(new T[n2]);
+  std::unique_ptr<int[]> lastP(new int[n2]);
 
-  memcpy(static_cast<void *>(lastD), static_cast<void *>(adjMat),
-         dim * dim * sizeof(T));
+  memcpy(static_cast<void *>(lastD.get()), static_cast<void *>(adjMat),
+         n2 * sizeof(T));
 
   // initialize the paths
   for (auto ai : activeAtoms) {
-    int itab = ai * dim;
+    const std::size_t itab = static_cast<std::size_t>(ai) * n;
     for (int activeAtom : activeAtoms) {
-      if (ai == activeAtom || adjMat[itab + activeAtom] == LOCAL_INF) {
-        pathMat[itab + activeAtom] = -1;
+      const auto aj = static_cast<std::size_t>(activeAtom);
+      if (ai == activeAtom || adjMat[itab + aj] == LOCAL_INF) {
+        pathMat[itab + aj] = -1;
       } else {
-        pathMat[itab + activeAtom] = ai;
+        pathMat[itab + aj] = ai;
       }
     }
   }
-  memcpy(static_cast<void *>(lastP), static_cast<void *>(pathMat),
-         dim * dim * sizeof(int));
+  memcpy(static_cast<void *>(lastP.get()), static_cast<void *>(pathMat),
+         n2 * sizeof(int));
 
   for (auto ak : activeAtoms) {
-    int ktab = ak * dim;
+    const std::size_t ktab = static_cast<std::size_t>(ak) * n;
     for (auto ai : activeAtoms) {
-      int itab = ai * dim;
+      const std::size_t itab = static_cast<std::size_t>(ai) * n;
       for (int activeAtom : activeAtoms) {
-        T v1 = lastD[itab + activeAtom];
-        T v2 = lastD[itab + ak] + lastD[ktab + activeAtom];
+        const auto aj = static_cast<std::size_t>(activeAtom);
+        T v1 = lastD[itab + aj];
+        T v2 = lastD[itab + static_cast<std::size_t>(ak)] + lastD[ktab + aj];
         if (v1 <= v2) {
-          currD[itab + activeAtom] = v1;
-          currP[itab + activeAtom] = lastP[itab + activeAtom];
+          currD[itab + aj] = v1;
+          currP[itab + aj] = lastP[itab + aj];
         } else {
-          currD[itab + activeAtom] = v2;
-          currP[itab + activeAtom] = lastP[ktab + activeAtom];
+          currD[itab + aj] = v2;
+          currP[itab + aj] = lastP[ktab + aj];
         }
       }
     }
-    tTemp = currD;
-    currD = lastD;
-    lastD = tTemp;
-
-    iTemp = currP;
-    currP = lastP;
-    lastP = iTemp;
+    std::swap(currD, lastD);
+    std::swap(currP, lastP);
   }
-  memcpy(static_cast<void *>(adjMat), static_cast<void *>(lastD),
-         dim * dim * sizeof(T));
-  memcpy(static_cast<void *>(pathMat), static_cast<void *>(lastP),
-         dim * dim * sizeof(int));
-
-  delete[] currD;
-  delete[] currP;
-  delete[] lastD;
-  delete[] lastP;
+  memcpy(static_cast<void *>(adjMat), static_cast<void *>(lastD.get()),
+         n2 * sizeof(T));
+  memcpy(static_cast<void *>(pathMat), static_cast<void *>(lastP.get()),
+         n2 * sizeof(int));
 }
 }  // namespace
 
@@ -184,14 +186,18 @@ double *getDistanceMat(const ROMol &mol, bool useBO, bool useAtomWts,
     mol.getProp(propName, sptr);
     return sptr.get();
   }
-  int nAts = mol.getNumAtoms();
-  auto *dMat = new double[nAts * nAts];
-  int i, j;
-  // initialize off diagonals to LOCAL_INF and diagonals to 0
-  for (i = 0; i < nAts * nAts; i++) {
-    dMat[i] = LOCAL_INF;
+  const unsigned int numAtoms = mol.getNumAtoms();
+  if (numAtoms > static_cast<unsigned int>(std::numeric_limits<int>::max())) {
+    throw std::bad_array_new_length();
   }
-  for (i = 0; i < nAts; i++) {
+  const auto nAts = static_cast<std::size_t>(numAtoms);
+  const auto n2 = checkedSquareSize<double>(nAts);
+  checkedSquareSize<int>(nAts);
+  std::unique_ptr<double[]> dMatHolder(new double[n2]);
+  auto *dMat = dMatHolder.get();
+  // initialize off diagonals to LOCAL_INF and diagonals to 0
+  std::fill(dMat, dMat + n2, static_cast<double>(LOCAL_INF));
+  for (std::size_t i = 0; i < nAts; i++) {
     dMat[i * nAts + i] = 0.0;
   }
 
@@ -199,8 +205,8 @@ double *getDistanceMat(const ROMol &mol, bool useBO, bool useAtomWts,
   boost::tie(firstB, lastB) = mol.getEdges();
   while (firstB != lastB) {
     const Bond *bond = mol[*firstB];
-    i = bond->getBeginAtomIdx();
-    j = bond->getEndAtomIdx();
+    const std::size_t i = bond->getBeginAtomIdx();
+    const std::size_t j = bond->getEndAtomIdx();
     double contrib;
     if (useBO) {
       if (!bond->getIsAromatic()) {
@@ -216,19 +222,20 @@ double *getDistanceMat(const ROMol &mol, bool useBO, bool useAtomWts,
     ++firstB;
   }
 
-  auto *pathMat = new int[nAts * nAts];
-  memset(static_cast<void *>(pathMat), 0, nAts * nAts * sizeof(int));
-  FloydWarshall(nAts, dMat, pathMat);
+  std::unique_ptr<int[]> pathMatHolder(new int[n2]);
+  auto *pathMat = pathMatHolder.get();
+  memset(static_cast<void *>(pathMat), 0, n2 * sizeof(int));
+  FloydWarshall(static_cast<int>(numAtoms), dMat, pathMat);
 
   if (useAtomWts) {
-    for (i = 0; i < nAts; i++) {
-      int anum = mol.getAtomWithIdx(i)->getAtomicNum();
+    for (std::size_t i = 0; i < nAts; i++) {
+      int anum = mol.getAtomWithIdx(static_cast<unsigned int>(i))->getAtomicNum();
       dMat[i * nAts + i] = 6.0 / anum;
     }
   }
-  sptr.reset(dMat);
+  sptr.reset(dMatHolder.release());
   mol.setProp(propName, sptr, true);
-  boost::shared_array<int> iSptr(pathMat);
+  boost::shared_array<int> iSptr(pathMatHolder.release());
   mol.setProp(propName + "_Paths", iSptr, true);
 
   return dMat;
@@ -237,25 +244,31 @@ double *getDistanceMat(const ROMol &mol, bool useBO, bool useAtomWts,
 double *getDistanceMat(const ROMol &mol, const std::vector<int> &activeAtoms,
                        const std::vector<const Bond *> &bonds, bool useBO,
                        bool useAtomWts) {
-  const int nAts = rdcast<int>(activeAtoms.size());
-
-  auto *dMat = new double[nAts * nAts];
-  int i, j;
-  // initialize off diagonals to LOCAL_INF and diagonals to 0
-  for (i = 0; i < nAts * nAts; i++) {
-    dMat[i] = LOCAL_INF;
+  if (activeAtoms.size() >
+      static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+    throw std::bad_array_new_length();
   }
-  for (i = 0; i < nAts; i++) {
+  const auto nAts = activeAtoms.size();
+  const auto n2 = checkedSquareSize<double>(nAts);
+  checkedSquareSize<int>(nAts);
+
+  std::unique_ptr<double[]> dMatHolder(new double[n2]);
+  auto *dMat = dMatHolder.get();
+  // initialize off diagonals to LOCAL_INF and diagonals to 0
+  std::fill(dMat, dMat + n2, static_cast<double>(LOCAL_INF));
+  for (std::size_t i = 0; i < nAts; i++) {
     dMat[i * nAts + i] = 0.0;
   }
 
   for (auto bond : bonds) {
-    i = rdcast<int>(std::find(activeAtoms.begin(), activeAtoms.end(),
-                              static_cast<int>(bond->getBeginAtomIdx())) -
-                    activeAtoms.begin());
-    j = rdcast<int>(std::find(activeAtoms.begin(), activeAtoms.end(),
-                              static_cast<int>(bond->getEndAtomIdx())) -
-                    activeAtoms.begin());
+    const auto i = static_cast<std::size_t>(
+        std::find(activeAtoms.begin(), activeAtoms.end(),
+                  static_cast<int>(bond->getBeginAtomIdx())) -
+        activeAtoms.begin());
+    const auto j = static_cast<std::size_t>(
+        std::find(activeAtoms.begin(), activeAtoms.end(),
+                  static_cast<int>(bond->getEndAtomIdx())) -
+        activeAtoms.begin());
     double contrib;
     if (useBO) {
       if (!bond->getIsAromatic()) {
@@ -270,18 +283,18 @@ double *getDistanceMat(const ROMol &mol, const std::vector<int> &activeAtoms,
     dMat[j * nAts + i] = contrib;
   }
 
-  auto *pathMat = new int[nAts * nAts];
-  memset(static_cast<void *>(pathMat), 0, nAts * nAts * sizeof(int));
-  FloydWarshall(nAts, dMat, pathMat);
-  delete[] pathMat;
+  std::unique_ptr<int[]> pathMatHolder(new int[n2]);
+  memset(static_cast<void *>(pathMatHolder.get()), 0, n2 * sizeof(int));
+  FloydWarshall(static_cast<int>(nAts), dMat, pathMatHolder.get());
+  pathMatHolder.reset();
 
   if (useAtomWts) {
-    for (i = 0; i < nAts; i++) {
+    for (std::size_t i = 0; i < nAts; i++) {
       int anum = mol.getAtomWithIdx(activeAtoms[i])->getAtomicNum();
       dMat[i * nAts + i] = 6.0 / anum;
     }
   }
-  return dMat;
+  return dMatHolder.release();
 };
 
 // NOTE: do *not* delete results
@@ -315,29 +328,33 @@ double *getAdjacencyMatrix(const ROMol &mol, bool useBO, int emptyVal,
     return sptr.get();
   }
 
-  int nAts = mol.getNumAtoms();
-  auto *res = new double[nAts * nAts];
-  std::fill(res, res + nAts * nAts, static_cast<double>(emptyVal));
+  const auto nAts = static_cast<std::size_t>(mol.getNumAtoms());
+  const auto n2 = checkedSquareSize<double>(nAts);
+  std::unique_ptr<double[]> resHolder(new double[n2]);
+  auto *res = resHolder.get();
+  std::fill(res, res + n2, static_cast<double>(emptyVal));
 
   for (const auto bond : mol.bonds()) {
     if (bondsToUse && !(*bondsToUse)[bond->getIdx()]) {
       continue;
     }
     if (!useBO) {
-      int beg = bond->getBeginAtomIdx();
-      int end = bond->getEndAtomIdx();
+      const std::size_t beg = bond->getBeginAtomIdx();
+      const std::size_t end = bond->getEndAtomIdx();
       res[beg * nAts + end] = 1;
       res[end * nAts + beg] = 1;
     } else {
-      int begIdx = bond->getBeginAtomIdx();
-      int endIdx = bond->getEndAtomIdx();
+      const unsigned int begIdx = bond->getBeginAtomIdx();
+      const unsigned int endIdx = bond->getEndAtomIdx();
       Atom const *beg = mol.getAtomWithIdx(begIdx);
       Atom const *end = mol.getAtomWithIdx(endIdx);
-      res[begIdx * nAts + endIdx] = bond->getValenceContrib(beg);
-      res[endIdx * nAts + begIdx] = bond->getValenceContrib(end);
+      const auto bIdx = static_cast<std::size_t>(begIdx);
+      const auto eIdx = static_cast<std::size_t>(endIdx);
+      res[bIdx * nAts + eIdx] = bond->getValenceContrib(beg);
+      res[eIdx * nAts + bIdx] = bond->getValenceContrib(end);
     }
   }
-  sptr.reset(res);
+  sptr.reset(resHolder.release());
   mol.setProp(propName, sptr, true);
 
   return res;
@@ -419,27 +436,33 @@ double *get3DDistanceMat(const ROMol &mol, int confId, bool useAtomWts,
     }
   }
 
-  unsigned int nAts = mol.getNumAtoms();
-  auto *dMat = new double[nAts * nAts];
+  const auto nAts = static_cast<std::size_t>(mol.getNumAtoms());
+  const auto n2 = checkedSquareSize<double>(nAts);
+  std::unique_ptr<double[]> dMatHolder(new double[n2]);
+  auto *dMat = dMatHolder.get();
 
-  for (unsigned int i = 0; i < nAts; ++i) {
+  for (std::size_t i = 0; i < nAts; ++i) {
+    const auto ui = static_cast<unsigned int>(i);
     if (useAtomWts) {
-      dMat[i * nAts + i] = 6.0 / mol.getAtomWithIdx(i)->getAtomicNum();
+      dMat[i * nAts + i] = 6.0 / mol.getAtomWithIdx(ui)->getAtomicNum();
     } else {
       dMat[i * nAts + i] = 0.0;
     }
-    for (unsigned int j = i + 1; j < nAts; ++j) {
-      double dist = (conf.getAtomPos(i) - conf.getAtomPos(j)).length();
+    for (std::size_t j = i + 1; j < nAts; ++j) {
+      double dist =
+          (conf.getAtomPos(ui) - conf.getAtomPos(static_cast<unsigned int>(j)))
+              .length();
       dMat[i * nAts + j] = dist;
       dMat[j * nAts + i] = dist;
     }
   }
 
   if (propName != "") {
-    sptr.reset(dMat);
+    sptr.reset(dMatHolder.release());
     mol.setProp(propName, sptr, true);
+    return dMat;
   }
-  return dMat;
+  return dMatHolder.release();
 }
 }  // end of namespace MolOps
 }  // end of namespace RDKit
