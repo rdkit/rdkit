@@ -27,6 +27,9 @@
 #include <numbers>
 #include <vector>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <new>
 #include <optional>
 
 #include "BoundsMatrixBuilder.h"
@@ -75,15 +78,21 @@ using PATH14_VECT_CI = PATH14_VECT::const_iterator;
 class ComputedData {
  public:
   ComputedData(unsigned int nAtoms, unsigned int nBonds) {
+    const auto nAtomsSq64 = static_cast<std::uint64_t>(nAtoms) * nAtoms;
+    if (nAtomsSq64 > std::numeric_limits<unsigned int>::max() ||
+        nAtomsSq64 > std::numeric_limits<std::size_t>::max()) {
+      throw std::bad_array_new_length();
+    }
+    const auto nAtomsSq = static_cast<std::size_t>(nAtomsSq64);
     bondLengths.resize(nBonds);
     auto *bAdj = new RDNumeric::IntSymmMatrix(nBonds, -1);
     bondAdj.reset(bAdj);
     auto *bAngles = new RDNumeric::DoubleSymmMatrix(nBonds, -1.0);
     bondAngles.reset(bAngles);
-    set15Atoms.resize(nAtoms * nAtoms);
-    visited12Bounds.resize(nAtoms * nAtoms);
-    visited13Bounds.resize(nAtoms * nAtoms);
-    visited14Bounds.resize(nAtoms * nAtoms);
+    set15Atoms.resize(nAtomsSq);
+    visited12Bounds.resize(nAtomsSq);
+    visited13Bounds.resize(nAtomsSq);
+    visited14Bounds.resize(nAtomsSq);
   }
 
   ~ComputedData() = default;

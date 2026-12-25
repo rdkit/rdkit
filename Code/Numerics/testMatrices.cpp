@@ -228,3 +228,10 @@ TEST_CASE("test4SymmMatrix") {
     }
   }
 }
+
+TEST_CASE("GitHub #9647: matrix dimension overflow throws bad_array_new_length") {
+  CHECK_THROWS_AS((DoubleMatrix(65536, 65536)), std::bad_array_new_length);
+  CHECK_THROWS_AS((DoubleMatrix(65536, 65536, 0.0)), std::bad_array_new_length);
+  CHECK_THROWS_AS((DoubleSymmMatrix(92682)), std::bad_array_new_length);
+  CHECK_THROWS_AS((DoubleSymmMatrix(92682, 0.0)), std::bad_array_new_length);
+}
