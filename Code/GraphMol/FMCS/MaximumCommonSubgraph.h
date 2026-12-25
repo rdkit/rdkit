@@ -35,6 +35,12 @@ bool FinalMatchCheckFunction(const std::uint32_t c1[], const std::uint32_t c2[],
                              const MCSParameters *p);
 
 namespace FMCS {
+bool isBondRingEligible(const Bond *b, const RingInfo *ri);
+void buildSymmetrizedRingInfo(const ROMol &mol, RingInfo &out);
+const RingInfo *getSymmetrizedRingInfo(const ROMol &mol,
+                                       const MCSParameters *p,
+                                       RingInfo &ownedFallback);
+
 class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
   // current result. Reference to a fragment of source molecule
   struct MCS {
@@ -91,6 +97,7 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
   void clear() {
     Targets.clear();
     Molecules.clear();
+    Parameters.SymmetrizedRingInfo.clear();
     To = nanoClock();
   }
   void init(size_t startIdx);

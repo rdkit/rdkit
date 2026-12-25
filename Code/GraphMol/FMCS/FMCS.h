@@ -188,6 +188,7 @@ struct MCSParametersInternal : public MCSParameters {
   ~MCSParametersInternal() override {}
   MCSParametersInternal(const MCSParameters *params);
   MCSFinalMatchCheckFunction UserFinalMatchChecker = nullptr;
+  std::map<const ROMol *, RingInfo> SymmetrizedRingInfo;
 };
 }  // end namespace detail
 
