@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdlib>
+#include <numeric>
 #include <optional>
 #include <ranges>
 
@@ -1813,6 +1814,23 @@ TEST_CASE("Equivalent asymmetric rings preserve spiro handedness") {
   auto symmetric = "C1CCC[C@]12CCCC2"_smiles;
   REQUIRE(symmetric);
   CHECK(symmetric->getAtomWithIdx(4)->getChiralTag() == Atom::CHI_UNSPECIFIED);
+}
+
+TEST_CASE("Spiro stereo ranks are independent of equivalent oxygen order") {
+  UseLegacyStereoPerceptionFixture reset_stereo_perception(false);
+  auto mol = "O1CCC[C@]12CCCO2.O1CCC[C@]12CCCO2.O1CCC[C@@]12CCCO2"_smiles;
+  REQUIRE(mol);
+  std::vector<unsigned int> order(mol->getNumAtoms());
+  std::iota(order.begin(), order.end(), 0);
+  std::swap(order[0], order[8]);
+  std::unique_ptr<ROMol> reordered(MolOps::renumberAtoms(*mol, order));
+  MolOps::assignStereochemistry(*reordered, true, true);
+  auto rank = [&](unsigned int idx) {
+    return reordered->getAtomWithIdx(idx)->getProp<unsigned int>(
+        common_properties::_ChiralAtomRank);
+  };
+  CHECK(rank(4) == rank(13));
+  CHECK(rank(4) != rank(22));
 }
 
 TEST_CASE("Github #4215: Ring stereo being discarded in spiro systems") {

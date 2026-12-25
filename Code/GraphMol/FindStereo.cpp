@@ -827,26 +827,44 @@ void flagRingStereo(ROMol &mol,
 // Exchanging two equivalent rings at a spiro atom exchanges two pairs of
 // neighbours, so it does not invert the centre. Each ring must itself have
 // distinguishable paths away from the centre.
-bool hasEquivalentSpiroRings(const Atom &atom,
-                             const std::vector<unsigned int> &ranks) {
+bool orderSpiroNeighbors(const Atom &atom, const std::vector<unsigned int> &ranks,
+                         std::vector<unsigned int> &nbrs) {
   const auto &mol = atom.getOwningMol();
   const auto *rings = mol.getRingInfo();
   if (atom.getDegree() != 4 || rings->numAtomRings(atom.getIdx()) != 2) {
     return false;
   }
-  std::array<std::pair<int, unsigned int>, 4> paths;
+  struct Path {
+    int ring;
+    unsigned int rank;
+    unsigned int idx;
+    auto operator<=>(const Path &) const = default;
+  };
+  std::array<Path, 4> paths;
   unsigned int i = 0;
   for (const auto bond : mol.atomBonds(&atom)) {
     const auto members = rings->bondMembers(bond->getIdx());
     if (members.size() != 1) {
       return false;
     }
-    paths[i++] = {members.front(), ranks[bond->getOtherAtomIdx(atom.getIdx())]};
+    const auto idx = bond->getOtherAtomIdx(atom.getIdx());
+    paths[i++] = {members.front(), ranks[idx], idx};
   }
   std::sort(paths.begin(), paths.end());
-  return paths[0].second != paths[1].second &&
-         paths[0].second == paths[2].second &&
-         paths[1].second == paths[3].second;
+  const auto &[a, b, c, d] = paths;
+  // Use the same ordering when other stereo labels temporarily split the
+  // four ranks. Only accept duplicate ranks for equivalent asymmetric rings.
+  if (nbrs.size() != 4 &&
+      (a.rank == b.rank || a.rank != c.rank || b.rank != d.rank)) {
+    return false;
+  }
+  // getStereoInfo() uses atom index order. Compare it with both intact
+  // ring pairs, each ordered by rank, rather than just the two unique ranks.
+  nbrs.clear();
+  for (const auto &path : paths) {
+    nbrs.push_back(path.idx);
+  }
+  return true;
 }
 
 bool updateAtoms(
@@ -872,9 +890,6 @@ bool updateAtoms(
           for (auto nbrIdx : sinfo.controllingAtoms) {
             auto rnk = aranks[nbrIdx];
             if (std::find(nbrs.begin(), nbrs.end(), rnk) != nbrs.end()) {
-              if (hasEquivalentSpiroRings(*atom, aranks)) {
-                continue;
-              }
               // ok, we just hit a duplicate rank. If the atom we're
               // concerned about is a candidate for ring stereo and the bond
               // to the atom with the duplicate rank is a ring bond
@@ -891,6 +906,9 @@ bool updateAtoms(
             } else {
               nbrs.push_back(rnk);
             }
+          }
+          if (orderSpiroNeighbors(*atom, aranks, nbrs)) {
+            haveADupe = false;
           }
         }
         if (!haveADupe) {
