@@ -7,6 +7,18 @@
 
 using namespace std;
 
+namespace {
+// dummy atoms and elements above 110 have no table entry: they get 0, which the
+// tables also use for missing data
+double getTableValue(const double *table, const RDKit::Atom *atom) {
+  const int atomicNum = atom->getAtomicNum();
+  if (atomicNum < 1 || atomicNum > Data3Ddescriptors::tableSize) {
+    return 0.0;
+  }
+  return table[atomicNum - 1];
+}
+}  // namespace
+
 MolData3Ddescriptors::MolData3Ddescriptors() {}
 
 std::vector<double> MolData3Ddescriptors::GetUn(int numAtoms) {
@@ -22,7 +34,7 @@ std::vector<double> MolData3Ddescriptors::GetRelativeMW(
 
   std::vector<double> pol(numAtoms, 0.0);
   for (int i = 0; i < numAtoms; ++i) {
-    pol[i] = relativeMw[mol.getAtomWithIdx(i)->getAtomicNum() - 1];
+    pol[i] = getTableValue(relativeMw, mol.getAtomWithIdx(i));
   }
   return pol;
 }
@@ -34,7 +46,7 @@ std::vector<double> MolData3Ddescriptors::GetRelativePol(
 
   std::vector<double> pol(numAtoms, 0.0);
   for (int i = 0; i < numAtoms; ++i) {
-    pol[i] = relativePol[mol.getAtomWithIdx(i)->getAtomicNum() - 1];
+    pol[i] = getTableValue(relativePol, mol.getAtomWithIdx(i));
   }
   return pol;
 }
@@ -46,7 +58,7 @@ std::vector<double> MolData3Ddescriptors::GetRelativeVdW(
 
   std::vector<double> vdw(numAtoms, 0.0);
   for (int i = 0; i < numAtoms; ++i) {
-    vdw[i] = relativeVdW[mol.getAtomWithIdx(i)->getAtomicNum() - 1];
+    vdw[i] = getTableValue(relativeVdW, mol.getAtomWithIdx(i));
   }
   return vdw;
 }
@@ -58,7 +70,7 @@ std::vector<double> MolData3Ddescriptors::GetRelativeRcov(
 
   std::vector<double> wroc(numAtoms, 0.0);
   for (int i = 0; i < numAtoms; ++i) {
-    wroc[i] = rcov[mol.getAtomWithIdx(i)->getAtomicNum() - 1] / rcov[5];
+    wroc[i] = getTableValue(rcov, mol.getAtomWithIdx(i)) / rcov[5];
   }
   return wroc;
 }
@@ -70,7 +82,7 @@ std::vector<double> MolData3Ddescriptors::GetRelativeENeg(
 
   std::vector<double> neg(numAtoms, 0.0);
   for (int i = 0; i < numAtoms; ++i) {
-    neg[i] = relativeNeg[mol.getAtomWithIdx(i)->getAtomicNum() - 1];
+    neg[i] = getTableValue(relativeNeg, mol.getAtomWithIdx(i));
   }
   return neg;
 }
@@ -82,7 +94,7 @@ std::vector<double> MolData3Ddescriptors::GetRelativeIonPol(
 
   std::vector<double> ionpols(numAtoms, 0.0);
   for (int i = 0; i < numAtoms; ++i) {
-    ionpols[i] = absionpol[mol.getAtomWithIdx(i)->getAtomicNum() - 1];
+    ionpols[i] = getTableValue(absionpol, mol.getAtomWithIdx(i));
   }
   return ionpols;
 }

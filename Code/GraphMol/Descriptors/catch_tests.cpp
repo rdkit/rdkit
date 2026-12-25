@@ -36,6 +36,7 @@
 #ifdef RDK_BUILD_DESCRIPTORS3D
 #include <GraphMol/Descriptors/GETAWAY.h>
 #include <GraphMol/Descriptors/EEM.h>
+#include <GraphMol/Descriptors/MolDescriptors3D.h>
 #endif
 
 using namespace RDKit;
@@ -959,6 +960,93 @@ TEST_CASE("EEM charges of charged molecules sum to the formal charge") {
   }
 }
 #endif
+
+TEST_CASE(
+    "Github #9960: descriptors read outside of the atom property tables") {
+  // The first atom has no entry in the tables, so its weight is 0 for every
+  // tabulated property. The weight of carbon is always 1.
+  const auto atomicNum = GENERATE(0, 111, 112, 113, 114, 115, 116, 117, 118);
+  INFO("atomic number " << atomicNum);
+  SECTION("AUTOCORR2D") {
+    auto m = "*C"_smiles;
+    REQUIRE(m);
+    m->getAtomWithIdx(0)->setAtomicNum(atomicNum);
+    std::vector<double> vals;
+    Descriptors::AUTOCORR2D(*m, vals);
+    REQUIRE(vals.size() == 192);
+    // the mean of the weights 0 and 1 is 1/2, as is the sum of the squared
+    // deviations from it
+    for (auto prop = 0u; prop < 5; ++prop) {
+      INFO("property " << prop);
+      // ln(1 + 0 * 1)
+      CHECK_THAT(vals[prop * 8], Catch::Matchers::WithinAbs(0.0, 1e-4));
+      // |0 - 1/2| * |1 - 1/2|
+      CHECK_THAT(vals[prop * 8 + 48], Catch::Matchers::WithinAbs(0.25, 1e-4));
+      // 2 * (0 - 1/2) * (1 - 1/2) / (1/2)
+      CHECK_THAT(vals[prop * 8 + 96], Catch::Matchers::WithinAbs(-1.0, 1e-4));
+      // (2 - 1) * (0 - 1)^2 / (2 * 1/2)
+      CHECK_THAT(vals[prop * 8 + 144], Catch::Matchers::WithinAbs(1.0, 1e-4));
+    }
+  }
+#ifdef RDK_BUILD_DESCRIPTORS3D
+  SECTION("3D descriptors") {
+    // the same weights in a custom atom property have to give the same values
+    auto m = "*C(C)C |(0,0,0;1.5,0,0;2,1.4,0;2,-0.7,1.2)|"_smiles;
+    REQUIRE(m);
+    for (auto atom : m->atoms()) {
+      atom->setProp("weight", atom->getIdx() == 0 ? 0.0 : 1.0);
+    }
+    m->getAtomWithIdx(0)->setAtomicNum(atomicNum);
+    std::vector<double> vals;
+    std::vector<double> customVals;
+    // Both vectors have blocks of consecutive values which depend on the
+    // weights. vals has one block per property, block 0 is the unweighted one.
+    auto checkBlocks = [&](size_t start, size_t customStart, size_t blockSize,
+                           const std::vector<size_t> &blocks) {
+      for (const auto block : blocks) {
+        for (size_t i = 0; i < blockSize; ++i) {
+          INFO("block " << block << " value " << i);
+          CHECK_THAT(
+              vals.at(start + block * blockSize + i),
+              Catch::Matchers::WithinAbs(customVals.at(customStart + i), 1e-4));
+        }
+      }
+    };
+    {
+      INFO("AUTOCORR3D");
+      Descriptors::AUTOCORR3D(*m, vals);
+      Descriptors::AUTOCORR3D(*m, customVals, -1, "weight");
+      checkBlocks(0, 0, 10, {1, 2, 3, 4, 5, 7});
+    }
+    {
+      INFO("RDF");
+      Descriptors::RDF(*m, vals);
+      Descriptors::RDF(*m, customVals, -1, "weight");
+      checkBlocks(0, 0, 30, {1, 2, 3, 4, 5});
+    }
+    {
+      INFO("MORSE");
+      Descriptors::MORSE(*m, vals);
+      Descriptors::MORSE(*m, customVals, -1, "weight");
+      checkBlocks(0, 0, 32, {1, 2, 3, 4, 5});
+    }
+    {
+      INFO("WHIM");
+      Descriptors::WHIM(*m, vals);
+      Descriptors::WHIM(*m, customVals, -1, 0.001, "weight");
+      checkBlocks(0, 0, 11, {1, 2, 3, 4, 5});
+    }
+    {
+      INFO("GETAWAY");
+      Descriptors::GETAWAY(*m, vals);
+      Descriptors::GETAWAY(*m, customVals, -1, 2, "weight");
+      checkBlocks(4, 4, 20, {1, 2, 3, 4, 5});
+      checkBlocks(147, 27, 18, {1, 2, 3, 4, 5});
+    }
+  }
+#endif
+}
+
 TEST_CASE("DCLV ignores dummy atoms") {
   v2::SmilesParse::SmilesParserParams ps;
   ps.removeHs = false;
