@@ -22,6 +22,7 @@
 #include <GraphMol/Descriptors/PMI.h>
 #include <GraphMol/Descriptors/DCLV.h>
 #include <GraphMol/Descriptors/BCUT.h>
+#include <GraphMol/Descriptors/MolData3Ddescriptors.h>
 #include <GraphMol/Descriptors/Property.h>
 #include <GraphMol/Descriptors/SAScore.h>
 #include <array>
@@ -36,6 +37,7 @@
 #ifdef RDK_BUILD_DESCRIPTORS3D
 #include <GraphMol/Descriptors/GETAWAY.h>
 #include <GraphMol/Descriptors/EEM.h>
+#include <GraphMol/Descriptors/MolDescriptors3D.h>
 #endif
 
 using namespace RDKit;
@@ -924,6 +926,99 @@ TEST_CASE("GETAWAY on molecules with several fragments") {
   }
 }
 #endif
+
+TEST_CASE("Github #9962: I-state weights of atoms with implicit Hs") {
+  // I = ((2 / L)^2 * delta_v + 1) / delta, rounded to three decimals, where
+  // delta is the number of non-hydrogen neighbors. Hydrogens have the value 1.
+  SECTION("atom weights") {
+    const std::vector<std::pair<std::string, std::vector<double>>> data = {
+        {"C=O", {3.0, 7.0}},
+        {"CCO", {2.0, 1.5, 6.0}},
+        {"CC(C)=O", {2.0, 1.667, 2.0, 7.0}},
+        {"CC(C)C", {2.0, 1.333, 2.0, 2.0}},
+        {"CS", {2.0, 3.222}},
+        {"ClC(Cl)(Cl)Cl", {4.111, 1.25, 4.111, 4.111, 4.111}},
+        // dummy neighbors are not hydrogens
+        {"*C", {1.0, 2.0}},
+        // no non-hydrogen neighbors
+        {"C", {1.0}},
+        {"[H]C([H])([H])[H]", {1.0, 1.0, 1.0, 1.0, 1.0}},
+        // some or all of the hydrogens are in the graph
+        {"[H]C=O", {1.0, 3.0, 7.0}},
+        {"[H]C([H])=O", {1.0, 3.0, 1.0, 7.0}},
+        {"[2H]OCC", {1.0, 6.0, 1.5, 2.0}},
+    };
+    v2::SmilesParse::SmilesParserParams ps;
+    ps.removeHs = false;
+    MolData3Ddescriptors molData;
+    for (const auto &[smiles, expected] : data) {
+      INFO(smiles);
+      auto m = v2::SmilesParse::MolFromSmiles(smiles, ps);
+      REQUIRE(m);
+      for (const auto &weights :
+           {molData.GetIState(*m), molData.GetIStateDrag(*m)}) {
+        REQUIRE(weights.size() == expected.size());
+        for (size_t i = 0; i < weights.size(); ++i) {
+          INFO(i);
+          CHECK_THAT(weights[i], Catch::Matchers::WithinAbs(expected[i], 1e-6));
+        }
+      }
+    }
+  }
+  // the weights of ethanol are 2, 1.5 and 6; the products of its atom pairs are
+  // 3 and 9 for the bonded ones and 12 for the other one
+  SECTION("AUTOCORR2D") {
+    auto m = "CCO"_smiles;
+    REQUIRE(m);
+    std::vector<double> vals;
+    Descriptors::AUTOCORR2D(*m, vals);
+    REQUIRE(vals.size() == 192);
+    CHECK_THAT(vals[40], Catch::Matchers::WithinAbs(log1p(3. + 9.), 0.001));
+    CHECK_THAT(vals[41], Catch::Matchers::WithinAbs(log1p(12.), 0.001));
+  }
+#ifdef RDK_BUILD_DESCRIPTORS3D
+  SECTION("3D descriptors") {
+    // the interatomic distances are 1.5, 2 and 2.5
+    auto m = "CCO |(0,0,0;1.5,0,0;1.5,2,0)|"_smiles;
+    REQUIRE(m);
+    std::vector<double> vals;
+
+    Descriptors::AUTOCORR3D(*m, vals);
+    REQUIRE(vals.size() == 80);
+    CHECK_THAT(vals[60], Catch::Matchers::WithinAbs(
+                             2 * (1.5 * 3. + 2. * 9.) / (3 * 2), 0.001));
+    CHECK_THAT(vals[61],
+               Catch::Matchers::WithinAbs(2 * 2.5 * 12. / (3 * 2), 0.001));
+
+    // radii 1.5, 2 and 2.5
+    Descriptors::RDF(*m, vals);
+    REQUIRE(vals.size() == 210);
+    CHECK_THAT(vals[181], Catch::Matchers::WithinAbs(3., 0.001));
+    CHECK_THAT(vals[182], Catch::Matchers::WithinAbs(9., 0.001));
+    CHECK_THAT(vals[183], Catch::Matchers::WithinAbs(12., 0.001));
+
+    // the first signal is the sum of the products
+    Descriptors::MORSE(*m, vals);
+    REQUIRE(vals.size() == 224);
+    CHECK_THAT(vals[192], Catch::Matchers::WithinAbs(3. + 9. + 12., 0.001));
+
+    // Ts: weighted mean of the squared distances from the center, which are
+    // 52/36, 25/36 and 73/36
+    Descriptors::WHIM(*m, vals);
+    REQUIRE(vals.size() == 114);
+    CHECK_THAT(vals[83], Catch::Matchers::WithinAbs(
+                             (2. * 52 + 1.5 * 25 + 6. * 73) / 36 / 9.5, 0.001));
+
+    // HATS0s, HATS1s and HATS2s: the leverage of each of three atoms is 2/3
+    Descriptors::GETAWAY(*m, vals);
+    REQUIRE(vals.size() == 273);
+    CHECK_THAT(vals[134],
+               Catch::Matchers::WithinAbs((4. + 2.25 + 36.) * 4 / 9, 0.001));
+    CHECK_THAT(vals[135], Catch::Matchers::WithinAbs((3. + 9.) * 4 / 9, 0.001));
+    CHECK_THAT(vals[136], Catch::Matchers::WithinAbs(12. * 4 / 9, 0.001));
+  }
+#endif
+}
 
 #ifdef RDK_BUILD_DESCRIPTORS3D
 TEST_CASE("EEM charges of charged molecules sum to the formal charge") {
