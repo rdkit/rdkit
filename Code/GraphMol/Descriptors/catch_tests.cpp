@@ -12,7 +12,9 @@
 
 #include <RDGeneral/Exceptions.h>
 #include <GraphMol/RDKitBase.h>
+#include <GraphMol/Chirality.h>
 #include <GraphMol/MolPickler.h>
+#include <GraphMol/test_fixtures.h>
 #include <GraphMol/FileParsers/FileParsers.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
@@ -1572,5 +1574,31 @@ TEST_CASE(
     RWMol unpickled(pkl);
     CHECK(Descriptors::numAtomStereoCenters(unpickled) == 3);
     CHECK(Descriptors::numUnspecifiedAtomStereoCenters(unpickled) == 3);
+  }
+
+  SECTION("specified stereocenters across default and legacy perception") {
+    for (bool useLegacy : {false, true}) {
+      UseLegacyStereoPerceptionFixture fx(useLegacy);
+      auto spec = "C[C@H](F)Cl"_smiles;
+      REQUIRE(spec);
+      std::string pkl;
+      MolPickler::pickleMol(*spec, pkl);
+      RWMol unpickled(pkl);
+      MolOps::assignStereochemistry(unpickled);
+      MolOps::assignStereochemistry(unpickled, false, false, true);
+      CHECK(Descriptors::numAtomStereoCenters(unpickled) == 1);
+      CHECK(Descriptors::numUnspecifiedAtomStereoCenters(unpickled) == 0);
+
+      auto pseudo = "C[C@H](F)C(C)[C@H](F)C"_smiles;
+      REQUIRE(pseudo);
+      REQUIRE(Descriptors::numAtomStereoCenters(*pseudo) == 3);
+      std::string pseudoPkl;
+      MolPickler::pickleMol(*pseudo, pseudoPkl);
+      RWMol pseudoUnpickled(pseudoPkl);
+      MolOps::assignStereochemistry(pseudoUnpickled);
+      MolOps::assignStereochemistry(pseudoUnpickled, false, false, true);
+      CHECK(Descriptors::numAtomStereoCenters(pseudoUnpickled) == 3);
+      CHECK(Descriptors::numUnspecifiedAtomStereoCenters(pseudoUnpickled) == 1);
+    }
   }
 }

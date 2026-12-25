@@ -1740,6 +1740,8 @@ std::pair<bool, bool> isAtomPotentialChiralCenter(
   return std::make_pair(legalCenter, hasDupes);
 }
 
+void rerankAtoms(const ROMol &mol, UINT_VECT &ranks);
+
 // returns a pair:
 //   1) are there unassigned stereoatoms
 //   2) did we assign any?
@@ -1761,12 +1763,35 @@ std::pair<bool, bool> assignAtomChiralCodes(ROMol &mol, UINT_VECT &ranks,
     if (flagPossibleStereoCenters ||
         (tag != Atom::CHI_UNSPECIFIED && tag != Atom::CHI_OTHER)) {
       if (atom->hasProp(common_properties::_CIPCode)) {
+        if (flagPossibleStereoCenters) {
+          atom->setProp(common_properties::_ChiralityPossible, 1);
+        }
         continue;
       }
 
       if (!ranks.size()) {
         //  if we need to, get the "CIP" ranking of each atom:
         assignAtomCIPRanks(mol, ranks);
+        bool hasExistingStereo = false;
+        for (const auto *checkAtom : mol.atoms()) {
+          if (checkAtom->hasProp(common_properties::_CIPCode)) {
+            hasExistingStereo = true;
+            break;
+          }
+        }
+        if (!hasExistingStereo) {
+          for (const auto *checkBond : mol.bonds()) {
+            if (checkBond->getBondType() == Bond::DOUBLE &&
+                (checkBond->getStereo() == Bond::STEREOE ||
+                 checkBond->getStereo() == Bond::STEREOZ)) {
+              hasExistingStereo = true;
+              break;
+            }
+          }
+        }
+        if (hasExistingStereo) {
+          rerankAtoms(mol, ranks);
+        }
       }
       small_vector<std::pair<int, int>, 4> nbrs;
       // note that hasDupes is only evaluated if legalCenter==true
