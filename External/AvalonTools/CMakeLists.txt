@@ -88,8 +88,11 @@ rdkit_library(AvalonLib AvalonTools.cpp SHARED
      LINK_LIBRARIES avalon_clib SubstructMatch FileParsers SmilesParse GraphMol DataStructs  )
 target_compile_definitions(AvalonLib PRIVATE RDKIT_AVALONLIB_BUILD)
 rdkit_headers(AvalonTools.h DEST GraphMol)
-rdkit_test(testAvalonLib1 test1.cpp
+rdkit_catch_test(testAvalonLib1 test1.cpp
            LINK_LIBRARIES AvalonLib SubstructMatch )
+
+rdkit_catch_test(testAvalonGenerator testAvalonGenerator.cpp
+           LINK_LIBRARIES AvalonLib Fingerprints SmilesParse )
 
 if(RDK_BUILD_BOOST_PYTHON_WRAPPERS)
 add_subdirectory(Wrap)
