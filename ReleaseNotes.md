@@ -11,11 +11,6 @@ Co5mos, İlker YILMAZ
 ## Highlights
 
 ## Backwards incompatible changes:
-- The AUTOCORR2D, AUTOCORR3D, RDF, MORSE, WHIM and GETAWAY descriptors now use a
-  weight of zero for atoms which are not in their atom property tables: dummy
-  atoms and elements above 110. These atoms used to get values from outside of
-  the tables, which depended on the build. To reflect this, the version numbers
-  of these descriptors have been increased from 1.0.0 to 1.0.1.
 - `RingInfo` now stores its rings in flat, contiguous arrays, and most of its
   C++ methods that returned references to `std::vector`s now return
   non-owning `std::span`s or span-based views. Specifically,
