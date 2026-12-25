@@ -287,7 +287,9 @@ void Seed::grow(MaximumCommonSubgraph &mcs) const {
 #endif
     while (composition.generateNext()) {
       if (mcs.matchStepRefused()) {
-        break;  // there may be a huge number of compositions left
+        // there may be up to 2^N compositions left. No molecules are known for
+        // which this matters enough to be tested.
+        break;
       }
       // exclude already processed individual external bond combinations
       if (composition.is2Power()) {

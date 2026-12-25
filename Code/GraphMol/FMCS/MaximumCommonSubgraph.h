@@ -100,8 +100,9 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
   void makeInitialSeeds();
   bool createSeedFromMCS(size_t newQueryTarget, Seed &seed);
   bool growSeeds();  // returns false if canceled
+  // interrupted is set if matching a target had to be given up
   std::pair<std::string, ROMOL_SPTR> generateResultSMARTSAndQueryMol(
-      const MCS &mcsIdx) const;
+      const MCS &mcsIdx, bool &interrupted) const;
 
   bool matchIncrementalFast(Seed &seed, unsigned int itarget);
 };

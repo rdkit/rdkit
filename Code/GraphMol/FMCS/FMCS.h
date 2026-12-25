@@ -178,7 +178,9 @@ struct RDKIT_FMCS_EXPORT MCSParameters {
   void *ShouldAcceptMCSUserData = nullptr;
   std::string InitialSeed = "";  // user defined or empty string (default)
   // Maximum number of atom pairs tested during substructure matching; 0 means
-  // no limit. Unlike Timeout, gives reproducible results.
+  // no limit. Unlike Timeout, gives reproducible results. Generating the result
+  // additionally allows each molecule MaxMatchSteps, but at least
+  // 10 * (atoms in the MCS) * (atoms in the molecule).
   unsigned int MaxMatchSteps = 0;
   void setMCSAtomTyperFromEnum(AtomComparator atomComp);
   void setMCSAtomTyperFromConstChar(const char *atomComp);

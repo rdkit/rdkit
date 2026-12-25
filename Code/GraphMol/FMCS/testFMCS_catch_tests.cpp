@@ -161,6 +161,13 @@ struct Scenario {
   unsigned int minMatches;  // number of molecules which must contain the MCS
 };
 
+bool acceptAll(const ROMol &, const ROMol &,
+               const std::vector<std::pair<int, int>> &,
+               const std::vector<std::pair<int, int>> &,
+               const MCSParameters *) {
+  return true;
+}
+
 std::vector<Scenario> scenarios() {
   const std::string sildenafil =
       "CCCc1nn(C)c2c1nc([nH]c2=O)-c1cc(ccc1OCC)S(=O)(=O)N1CCN(C)CC1";
@@ -187,6 +194,11 @@ std::vector<Scenario> scenarios() {
   any.params.AtomTyper = MCSAtomCompareAny;
   any.params.BondTyper = MCSBondCompareAny;
   res.push_back(any);
+
+  Scenario accept = threshold;
+  accept.name = "ShouldAcceptMCS";
+  accept.params.ShouldAcceptMCS = acceptAll;
+  res.push_back(accept);
   return res;
 }
 }  // namespace
@@ -321,4 +333,151 @@ TEST_CASE("MaxMatchSteps: a single growing step which does not end") {
   REQUIRE(log.steps.size() >= 2);
   CHECK(log.steps.back() == p.MaxMatchSteps);
   CHECK(log.steps[log.steps.size() - 2] < 1000);
+}
+
+TEST_CASE("MaxMatchSteps: matching the InitialSeed is limited too") {
+  const auto mols = toMols(
+      {"CCCc1nn(C)c2c1nc([nH]c2=O)-c1cc(ccc1OCC)S(=O)(=O)N1CCN(C)CC1",
+       "CCCc1nc(C)c2c(=O)[nH]c(-c3cc(S(=O)(=O)N4CCN(CC)CC4)ccc3OCC)nn12"});
+  MCSParameters p;
+  p.InitialSeed = "c1ccc(cc1)S(=O)(=O)N1CCNCC1";
+  const unsigned int seedBonds = 16;
+  const auto full = findMCS(mols, &p);
+  REQUIRE(!full.Canceled);
+  REQUIRE(full.NumBonds > seedBonds);
+
+  p.MaxMatchSteps = 1;
+  const auto tiny = findMCS(mols, &p);
+  CHECK(tiny.Canceled);
+  // the seed could not be matched, so only a single bond is left
+  CHECK(tiny.NumBonds == 1);
+  CHECK(!tiny.SmartsString.empty());
+
+  unsigned int lastNumBonds = 0;
+  bool completed = false;
+  for (unsigned int limit = 1; !completed; limit += 1 + limit / 8) {
+    INFO(limit);
+    p.MaxMatchSteps = limit;
+    const auto res = findMCS(mols, &p);
+    completed = !res.Canceled;
+    CHECK(res.NumBonds >= lastNumBonds);
+    lastNumBonds = res.NumBonds;
+    REQUIRE(res.QueryMol);
+    for (const auto &mol : mols) {
+      MatchVectType match;
+      CHECK(SubstructMatch(*mol, *res.QueryMol, match));
+    }
+  }
+  CHECK(lastNumBonds == full.NumBonds);
+}
+
+TEST_CASE("MaxMatchSteps: the matches for ShouldAcceptMCS are counted") {
+  const auto all = scenarios();
+  const auto &scenario = all.back();
+  REQUIRE(scenario.name == "ShouldAcceptMCS");
+  const auto mols = toMols(scenario.smiles);
+  StepLog log;
+  auto p = scenario.params;
+  p.ProgressCallback = logSteps;
+  p.ProgressCallbackUserData = &log;
+  findMCS(mols, &p);
+  const auto withCheck = log.steps.back();
+
+  log.steps.clear();
+  p.ShouldAcceptMCS = nullptr;
+  findMCS(mols, &p);
+  // accepting everything does not change the search, but each check needs a
+  // match of its own
+  CHECK(withCheck > log.steps.back());
+}
+
+namespace {
+// all carbon square grid: matching a ring of odd size against it takes
+// practically forever
+ROMOL_SPTR squareGrid(unsigned int side) {
+  auto grid = boost::make_shared<RWMol>();
+  for (unsigned int i = 0; i < side * side; ++i) {
+    grid->addAtom(new Atom(6), false, true);
+  }
+  for (unsigned int i = 0; i < side * side; ++i) {
+    if (i % side + 1 < side) {
+      grid->addBond(i, i + 1, Bond::SINGLE);
+    }
+    if (i + side < side * side) {
+      grid->addBond(i, i + side, Bond::SINGLE);
+    }
+  }
+  MolOps::sanitizeMol(*grid);
+  return grid;
+}
+}  // namespace
+
+TEST_CASE("MaxMatchSteps: generating the result is limited too") {
+  // Matching the odd-sized ring against the grid practically never ends.
+  const std::string ring = "C1" + std::string(21, 'C') + "C1";
+  auto mols = toMols({ring, ring});
+  mols.push_back(squareGrid(8));
+
+  MCSParameters p;
+  p.Threshold = 0.5;
+  p.MaxMatchSteps = 1000000;
+  // the diagnostic output of Verbose must not match without a limit either
+  p.Verbose = GENERATE(false, true);
+  const auto res = findMCS(mols, &p);
+  CHECK(res.NumAtoms == 23);
+  CHECK(res.NumBonds == 23);
+  // the SMARTS may lack alternatives from the molecule which was given up
+  CHECK(res.Canceled);
+  REQUIRE(res.QueryMol);
+  for (unsigned int i = 0; i < 2; ++i) {
+    MatchVectType match;
+    CHECK(SubstructMatch(*mols[i], *res.QueryMol, match));
+  }
+}
+
+TEST_CASE("MaxMatchSteps: switching the query molecule is limited too") {
+  // With Threshold < 1 the MCS is matched against the molecule which is the
+  // next query. Here that is the grid, which the search never had to look at.
+  // If the limit stops working, this test hangs.
+  const std::string ring = "C1" + std::string(21, 'C') + "C1";
+  auto mols = toMols({ring, ring});
+  mols.push_back(squareGrid(8));
+  mols.push_back(toMols({std::string(130, 'C')}).front());
+
+  MCSParameters p;
+  p.Threshold = 0.5;
+  p.MaxMatchSteps = 1000000;
+  const auto res = findMCS(mols, &p);
+  CHECK(res.Canceled);
+  CHECK(res.NumBonds == 23);
+}
+
+TEST_CASE("MaxMatchSteps: a matched InitialSeed is kept") {
+  // The seed fits the first molecule in two places. The limit is reached after
+  // the first one has been matched, so growing never starts and the result is
+  // made from the initial seeds again, which needs an allowance of its own.
+  const auto mols =
+      toMols({"c1ccccc1CCc1ccccc1", "c1ccccc1COCc1ccccc1"});
+  MCSParameters p;
+  p.InitialSeed = "c1ccccc1C";
+  p.MaxMatchSteps = 10;
+  const auto res = findMCS(mols, &p);
+  CHECK(res.Canceled);
+  CHECK(res.NumBonds == 7);
+}
+
+TEST_CASE("MaxMatchSteps: the number of steps of a search") {
+  // Pins down what is counted, including the incremental matching, which is too
+  // cheap to show in any other way. A change of the search order or of what a
+  // step is changes this value, and with it the results obtained for a given
+  // limit.
+  const auto mols = toMols(
+      {"CCCc1nn(C)c2c1nc([nH]c2=O)-c1cc(ccc1OCC)S(=O)(=O)N1CCN(C)CC1",
+       "CCCc1nc(C)c2c(=O)[nH]c(-c3cc(S(=O)(=O)N4CCN(CC)CC4)ccc3OCC)nn12"});
+  StepLog log;
+  MCSParameters p;
+  p.ProgressCallback = logSteps;
+  p.ProgressCallbackUserData = &log;
+  findMCS(mols, &p);
+  CHECK(log.steps.back() == 78575);
 }
