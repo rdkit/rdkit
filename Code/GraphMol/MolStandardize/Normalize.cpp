@@ -123,14 +123,11 @@ void Normalizer::normalizeInPlace(RWMol &mol) {
   }
   for (unsigned int i = 0; i < MAX_RESTARTS; ++i) {
     bool loop_break = false;
+    const RWMol backup(mol);
     // Iterate through Normalization transforms and apply each in order
     for (auto &transform : transforms) {
       constexpr bool removeUnmatchedAtoms = false;
       if (transform->runReactant(mol, removeUnmatchedAtoms)) {
-        BOOST_LOG(rdInfoLog)
-            << "Rule applied: "
-            << transform->getProp<std::string>(common_properties::_Name)
-            << "\n";
         constexpr unsigned int sanitizeOps = MolOps::SANITIZE_ALL ^
                                              MolOps::SANITIZE_CLEANUP ^
                                              MolOps::SANITIZE_PROPERTIES;
@@ -139,7 +136,13 @@ void Normalizer::normalizeInPlace(RWMol &mol) {
           MolOps::sanitizeMol(mol, failed, sanitizeOps);
         } catch (MolSanitizeException &) {
           BOOST_LOG(rdInfoLog) << "FAILED sanitizeMol.\n";
+          mol = backup;
+          continue;
         }
+        BOOST_LOG(rdInfoLog)
+            << "Rule applied: "
+            << transform->getProp<std::string>(common_properties::_Name)
+            << "\n";
         loop_break = true;
         break;
       }
