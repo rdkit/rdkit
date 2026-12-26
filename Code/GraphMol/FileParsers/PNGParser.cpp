@@ -16,6 +16,7 @@
 #include <RDGeneral/FileParseException.h>
 #include <RDGeneral/StreamOps.h>
 #include <GraphMol/Chirality.h>
+#include <algorithm>
 #include <vector>
 
 #include "FileParsers.h"
@@ -49,13 +50,33 @@ namespace {
 std::vector<unsigned char> pngHeader = {137, 80, 78, 71, 13, 10, 26, 10};
 bool checkPNGHeader(std::istream &inStream) {
   for (auto byte : pngHeader) {
-    unsigned char ibyte;
+    unsigned char ibyte = 0;
     inStream.read((char *)&ibyte, 1);
-    if (ibyte != byte) {
+    if (inStream.fail() || ibyte != byte) {
       return false;
     }
   }
   return true;
+}
+
+// Read exactly len bytes without preallocating len bytes: len comes from
+// the (untrusted) chunk header, so a tiny file must not be able to force
+// a multi-gigabyte allocation before the short read is detected.
+std::string readBlockData(std::istream &inStream, std::size_t len) {
+  std::string res;
+  // Heap-allocate the scratch buffer: a 64 KiB stack array overflows
+  // the small default stack in MinimalLib/WASM builds.
+  std::vector<char> buffer(65536);
+  while (len > 0) {
+    auto toRead = std::min(len, buffer.size());
+    inStream.read(buffer.data(), static_cast<std::streamsize>(toRead));
+    if (inStream.gcount() != static_cast<std::streamsize>(toRead)) {
+      throw FileParseException("error when reading from PNG");
+    }
+    res.append(buffer.data(), toRead);
+    len -= toRead;
+  }
+  return res;
 }
 
 #if defined(RDK_USE_BOOST_IOSTREAMS)
@@ -190,21 +211,26 @@ std::vector<std::pair<std::string, std::string>> PNGStreamToMetadata(
       if (inStream.fail()) {
         throw FileParseException("error when reading from PNG");
       }
+      // The key is read up to its NUL terminator without regard to the
+      // declared chunk length, so it can be longer than the chunk. Reject
+      // that instead of letting the subtraction below underflow.
+      if (key.size() >= blockLen) {
+        throw FileParseException("error when reading from PNG");
+      }
       auto dataLen = blockLen - key.size() - 1;
       std::string value;
       if (bytes[0] == 't') {
-        value.resize(dataLen);
-        inStream.read(&value.front(), dataLen);
-        if (inStream.fail()) {
-          throw FileParseException("error when reading from PNG");
-        }
+        value = readBlockData(inStream, dataLen);
       } else {
-#if defined(RDK_USE_BOOST_IOSTREAMS) || defined(RDK_USE_STANDALONE_ZLIB)
-        value.resize(dataLen);
-        inStream.read(&value.front(), dataLen);
-        if (inStream.fail()) {
+        // A zTXt chunk needs at least the compression-method byte.
+        // Check this even in builds without zlib support, where the
+        // chunk is otherwise skipped, so malformed input is rejected
+        // consistently.
+        if (dataLen == 0) {
           throw FileParseException("error when reading from PNG");
         }
+#if defined(RDK_USE_BOOST_IOSTREAMS) || defined(RDK_USE_STANDALONE_ZLIB)
+        value = readBlockData(inStream, dataLen);
         value = uncompressString(value.substr(1, dataLen - 1));
 #else
         value = "";
@@ -222,7 +248,9 @@ std::vector<std::pair<std::string, std::string>> PNGStreamToMetadata(
       }
     }
     inStream.seekg(beginBlock);
-    inStream.ignore(blockLen + 4);  // the extra 4 bytes are the CRC
+    // the extra 4 bytes are the CRC; widen before adding so a chunk
+    // length near UINT32_MAX does not wrap
+    inStream.ignore(static_cast<std::streamsize>(blockLen) + 4);
   }
 
   return res;
@@ -247,12 +275,15 @@ std::string addMetadataToPNGStream(
 
   // copy over everything up to IEND
   bool foundEnd = false;
-  std::uint32_t finalCRC;
+  std::uint32_t finalCRC = 0;
   while (inStream) {
-    std::uint32_t blockLen;
+    std::uint32_t blockLen = 0;
     inStream.read((char *)&blockLen, sizeof(blockLen));
-    char bytes[4];
+    char bytes[4] = {0, 0, 0, 0};
     inStream.read(bytes, 4);
+    if (inStream.fail()) {
+      break;
+    }
     if (bytes[0] == 'I' && bytes[1] == 'E' && bytes[2] == 'N' &&
         bytes[3] == 'D') {
       foundEnd = true;
@@ -263,10 +294,12 @@ std::string addMetadataToPNGStream(
     res.write(bytes, 4);
     // PNG is big endian, make sure we handle the order correctly
     blockLen = EndianSwapBytes<BIG_ENDIAN_ORDER, HOST_ENDIAN_ORDER>(blockLen);
-    std::string block(blockLen + 4, 0);
-    inStream.read((char *)&block.front(),
-                  blockLen + 4);  // the extra 4 bytes are the CRC
-    res.write(block.c_str(), blockLen + 4);
+    // the extra 4 bytes are the CRC; widen before adding so a chunk
+    // length near UINT32_MAX does not wrap, and do not preallocate the
+    // declared length from an untrusted header
+    auto block = readBlockData(inStream,
+                               static_cast<std::size_t>(blockLen) + 4);
+    res.write(block.c_str(), static_cast<std::streamsize>(block.size()));
   }
   if (!foundEnd) {
     throw FileParseException("did not find IEND block in PNG");
