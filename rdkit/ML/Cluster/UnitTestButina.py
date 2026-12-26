@@ -10,6 +10,15 @@ from rdkit.ML.Cluster import Butina
 
 class TestCase(unittest.TestCase):
 
+  def testCondensedDistances(self):
+    matrix = np.array([[0, 1, 3, 4], [1, 0, 2, 5], [3, 2, 0, 1], [4, 5, 1, 0]])
+    data = [1, 3, 2, 4, 5, 1]
+    for reorder in (False, True):
+      expected = Butina.ClusterData(matrix, 4, 2, True, reordering=reorder)
+      for values in (data, tuple(data), np.array(data)):
+        result = Butina.ClusterData(values, 4, 2, True, reordering=reorder)
+        self.assertEqual(result, expected)
+
   def testIntegerDistances(self):
     points = np.array([[0], [16]], dtype=np.uint8)
     self.assertEqual(Butina.EuclideanDist(points[0], points[1]), 16)

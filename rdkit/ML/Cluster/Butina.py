@@ -75,9 +75,11 @@ def ClusterData(data, nPts, distThresh, isDistData=False, distFunc=EuclideanDist
         
       # Create a distance matrix from the 1D data
       dist_matrix = np.zeros((nPts, nPts))
-      idx = np.tril_indices(nPts, -1)
-      dist_matrix[idx] = data
-      dist_matrix += dist_matrix.T
+      start = 0
+      for i in range(1, nPts):
+        dist_matrix[i, :i] = data[start:start + i]
+        dist_matrix[:i, i] = dist_matrix[i, :i]
+        start += i
     else:
       # Check if data is a matrix of the correct shape and use it as distance matrix
       if data.shape != (nPts, nPts):
