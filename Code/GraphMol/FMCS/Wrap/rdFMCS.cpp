@@ -246,6 +246,7 @@ class PyMCSProgressData {
   unsigned int getNumAtoms() const { return pd->NumAtoms; }
   unsigned int getNumBonds() const { return pd->NumBonds; }
   unsigned int getSeedProcessed() const { return pd->SeedProcessed; }
+  unsigned int getMatchSteps() const { return pd->MatchSteps; }
 
  private:
   std::unique_ptr<MCSProgressData> pd;
@@ -325,6 +326,8 @@ class PyMCSParameters : public boost::noncopyable {
   void setThreshold(double value) { p->Threshold = value; }
   unsigned int getTimeout() const { return p->Timeout; }
   void setTimeout(unsigned int value) { p->Timeout = value; }
+  unsigned int getMaxMatchSteps() const { return p->MaxMatchSteps; }
+  void setMaxMatchSteps(unsigned int value) { p->MaxMatchSteps = value; }
   bool getVerbose() const { return p->Verbose; }
   void setVerbose(bool value) { p->Verbose = value; }
   const MCSAtomCompareParameters &getAtomCompareParameters() const {
@@ -716,6 +719,11 @@ BOOST_PYTHON_MODULE(rdFMCS) {
       .add_property("Timeout", &RDKit::PyMCSParameters::getTimeout,
                     &RDKit::PyMCSParameters::setTimeout,
                     "timeout (in seconds) for the calculation")
+      .add_property("MaxMatchSteps", &RDKit::PyMCSParameters::getMaxMatchSteps,
+                    &RDKit::PyMCSParameters::setMaxMatchSteps,
+                    "maximum number of substructure matching steps; "
+                    "0 means no limit. Unlike Timeout, results are "
+                    "reproducible")
       .add_property("Verbose", &RDKit::PyMCSParameters::getVerbose,
                     &RDKit::PyMCSParameters::setVerbose, "toggles verbose mode")
       .add_property("AtomCompareParameters",
@@ -833,6 +841,8 @@ BOOST_PYTHON_MODULE(rdFMCS) {
                     "number of atoms in MCS")
       .add_property("numBonds", &RDKit::PyMCSProgressData::getNumBonds,
                     "number of bonds in MCS")
+      .add_property("matchSteps", &RDKit::PyMCSProgressData::getMatchSteps,
+                    "number of substructure matching steps taken")
       .add_property("seedProcessed",
                     &RDKit::PyMCSProgressData::getSeedProcessed,
                     "number of processed seeds");

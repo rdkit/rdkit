@@ -22,6 +22,24 @@ typedef std::vector<
     match_V_t;
 const unsigned int NotSet = std::numeric_limits<unsigned int>::max();
 
+// deterministic measure of the work done by substructure matching
+struct MatchStepCounter {
+  unsigned int Count = 0;
+  unsigned int Limit = 0;  // 0: no limit
+  bool Enforce = false;    // if false, steps are counted but never refused
+  bool Refused = false;    // set once a step has been refused
+
+  bool exhausted() const { return Enforce && Limit && Count >= Limit; }
+  bool step() {
+    if (exhausted()) {
+      Refused = true;
+      return false;
+    }
+    ++Count;
+    return true;
+  }
+};
+
 RDKIT_FMCS_EXPORT bool SubstructMatchCustomTable(
     const FMCS::Graph &target, const ROMol &target_mol,
     const FMCS::Graph &query,
@@ -30,7 +48,9 @@ RDKIT_FMCS_EXPORT bool SubstructMatchCustomTable(
     const MatchTable &atomMatchTable, const MatchTable &bondMatchTable,
     const MCSParameters *parameters = nullptr  // for final checker (CHIRALITY)
     ,
-    match_V_t *match = nullptr);
+    match_V_t *match = nullptr,
+    MatchStepCounter *counter = nullptr  // may interrupt the match
+);
 
 RDKIT_FMCS_EXPORT bool SubstructMatchCustom(
     const FMCS::Graph &target, const ROMol &mol, const FMCS::Graph &query,

@@ -57,14 +57,22 @@ class AtomTableCompareFunctor {
   const FMCS::Graph &QueryTopology;
   const FMCS::Graph &TargetTopology;
   const FMCS::MatchTable &MatchTable;
+  MatchStepCounter *Counter;
 
  public:
   AtomTableCompareFunctor(const FMCS::Graph &query, const FMCS::Graph &target,
-                          const FMCS::MatchTable &targetMatch)
+                          const FMCS::MatchTable &targetMatch,
+                          MatchStepCounter *counter)
       : QueryTopology(query),
         TargetTopology(target),
-        MatchTable(targetMatch) {};
+        MatchTable(targetMatch),
+        Counter(counter) {};
   bool operator()(unsigned int i, unsigned int j) const {
+    // once the counter refuses a step every pair is rejected, which makes the
+    // search unwind without going any deeper
+    if (Counter && !Counter->step()) {
+      return false;
+    }
     return MatchTable.at(QueryTopology[i], TargetTopology[j]);
   }
 };
@@ -90,7 +98,8 @@ bool SubstructMatchCustomTable(const FMCS::Graph &target, const ROMol &mol,
                                const FMCS::Graph &query, const ROMol &querySrc,
                                const MatchTable &atomMatchTable,
                                const MatchTable &bondMatchTable,
-                               const MCSParameters *p, match_V_t *match) {
+                               const MCSParameters *p, match_V_t *match,
+                               MatchStepCounter *counter) {
   if (query.m_vertices.size() > target.m_vertices.size()  // query > target
       || query.m_edges.size() > target.m_edges.size()) {
     return false;
@@ -98,7 +107,7 @@ bool SubstructMatchCustomTable(const FMCS::Graph &target, const ROMol &mol,
 
   MolMatchFinalCheckFunctor mc(query, target, querySrc, mol, p);
 
-  AtomTableCompareFunctor ac(query, target, atomMatchTable);
+  AtomTableCompareFunctor ac(query, target, atomMatchTable, counter);
   BondTableCompareFunctor bc(query, target, bondMatchTable);
 
   match_V_t dummy_match;
