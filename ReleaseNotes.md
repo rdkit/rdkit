@@ -25,6 +25,11 @@ Co5mos, İlker YILMAZ
   function CalcNumBridgeheadAtoms() may now return different results for some
   molecules. To reflect this, the version number of that descriptor has been
   increased from 2.0 to 3.0.
+- The isomers returned by `StereoisomerEnumerator` no longer keep the conformers
+  of the input molecule, since those do not necessarily match the
+  stereochemistry of the isomer. If `tryEmbedding` is true, each isomer has just
+  the embedded conformer. The conformers are still kept if there is no
+  stereochemistry to enumerate.
 
 ## Code removed in this release:
 

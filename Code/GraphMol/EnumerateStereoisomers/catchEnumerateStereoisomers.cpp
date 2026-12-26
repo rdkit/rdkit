@@ -1110,7 +1110,7 @@ M  END
   REQUIRE(smiles.size() == 4);
 }
 
-TEST_CASE("tryEmbedding replaces the conformers of the input molecule") {
+TEST_CASE("the conformers of the input molecule are not kept") {
   StereoEnumerationOptions opts;
   opts.tryEmbedding = true;
   opts.onlyUnassigned = false;
@@ -1169,24 +1169,27 @@ M  END)CTAB"_ctab;
     REQUIRE(mol);
     checkIsomers(*mol);
   }
-  SECTION("the input conformer is kept without tryEmbedding") {
+  SECTION("without tryEmbedding") {
     auto mol = "C[C@H](F)Cl |(-1.3,-0.25,;0,0.5,;0,2,;1.3,-0.25,)|"_smiles;
     REQUIRE(mol);
+    mol->addConformer(new Conformer(mol->getConformer()), true);
     opts.tryEmbedding = false;
     StereoisomerEnumerator enu(*mol, opts);
     unsigned int nIsomers = 0;
     while (auto isomer = enu.next()) {
       ++nIsomers;
-      REQUIRE(isomer->getNumConformers() == 1);
-      CHECK(!isomer->getConformer().is3D());
+      CHECK(isomer->getNumConformers() == 0);
     }
     CHECK(nIsomers == 2);
+    // the input molecule is not modified
+    CHECK(mol->getNumConformers() == 2);
   }
 }
 
-TEST_CASE("tryEmbedding with nothing to enumerate") {
+TEST_CASE("the conformers are kept if there is nothing to enumerate") {
   StereoEnumerationOptions opts;
-  opts.tryEmbedding = true;
+  opts.tryEmbedding = GENERATE(true, false);
+  CAPTURE(opts.tryEmbedding);
 
   auto checkConformersKept = [&opts](const ROMol &mol) {
     StereoisomerEnumerator enu(mol, opts);
@@ -1256,7 +1259,11 @@ M  END)CTAB"_ctab;
     StereoisomerEnumerator enu(*mol, opts);
     auto isomer = enu.next();
     REQUIRE(isomer);
-    REQUIRE(isomer->getNumConformers() == 1);
-    CHECK(isomer->getConformer().is3D());
+    if (opts.tryEmbedding) {
+      REQUIRE(isomer->getNumConformers() == 1);
+      CHECK(isomer->getConformer().is3D());
+    } else {
+      CHECK(isomer->getNumConformers() == 0);
+    }
   }
 }

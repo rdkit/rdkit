@@ -225,6 +225,12 @@ std::unique_ptr<ROMol> StereoisomerEnumerator::generateRandomIsomer() {
           continue;
         }
       }
+      // Any conformers copied from the input molecule don't necessarily have the
+      // stereochemistry of this isomer, so remove them. If there was nothing to
+      // flip they are still valid, so keep them.
+      if (!d_flippers.empty()) {
+        isomer->clearConformers();
+      }
       if (d_options.tryEmbedding && !embeddable(*isomer)) {
         if (d_verbose) {
           BOOST_LOG(rdInfoLog)
@@ -271,16 +277,12 @@ bool StereoisomerEnumerator::embeddable(ROMol &isomer) {
   auto params = DGeomHelpers::EmbedParameters();
   params.randomSeed = d_options.randomSeed >= 0 ? d_options.randomSeed : 0xf00d;
   auto cid = DGeomHelpers::EmbedMolecule(*isomerWithHs, params);
-  // If there is nothing to flip, any conformers from the input molecule are
-  // still valid, so keep them.
-  if (cid >= 0 && (!d_flippers.empty() || !isomer.getNumConformers())) {
+  // the isomer only has conformers here if they are still valid, so keep them.
+  if (cid >= 0 && !isomer.getNumConformers()) {
     Conformer *conf = new Conformer(isomer.getNumAtoms());
     for (unsigned int i = 0; i < isomer.getNumAtoms(); i++) {
       conf->setAtomPos(i, isomerWithHs->getConformer().getAtomPos(i));
     }
-    // any conformers copied from the input molecule don't necessarily have the
-    // stereochemistry of this isomer, so the new conformer replaces them.
-    isomer.clearConformers();
     isomer.addConformer(conf);
   }
   return cid >= 0;
