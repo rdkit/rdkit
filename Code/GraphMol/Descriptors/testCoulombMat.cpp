@@ -7,11 +7,11 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
 #include <GraphMol/FileParsers/FileParsers.h>
-#include <RDGeneral/RDLog.h>
 #include <vector>
 #include <algorithm>
 #include <fstream>
@@ -37,7 +37,7 @@ std::vector<std::string> tokenize(const std::string &s) {
   return tokens;
 }
 
-void testCoulombMat1() {
+TEST_CASE("testCoulombMat1", "[Descriptors]") {
   std::cerr
       << "===================== Testing CoulombMat  =======================\n";
 
@@ -67,7 +67,7 @@ void testCoulombMat1() {
     unsigned int ti = 0;
     for (double x : v) {
       // std::cout << x << ",";
-      TEST_ASSERT(std::fabs(std::stof(tokens[ti]) - x) < 0.001);
+      CHECK(std::fabs(std::stof(tokens[ti]) - x) < 0.001);
       ti++;
     }
     // std::cout << "\n";
@@ -75,9 +75,4 @@ void testCoulombMat1() {
   // std::cout << "\n";
 
   std::cerr << "CM test 1 mat Done\n";
-}
-
-int main() {
-  RDLog::InitLogs();
-  testCoulombMat1();
 }

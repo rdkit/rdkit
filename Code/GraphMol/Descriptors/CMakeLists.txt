@@ -38,40 +38,40 @@ rdkit_headers(Crippen.h BCUT.h Lipinski.h
               ${DESC3D_HDRS}
               DEST GraphMol/Descriptors)
 
-rdkit_test(testDescriptors test.cpp
+rdkit_catch_test(testDescriptors test.cpp
 LINK_LIBRARIES PartialCharges Descriptors )
 
-rdkit_test(testAUTOCORR2D testAUTOCORR2D.cpp
+rdkit_catch_test(testAUTOCORR2D testAUTOCORR2D.cpp
 LINK_LIBRARIES  Descriptors )
 
-rdkit_test(testATF testATF.cpp
+rdkit_catch_test(testATF testATF.cpp
 LINK_LIBRARIES  Descriptors )
 
 if(RDK_HAS_EIGEN)
-  rdkit_test(testBCUT testBCUT.cpp
+  rdkit_catch_test(testBCUT testBCUT.cpp
   LINK_LIBRARIES  Descriptors )
 endif(RDK_HAS_EIGEN)
 
 if(RDK_BUILD_DESCRIPTORS3D)
-  rdkit_test(testEEM testEEM.cpp
+  rdkit_catch_test(testEEM testEEM.cpp
 LINK_LIBRARIES  Descriptors )
-  rdkit_test(testPBF testPBF.cpp
+  rdkit_catch_test(testPBF testPBF.cpp
 LINK_LIBRARIES  Descriptors )
- rdkit_test(testRDFcustom testRDFcustom.cpp
+ rdkit_catch_test(testRDFcustom testRDFcustom.cpp
 LINK_LIBRARIES  Descriptors )
- rdkit_test(testRDF testRDF.cpp
+ rdkit_catch_test(testRDF testRDF.cpp
 LINK_LIBRARIES  Descriptors )
- rdkit_test(testMORSE testMORSE.cpp
+ rdkit_catch_test(testMORSE testMORSE.cpp
 LINK_LIBRARIES  Descriptors )
-rdkit_test(test3D test3D.cpp
+rdkit_catch_test(test3D test3D.cpp
 LINK_LIBRARIES  Descriptors )
-  rdkit_test(testWHIM testWHIM.cpp
+  rdkit_catch_test(testWHIM testWHIM.cpp
 LINK_LIBRARIES  Descriptors )
-  rdkit_test(testGETAWAY testGETAWAY.cpp
+  rdkit_catch_test(testGETAWAY testGETAWAY.cpp
 LINK_LIBRARIES  Descriptors )
-  rdkit_test(testAUTOCORR3D testAUTOCORR3D.cpp
+  rdkit_catch_test(testAUTOCORR3D testAUTOCORR3D.cpp
 LINK_LIBRARIES  Descriptors )
- rdkit_test(testCoulombMat testCoulombMat.cpp
+ rdkit_catch_test(testCoulombMat testCoulombMat.cpp
 LINK_LIBRARIES  Descriptors ForceFieldHelpers DistGeomHelpers  )
 endif(RDK_BUILD_DESCRIPTORS3D)
 

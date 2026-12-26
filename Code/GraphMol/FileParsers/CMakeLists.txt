@@ -70,10 +70,10 @@ rdkit_headers(CDXMLParser.h
     PNGParser.h
     DEST GraphMol/FileParsers)
 
-rdkit_test(fileParsersTest1 test1.cpp
+rdkit_catch_test(fileParsersTest1 test1.cpp
     LINK_LIBRARIES CIPLabeler FileParsers SubstructMatch)
 
-rdkit_test(testAtropisomers testAtropisomers.cpp
+rdkit_catch_test(testAtropisomers testAtropisomers.cpp
     LINK_LIBRARIES FileParsers SubstructMatch)
 
 rdkit_catch_test(testSquiggleDoubleBonds testSquiggleDoubleBonds.cpp
@@ -82,23 +82,23 @@ rdkit_catch_test(testSquiggleDoubleBonds testSquiggleDoubleBonds.cpp
 rdkit_catch_test(testMolSupplier testMolSupplier.cpp
     LINK_LIBRARIES FileParsers RDStreams)
 
-rdkit_test(testGeneralFileReader testGeneralFileReader.cpp
+rdkit_catch_test(testGeneralFileReader testGeneralFileReader.cpp
     LINK_LIBRARIES FileParsers RDStreams)
 
 if(RDK_TEST_MULTITHREADED)
-    rdkit_test(testMultithreadedMolSupplier testMultithreadedMolSupplier.cpp
+    rdkit_catch_test(testMultithreadedMolSupplier testMultithreadedMolSupplier.cpp
         LINK_LIBRARIES FileParsers Fingerprints RDStreams)
 endif(RDK_TEST_MULTITHREADED)
 
-rdkit_test(testMolWriter testMolWriter.cpp LINK_LIBRARIES CIPLabeler FileParsers)
+rdkit_catch_test(testMolWriter testMolWriter.cpp LINK_LIBRARIES CIPLabeler FileParsers)
 
-rdkit_test(testTplParser testTpls.cpp LINK_LIBRARIES FileParsers GraphMol)
+rdkit_catch_test(testTplParser testTpls.cpp LINK_LIBRARIES FileParsers GraphMol)
 
-rdkit_test(testMol2ToMol testMol2ToMol.cpp LINK_LIBRARIES FileParsers)
+rdkit_catch_test(testMol2ToMol testMol2ToMol.cpp LINK_LIBRARIES FileParsers)
 
-rdkit_test(testSequence testSequence.cpp LINK_LIBRARIES FileParsers)
+rdkit_catch_test(testSequence testSequence.cpp LINK_LIBRARIES FileParsers)
 
-rdkit_test(testExtendedStereoParsing testExtendedStereoParsing.cpp
+rdkit_catch_test(testExtendedStereoParsing testExtendedStereoParsing.cpp
     LINK_LIBRARIES FileParsers)
 
 rdkit_catch_test(fileParsersCatchTest file_parsers_catch.cpp

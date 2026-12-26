@@ -29,8 +29,7 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
-#include <RDGeneral/test.h>
-#include <RDGeneral/RDLog.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/utils.h>
 #include <GraphMol/RDKitBase.h>
 #include <string>
@@ -43,10 +42,7 @@
 
 using namespace RDKit;
 
-void testStructuralFingerprintsReaction() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test Reaction StructuralFingerprint"
-                        << std::endl;
+TEST_CASE("testStructuralFingerprintsReaction", "[Reaction]") {
   {
     std::string reaction, reactionq;
     ChemicalReaction *rxn, *rxnq;
@@ -56,20 +52,20 @@ void testStructuralFingerprintsReaction() {
 
     rxn = RxnSmartsToChemicalReaction(reaction, nullptr, true);
     rxnq = RxnSmartsToChemicalReaction(reactionq, nullptr, true);
-    TEST_ASSERT(rxn);
-    TEST_ASSERT(rxnq);
+    REQUIRE(rxn);
+    REQUIRE(rxnq);
     ReactionFingerprintParams params;
     params.fpType = FingerprintType::PatternFP;
     params.fpSize = 4096;
 
     ExplicitBitVect *rxnFP = StructuralFingerprintChemReaction(*rxn, params);
     ExplicitBitVect *rxnqFP = StructuralFingerprintChemReaction(*rxnq, params);
-    TEST_ASSERT(AllProbeBitsMatch(*rxnqFP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnqFP, *rxnFP));
 
-    TEST_ASSERT(rxn->getNumReactantTemplates() == 1);
-    TEST_ASSERT(rxn->getNumProductTemplates() == 1);
-    TEST_ASSERT(rxnq->getNumReactantTemplates() == 1);
-    TEST_ASSERT(rxnq->getNumProductTemplates() == 1);
+    REQUIRE(rxn->getNumReactantTemplates() == 1);
+    REQUIRE(rxn->getNumProductTemplates() == 1);
+    REQUIRE(rxnq->getNumReactantTemplates() == 1);
+    REQUIRE(rxnq->getNumProductTemplates() == 1);
 
     MOL_SPTR_VECT::const_iterator reacts_iter = rxn->beginReactantTemplates();
     MOL_SPTR_VECT::const_iterator reacts_iterq = rxnq->beginReactantTemplates();
@@ -78,9 +74,9 @@ void testStructuralFingerprintsReaction() {
         rxnq->beginProductTemplates();
 
     MatchVectType mv;
-    TEST_ASSERT(SubstructMatch(*reacts_iter->get(), *reacts_iterq->get(), mv))
-    TEST_ASSERT(
-        SubstructMatch(*products_iter->get(), *products_iterq->get(), mv))
+    CHECK(SubstructMatch(*reacts_iter->get(), *reacts_iterq->get(), mv));
+    CHECK(
+        SubstructMatch(*products_iter->get(), *products_iterq->get(), mv));
 
     delete rxn;
     delete rxnq;
@@ -96,8 +92,8 @@ void testStructuralFingerprintsReaction() {
 
     rxn = RxnSmartsToChemicalReaction(reaction, nullptr, true);
     rxnq = RxnSmartsToChemicalReaction(reactionq, nullptr, true);
-    TEST_ASSERT(rxn);
-    TEST_ASSERT(rxnq);
+    REQUIRE(rxn);
+    REQUIRE(rxnq);
 
     ReactionFingerprintParams params;
     params.fpType = FingerprintType::PatternFP;
@@ -106,12 +102,12 @@ void testStructuralFingerprintsReaction() {
     ExplicitBitVect *rxnFP = StructuralFingerprintChemReaction(*rxn, params);
     ExplicitBitVect *rxnqFP = StructuralFingerprintChemReaction(*rxnq, params);
 
-    TEST_ASSERT(!AllProbeBitsMatch(*rxnqFP, *rxnFP));
+    CHECK(!AllProbeBitsMatch(*rxnqFP, *rxnFP));
 
-    TEST_ASSERT(rxn->getNumReactantTemplates() == 1);
-    TEST_ASSERT(rxn->getNumProductTemplates() == 1);
-    TEST_ASSERT(rxnq->getNumReactantTemplates() == 1);
-    TEST_ASSERT(rxnq->getNumProductTemplates() == 1);
+    REQUIRE(rxn->getNumReactantTemplates() == 1);
+    REQUIRE(rxn->getNumProductTemplates() == 1);
+    REQUIRE(rxnq->getNumReactantTemplates() == 1);
+    REQUIRE(rxnq->getNumProductTemplates() == 1);
 
     MOL_SPTR_VECT::const_iterator reacts_iter = rxn->beginReactantTemplates();
     MOL_SPTR_VECT::const_iterator reacts_iterq = rxnq->beginReactantTemplates();
@@ -120,9 +116,9 @@ void testStructuralFingerprintsReaction() {
         rxnq->beginProductTemplates();
 
     MatchVectType mv;
-    TEST_ASSERT(SubstructMatch(*reacts_iter->get(), *reacts_iterq->get(), mv))
-    TEST_ASSERT(
-        !SubstructMatch(*products_iter->get(), *products_iterq->get(), mv))
+    CHECK(SubstructMatch(*reacts_iter->get(), *reacts_iterq->get(), mv));
+    CHECK(
+        !SubstructMatch(*products_iter->get(), *products_iterq->get(), mv));
 
     delete rxn;
     delete rxnq;
@@ -140,9 +136,9 @@ void testStructuralFingerprintsReaction() {
     rxn = RxnSmartsToChemicalReaction(reaction, nullptr, true);
     rxnq = RxnSmartsToChemicalReaction(reactionq, nullptr, true);
     rxnq2 = RxnSmartsToChemicalReaction(reactionq2, nullptr, true);
-    TEST_ASSERT(rxn);
-    TEST_ASSERT(rxnq);
-    TEST_ASSERT(rxnq2);
+    REQUIRE(rxn);
+    REQUIRE(rxnq);
+    REQUIRE(rxnq2);
 
     ReactionFingerprintParams params;
     params.fpType = FingerprintType::PatternFP;
@@ -152,15 +148,15 @@ void testStructuralFingerprintsReaction() {
     ExplicitBitVect *rxnq2FP =
         StructuralFingerprintChemReaction(*rxnq2, params);
 
-    TEST_ASSERT(AllProbeBitsMatch(*rxnqFP, *rxnFP));
-    TEST_ASSERT(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnqFP, *rxnFP));
+    CHECK(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
 
-    TEST_ASSERT(rxn->getNumReactantTemplates() == 1);
-    TEST_ASSERT(rxn->getNumProductTemplates() == 1);
-    TEST_ASSERT(rxnq->getNumReactantTemplates() == 0);
-    TEST_ASSERT(rxnq->getNumProductTemplates() == 1);
-    TEST_ASSERT(rxnq2->getNumReactantTemplates() == 0);
-    TEST_ASSERT(rxnq2->getNumProductTemplates() == 1);
+    REQUIRE(rxn->getNumReactantTemplates() == 1);
+    REQUIRE(rxn->getNumProductTemplates() == 1);
+    REQUIRE(rxnq->getNumReactantTemplates() == 0);
+    REQUIRE(rxnq->getNumProductTemplates() == 1);
+    REQUIRE(rxnq2->getNumReactantTemplates() == 0);
+    REQUIRE(rxnq2->getNumProductTemplates() == 1);
 
     MOL_SPTR_VECT::const_iterator products_iter = rxn->beginProductTemplates();
     MOL_SPTR_VECT::const_iterator products_iterq =
@@ -169,10 +165,10 @@ void testStructuralFingerprintsReaction() {
         rxnq2->beginProductTemplates();
 
     MatchVectType mv;
-    TEST_ASSERT(
-        SubstructMatch(*products_iter->get(), *products_iterq->get(), mv))
-    TEST_ASSERT(
-        !SubstructMatch(*products_iter->get(), *products_iterq2->get(), mv))
+    CHECK(
+        SubstructMatch(*products_iter->get(), *products_iterq->get(), mv));
+    CHECK(
+        !SubstructMatch(*products_iter->get(), *products_iterq2->get(), mv));
 
     delete rxn;
     delete rxnq;
@@ -192,9 +188,9 @@ void testStructuralFingerprintsReaction() {
     rxn = RxnSmartsToChemicalReaction(reaction, nullptr, true);
     rxnq = RxnSmartsToChemicalReaction(reactionq, nullptr, true);
     rxnq2 = RxnSmartsToChemicalReaction(reactionq2, nullptr, true);
-    TEST_ASSERT(rxn);
-    TEST_ASSERT(rxnq);
-    TEST_ASSERT(rxnq2);
+    REQUIRE(rxn);
+    REQUIRE(rxnq);
+    REQUIRE(rxnq2);
 
     ReactionFingerprintParams params;
     params.fpType = FingerprintType::PatternFP;
@@ -205,15 +201,15 @@ void testStructuralFingerprintsReaction() {
     ExplicitBitVect *rxnq2FP =
         StructuralFingerprintChemReaction(*rxnq2, params);
 
-    TEST_ASSERT(AllProbeBitsMatch(*rxnqFP, *rxnFP));
-    TEST_ASSERT(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnqFP, *rxnFP));
+    CHECK(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
 
-    TEST_ASSERT(rxn->getNumReactantTemplates() == 1);
-    TEST_ASSERT(rxn->getNumProductTemplates() == 1);
-    TEST_ASSERT(rxnq->getNumReactantTemplates() == 1);
-    TEST_ASSERT(rxnq->getNumProductTemplates() == 0);
-    TEST_ASSERT(rxnq2->getNumReactantTemplates() == 1);
-    TEST_ASSERT(rxnq2->getNumProductTemplates() == 0);
+    REQUIRE(rxn->getNumReactantTemplates() == 1);
+    REQUIRE(rxn->getNumProductTemplates() == 1);
+    REQUIRE(rxnq->getNumReactantTemplates() == 1);
+    REQUIRE(rxnq->getNumProductTemplates() == 0);
+    REQUIRE(rxnq2->getNumReactantTemplates() == 1);
+    REQUIRE(rxnq2->getNumProductTemplates() == 0);
 
     MOL_SPTR_VECT::const_iterator react_iter = rxn->beginReactantTemplates();
     MOL_SPTR_VECT::const_iterator react_iterq = rxnq->beginReactantTemplates();
@@ -221,8 +217,8 @@ void testStructuralFingerprintsReaction() {
         rxnq2->beginReactantTemplates();
 
     MatchVectType mv;
-    TEST_ASSERT(SubstructMatch(*react_iter->get(), *react_iterq->get(), mv))
-    TEST_ASSERT(!SubstructMatch(*react_iter->get(), *react_iterq2->get(), mv))
+    CHECK(SubstructMatch(*react_iter->get(), *react_iterq->get(), mv));
+    CHECK(!SubstructMatch(*react_iter->get(), *react_iterq2->get(), mv));
 
     delete rxn;
     delete rxnq;
@@ -242,9 +238,9 @@ void testStructuralFingerprintsReaction() {
     rxn = RxnSmartsToChemicalReaction(reaction, nullptr, true);
     rxnq = RxnSmartsToChemicalReaction(reactionq, nullptr, true);
     rxnq2 = RxnSmartsToChemicalReaction(reactionq2, nullptr, true);
-    TEST_ASSERT(rxn);
-    TEST_ASSERT(rxnq);
-    TEST_ASSERT(rxnq2);
+    REQUIRE(rxn);
+    REQUIRE(rxnq);
+    REQUIRE(rxnq2);
 
     ReactionFingerprintParams params;
     params.fpType = FingerprintType::PatternFP;
@@ -255,15 +251,15 @@ void testStructuralFingerprintsReaction() {
     ExplicitBitVect *rxnq2FP =
         StructuralFingerprintChemReaction(*rxnq2, params);
 
-    TEST_ASSERT(AllProbeBitsMatch(*rxnqFP, *rxnFP));
-    TEST_ASSERT(AllProbeBitsMatch(*rxnq2FP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnqFP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnq2FP, *rxnFP));
 
-    TEST_ASSERT(rxn->getNumReactantTemplates() == 1);
-    TEST_ASSERT(rxn->getNumProductTemplates() == 1);
-    TEST_ASSERT(rxnq->getNumReactantTemplates() == 1);
-    TEST_ASSERT(rxnq->getNumProductTemplates() == 1);
-    TEST_ASSERT(rxnq2->getNumReactantTemplates() == 1);
-    TEST_ASSERT(rxnq2->getNumProductTemplates() == 1);
+    REQUIRE(rxn->getNumReactantTemplates() == 1);
+    REQUIRE(rxn->getNumProductTemplates() == 1);
+    REQUIRE(rxnq->getNumReactantTemplates() == 1);
+    REQUIRE(rxnq->getNumProductTemplates() == 1);
+    REQUIRE(rxnq2->getNumReactantTemplates() == 1);
+    REQUIRE(rxnq2->getNumProductTemplates() == 1);
 
     MOL_SPTR_VECT::const_iterator react_iter = rxn->beginReactantTemplates();
     MOL_SPTR_VECT::const_iterator react_iterq = rxnq->beginReactantTemplates();
@@ -276,12 +272,12 @@ void testStructuralFingerprintsReaction() {
         rxnq2->beginProductTemplates();
 
     MatchVectType mv;
-    TEST_ASSERT(SubstructMatch(*react_iter->get(), *react_iterq->get(), mv))
-    TEST_ASSERT(SubstructMatch(*react_iter->get(), *react_iterq2->get(), mv))
-    TEST_ASSERT(
-        SubstructMatch(*products_iter->get(), *products_iterq->get(), mv))
-    TEST_ASSERT(
-        SubstructMatch(*products_iter->get(), *products_iterq2->get(), mv))
+    CHECK(SubstructMatch(*react_iter->get(), *react_iterq->get(), mv));
+    CHECK(SubstructMatch(*react_iter->get(), *react_iterq2->get(), mv));
+    CHECK(
+        SubstructMatch(*products_iter->get(), *products_iterq->get(), mv));
+    CHECK(
+        SubstructMatch(*products_iter->get(), *products_iterq2->get(), mv));
 
     delete rxn;
     delete rxnq;
@@ -300,9 +296,9 @@ void testStructuralFingerprintsReaction() {
     rxn = RxnSmartsToChemicalReaction(reaction, nullptr, true);
     rxnq = RxnSmartsToChemicalReaction(reactionq, nullptr, true);
     rxnq2 = RxnSmartsToChemicalReaction(reactionq2, nullptr, true);
-    TEST_ASSERT(rxn);
-    TEST_ASSERT(rxnq);
-    TEST_ASSERT(rxnq2);
+    REQUIRE(rxn);
+    REQUIRE(rxnq);
+    REQUIRE(rxnq2);
 
     ReactionFingerprintParams params;
     params.fpType = FingerprintType::PatternFP;
@@ -313,11 +309,11 @@ void testStructuralFingerprintsReaction() {
     ExplicitBitVect *rxnq2FP =
         StructuralFingerprintChemReaction(*rxnq2, params);
 
-    TEST_ASSERT(AllProbeBitsMatch(*rxnqFP, *rxnFP));
-    TEST_ASSERT(AllProbeBitsMatch(*rxnq2FP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnqFP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnq2FP, *rxnFP));
 
-    TEST_ASSERT(hasReactionSubstructMatch(*rxn, *rxnq));
-    TEST_ASSERT(hasReactionSubstructMatch(*rxn, *rxnq2));
+    CHECK(hasReactionSubstructMatch(*rxn, *rxnq));
+    CHECK(hasReactionSubstructMatch(*rxn, *rxnq2));
 
     delete rxn;
     delete rxnq;
@@ -337,9 +333,9 @@ void testStructuralFingerprintsReaction() {
     rxn = RxnSmartsToChemicalReaction(reaction, nullptr, true);
     rxnq = RxnSmartsToChemicalReaction(reactionq, nullptr, true);
     rxnq2 = RxnSmartsToChemicalReaction(reactionq2, nullptr, true);
-    TEST_ASSERT(rxn);
-    TEST_ASSERT(rxnq);
-    TEST_ASSERT(rxnq2);
+    REQUIRE(rxn);
+    REQUIRE(rxnq);
+    REQUIRE(rxnq2);
 
     ReactionFingerprintParams params;
     params.fpType = FingerprintType::MorganFP;
@@ -350,8 +346,8 @@ void testStructuralFingerprintsReaction() {
     ExplicitBitVect *rxnq2FP =
         StructuralFingerprintChemReaction(*rxnq2, params);
 
-    TEST_ASSERT(AllProbeBitsMatch(*rxnqFP, *rxnFP));
-    TEST_ASSERT(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnqFP, *rxnFP));
+    CHECK(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
 
     delete rxn;
     delete rxnq;
@@ -371,9 +367,9 @@ void testStructuralFingerprintsReaction() {
     rxn = RxnSmartsToChemicalReaction(reaction, nullptr, true);
     rxnq = RxnSmartsToChemicalReaction(reactionq, nullptr, true);
     rxnq2 = RxnSmartsToChemicalReaction(reactionq2, nullptr, true);
-    TEST_ASSERT(rxn);
-    TEST_ASSERT(rxnq);
-    TEST_ASSERT(rxnq2);
+    REQUIRE(rxn);
+    REQUIRE(rxnq);
+    REQUIRE(rxnq2);
 
     ReactionFingerprintParams params;
     params.fpSize = 4096;
@@ -383,8 +379,8 @@ void testStructuralFingerprintsReaction() {
     ExplicitBitVect *rxnq2FP =
         StructuralFingerprintChemReaction(*rxnq2, params);
 
-    TEST_ASSERT(AllProbeBitsMatch(*rxnqFP, *rxnFP));
-    TEST_ASSERT(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnqFP, *rxnFP));
+    CHECK(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
 
     delete rxn;
     delete rxnq;
@@ -404,9 +400,9 @@ void testStructuralFingerprintsReaction() {
     rxn = RxnSmartsToChemicalReaction(reaction, nullptr, true);
     rxnq = RxnSmartsToChemicalReaction(reactionq, nullptr, true);
     rxnq2 = RxnSmartsToChemicalReaction(reactionq2, nullptr, true);
-    TEST_ASSERT(rxn);
-    TEST_ASSERT(rxnq);
-    TEST_ASSERT(rxnq2);
+    REQUIRE(rxn);
+    REQUIRE(rxnq);
+    REQUIRE(rxnq2);
 
     ReactionFingerprintParams params;
     params.fpType = FingerprintType::TopologicalTorsionFP;
@@ -417,8 +413,8 @@ void testStructuralFingerprintsReaction() {
     ExplicitBitVect *rxnq2FP =
         StructuralFingerprintChemReaction(*rxnq2, params);
 
-    TEST_ASSERT(AllProbeBitsMatch(*rxnqFP, *rxnFP));
-    TEST_ASSERT(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnqFP, *rxnFP));
+    CHECK(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
 
     delete rxn;
     delete rxnq;
@@ -438,9 +434,9 @@ void testStructuralFingerprintsReaction() {
     rxn = RxnSmartsToChemicalReaction(reaction, nullptr, true);
     rxnq = RxnSmartsToChemicalReaction(reactionq, nullptr, true);
     rxnq2 = RxnSmartsToChemicalReaction(reactionq2, nullptr, true);
-    TEST_ASSERT(rxn);
-    TEST_ASSERT(rxnq);
-    TEST_ASSERT(rxnq2);
+    REQUIRE(rxn);
+    REQUIRE(rxnq);
+    REQUIRE(rxnq2);
 
     ReactionFingerprintParams params;
     params.fpType = FingerprintType::RDKitFP;
@@ -451,8 +447,8 @@ void testStructuralFingerprintsReaction() {
     ExplicitBitVect *rxnq2FP =
         StructuralFingerprintChemReaction(*rxnq2, params);
 
-    TEST_ASSERT(AllProbeBitsMatch(*rxnqFP, *rxnFP));
-    TEST_ASSERT(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnqFP, *rxnFP));
+    CHECK(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
 
     delete rxn;
     delete rxnq;
@@ -472,9 +468,9 @@ void testStructuralFingerprintsReaction() {
     rxn = RxnSmartsToChemicalReaction(reaction, nullptr, true);
     rxnq = RxnSmartsToChemicalReaction(reactionq, nullptr, true);
     rxnq2 = RxnSmartsToChemicalReaction(reactionq2, nullptr, true);
-    TEST_ASSERT(rxn);
-    TEST_ASSERT(rxnq);
-    TEST_ASSERT(rxnq2);
+    REQUIRE(rxn);
+    REQUIRE(rxnq);
+    REQUIRE(rxnq2);
 
     ReactionFingerprintParams params;
     params.fpType = FingerprintType::RDKitFP;
@@ -485,8 +481,8 @@ void testStructuralFingerprintsReaction() {
     ExplicitBitVect *rxnq2FP =
         StructuralFingerprintChemReaction(*rxnq2, params);
 
-    TEST_ASSERT(AllProbeBitsMatch(*rxnqFP, *rxnFP));
-    TEST_ASSERT(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnqFP, *rxnFP));
+    CHECK(!AllProbeBitsMatch(*rxnq2FP, *rxnFP));
 
     delete rxn;
     delete rxnq;
@@ -506,9 +502,9 @@ void testStructuralFingerprintsReaction() {
     rxn = RxnSmartsToChemicalReaction(reaction, nullptr, true);
     rxnq = RxnSmartsToChemicalReaction(reactionq, nullptr, true);
     rxnq2 = RxnSmartsToChemicalReaction(reactionq2, nullptr, true);
-    TEST_ASSERT(rxn);
-    TEST_ASSERT(rxnq);
-    TEST_ASSERT(rxnq2);
+    REQUIRE(rxn);
+    REQUIRE(rxnq);
+    REQUIRE(rxnq2);
 
     ExplicitBitVect *rxnFP =
         StructuralFingerprintChemReaction(*rxn, DefaultStructuralFPParams);
@@ -517,8 +513,8 @@ void testStructuralFingerprintsReaction() {
     ExplicitBitVect *rxnq2FP =
         StructuralFingerprintChemReaction(*rxnq2, DefaultStructuralFPParams);
 
-    TEST_ASSERT(AllProbeBitsMatch(*rxnqFP, *rxnFP));
-    TEST_ASSERT(AllProbeBitsMatch(*rxnq2FP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnqFP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnq2FP, *rxnFP));
 
     delete rxn;
     delete rxnq;
@@ -538,9 +534,9 @@ void testStructuralFingerprintsReaction() {
     rxn = RxnSmartsToChemicalReaction(reaction, nullptr, true);
     rxnq = RxnSmartsToChemicalReaction(reactionq, nullptr, true);
     rxnq2 = RxnSmartsToChemicalReaction(reactionq2, nullptr, true);
-    TEST_ASSERT(rxn);
-    TEST_ASSERT(rxnq);
-    TEST_ASSERT(rxnq2);
+    REQUIRE(rxn);
+    REQUIRE(rxnq);
+    REQUIRE(rxnq2);
 
     ExplicitBitVect *rxnFP =
         StructuralFingerprintChemReaction(*rxn, DefaultStructuralFPParams);
@@ -549,8 +545,8 @@ void testStructuralFingerprintsReaction() {
     ExplicitBitVect *rxnq2FP =
         StructuralFingerprintChemReaction(*rxnq2, DefaultStructuralFPParams);
 
-    TEST_ASSERT(!AllProbeBitsMatch(*rxnqFP, *rxnFP));
-    TEST_ASSERT(AllProbeBitsMatch(*rxnq2FP, *rxnFP));
+    CHECK(!AllProbeBitsMatch(*rxnqFP, *rxnFP));
+    CHECK(AllProbeBitsMatch(*rxnq2FP, *rxnFP));
 
     delete rxn;
     delete rxnq;
@@ -560,11 +556,7 @@ void testStructuralFingerprintsReaction() {
     delete rxnq2FP;
   }
 }
-
-void testDifferenceFingerprintsReaction() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Test Reaction DifferenceFingerprint"
-                        << std::endl;
+TEST_CASE("testDifferenceFingerprintsReaction", "[Reaction]") {
   {
     std::string reaction1, reaction2;
     ChemicalReaction *rxn1, *rxn2;
@@ -574,15 +566,15 @@ void testDifferenceFingerprintsReaction() {
 
     rxn1 = RxnSmartsToChemicalReaction(reaction1, nullptr, true);
     rxn2 = RxnSmartsToChemicalReaction(reaction2, nullptr, true);
-    TEST_ASSERT(rxn1);
-    TEST_ASSERT(rxn2);
+    REQUIRE(rxn1);
+    REQUIRE(rxn2);
 
     SparseIntVect<std::uint32_t> *rxn1FP =
         DifferenceFingerprintChemReaction(*rxn1);
     SparseIntVect<std::uint32_t> *rxn2FP =
         DifferenceFingerprintChemReaction(*rxn2);
 
-    TEST_ASSERT(TanimotoSimilarity(*rxn1FP, *rxn2FP) == 0.0);
+    CHECK(TanimotoSimilarity(*rxn1FP, *rxn2FP) == 0.0);
     ;
 
     delete rxn1;
@@ -599,16 +591,16 @@ void testDifferenceFingerprintsReaction() {
 
     rxn1 = RxnSmartsToChemicalReaction(reaction1, nullptr, true);
     rxn2 = RxnSmartsToChemicalReaction(reaction2, nullptr, true);
-    TEST_ASSERT(rxn1);
-    TEST_ASSERT(rxn2);
+    REQUIRE(rxn1);
+    REQUIRE(rxn2);
 
     SparseIntVect<std::uint32_t> *rxn1FP =
         DifferenceFingerprintChemReaction(*rxn1);
     SparseIntVect<std::uint32_t> *rxn2FP =
         DifferenceFingerprintChemReaction(*rxn2);
 
-    TEST_ASSERT(TanimotoSimilarity(*rxn1FP, *rxn2FP) > 0.0);
-    TEST_ASSERT(TanimotoSimilarity(*rxn1FP, *rxn2FP) <= 1.0);
+    CHECK(TanimotoSimilarity(*rxn1FP, *rxn2FP) > 0.0);
+    CHECK(TanimotoSimilarity(*rxn1FP, *rxn2FP) <= 1.0);
 
     delete rxn1;
     delete rxn2;
@@ -623,16 +615,16 @@ void testDifferenceFingerprintsReaction() {
     reaction2 = "c1ccccc1>>c1ccncc1";
     rxn1 = RxnSmartsToChemicalReaction(reaction1, nullptr, true);
     rxn2 = RxnSmartsToChemicalReaction(reaction2, nullptr, true);
-    TEST_ASSERT(rxn1);
-    TEST_ASSERT(rxn2);
+    REQUIRE(rxn1);
+    REQUIRE(rxn2);
 
     SparseIntVect<std::uint32_t> *rxn1FP =
         DifferenceFingerprintChemReaction(*rxn1);
     SparseIntVect<std::uint32_t> *rxn2FP =
         DifferenceFingerprintChemReaction(*rxn2);
 
-    TEST_ASSERT(TanimotoSimilarity(*rxn1FP, *rxn2FP) > 0.0);
-    TEST_ASSERT(TanimotoSimilarity(*rxn1FP, *rxn2FP) <= 1.0);
+    CHECK(TanimotoSimilarity(*rxn1FP, *rxn2FP) > 0.0);
+    CHECK(TanimotoSimilarity(*rxn1FP, *rxn2FP) <= 1.0);
 
     delete rxn1;
     delete rxn2;
@@ -647,8 +639,8 @@ void testDifferenceFingerprintsReaction() {
     reaction2 = "c1ccccc1>>c1ccncc1";
     rxn1 = RxnSmartsToChemicalReaction(reaction1, nullptr, true);
     rxn2 = RxnSmartsToChemicalReaction(reaction2, nullptr, true);
-    TEST_ASSERT(rxn1);
-    TEST_ASSERT(rxn2);
+    REQUIRE(rxn1);
+    REQUIRE(rxn2);
 
     ReactionFingerprintParams params;
     params.fpType = FingerprintType::MorganFP;
@@ -658,8 +650,8 @@ void testDifferenceFingerprintsReaction() {
     SparseIntVect<std::uint32_t> *rxn2FP =
         DifferenceFingerprintChemReaction(*rxn2, params);
 
-    TEST_ASSERT(TanimotoSimilarity(*rxn1FP, *rxn2FP) > 0.0);
-    TEST_ASSERT(TanimotoSimilarity(*rxn1FP, *rxn2FP) <= 1.0);
+    CHECK(TanimotoSimilarity(*rxn1FP, *rxn2FP) > 0.0);
+    CHECK(TanimotoSimilarity(*rxn1FP, *rxn2FP) <= 1.0);
 
     delete rxn1;
     delete rxn2;
@@ -674,8 +666,8 @@ void testDifferenceFingerprintsReaction() {
     reaction2 = "c1ccccc1>>c1ccncc1";
     rxn1 = RxnSmartsToChemicalReaction(reaction1, nullptr, true);
     rxn2 = RxnSmartsToChemicalReaction(reaction2, nullptr, true);
-    TEST_ASSERT(rxn1);
-    TEST_ASSERT(rxn2);
+    REQUIRE(rxn1);
+    REQUIRE(rxn2);
 
     ReactionFingerprintParams params;
     params.fpType = FingerprintType::TopologicalTorsionFP;
@@ -685,27 +677,12 @@ void testDifferenceFingerprintsReaction() {
     SparseIntVect<std::uint32_t> *rxn2FP =
         DifferenceFingerprintChemReaction(*rxn2, params);
 
-    TEST_ASSERT(TanimotoSimilarity(*rxn1FP, *rxn2FP) > 0.0);
-    TEST_ASSERT(TanimotoSimilarity(*rxn1FP, *rxn2FP) <= 1.0);
+    CHECK(TanimotoSimilarity(*rxn1FP, *rxn2FP) > 0.0);
+    CHECK(TanimotoSimilarity(*rxn1FP, *rxn2FP) <= 1.0);
 
     delete rxn1;
     delete rxn2;
     delete rxn1FP;
     delete rxn2FP;
   }
-}
-
-int main() {
-  RDLog::InitLogs();
-
-  BOOST_LOG(rdInfoLog)
-      << "********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "Testing Chemical Reaction Fingerprints \n";
-
-  testStructuralFingerprintsReaction();
-  testDifferenceFingerprintsReaction();
-
-  BOOST_LOG(rdInfoLog)
-      << "*******************************************************\n";
-  return (0);
 }

@@ -32,7 +32,7 @@
 //  created by Nik Stiefl May 2008
 //
 
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <GraphMol/test_fixtures.h>
 #include <RDGeneral/RDLog.h>
 #include <GraphMol/RDKitBase.h>
@@ -46,12 +46,6 @@
 using namespace RDKit;
 
 void testGeneral(std::string rdbase) {
-  BOOST_LOG(rdInfoLog) << "---------------------------------------"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "-- testing general mol2 file parsing --"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "---------------------------------------"
-                       << std::endl;
 
   {
     bool ok = false;
@@ -63,21 +57,21 @@ void testGeneral(std::string rdbase) {
     } catch (const BadFileException &) {
       ok = true;
     }
-    TEST_ASSERT(ok);
+    CHECK(ok);
   }
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/pyrazole_pyridine.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getNumAtoms() == 5);
+    REQUIRE(m);
+    CHECK(m->getNumAtoms() == 5);
 
     // this was sf.net issue 2727976:
-    TEST_ASSERT(m->getNumConformers() == 1);
-    TEST_ASSERT(m->getConformer().is3D());
-    TEST_ASSERT(feq(m->getConformer().getAtomPos(0).x, 1.5019));
-    TEST_ASSERT(feq(m->getConformer().getAtomPos(0).y, 1.0435));
-    TEST_ASSERT(feq(m->getConformer().getAtomPos(0).z, 0.0000));
+    CHECK(m->getNumConformers() == 1);
+    CHECK(m->getConformer().is3D());
+    CHECK((m->getConformer().getAtomPos(0).x) == Catch::Approx(1.5019).margin(1e-4));
+    CHECK((m->getConformer().getAtomPos(0).y) == Catch::Approx(1.0435).margin(1e-4));
+    CHECK((m->getConformer().getAtomPos(0).z) == Catch::Approx(0.0000).margin(1e-4));
 
     delete m;
   }
@@ -85,8 +79,8 @@ void testGeneral(std::string rdbase) {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/benzene.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getNumAtoms() == 6);
+    REQUIRE(m);
+    CHECK(m->getNumAtoms() == 6);
     delete m;
   }
   {
@@ -99,7 +93,7 @@ void testGeneral(std::string rdbase) {
     } catch (const FileParseException &) {
       ok = true;
     }
-    TEST_ASSERT(ok);
+    CHECK(ok);
   }
   {
     bool ok = false;
@@ -111,23 +105,23 @@ void testGeneral(std::string rdbase) {
     } catch (const FileParseException &) {
       ok = true;
     }
-    TEST_ASSERT(ok);
+    CHECK(ok);
   }
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/lonePairMol.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getNumAtoms() == 5 && m->getNumBonds() == 4);
+    REQUIRE(m);
+    CHECK((m->getNumAtoms() == 5 && m->getNumBonds() == 4));
     delete m;
   }
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/symmetricGuanidine.mol2";
     RWMol *m = Mol2FileToMol(fName, false);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(1)->getFormalCharge() == 1);
-    TEST_ASSERT(m->getAtomWithIdx(8)->getFormalCharge() == 1);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(1)->getFormalCharge() == 1);
+    CHECK(m->getAtomWithIdx(8)->getFormalCharge() == 1);
     delete m;
   }
 
@@ -136,89 +130,89 @@ void testGeneral(std::string rdbase) {
         rdbase +
         "/Code/GraphMol/FileParsers/test_data/highlySymmetricGuanidine.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(4)->getFormalCharge() == 1);
-    TEST_ASSERT(m->getAtomWithIdx(12)->getFormalCharge() == 1);
-    TEST_ASSERT(m->getAtomWithIdx(20)->getFormalCharge() == 1);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(4)->getFormalCharge() == 1);
+    CHECK(m->getAtomWithIdx(12)->getFormalCharge() == 1);
+    CHECK(m->getAtomWithIdx(20)->getFormalCharge() == 1);
     delete m;
   }
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/Noxide.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(8)->getFormalCharge() == 1);
-    TEST_ASSERT(m->getAtomWithIdx(9)->getFormalCharge() == -1);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(8)->getFormalCharge() == 1);
+    CHECK(m->getAtomWithIdx(9)->getFormalCharge() == -1);
     delete m;
   }
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/Noxide.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(8)->getFormalCharge() == 1);
-    TEST_ASSERT(m->getAtomWithIdx(9)->getFormalCharge() == -1);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(8)->getFormalCharge() == 1);
+    CHECK(m->getAtomWithIdx(9)->getFormalCharge() == -1);
     delete m;
   }
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/fusedRing.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
-    TEST_ASSERT(m->getAtomWithIdx(0)->getFormalCharge() == 0);
-    TEST_ASSERT(m->getAtomWithIdx(5)->getFormalCharge() == 0);
-    TEST_ASSERT(m->getAtomWithIdx(8)->getFormalCharge() == 0);
-    TEST_ASSERT(m->getAtomWithIdx(13)->getFormalCharge() == 0);
+    CHECK(m->getAtomWithIdx(0)->getFormalCharge() == 0);
+    CHECK(m->getAtomWithIdx(5)->getFormalCharge() == 0);
+    CHECK(m->getAtomWithIdx(8)->getFormalCharge() == 0);
+    CHECK(m->getAtomWithIdx(13)->getFormalCharge() == 0);
     delete m;
   }
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/pyridiniumPhenyl.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(5)->getFormalCharge() == 1);
-    TEST_ASSERT(m->getAtomWithIdx(6)->getFormalCharge() == 0);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(5)->getFormalCharge() == 1);
+    CHECK(m->getAtomWithIdx(6)->getFormalCharge() == 0);
     delete m;
   }
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/sulfonAmide.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(1)->getFormalCharge() == 0);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(1)->getFormalCharge() == 0);
     delete m;
   }
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/chargedAmidineRWH.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(6)->getFormalCharge() == 1);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(6)->getFormalCharge() == 1);
     delete m;
   }
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/chargedAmidineEC.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(3)->getFormalCharge() == 1);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(3)->getFormalCharge() == 1);
     delete m;
   }
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/chargedAmidine.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(9)->getFormalCharge() == 1);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(9)->getFormalCharge() == 1);
     delete m;
   }
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/dbtranslateCharged.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(8)->getFormalCharge() == 1);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(8)->getFormalCharge() == 1);
     delete m;
   }
   {
@@ -226,8 +220,8 @@ void testGeneral(std::string rdbase) {
         rdbase +
         "/Code/GraphMol/FileParsers/test_data/dbtranslateUncharged.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(8)->getFormalCharge() == 0);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(8)->getFormalCharge() == 0);
     delete m;
   }
   {
@@ -235,23 +229,14 @@ void testGeneral(std::string rdbase) {
         rdbase +
         "/Code/GraphMol/FileParsers/test_data/dbtranslateUnchargedRing.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(2)->getFormalCharge() == 0);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(2)->getFormalCharge() == 0);
     delete m;
   }
 
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "-- DONE general mol2 file parsing --" << std::endl;
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
 }
 
 void testAromaticChargedFail(std::string rdbase) {
-  BOOST_LOG(rdInfoLog) << "---------------------------------------"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "-- testing subst arom groups in mol2 --"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "---------------------------------------"
-                       << std::endl;
 
   // this one checks on substituted aromatic groups that need to be charged,
   // e.g. c1ccccn1C which
@@ -268,26 +253,17 @@ void testAromaticChargedFail(std::string rdbase) {
     }
   }
 
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "-- DONE subst arom groups in mol2 --" << std::endl;
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
 }
 
 void testIssue3399798(std::string rdbase) {
-  BOOST_LOG(rdInfoLog) << "---------------------------------------"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "-- testing issue 3399798             --"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "---------------------------------------"
-                       << std::endl;
 
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/Issue3399798.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(0)->getChiralTag() == Atom::CHI_UNSPECIFIED);
-    TEST_ASSERT(m->getAtomWithIdx(3)->getChiralTag() == Atom::CHI_UNSPECIFIED);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(0)->getChiralTag() == Atom::CHI_UNSPECIFIED);
+    CHECK(m->getAtomWithIdx(3)->getChiralTag() == Atom::CHI_UNSPECIFIED);
 
     delete m;
   }
@@ -296,78 +272,56 @@ void testIssue3399798(std::string rdbase) {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/Issue3399798.2.mol2";
     RWMol *m = Mol2FileToMol(fName);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getAtomWithIdx(0)->getChiralTag() == Atom::CHI_UNSPECIFIED);
-    TEST_ASSERT(m->getAtomWithIdx(3)->getChiralTag() != Atom::CHI_UNSPECIFIED);
+    REQUIRE(m);
+    CHECK(m->getAtomWithIdx(0)->getChiralTag() == Atom::CHI_UNSPECIFIED);
+    CHECK(m->getAtomWithIdx(3)->getChiralTag() != Atom::CHI_UNSPECIFIED);
 
     delete m;
   }
 
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "-- DONE                           --" << std::endl;
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
 }
 
 // Test the following GitHub issue: https://github.com/rdkit/rdkit/issues/114
 void testIssue114(std::string rdbase) {
-  BOOST_LOG(rdInfoLog) << "-----------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "-- testing GitHub issue #114     --" << std::endl;
-  BOOST_LOG(rdInfoLog) << "-----------------------------------" << std::endl;
 
   for (const bool useLegacy : {true, false}) {
     UseLegacyStereoPerceptionFixture fx(useLegacy);
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/EZ_mol2_issue114.mol2";
     auto mol = v2::FileParsers::MolFromMol2File(fName);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     if (useLegacy) {
-      TEST_ASSERT(mol->getBondWithIdx(1)->getStereo() == Bond::STEREOZ);
+      CHECK(mol->getBondWithIdx(1)->getStereo() == Bond::STEREOZ);
     } else {
-      TEST_ASSERT(mol->getBondWithIdx(1)->getStereo() == Bond::STEREOCIS);
-      TEST_ASSERT(mol->getBondWithIdx(1)->getStereoAtoms()[0] == 1);
-      TEST_ASSERT(mol->getBondWithIdx(1)->getStereoAtoms()[1] == 3);
+      CHECK(mol->getBondWithIdx(1)->getStereo() == Bond::STEREOCIS);
+      CHECK(mol->getBondWithIdx(1)->getStereoAtoms()[0] == 1);
+      CHECK(mol->getBondWithIdx(1)->getStereoAtoms()[1] == 3);
     }
   }
 
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "-- DONE                           --" << std::endl;
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
 }
 
 void testGithub438(std::string rdbase) {
-  BOOST_LOG(rdInfoLog) << "-----------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "-- testing GitHub issue #438: problems with metals in mol2 files  --"
-      << std::endl;
-  BOOST_LOG(rdInfoLog) << "-----------------------------------" << std::endl;
 
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/github438_1.mol2";
     RWMol *mol = Mol2FileToMol(fName);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getAtomWithIdx(0)->getFormalCharge() == 1);
+    REQUIRE(mol);
+    CHECK(mol->getAtomWithIdx(0)->getFormalCharge() == 1);
     delete mol;
   }
   {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/github438_2.mol2";
     RWMol *mol = Mol2FileToMol(fName);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getAtomWithIdx(0)->getFormalCharge() == 2);
+    REQUIRE(mol);
+    CHECK(mol->getAtomWithIdx(0)->getFormalCharge() == 2);
     delete mol;
   }
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "-- DONE                           --" << std::endl;
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
 }
 
 void testDisableCleanup(std::string rdbase) {
-  BOOST_LOG(rdInfoLog) << "-----------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "-- testing disabling cleanup of substructures in Mol2 parsing  --"
-      << std::endl;
-  BOOST_LOG(rdInfoLog) << "-----------------------------------" << std::endl;
 
   {
     std::string fName =
@@ -378,34 +332,26 @@ void testDisableCleanup(std::string rdbase) {
       bool cleanupSubstructures = true;  // the default
       std::unique_ptr<ROMol> mol(Mol2FileToMol(fName, sanitize, removeHs,
                                                variant, cleanupSubstructures));
-      TEST_ASSERT(mol);
-      TEST_ASSERT(mol->getBondBetweenAtoms(3, 12));
-      TEST_ASSERT(mol->getBondBetweenAtoms(3, 12)->getBondType() ==
+      REQUIRE(mol);
+      CHECK(mol->getBondBetweenAtoms(3, 12));
+      CHECK(mol->getBondBetweenAtoms(3, 12)->getBondType() ==
                   Bond::SINGLE);
-      TEST_ASSERT(mol->getAtomWithIdx(12)->getFormalCharge() == 0);
+      CHECK(mol->getAtomWithIdx(12)->getFormalCharge() == 0);
     }
     {
       bool cleanupSubstructures = false;
       std::unique_ptr<ROMol> mol(Mol2FileToMol(fName, sanitize, removeHs,
                                                variant, cleanupSubstructures));
-      TEST_ASSERT(mol);
-      TEST_ASSERT(mol->getBondBetweenAtoms(3, 12));
-      TEST_ASSERT(mol->getBondBetweenAtoms(3, 12)->getBondType() ==
+      REQUIRE(mol);
+      CHECK(mol->getBondBetweenAtoms(3, 12));
+      CHECK(mol->getBondBetweenAtoms(3, 12)->getBondType() ==
                   Bond::DOUBLE);
-      TEST_ASSERT(mol->getAtomWithIdx(12)->getFormalCharge() == 1);
+      CHECK(mol->getAtomWithIdx(12)->getFormalCharge() == 1);
     }
   }
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "-- DONE                           --" << std::endl;
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
 }
 
 void testGithub9634(std::string rdbase) {
-  BOOST_LOG(rdInfoLog) << "-----------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "-- testing GitHub issue #9634: UNITY_ATOM_ATTR without "
-                          "formal charges --"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "-----------------------------------" << std::endl;
 
   {
     // a UNITY_ATOM_ATTR section holding only MMFF94 partial charges must not
@@ -413,8 +359,8 @@ void testGithub9634(std::string rdbase) {
     std::string fName =
         rdbase + "/Code/GraphMol/FileParsers/test_data/github9634.mol2";
     std::unique_ptr<RWMol> mol(Mol2FileToMol(fName));
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getAtomWithIdx(0)->getFormalCharge() == 1);
+    REQUIRE(mol);
+    CHECK(mol->getAtomWithIdx(0)->getFormalCharge() == 1);
   }
   {
     // the same file without the section behaves identically
@@ -422,8 +368,8 @@ void testGithub9634(std::string rdbase) {
         rdbase +
         "/Code/GraphMol/FileParsers/test_data/github9634_truncated.mol2";
     std::unique_ptr<RWMol> mol(Mol2FileToMol(fName));
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getAtomWithIdx(0)->getFormalCharge() == 1);
+    REQUIRE(mol);
+    CHECK(mol->getAtomWithIdx(0)->getFormalCharge() == 1);
   }
   {
     // a section that does set a formal charge via AtomExpr is authoritative,
@@ -433,20 +379,15 @@ void testGithub9634(std::string rdbase) {
         rdbase +
         "/Code/GraphMol/FileParsers/test_data/github9634_atomexpr.mol2";
     std::unique_ptr<RWMol> mol(Mol2FileToMol(fName, false));
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getAtomWithIdx(0)->getFormalCharge() == 0);
+    REQUIRE(mol);
+    CHECK(mol->getAtomWithIdx(0)->getFormalCharge() == 0);
   }
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "-- DONE                           --" << std::endl;
-  BOOST_LOG(rdInfoLog) << "------------------------------------" << std::endl;
 }
 
 // FIX still missing chirality by 3D structure
 //  still missing input std::string
 
-int main(int argc, char *argv[]) {
-  (void)argc;
-  (void)argv;
+TEST_CASE("Mol2 parsing") {
   RDLog::InitLogs();
 
   std::string rdbase = getenv("RDBASE");
@@ -458,6 +399,4 @@ int main(int argc, char *argv[]) {
   testGithub438(rdbase);
   testDisableCleanup(rdbase);
   testGithub9634(rdbase);
-
-  return 0;
 }

@@ -7,6 +7,7 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
+#include <catch2/catch_all.hpp>
 #include <GraphMol/MolStandardize/TransformCatalog/TransformCatalogParams.h>
 #include <GraphMol/MolStandardize/TransformCatalog/TransformCatalogUtils.h>
 #include "Normalize.h"
@@ -27,7 +28,7 @@ using namespace RDKit;
 using namespace MolStandardize;
 
 void test1() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n test1" << std::endl;
+  ;
   std::string smi1, smi2, smi3, smi4, smi5, smi6, smi7;
 
   Normalizer normalizer;
@@ -38,72 +39,72 @@ void test1() {
   };
 
   // Test sulfoxide normalization.
-  TEST_ASSERT(normalize("CS(C)=O") == "C[S+](C)[O-]");
+  CHECK(normalize("CS(C)=O") == "C[S+](C)[O-]");
 
   // Test sulfone
-  TEST_ASSERT(normalize("C[S+2]([O-])([O-])O") == "CS(=O)(=O)O");
+  CHECK(normalize("C[S+2]([O-])([O-])O") == "CS(=O)(=O)O");
 
   // Test 1,3-separated charges are recombined.
-  TEST_ASSERT(normalize("CC([O-])=[N+](C)C") == "CC(=O)N(C)C");
+  CHECK(normalize("CC([O-])=[N+](C)C") == "CC(=O)N(C)C");
 
   // Test 1,3-separated charges are recombined.
-  TEST_ASSERT(normalize("C[n+]1ccccc1[O-]") == "Cn1ccccc1=O");
+  CHECK(normalize("C[n+]1ccccc1[O-]") == "Cn1ccccc1=O");
 
   // Test a case where 1,3-separated charges should not be recombined.
-  TEST_ASSERT(normalize("CC12CCCCC1(Cl)[N+]([O-])=[N+]2[O-]") ==
+  CHECK(normalize("CC12CCCCC1(Cl)[N+]([O-])=[N+]2[O-]") ==
               "CC12CCCCC1(Cl)[N+]([O-])=[N+]2[O-]");
 
   // Test a case where 1,3-separated charges should not be recombined.
-  TEST_ASSERT(normalize("[O-][n+]1cccc[n+]1[O-]") == "[O-][n+]1cccc[n+]1[O-]");
+  CHECK(normalize("[O-][n+]1cccc[n+]1[O-]") == "[O-][n+]1cccc[n+]1[O-]");
 
   // Test 1,5-separated charges are recombined.
-  TEST_ASSERT(normalize(R"(C[N+](C)=C\C=C\[O-])") == "CN(C)C=CC=O");
+  CHECK(normalize(R"(C[N+](C)=C\C=C\[O-])") == "CN(C)C=CC=O");
 
   // Test a case where 1,5-separated charges should not be recombined.
-  TEST_ASSERT(normalize("C[N+]1=C2C=[N+]([O-])C=CN2CCC1") ==
+  CHECK(normalize("C[N+]1=C2C=[N+]([O-])C=CN2CCC1") ==
               "C[N+]1=C2C=[N+]([O-])C=CN2CCC1");
 
   // Failed on 1k normalize test sanitizeMol step
-  TEST_ASSERT(normalize("O=c1cc([O-])[n+](C2OC(CO)C(O)C2O)c2sccn12") ==
+  CHECK(normalize("O=c1cc([O-])[n+](C2OC(CO)C(O)C2O)c2sccn12") ==
               "O=c1cc([O-])[n+](C2OC(CO)C(O)C2O)c2sccn12");
 
   // Test normalization of 1,3-conjugated cations
-  TEST_ASSERT(normalize("C[N+](C)=CN") == "CN(C)C=[NH2+]");
+  CHECK(normalize("C[N+](C)=CN") == "CN(C)C=[NH2+]");
   // verify it doesn't apply to oximes
-  TEST_ASSERT(normalize("C[N+](C)=NO") == "C[N+](C)=NO");
+  CHECK(normalize("C[N+](C)=NO") == "C[N+](C)=NO");
   // verify it doesn't affect diazo groups
-  TEST_ASSERT(normalize("[N-]=[N+]=CN") == "[N-]=[N+]=CN");
+  CHECK(normalize("[N-]=[N+]=CN") == "[N-]=[N+]=CN");
   // but still applies if the adjacent heteroatom is neutral
-  TEST_ASSERT(normalize("C[N+](N)=CN") == "CN(N)C=[NH2+]");
+  CHECK(normalize("C[N+](N)=CN") == "CN(N)C=[NH2+]");
 
   // Test normalization of 1,5-conjugated cations
-  TEST_ASSERT(normalize("C[N+](C)=CC=CN") == "CN(C)C=CC=[NH2+]");
+  CHECK(normalize("C[N+](C)=CC=CN") == "CN(C)C=CC=[NH2+]");
   // verify it doesn't apply to oximes
-  TEST_ASSERT(normalize("C[N+](C)=CC=NO") == "C[N+](C)=CC=NO");
+  CHECK(normalize("C[N+](C)=CC=NO") == "C[N+](C)=CC=NO");
   // verify it doesn't affect diazo groups
-  TEST_ASSERT(normalize("[N-]=[N+]=CC=CN") == "[N-]=[N+]=CC=CN");
+  CHECK(normalize("[N-]=[N+]=CC=CN") == "[N-]=[N+]=CC=CN");
   // but still applies if the adjacent heteroatom is neutral
-  TEST_ASSERT(normalize("C[N+](N)=CC=CN") == "CN(N)C=CC=[NH2+]");
+  CHECK(normalize("C[N+](N)=CC=CN") == "CN(N)C=CC=[NH2+]");
 
   // Test normalization of 1,3-conjugated cations
-  TEST_ASSERT(normalize("C[N+](C)=c1cccc[nH]1") == "CN(C)c1cccc[nH+]1");
+  CHECK(normalize("C[N+](C)=c1cccc[nH]1") == "CN(C)c1cccc[nH+]1");
   // verify it doesn't affect diazo groups
-  TEST_ASSERT(normalize("[N-]=[N+]=c1cccc[nH]1") == "[N-]=[N+]=c1cccc[nH]1");
+  CHECK(normalize("[N-]=[N+]=c1cccc[nH]1") == "[N-]=[N+]=c1cccc[nH]1");
   // but still applies if the adjacent heteroatom is neutral
-  TEST_ASSERT(normalize("C[N+](N)=c1cccc[nH]1") == "CN(N)c1cccc[nH+]1");
+  CHECK(normalize("C[N+](N)=c1cccc[nH]1") == "CN(N)c1cccc[nH+]1");
 
   // Test normalization of 1,5-conjugated cations
-  TEST_ASSERT(normalize("C[N+](C)=c1cc[nH]cc1") == "CN(C)c1cc[nH+]cc1");
+  CHECK(normalize("C[N+](C)=c1cc[nH]cc1") == "CN(C)c1cc[nH+]cc1");
   // verify it doesn't affect diazo groups
-  TEST_ASSERT(normalize("[N-]=[N+]=c1cc[nH]cc1") == "[N-]=[N+]=c1cc[nH]cc1");
+  CHECK(normalize("[N-]=[N+]=c1cc[nH]cc1") == "[N-]=[N+]=c1cc[nH]cc1");
   // but still applies if the adjacent heteroatom is neutral
-  TEST_ASSERT(normalize("C[N+](N)=c1cc[nH]cc1") == "CN(N)c1cc[nH+]cc1");
+  CHECK(normalize("C[N+](N)=c1cc[nH]cc1") == "CN(N)c1cc[nH+]cc1");
 
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void test2() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n test2" << std::endl;
+  ;
   {
     // initialization from string:
     std::string tfdata = R"DATA(//	Name	SMIRKS
@@ -118,7 +119,7 @@ Pyridine oxide to n+O-	[n:1]=[O:2]>>[n+:1][O-:2]
     std::unique_ptr<ROMol> imol(
         SmilesToMol("O=N(=O)CCN=N#N", debugParse, sanitize));
     std::unique_ptr<ROMol> m2(nn.normalize(*imol));
-    TEST_ASSERT(MolToSmiles(*m2) == "N#N=NCC[N+](=O)[O-]");
+    CHECK(MolToSmiles(*m2) == "N#N=NCC[N+](=O)[O-]");
   }
   {
     // initialization from vector:
@@ -135,15 +136,13 @@ Pyridine oxide to n+O-	[n:1]=[O:2]>>[n+:1][O-:2]
     std::unique_ptr<ROMol> imol(
         SmilesToMol("O=N(=O)CCN=N#N", debugParse, sanitize));
     std::unique_ptr<ROMol> m2(nn.normalize(*imol));
-    TEST_ASSERT(MolToSmiles(*m2) == "N#N=NCC[N+](=O)[O-]");
+    CHECK(MolToSmiles(*m2) == "N#N=NCC[N+](=O)[O-]");
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testGithub2414() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing github #2414: "
-                          "combinatorial explosion in Normalizer"
-                       << std::endl;
+  ;
   // pubchem sid 7638352
   std::string molb = R"MOL(7638352
   -OEChem-01301907472D
@@ -454,19 +453,16 @@ Alkaline oxide to ions	[Li,Na,K;+0:1]-[O+0:2]>>([*+1:1].[O-:2])
   bool removeHs = false;
   std::unique_ptr<ROMol> imol(MolBlockToMol(molb, sanitize, removeHs));
   std::unique_ptr<ROMol> m2(nn.normalize(*imol));
-  TEST_ASSERT(m2);
+  REQUIRE(m2);
   auto p = "[Na]-O"_smarts;
-  TEST_ASSERT(p);
-  TEST_ASSERT(SubstructMatch(*imol, *p).size() == 9);
-  TEST_ASSERT(SubstructMatch(*m2, *p).size() == 0);
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  REQUIRE(p);
+  CHECK((SubstructMatch(*imol, *p).size() == 9));
+  CHECK((SubstructMatch(*m2, *p).size() == 0));
+  ;
 }
 
 void testNormalizeMultipleAltSmarts() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing that multiple SMARTS "
-         "matching the same group work"
-      << std::endl;
+  ;
   std::string azideNormalizations = R"DATA(// Name	SMARTS
 Azide to N=N+=N-	[N:2]=[N:3]#[N:4]>>[N:2]=[N+:3]=[N-:4]
 Broken azide to N=N+=N-	[N:2]=[N:3]=[N:4]>>[NH0:2]=[NH0+:3]=[NH0-:4])DATA";
@@ -490,45 +486,38 @@ Broken azide to N=N+=N-	[N:2]=[N:3]=[N:4]>>[NH0:2]=[NH0+:3]=[NH0-:4])DATA";
     }
   }
   rdInfoLog->df_enabled = ostate;
-  TEST_ASSERT(count == 1);
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  CHECK(count == 1);
+  ;
 }
 
 void testGithub3460() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing Github #3460: "
-                          "Normalization rule incorrectly matches sulfones"
-                       << std::endl;
+  ;
   std::stringstream captureLog;
   auto ostate = rdInfoLog->df_enabled;
   rdInfoLog->df_enabled = true;
   rdInfoLog->SetTee(captureLog);
   Normalizer nn;
   auto mol = "[O-][S+]1Nc2c(Cl)cc(Cl)c3c(Cl)cc(Cl)c(c23)N1"_smiles;
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   ROMOL_SPTR normalized(nn.normalize(*mol));
   rdInfoLog->ClearTee();
   rdInfoLog->df_enabled = ostate;
   auto logged = captureLog.str();
-  TEST_ASSERT(logged.find("Running Normalizer") != std::string::npos);
-  TEST_ASSERT(logged.find("Rule applied: C/S+NtoC/S=N+") == std::string::npos);
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  CHECK(logged.find("Running Normalizer") != std::string::npos);
+  CHECK(logged.find("Rule applied: C/S+NtoC/S=N+") == std::string::npos);
+  ;
 }
 
 void testEmptyMol() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Test that Normalizer "
-                          "does not crash on an empty mol"
-                       << std::endl;
+  ;
   Normalizer nn;
   std::unique_ptr<ROMol> emptyMol(new ROMol());
   std::unique_ptr<ROMol> normalized(nn.normalize(*emptyMol));
-  TEST_ASSERT(!normalized->getNumAtoms());
+  CHECK(!normalized->getNumAtoms());
 }
 
 void testGithub4281() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing Github #3460: "
-         "Normalization rule incorrectly matches [N+]=O rather than n=O"
-      << std::endl;
+  ;
   auto mol = "Cn1c(=O)c2nc[nH][n+](=O)c2n(C)c1=O"_smiles;
   std::stringstream captureLog;
   rdInfoLog->SetTee(captureLog);
@@ -539,10 +528,11 @@ void testGithub4281() {
   rdInfoLog->ClearTee();
   rdInfoLog->df_enabled = ostate;
   auto logged = captureLog.str();
-  TEST_ASSERT(logged.find("FAILED sanitizeMol") == std::string::npos);
+  CHECK(logged.find("FAILED sanitizeMol") == std::string::npos);
 }
 
-int main() {
+TEST_CASE("MolStandardize testNormalize") {
+
   RDLog::InitLogs();
   test1();
   test2();
@@ -551,5 +541,4 @@ int main() {
   testGithub3460();
   testEmptyMol();
   testGithub4281();
-  return 0;
 }

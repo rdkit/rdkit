@@ -9,7 +9,5 @@ target_compile_definitions(MarvinParser PRIVATE RDKIT_MARVINPARSER_BUILD)
 rdkit_headers(MarvinParser.h
               DEST GraphMol/MarvinParse)
 
-rdkit_test(testMrvToMol testMrvToMol.cpp
-           LINK_LIBRARIES MarvinParser FileParsers SubstructMatch )
-
-
+rdkit_catch_test(testMrvToMol testMrvToMol.cpp
+                 LINK_LIBRARIES MarvinParser FileParsers SubstructMatch )
