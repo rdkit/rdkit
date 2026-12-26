@@ -13,11 +13,14 @@ class TestCase(unittest.TestCase):
   def testCondensedDistances(self):
     matrix = np.array([[0, 1, 3, 4], [1, 0, 2, 5], [3, 2, 0, 1], [4, 5, 1, 0]])
     data = [1, 3, 2, 4, 5, 1]
+    # Exercise row boundaries and non-contiguous condensed input.
+    strided = np.repeat(data, 2)[::2]
     for reorder in (False, True):
-      expected = Butina.ClusterData(matrix, 4, 2, True, reordering=reorder)
-      for values in (data, tuple(data), np.array(data)):
-        result = Butina.ClusterData(values, 4, 2, True, reordering=reorder)
-        self.assertEqual(result, expected)
+      for cutoff in range(6):
+        expected = Butina.ClusterData(matrix, 4, cutoff, True, reordering=reorder)
+        for values in (data, tuple(data), np.array(data), strided):
+          result = Butina.ClusterData(values, 4, cutoff, True, reordering=reorder)
+          self.assertEqual(result, expected)
 
   def testIntegerDistances(self):
     points = np.array([[0], [16]], dtype=np.uint8)
