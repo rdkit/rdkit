@@ -22,4 +22,4 @@ if(RDK_BUILD_NANOBIND_WRAPPERS)
 endif()
 
 rdkit_catch_test(arrowSubstructLibraryCatchTest catch_tests.cpp
-                 LINK_LIBRARIES ArrowSubstructLibrary FileParsers)
+                 LINK_LIBRARIES ArrowSubstructLibrary FileParsers RDStreams)

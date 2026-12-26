@@ -12,12 +12,14 @@
 #include <DataStructs/BitOps.h>
 #include <GraphMol/ArrowSubstructLibrary/ArrowSubstructLibrary.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
+#include <GraphMol/FileParsers/MultithreadedSmilesMolSupplier.h>
 #include <GraphMol/MolBundle.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
 #include <GraphMol/TautomerQuery/TautomerQuery.h>
 #include <RDGeneral/BadFileException.h>
+#include <RDStreams/streams.h>
 
 #include <arrow/array.h>
 #include <arrow/builder.h>
@@ -30,9 +32,11 @@
 #include <parquet/metadata.h>
 
 #include <algorithm>
+#include <atomic>
 #include <filesystem>
 #include <fstream>
-#include <atomic>
+#include <limits>
+#include <numeric>
 #include <ranges>
 #include <thread>
 
@@ -759,6 +763,157 @@ TEST_CASE("multi-threaded population") {
   CHECK(ok);
   CHECK(lib.countMatches(*query) == expectedCount);
 }
+
+#if defined(RDK_BUILD_THREADSAFE_SSS) && defined(RDK_USE_BOOST_IOSTREAMS)
+// This demonstrates an efficient way to build a library from a large file: a
+// MultithreadedMolSupplier parses the molecules in a set of worker threads and
+// each molecule is added to the library by the thread which parsed it. This way
+// the parsing, the fingerprint generation, and the serialization of the
+// molecules are all done in parallel.
+TEST_CASE("populate from a multi-threaded supplier") {
+  const std::string fname =
+      std::string(getenv("RDBASE")) + "/Regress/Data/znp.50k.smi.gz";
+
+  // ----------------
+  // Start by reading the raw contents of the file so that we have something to
+  // compare to. Each line has a SMILES and a name, separated by a space. There
+  // is no title line.
+  std::vector<std::pair<std::string, std::string>> records;
+  {
+    gzstream inStream(fname);
+    std::string smiles;
+    std::string name;
+    while (inStream >> smiles >> name) {
+      records.emplace_back(smiles, name);
+    }
+  }
+  REQUIRE(records.size() == 50000);
+
+  // ----------------
+  // Set up the library. Since molecules are added by multiple threads, their
+  // order in the library will not be the same as their order in the file. We
+  // use two key columns to keep track of what each row is:
+  //   - the name of the molecule. This is set by the supplier.
+  //   - the number of the record in the file. We set this ourselves, below.
+  //     This is needed because the names in this file are not unique.
+  const std::string recordIdProp = "record_id";
+  Options options;
+  options.keyColumns = {"_Name", recordIdProp};
+  ArrowSubstructLibrary lib(options);
+
+  // ----------------
+  // Set up the supplier
+  v2::FileParsers::SmilesMolSupplierParams parseParams;
+  parseParams.delimiter = " ";
+  parseParams.titleLine = false;
+
+  v2::FileParsers::MultithreadedMolSupplier::Parameters threadParams;
+  // "writer" here refers to writing to the supplier's output queue: these are
+  // the threads which parse the molecules
+  threadParams.numWriterThreads = 4;
+  // larger queues than the default so that the threads spend less time waiting
+  // for each other
+  threadParams.sizeInputQueue = 100;
+  threadParams.sizeOutputQueue = 100;
+
+  // the supplier takes ownership of the stream
+  constexpr bool takeOwnership = true;
+  v2::FileParsers::MultithreadedSmilesMolSupplier suppl(
+      new gzstream(fname), takeOwnership, threadParams, parseParams);
+
+  // The write callback is called from the worker threads for each molecule
+  // which was successfully parsed. This is where the library is populated, so
+  // addMol() will be called by multiple threads at the same time. It isn't
+  // called for records which can't be parsed.
+  //
+  // This needs to be set before the first call to next(), since that is what
+  // starts the threads.
+  suppl.setWriteCallback([&lib, &recordIdProp](RWMol &mol, const std::string &,
+                                               unsigned int recordId) {
+    mol.setProp(recordIdProp, recordId);
+    lib.addMol(mol);
+  });
+
+  // ----------------
+  // Run the supplier. The molecules are already in the library by the time
+  // they get here, so there is nothing to do with them. We still need to take
+  // them out of the output queue though: the worker threads stop when that is
+  // full.
+  //
+  // next() returns null for records which could not be processed and, possibly,
+  // when it reaches the end of the file.
+  unsigned int numMols = 0;
+  while (!suppl.atEnd()) {
+    if (suppl.next()) {
+      ++numMols;
+    }
+  }
+
+  // ----------------
+  // Every record should have made it into the library exactly once. The only
+  // exception is a molecule which has a C atom with five bonds.
+  const size_t badRecord = 45796;
+  REQUIRE(records[badRecord].second == "ZINC12660006");
+  CHECK(numMols == records.size() - 1);
+  REQUIRE(lib.size() == records.size() - 1);
+
+  std::vector<unsigned int> rows(lib.size());
+  std::iota(rows.begin(), rows.end(), 0u);
+  const auto names = lib.getKeys(rows, "_Name");
+  const auto recordIds = lib.getKeys(rows, recordIdProp);
+
+  // rowForRecord[i] will be the row of the library which has the i'th record
+  constexpr auto notFound = std::numeric_limits<unsigned int>::max();
+  std::vector<unsigned int> rowForRecord(records.size(), notFound);
+  // there are a lot of rows here, so count the problems instead of using a
+  // CHECK() for each of them
+  unsigned int numProblems = 0;
+  for (const auto row : rows) {
+    REQUIRE(recordIds[row]);
+    // the record IDs from the supplier start at 1
+    const auto record = std::stoul(*recordIds[row]) - 1;
+    REQUIRE(record < records.size());
+    if (rowForRecord[record] != notFound ||
+        names[row] != records[record].second) {
+      ++numProblems;
+    }
+    rowForRecord[record] = row;
+  }
+  CHECK(numProblems == 0);
+  // no duplicates and one row fewer than there are records means that exactly
+  // one record is missing
+  CHECK(rowForRecord[badRecord] == notFound);
+
+  // ----------------
+  // Make sure that the contents of the rows are correct: the molecule and the
+  // fingerprint need to be the ones for that record, and the search needs to
+  // return the row if (and only if) the molecule matches the query. Processing
+  // all of the records again in a single thread would be slow, so only look at
+  // some of them.
+  const auto query = "c1ccccc1C(=O)N"_smarts;
+  REQUIRE(query);
+  const auto matches = lib.getMatches(*query);
+  CHECK(!matches.empty());
+  CHECK(matches.size() < lib.size());
+  // results are sorted, so we can do a binary search below
+  REQUIRE(std::ranges::is_sorted(matches));
+
+  const PatternHolder fpGenerator(options.numBits);
+  for (size_t record = 0; record < records.size(); record += 250) {
+    CAPTURE(record, records[record].first);
+    const auto row = rowForRecord[record];
+    std::unique_ptr<RWMol> expected(SmilesToMol(records[record].first));
+    REQUIRE(expected);
+    CHECK(MolToSmiles(*lib[row]) == MolToSmiles(*expected));
+
+    std::unique_ptr<ExplicitBitVect> fp(fpGenerator.makeFingerprint(*expected));
+    CHECK(*lib.getFingerprint(row) == *fp);
+
+    CHECK(std::ranges::binary_search(matches, row) ==
+          !SubstructMatch(*expected, *query).empty());
+  }
+}
+#endif
 
 TEST_CASE("search order") {
   ArrowSubstructLibrary lib;
