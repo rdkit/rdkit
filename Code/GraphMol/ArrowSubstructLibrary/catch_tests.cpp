@@ -155,11 +155,15 @@ TEST_CASE("results agree with SubstructLibrary") {
   std::unique_ptr<RWMol> tautMol(SmilesToMol("Cc1ccccc1O"));
   REQUIRE(tautMol);
   std::unique_ptr<TautomerQuery> tautQuery(TautomerQuery::fromMol(*tautMol));
-  const auto tautMatches = reference.getMatches(*tautQuery, params, 1);
-  CHECK(!tautMatches.empty());
-  CHECK(lib.getMatches(*tautQuery, params, 1) == tautMatches);
-  const ExtendedQueryMol xqm(std::make_unique<TautomerQuery>(*tautQuery));
-  CHECK(lib.getMatches(xqm, params, 1) == tautMatches);
+  {
+    // suppress warnings about tautomer fingerprints
+    boost::logging::disable_logs("rdApp.warning");
+    const auto tautMatches = reference.getMatches(*tautQuery, params, 1);
+    CHECK(!tautMatches.empty());
+    CHECK(lib.getMatches(*tautQuery, params, 1) == tautMatches);
+    const ExtendedQueryMol xqm(std::make_unique<TautomerQuery>(*tautQuery));
+    CHECK(lib.getMatches(xqm, params, 1) == tautMatches);
+  }
 }
 
 TEST_CASE("fingerprints are used and stored as binary text") {
