@@ -11,6 +11,7 @@ endif()
 target_compile_definitions(RDBoost PRIVATE RDKIT_RDBOOST_BUILD)
 
 rdkit_headers(Wrap.h PySequenceHolder.h
+              GILSafe.h
               list_indexing_suite.hpp
               python.h
               boost_numpy.h
@@ -27,6 +28,7 @@ endif()
 if(RDK_BUILD_NANOBIND_WRAPPERS)
 
 rdkit_headers(Wrap.h PySequenceHolder.h
+              GILSafe.h
               python_streambuf.h
               DEST RDBoost)
 

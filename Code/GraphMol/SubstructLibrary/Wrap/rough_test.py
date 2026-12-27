@@ -44,7 +44,9 @@ from rdkit.RDLogger import logger
 
 logger = logger()
 import pickle
+import sys
 import tempfile
+import threading
 import time
 
 from rdkit import Chem
@@ -732,6 +734,56 @@ class TestCase(unittest.TestCase):
       self.assertEqual(list(res), [])
       self.assertFalse(lib.HasMatch(xqm))
       self.assertEqual(lib.CountMatches(xqm), 0)
+
+
+@unittest.skipUnless(hasattr(sys, 'getrefcount'), 'needs reference counts')
+class TestPythonCallbacks(unittest.TestCase):
+
+  def testCallbacksWithoutGIL(self):
+    # The searches run without the GIL and copy the SubstructMatchParameters.
+    # That used to modify the reference counts of any Python callbacks set on the
+    # parameters, which led to intermittent crashes when multiple threads were used.
+    # The copies are made once per search, so do a lot of very fast searches.
+    ssl = rdSubstructLibrary.SubstructLibrary()
+    for smi in ('CCCCOC', 'CCO', 'CCCOC'):
+      ssl.AddMol(Chem.MolFromSmiles(smi))
+    query = Chem.MolFromSmiles('COC')
+    numSearches = 1000
+
+    def runSearches(params, results):
+      for _ in range(numSearches):
+        results.append(ssl.CountMatches(query, params, 2))
+
+    for setter in ('setExtraFinalCheck', 'setExtraAtomCheckFunc', 'setExtraBondCheckFunc'):
+      with self.subTest(setter=setter):
+
+        def callback(a1, a2):
+          return True
+
+        # hold enough references that a wrong count can't cause the callback to be
+        # deallocated: we want a test failure here, not a crash
+        extraRefs = [callback] * 100000
+
+        params = Chem.SubstructMatchParameters()
+        initialRefs = sys.getrefcount(callback)
+        getattr(params, setter)(callback)
+        refs = sys.getrefcount(callback)
+        self.assertGreater(refs, initialRefs)
+
+        results = []
+        threads = [
+          threading.Thread(target=runSearches, args=(params, results)) for _ in range(2)
+        ]
+        for thread in threads:
+          thread.start()
+        for thread in threads:
+          thread.join()
+        self.assertEqual(results, [2] * (2 * numSearches))
+
+        # the callback is kept alive by the parameters and released with them
+        self.assertEqual(sys.getrefcount(callback), refs)
+        del params
+        self.assertEqual(sys.getrefcount(callback), initialRefs)
 
 
 if __name__ == '__main__':

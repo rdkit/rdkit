@@ -10,6 +10,7 @@
 
 #include <RDBoost/python.h>
 #include <RDBoost/Wrap.h>
+#include <RDBoost/GILSafe.h>
 
 #include <GraphMol/ROMol.h>
 #include <GraphMol/EnumerateStereoisomers/EnumerateStereoisomers.h>
@@ -453,19 +454,21 @@ void buildShapes_helper(SynthonSpaceSearch::SynthonSpace &spc,
 
 class pyUserConfGenFunctor {
  public:
-  pyUserConfGenFunctor(python::object obj) : dp_obj(std::move(obj)) {}
+  pyUserConfGenFunctor(python::object obj)
+      : dp_obj(makeGILSafe(std::move(obj))) {}
   ~pyUserConfGenFunctor() = default;
   std::unique_ptr<RWMol> operator()(const std::string &smiles,
                                     unsigned int numConformers) {
     // grab the GIL
     PyGILStateHolder h;
-    auto res = dp_obj(smiles, numConformers);
+    auto res = (*dp_obj)(smiles, numConformers);
     ROMol *m = python::extract<ROMol *>(res);
     return std::make_unique<RWMol>(*m);
   }
 
  private:
-  python::object dp_obj;
+  // the C++ code can copy and destroy functors without holding the GIL
+  std::shared_ptr<python::object> dp_obj;
 };
 
 void setUserConfGen_helper(SynthonSpaceSearch::ShapeBuildParams &ps,

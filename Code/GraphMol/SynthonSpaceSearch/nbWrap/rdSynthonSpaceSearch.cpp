@@ -20,6 +20,7 @@
 #include <nanobind/stl/vector.h>
 
 #include <RDBoost/Wrap_nb.h>
+#include <RDBoost/GILSafe.h>
 
 #include <GraphMol/ROMol.h>
 #include <GraphMol/RWMol.h>
@@ -387,12 +388,13 @@ void buildShapes_helper(
 
 void setUserConfGen_helper(SynthonSpaceSearch::ShapeBuildParams &ps,
                            nb::object func) {
+  // the C++ code can copy and destroy the functor without holding the GIL
   ps.userConformerGenerator =
-      [func = std::move(func)](
+      [func = makeGILSafe(std::move(func))](
           const std::string &smiles,
           unsigned int numConformers) -> std::unique_ptr<RWMol> {
     nb::gil_scoped_acquire gil;
-    auto res = func(smiles, numConformers);
+    auto res = (*func)(smiles, numConformers);
     if (res.is_none()) {
       return nullptr;
     }
@@ -406,12 +408,13 @@ void setUserConfGen_helper(SynthonSpaceSearch::ShapeBuildParams &ps,
 
 void setUserConfGen_helper2(SynthonSpaceSearch::SynthonSpaceSearchParams &ps,
                             nb::object func) {
+  // the C++ code can copy and destroy the functor without holding the GIL
   ps.userConformerGenerator =
-      [func = std::move(func)](
+      [func = makeGILSafe(std::move(func))](
           const std::string &smiles,
           unsigned int numConformers) -> std::unique_ptr<RWMol> {
     nb::gil_scoped_acquire gil;
-    auto res = func(smiles, numConformers);
+    auto res = (*func)(smiles, numConformers);
     if (res.is_none()) {
       return nullptr;
     }
