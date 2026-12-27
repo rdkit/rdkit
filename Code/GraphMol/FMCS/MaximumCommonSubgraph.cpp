@@ -258,20 +258,31 @@ MatchStepCounter MaximumCommonSubgraph::resultMatchCounter(
   return counter;
 }
 
+bool MaximumCommonSubgraph::hasFinalMatchCheck() const {
+  return Parameters.UserFinalMatchChecker ||
+         Parameters.AtomCompareParameters.MatchChiralTag ||
+         Parameters.BondCompareParameters.MatchFusedRings ||
+         Parameters.BondCompareParameters.MatchFusedRingsStrict;
+}
+
 bool MaximumCommonSubgraph::completeTargetMatches(Seed &seed) {
   seed.MatchResult.resize(Targets.size());
   unsigned int numMatched = 0;
   bool refused = false;
+  const bool checked = hasFinalMatchCheck();
   for (unsigned int itarget = 0;
        itarget < Targets.size() && numMatched < ThresholdCount; ++itarget) {
     auto &mapping = seed.MatchResult[itarget];
     const auto &target = Targets[itarget];
-    bool matched = isCompleteMapping(mapping, seed);
+    // the mappings of the search have not necessarily passed the final match
+    // check, so they cannot be used if there is one
+    bool matched = !checked && isCompleteMapping(mapping, seed);
     if (!matched) {
       // the steps of the search must not be affected by this
       auto searchCounter = StepCounter;
       StepCounter = resultMatchCounter(seed.getNumAtoms(), target);
-      matched = !mapping.empty() && matchIncrementalFast(seed, itarget);
+      matched = !checked && !mapping.empty() &&
+                matchIncrementalFast(seed, itarget);
       if (!matched) {
         match_V_t match;
         matched = SubstructMatchCustomTable(
@@ -287,7 +298,12 @@ bool MaximumCommonSubgraph::completeTargetMatches(Seed &seed) {
     }
     numMatched += matched;
   }
-  return numMatched >= ThresholdCount || !refused;
+  if (numMatched >= ThresholdCount) {
+    return true;
+  }
+  StepCounter.Refused = StepCounter.Refused || refused;
+  // without a final match check the search itself has matched the targets
+  return !checked && !refused;
 }
 
 struct WeightedBond {
@@ -710,11 +726,11 @@ bool MaximumCommonSubgraph::growSeeds() {
                                      Targets, Parameters, StepCounter);
         }
         Seed accepted;
-        if (possibleMCS && Parameters.MaxMatchSteps) {
+        if (possibleMCS &&
+            (Parameters.MaxMatchSteps || hasFinalMatchCheck())) {
           // the result can only be described if these mappings are known
           accepted = fs;
           possibleMCS = completeTargetMatches(accepted);
-          StepCounter.Refused = StepCounter.Refused || !possibleMCS;
         }
         if (possibleMCS) {
           mcsFound = true;
@@ -1130,10 +1146,9 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
           // has no mappings yet. As in growSeeds(), they have to be known.
           Seed accepted;
           bool describable = true;
-          if (Parameters.MaxMatchSteps) {
+          if (Parameters.MaxMatchSteps || hasFinalMatchCheck()) {
             accepted = fs;
             describable = completeTargetMatches(accepted);
-            StepCounter.Refused = StepCounter.Refused || !describable;
           }
           if (describable) {
             McsIdx.QueryMolecule = QueryMolecule;

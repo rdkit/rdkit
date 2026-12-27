@@ -109,6 +109,8 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
       const MCS &mcsIdx, bool &interrupted) const;
 
   bool matchIncrementalFast(Seed &seed, unsigned int itarget);
+  // true if complete matches are checked, e.g. for chirality
+  bool hasFinalMatchCheck() const;
   // allowance for a match needed to describe the result, not part of the search
   MatchStepCounter resultMatchCounter(unsigned int numAtoms,
                                       const Target &target) const;

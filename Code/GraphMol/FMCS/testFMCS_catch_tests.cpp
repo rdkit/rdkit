@@ -536,3 +536,23 @@ TEST_CASE("MaxMatchSteps: an InitialSeed result can always be described") {
     }
   }
 }
+
+TEST_CASE("the FinalMatchChecker is applied to the MCS which is returned") {
+  const auto mols = toMols({"CCCCCC", "NNNNNNNN"});
+  MCSParameters p;
+  p.AtomTyper = MCSAtomCompareAny;
+  p.FinalMatchChecker = rejectAllMatches;
+  // the InitialSeed is matched without the check and then cannot grow
+  for (const auto *seed : {"", "CCCCCC"}) {
+    INFO(seed);
+    p.InitialSeed = seed;
+    for (unsigned int limit : {0, 100000}) {
+      INFO(limit);
+      p.MaxMatchSteps = limit;
+      const auto res = findMCS(mols, &p);
+      // no match passes the check
+      CHECK(res.NumBonds == 0);
+      CHECK(!res.Canceled);
+    }
+  }
+}
