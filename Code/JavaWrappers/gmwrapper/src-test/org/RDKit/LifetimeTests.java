@@ -390,6 +390,96 @@ public class LifetimeTests extends GraphMolTest {
 		assertEquals(7, atoms.get(3).getAtomicNum());
 	}
 
+	private static void checkReleased(String name, Held held) throws InterruptedException {
+		collectGarbage();
+		assertNull(name + " keeps the molecule alive", held.mol.get());
+	}
+
+	@Test
+	public void testClearedVectorsReleaseMolecules() throws Exception {
+		Atom_Vect atoms = new Atom_Vect();
+		Bond_Vect bonds = new Bond_Vect();
+		Const_Bond_Vect constBonds = new Const_Bond_Vect();
+		Held added = take(mol -> {
+			atoms.add(mol.getAtomWithIdx(0));
+			bonds.add(mol.getBondWithIdx(0));
+			constBonds.add(mol.getBondWithIdx(0));
+			return "";
+		});
+		check("vectors", added);
+		atoms.clear();
+		bonds.clear();
+		constBonds.clear();
+		checkReleased("cleared vector", added);
+
+		Held returned = take(mol -> {
+			Atom_Vect res = mol.getAtoms();
+			res.clear();
+			return res;
+		});
+		checkReleased("cleared result of getAtoms", returned);
+
+		// the vectors can be used again
+		Held again = take(mol -> {
+			atoms.add(mol.getAtomWithIdx(1));
+			return "";
+		});
+		check("reused vector", again);
+		assertEquals(1, atoms.get(0).getIdx());
+	}
+
+	@Test
+	public void testReplacedElementsReleaseMolecules() throws Exception {
+		Atom_Vect atoms = new Atom_Vect(2);
+		Held kept = take(mol -> {
+			atoms.set(1, mol.getAtomWithIdx(1));
+			return "";
+		});
+		Held replaced = take(mol -> {
+			atoms.set(0, mol.getAtomWithIdx(0));
+			return "";
+		});
+		check("Atom_Vect.set", replaced);
+		Held current = take(mol -> {
+			atoms.set(0, mol.getAtomWithIdx(2));
+			return "";
+		});
+		checkReleased("replaced element", replaced);
+		check("other element", kept);
+		check("new element", current);
+		assertEquals(9, atoms.get(0).getAtomicNum());
+		assertEquals(6, atoms.get(1).getAtomicNum());
+	}
+
+	// Elements which were taken from a vector don't depend on it any more
+	@Test
+	public void testElementsOutliveChangesOfVector() throws Exception {
+		check("element of a cleared vector", mol -> {
+			Atom_Vect atoms = atomVector(mol);
+			Atom atom = atoms.get(0);
+			atoms.clear();
+			return atom;
+		});
+		check("replaced element", mol -> {
+			Atom_Vect atoms = atomVector(mol);
+			Atom atom = atoms.get(0);
+			atoms.set(0, RWMol.MolFromSmiles("O").getAtomWithIdx(0));
+			return atom;
+		});
+		check("element of a cleared result of getAtoms", mol -> {
+			Atom_Vect atoms = mol.getAtoms();
+			Atom atom = atoms.get(0);
+			atoms.clear();
+			return atom;
+		});
+		check("atom of a replaced StereoGroup", mol -> {
+			StereoGroup_Vect groups = stereoGroupVector(mol);
+			Atom atom = groups.get(0).getAtoms().get(0);
+			groups.set(0, new StereoGroup());
+			return atom;
+		});
+	}
+
 	// The references must not prevent the molecule from being released in the end
 	@Test
 	public void testSetOwnersAreReleased() throws Exception {

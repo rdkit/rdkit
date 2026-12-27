@@ -66,15 +66,12 @@
 %enddef
 
 // Conformer and ROMol declare the member in their own javacode,
-// StereoGroup and SubstanceGroup do it below
+// StereoGroup, SubstanceGroup and the vectors of pointers do it below
 KEEP_ALIVE_MEMBER(RDKit::Atom)
 KEEP_ALIVE_MEMBER(RDKit::Bond)
 KEEP_ALIVE_MEMBER(RDKit::RingInfo)
 KEEP_ALIVE_MEMBER(RDKit::AtomMonomerInfo)
 KEEP_ALIVE_MEMBER(RDGeom::Point3D)
-KEEP_ALIVE_MEMBER(std::vector<RDKit::Atom*>)
-KEEP_ALIVE_MEMBER(std::vector<RDKit::Bond*>)
-KEEP_ALIVE_MEMBER(std::vector<const RDKit::Bond*>)
 KEEP_ALIVE_MEMBER(std::vector<RDKit::StereoGroup>)
 KEEP_ALIVE_MEMBER(std::vector<int>)
 KEEP_ALIVE_MEMBER(std::map<int,RDGeom::Point3D>)
@@ -82,10 +79,8 @@ KEEP_ALIVE_MEMBER(RDKit::Canon::MolStackUnion)
 KEEP_ALIVE_MEMBER(RDKit::SubstanceGroup::CState)
 KEEP_ALIVE_MEMBER(RDKit::SubstanceGroup::AttachPoint)
 
-KEEP_ALIVE_SHARED_PTR(Atom, RDKit::Atom *, const RDKit::Atom *, RDKit::Atom *const &,
-                      const RDKit::Atom *const &)
-KEEP_ALIVE_SHARED_PTR(Bond, RDKit::Bond *, const RDKit::Bond *, RDKit::Bond *const &,
-                      const RDKit::Bond *const &)
+KEEP_ALIVE_SHARED_PTR(Atom, RDKit::Atom *, const RDKit::Atom *)
+KEEP_ALIVE_SHARED_PTR(Bond, RDKit::Bond *, const RDKit::Bond *)
 KEEP_ALIVE_SHARED_PTR(RingInfo, RDKit::RingInfo *, const RDKit::RingInfo *)
 KEEP_ALIVE_SHARED_REF(Conformer, RDKit::Conformer &, const RDKit::Conformer &)
 
@@ -168,7 +163,7 @@ KEEP_ALIVE_OWNED_POINTER(
     if (other != null) {
       swigKeepAlive = other.swigKeepAlive;
     } else if (atoms != null && bonds != null) {
-      swigKeepAlive = $module.mergeKeepAlive(atoms.swigKeepAlive, bonds.swigKeepAlive);
+      swigKeepAlive = $module.mergeKeepAlive(atoms.swigAllOwners(), bonds.swigAllOwners());
     }
   }
 
@@ -233,25 +228,85 @@ KEEP_ALIVE_OWNED_POINTER(
 KEEP_ALIVE_SET_OWNING_MOL(other, void RDKit::Bond::setOwningMol)
 KEEP_ALIVE_SET_OWNING_MOL(mol, void RDKit::SubstanceGroup::setOwningMol)
 
-// Vectors of pointers refer to the owners of everything which was put into them.
-// push_back() is add() in Java, "x" and "val" are the parameters in std_vector.i
-%define KEEP_ALIVE_VECTOR_ELEMENT(ARG, SIG...)
-%typemap(javaout) SIG {
+// Vectors of pointers remember the owner of each element which was put into them, so
+// that it can be released when the element is replaced or removed. swigKeepAlive is
+// the owner of the other elements. An element refers to its own owner, not to those of
+// the whole vector, so it stays valid when the vector is changed.
+// push_back() is add() in Java, "i", "x" and "val" are the parameters in std_vector.i
+%define KEEP_ALIVE_POINTER_VECTOR(JTYPE, ELEMENT, TYPE...)
+%typemap(javacode) TYPE %{
+  Object swigKeepAlive;
+  private final java.util.ArrayList<Object> swigOwners = new java.util.ArrayList<Object>();
+
+  private Object swigGetOwner(int i) {
+    Object res = (i < swigOwners.size()) ? swigOwners.get(i) : null;
+    if (res == null) {
+      res = swigKeepAlive;
+    }
+    return (res != null) ? res : this;
+  }
+
+  private void swigSetOwner(int i, JTYPE element) {
+    while (swigOwners.size() <= i) {
+      swigOwners.add(null);
+    }
+    Object owner = null;
+    if (element != null) {
+      owner = (element.swigKeepAlive != null) ? element.swigKeepAlive : element;
+    }
+    swigOwners.set(i, owner);
+  }
+
+  // only for the owner of a vector which isn't going to be changed any more
+  Object swigAllOwners() {
+    return swigOwners.isEmpty() ? swigKeepAlive : new Object[] {swigKeepAlive, swigOwners};
+  }
+%}
+%typemap(javaout) ELEMENT *const & {
+    long cPtr = $jnicall;
+    if (cPtr == 0) {
+      return null;
+    }
+    JTYPE res = new JTYPE(cPtr, true);
+    res.swigKeepAlive = swigGetOwner(i);
+    return res;
+  }
+%typemap(javaout) void TYPE::push_back {
     $jnicall;
-    if (ARG != null) {
-      swigKeepAlive = $module.mergeKeepAlive(swigKeepAlive,
-          (ARG.swigKeepAlive != null) ? ARG.swigKeepAlive : ARG);
+    swigSetOwner((int) size() - 1, x);
+  }
+%typemap(javaout) void TYPE::set {
+    $jnicall;
+    swigSetOwner(i, val);
+  }
+// the memory of a vector which is a member of another object still needs its owner
+%typemap(javaout) void TYPE::clear {
+    $jnicall;
+    swigOwners.clear();
+    if (swigCMemOwn) {
+      swigKeepAlive = null;
     }
   }
 %enddef
-%define KEEP_ALIVE_VECTOR(TYPE...)
-KEEP_ALIVE_VECTOR_ELEMENT(x, void TYPE::push_back)
-KEEP_ALIVE_VECTOR_ELEMENT(val, void TYPE::set)
-%enddef
-KEEP_ALIVE_VECTOR(std::vector<RDKit::Atom*>)
-KEEP_ALIVE_VECTOR(std::vector<RDKit::Bond*>)
-KEEP_ALIVE_VECTOR(std::vector<const RDKit::Bond*>)
-KEEP_ALIVE_VECTOR(std::vector<RDKit::StereoGroup>)
+KEEP_ALIVE_POINTER_VECTOR(Atom, RDKit::Atom, std::vector<RDKit::Atom*>)
+KEEP_ALIVE_POINTER_VECTOR(Bond, RDKit::Bond, std::vector<RDKit::Bond*>)
+KEEP_ALIVE_POINTER_VECTOR(Bond, const RDKit::Bond, std::vector<const RDKit::Bond*>)
+
+// The elements of this vector are objects, and what get() returns is a view of them:
+// it changes with the vector, and atoms obtained from it only refer to the vector. So
+// the vector has to keep the owners of replaced and removed elements.
+%typemap(javaout) void std::vector<RDKit::StereoGroup>::push_back {
+    $jnicall;
+    if (x != null) {
+      swigKeepAlive = $module.mergeKeepAlive(swigKeepAlive, x.swigKeepAlive);
+    }
+  }
+%typemap(javaout) void std::vector<RDKit::StereoGroup>::set {
+    $jnicall;
+    if (val != null) {
+      swigKeepAlive = $module.mergeKeepAlive(swigKeepAlive, val.swigKeepAlive);
+    }
+  }
 
 %define KEEP_ALIVE_ITERATOR(TYPE...)
 %typemap(javacode) TYPE %{
