@@ -11840,3 +11840,39 @@ TEST_CASE("Github 9779 - No wedge for chiral P and S") {
                     std::sregex_iterator()));
   CHECK(bond4_count == 2);
 }
+
+TEST_CASE("bytes the character width table does not cover") {
+  auto m = "CCO"_smiles;
+  REQUIRE(m);
+  SECTION("every byte value has a width") {
+    CHECK(MolDraw2D_detail::charWidth('A') == 667);
+    for (unsigned int byte = 0; byte < 256; ++byte) {
+      CHECK(MolDraw2D_detail::charWidth(static_cast<char>(byte)) >= 0);
+    }
+  }
+  SECTION("legend with a byte outside ASCII") {
+    MolDraw2DSVG drawer(250, 200, -1, -1, NO_FREETYPE);
+    // the legend begins with the UTF-8 encoding of a sharp s
+    drawer.drawMolecule(*m, "\xc3\x9f-carotene");
+    drawer.finishDrawing();
+    auto text = drawer.getDrawingText();
+    CHECK(text.find("nan") == std::string::npos);
+  }
+  SECTION("legend of nothing but bytes without an entry") {
+    MolDraw2DSVG drawer(250, 200, -1, -1, NO_FREETYPE);
+    drawer.drawMolecule(*m, "\x7f\x7f");
+    drawer.finishDrawing();
+    auto text = drawer.getDrawingText();
+    CHECK(text.find("nan") == std::string::npos);
+  }
+  SECTION("atom label with a byte outside ASCII") {
+    // the CXSMILES label is the UTF-8 for a lower case omega
+    auto m2 = "CO |$;\xcf\x89$|"_smiles;
+    REQUIRE(m2);
+    MolDraw2DSVG drawer(250, 200, -1, -1, NO_FREETYPE);
+    MolDraw2DUtils::prepareAndDrawMolecule(drawer, *m2);
+    drawer.finishDrawing();
+    auto text = drawer.getDrawingText();
+    CHECK(text.find("nan") == std::string::npos);
+  }
+}

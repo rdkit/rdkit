@@ -62,14 +62,18 @@ void DrawTextJS::getStringRects(const std::string &text,
     draw_chars.push_back(text[i]);
 
     max_width = std::max(
-        max_width,
-        static_cast<double>(MolDraw2D_detail::char_widths[(int)text[i]]));
+        max_width, static_cast<double>(MolDraw2D_detail::charWidth(text[i])));
+  }
+  if (max_width == 0.0) {
+    // the metrics have no entry for any byte of the string, so there is
+    // nothing to scale the widths against
+    max_width = 1.0;
   }
 
   for (size_t i = 0; i < draw_chars.size(); ++i) {
     double char_width =
         0.6 * act_font_size *
-        static_cast<double>(MolDraw2D_detail::char_widths[(int)draw_chars[i]]) /
+        static_cast<double>(MolDraw2D_detail::charWidth(draw_chars[i])) /
         max_width;
     // Absent a proper set of font metrics (we don't know what font we'll be
     // using, for starters) this is something of an empirical bodge.
