@@ -43,6 +43,7 @@
 %ignore RDKit::Conformer::getPositions() const;
 
 %typemap(javacode) RDKit::Conformer %{
+  Object swigKeepAlive;
   public void setSwigCMemOwn(boolean cMemoryOwn) {
     swigCMemOwn = cMemoryOwn;
   }

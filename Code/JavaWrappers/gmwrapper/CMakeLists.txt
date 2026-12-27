@@ -431,6 +431,11 @@ ADD_TEST(JavaBitOpsTests
 		-cp "${JUNIT_JAR}${PATH_SEP}${CMAKE_JAVA_TEST_OUTDIR}${PATH_SEP}${CMAKE_CURRENT_SOURCE_DIR}/org.RDKit.jar"
 		org.RDKit.BitOpsTests)
 
+ADD_TEST(JavaLifetimeTests
+	    java -Djava.library.path=${CMAKE_CURRENT_SOURCE_DIR}
+		-cp "${JUNIT_JAR}${PATH_SEP}${CMAKE_JAVA_TEST_OUTDIR}${PATH_SEP}${CMAKE_CURRENT_SOURCE_DIR}/org.RDKit.jar"
+		org.RDKit.LifetimeTests)
+
 ADD_TEST(MolStandardizeTest
     java -Djava.library.path=${CMAKE_CURRENT_SOURCE_DIR}
     -cp "${JUNIT_JAR}${PATH_SEP}${CMAKE_JAVA_TEST_OUTDIR}${PATH_SEP}${CMAKE_CURRENT_SOURCE_DIR}/org.RDKit.jar"

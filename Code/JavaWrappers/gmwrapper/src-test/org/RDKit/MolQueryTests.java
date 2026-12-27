@@ -77,6 +77,6 @@ public class MolQueryTests extends GraphMolTest {
     }
 
     public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main("org.RDKit.BasicMoleculeTests");
+        org.junit.runner.JUnitCore.main("org.RDKit.MolQueryTests");
     }
 }

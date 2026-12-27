@@ -151,10 +151,13 @@
 %rename(addConformer) RDKit::ROMol::addConf;
 %typemap(javain) RDKit::Conformer * ownedConf "getCPtrAndReleaseControl($javainput)"
 %typemap(javacode) RDKit::ROMol %{
+  Object swigKeepAlive;
   // Ensure that the GC doesn't collect this item,
   // as the underlying C++ class stores a shallow copy
   private long getCPtrAndReleaseControl(Conformer conf) {
     conf.setSwigCMemOwn(false);
+    // The molecule owns the conformer now, so conf has to keep it alive
+    conf.swigKeepAlive = (swigKeepAlive != null) ? swigKeepAlive : this;
     return Conformer.getCPtr(conf);
   }
   public static ROMol fromByteArray(byte[] pkl) {

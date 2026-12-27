@@ -165,6 +165,8 @@ typedef unsigned long long int	uintmax_t;
 // DO THIS BEFORE ANY OF THE OTHER INCLUDES
 %include "../RDKitExceptions.i"
 
+// Has to come before the classes whose members are returned by reference
+%include "../KeepAlive.i"
 %include "../point.i"
 // Need the types wrapper or we get undefined errors for STR_VECT
 %include "../types.i"

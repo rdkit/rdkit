@@ -1,0 +1,228 @@
+package org.RDKit;
+
+import static org.junit.Assert.*;
+
+import java.lang.ref.WeakReference;
+
+import org.junit.Test;
+
+/*
+ * Objects which point into a molecule have to keep the Java molecule alive,
+ * otherwise the garbage collector frees the C++ memory they are reading.
+ */
+public class LifetimeTests extends GraphMolTest {
+
+	private static final String SGROUP_MOL = String.join("\n",
+			"", "  test", "",
+			"  0  0  0  0  0  0  0  0  0  0999 V3000",
+			"M  V30 BEGIN CTAB",
+			"M  V30 COUNTS 3 2 1 0 0",
+			"M  V30 BEGIN ATOM",
+			"M  V30 1 C 0 0 0 0",
+			"M  V30 2 C 1 0 0 0",
+			"M  V30 3 O 2 0 0 0",
+			"M  V30 END ATOM",
+			"M  V30 BEGIN BOND",
+			"M  V30 1 1 1 2",
+			"M  V30 2 1 2 3",
+			"M  V30 END BOND",
+			"M  V30 BEGIN SGROUP",
+			"M  V30 1 SUP 0 ATOMS=(2 2 3) XBONDS=(1 1) LABEL=X CSTATE=(4 1 1 0 0) SAP=(3 2 1 1)",
+			"M  V30 END SGROUP",
+			"M  V30 END CTAB",
+			"M  END", "");
+
+	private interface Accessor {
+		Object get(RWMol mol);
+	}
+
+	private static class Held {
+		Object child;
+		WeakReference<RWMol> mol;
+	}
+
+	// The molecule goes out of scope here, only the child is returned
+	private static Held take(Accessor accessor) {
+		RWMol mol = RWMol.MolFromSmiles("C[C@H](F)Cl |&1:1|");
+		mol.addConformer(new Conformer(mol.getNumAtoms()), true);
+		return take(mol, accessor);
+	}
+
+	private static Held take(RWMol mol, Accessor accessor) {
+		Held res = new Held();
+		res.child = accessor.get(mol);
+		res.mol = new WeakReference<RWMol>(mol);
+		return res;
+	}
+
+	private static void collectGarbage() throws InterruptedException {
+		WeakReference<Object> canary = new WeakReference<Object>(new Object());
+		for (int i = 0; i < 10 && (i < 3 || canary.get() != null); i++) {
+			System.gc();
+			System.runFinalization();
+			Thread.sleep(10);
+		}
+		assertNull("the garbage collector did not run", canary.get());
+	}
+
+	private static void check(String name, Accessor accessor) throws InterruptedException {
+		check(name, take(accessor));
+	}
+
+	private static void check(String name, Held held) throws InterruptedException {
+		collectGarbage();
+		assertNotNull(name + " does not keep the molecule alive", held.mol.get());
+		assertNotNull(held.child);
+	}
+
+	@Test
+	public void testMoleculeIsReleased() throws Exception {
+		Held held = take(mol -> Long.valueOf(mol.getNumAtoms()));
+		collectGarbage();
+		assertNull(held.mol.get());
+	}
+
+	@Test
+	public void testAtomsAndBonds() throws Exception {
+		check("getAtomWithIdx", mol -> mol.getAtomWithIdx(0));
+		check("getBondWithIdx", mol -> mol.getBondWithIdx(0));
+		check("getBondBetweenAtoms", mol -> mol.getBondBetweenAtoms(0, 1));
+		check("getAtoms", mol -> mol.getAtoms());
+		check("getAtoms.get", mol -> mol.getAtoms().get(0));
+		check("getBonds", mol -> mol.getBonds());
+		check("getBonds.get", mol -> mol.getBonds().get(0));
+		check("getAtomNeighbors", mol -> mol.getAtomNeighbors(mol.getAtomWithIdx(1)).get(0));
+		check("getAtomBonds", mol -> mol.getAtomBonds(mol.getAtomWithIdx(1)).get(0));
+		check("Atom.getBonds", mol -> mol.getAtomWithIdx(1).getBonds().get(0));
+		check("Bond.getBeginAtom", mol -> mol.getBondWithIdx(0).getBeginAtom());
+		check("Bond.getEndAtom", mol -> mol.getBondWithIdx(0).getEndAtom());
+		check("Bond.getOtherAtom", mol -> mol.getBondWithIdx(0).getOtherAtom(mol.getAtomWithIdx(0)));
+		check("Bond.getStereoAtoms", mol -> mol.getBondWithIdx(0).getStereoAtoms());
+		check("Atom.getOwningMol", mol -> mol.getAtomWithIdx(0).getOwningMol());
+		check("Bond.getOwningMol", mol -> mol.getBondWithIdx(0).getOwningMol());
+	}
+
+	@Test
+	public void testIterators() throws Exception {
+		check("beginAtoms", mol -> mol.beginAtoms());
+		check("AtomIterator.getAtom", mol -> mol.beginAtoms().getAtom());
+		check("AtomIterator.next", mol -> mol.beginAtoms().next().getAtom());
+		check("beginBonds", mol -> mol.beginBonds());
+		check("BondIterator.getBond", mol -> mol.beginBonds().getBond());
+		check("beginHeteros", mol -> mol.beginHeteros());
+		check("endHeteros", mol -> mol.endHeteros());
+		check("HeteroatomIterator.getAtom", mol -> mol.beginHeteros().getAtom());
+		check("HeteroatomIterator.next", mol -> mol.beginHeteros().next().getAtom());
+		check("beginQueryAtoms",
+				mol -> mol.beginQueryAtoms(RDKFuncs.AtomNumEqualsQueryAtom(9)));
+		check("QueryAtomIterator.getAtom",
+				mol -> mol.beginQueryAtoms(RDKFuncs.AtomNumEqualsQueryAtom(9)).getAtom());
+		check("endQueryAtoms", mol -> mol.endQueryAtoms());
+		check("beginAromaticAtoms", takeBenzene(mol -> mol.beginAromaticAtoms()));
+		check("endAromaticAtoms", takeBenzene(mol -> mol.endAromaticAtoms()));
+		check("AromaticAtomIterator.getAtom",
+				takeBenzene(mol -> mol.beginAromaticAtoms().getAtom()));
+	}
+
+	private static Held takeBenzene(Accessor accessor) {
+		return take(RWMol.MolFromSmiles("c1ccccc1"), accessor);
+	}
+
+	private static Held takeSubstanceGroup(Accessor accessor) {
+		return take(RWMol.MolFromMolBlock(SGROUP_MOL), accessor);
+	}
+
+	@Test
+	public void testConstructedIterators() throws Exception {
+		check("new AtomIterator", mol -> new AtomIterator(mol));
+		check("new AtomIterator(pos)", mol -> new AtomIterator(mol, 1));
+		check("copied AtomIterator", mol -> new AtomIterator(new AtomIterator(mol)));
+		check("new BondIterator", mol -> new BondIterator(mol));
+		check("new ConstBondIterator", mol -> new ConstBondIterator(mol));
+		check("new HeteroatomIterator", mol -> new HeteroatomIterator(mol));
+		check("new AromaticAtomIterator", mol -> new AromaticAtomIterator(mol));
+		check("new QueryAtomIterator",
+				mol -> new QueryAtomIterator(mol, RDKFuncs.AtomNumEqualsQueryAtom(9)));
+		assertNull(new AtomIterator().swigKeepAlive);
+	}
+
+	@Test
+	public void testIncrement() {
+		RWMol mol = RWMol.MolFromSmiles("CNO");
+		AtomIterator it = mol.beginAtoms();
+		assertSame(it, it.next());
+		assertEquals(7, it.getAtom().getAtomicNum());
+		// the post-increment returns a copy with the old position
+		AtomIterator old = it.next(0);
+		assertNotSame(it, old);
+		assertEquals(7, old.getAtom().getAtomicNum());
+		assertEquals(8, it.getAtom().getAtomicNum());
+		assertSame(it, it.prev());
+		assertEquals(7, it.getAtom().getAtomicNum());
+	}
+
+	// Iterators returned by value are copies, which leak if the proxy doesn't own them
+	@Test
+	public void testIteratorsAreOwned() {
+		RWMol mol = RWMol.MolFromSmiles("c1ccccc1O");
+		assertTrue(mol.beginAtoms().swigCMemOwn);
+		assertTrue(mol.endAtoms().swigCMemOwn);
+		assertTrue(mol.beginAtoms().next(0).swigCMemOwn);
+		assertTrue(mol.beginBonds().swigCMemOwn);
+		assertTrue(mol.beginHeteros().swigCMemOwn);
+		assertTrue(mol.beginAromaticAtoms().swigCMemOwn);
+		assertTrue(mol.beginQueryAtoms(RDKFuncs.AtomNumEqualsQueryAtom(8)).swigCMemOwn);
+	}
+
+	// Objects refer to the molecule itself, not to all the objects on the way to it
+	@Test
+	public void testReferencesAreNotChained() {
+		RWMol mol = RWMol.MolFromSmiles("C[C@H](F)Cl |&1:1|");
+		Atom atom = mol.getAtomWithIdx(0);
+		for (int i = 0; i < 10; i++) {
+			atom = atom.getBonds().get(0).getOtherAtom(atom);
+			assertSame(mol, atom.swigKeepAlive);
+		}
+		assertSame(mol, atom.getOwningMol().getAtomWithIdx(0).swigKeepAlive);
+		assertSame(mol, mol.beginAtoms().next(0).next().getAtom().swigKeepAlive);
+		assertSame(mol, mol.getStereoGroups().get(0).getAtoms().get(0).swigKeepAlive);
+	}
+
+	@Test
+	public void testSubstanceGroups() throws Exception {
+		check("getSubstanceGroupWithIdx",
+				takeSubstanceGroup(mol -> RDKFuncs.getSubstanceGroupWithIdx(mol, 0)));
+		check("SubstanceGroup.getOwningMol",
+				takeSubstanceGroup(mol -> RDKFuncs.getSubstanceGroupWithIdx(mol, 0).getOwningMol()));
+		check("SubstanceGroup.getAttachPoint",
+				takeSubstanceGroup(mol -> RDKFuncs.getSubstanceGroupWithIdx(mol, 0).getAttachPoint(0)));
+		check("SubstanceGroup.getCState",
+				takeSubstanceGroup(mol -> RDKFuncs.getSubstanceGroupWithIdx(mol, 0).getCState(0)));
+	}
+
+	@Test
+	public void testAddedConformer() throws Exception {
+		check("addConformer", mol -> {
+			Conformer conf = new Conformer(mol.getNumAtoms());
+			mol.addConformer(conf, true);
+			return conf;
+		});
+	}
+
+	@Test
+	public void testOtherMembers() throws Exception {
+		check("replaceAtomWithQueryAtom",
+				mol -> RDKFuncs.replaceAtomWithQueryAtom(mol, mol.getAtomWithIdx(0)));
+		check("getConformer", mol -> mol.getConformer());
+		check("Conformer.getAtomPos", mol -> mol.getConformer().getAtomPos(0));
+		check("Conformer.getOwningMol", mol -> mol.getConformer().getOwningMol());
+		check("getRingInfo", mol -> mol.getRingInfo());
+		check("getStereoGroups", mol -> mol.getStereoGroups());
+		check("getStereoGroups.get", mol -> mol.getStereoGroups().get(0));
+		check("StereoGroup.getAtoms", mol -> mol.getStereoGroups().get(0).getAtoms().get(0));
+	}
+
+	public static void main(String args[]) {
+		org.junit.runner.JUnitCore.main("org.RDKit.LifetimeTests");
+	}
+}

@@ -1,0 +1,178 @@
+/*
+ * Atoms, bonds, conformers, ... point into the C++ memory of the molecule which
+ * holds them, but the Java proxies for them do not own that memory. Without a
+ * reference from the proxy to the object it came from, the garbage collector is
+ * free to destroy the molecule while its members are still being used.
+ *
+ * Here every such proxy gets a swigKeepAlive member which refers to the object
+ * owning the memory, normally the molecule. A proxy obtained from another proxy
+ * takes over the reference of that proxy instead of referring to the proxy itself,
+ * otherwise walking through a molecule would build an ever growing chain.
+ *
+ * A class with a method returning one of these types needs KEEP_ALIVE_MEMBER too.
+ *
+ * This has to be included after the %shared_ptr declarations (whose typemaps it
+ * replaces) and before the classes being wrapped.
+ */
+
+%define KEEP_ALIVE_MEMBER(TYPE...)
+%typemap(javacode) TYPE %{
+  Object swigKeepAlive;
+%}
+%enddef
+
+// for pointers to types wrapped with %shared_ptr
+%define KEEP_ALIVE_SHARED_PTR(JTYPE, SIG...)
+%typemap(javaout) SIG {
+    long cPtr = $jnicall;
+    if (cPtr == 0) {
+      return null;
+    }
+    JTYPE res = new JTYPE(cPtr, true);
+    res.swigKeepAlive = (swigKeepAlive != null) ? swigKeepAlive : this;
+    return res;
+  }
+%enddef
+
+// for references and values of types wrapped with %shared_ptr
+%define KEEP_ALIVE_SHARED_REF(JTYPE, SIG...)
+%typemap(javaout) SIG {
+    JTYPE res = new JTYPE($jnicall, true);
+    res.swigKeepAlive = (swigKeepAlive != null) ? swigKeepAlive : this;
+    return res;
+  }
+%enddef
+
+// for pointers to other types
+%define KEEP_ALIVE_POINTER(SIG...)
+%typemap(javaout) SIG {
+    long cPtr = $jnicall;
+    if (cPtr == 0) {
+      return null;
+    }
+    $javaclassname res = new $javaclassname(cPtr, $owner);
+    res.swigKeepAlive = (swigKeepAlive != null) ? swigKeepAlive : this;
+    return res;
+  }
+%enddef
+
+// for references to other types
+%define KEEP_ALIVE_REF(SIG...)
+%typemap(javaout) SIG {
+    $javaclassname res = new $javaclassname($jnicall, $owner);
+    res.swigKeepAlive = (swigKeepAlive != null) ? swigKeepAlive : this;
+    return res;
+  }
+%enddef
+
+// Conformer and ROMol declare the member in their own javacode
+KEEP_ALIVE_MEMBER(RDKit::Atom)
+KEEP_ALIVE_MEMBER(RDKit::Bond)
+KEEP_ALIVE_MEMBER(RDKit::RingInfo)
+KEEP_ALIVE_MEMBER(RDKit::StereoGroup)
+KEEP_ALIVE_MEMBER(RDKit::AtomMonomerInfo)
+KEEP_ALIVE_MEMBER(RDGeom::Point3D)
+KEEP_ALIVE_MEMBER(std::vector<RDKit::Atom*>)
+KEEP_ALIVE_MEMBER(std::vector<RDKit::Bond*>)
+KEEP_ALIVE_MEMBER(std::vector<const RDKit::Bond*>)
+KEEP_ALIVE_MEMBER(std::vector<RDKit::StereoGroup>)
+KEEP_ALIVE_MEMBER(std::vector<int>)
+KEEP_ALIVE_MEMBER(std::map<int,RDGeom::Point3D>)
+KEEP_ALIVE_MEMBER(RDKit::Canon::MolStackUnion)
+KEEP_ALIVE_MEMBER(RDKit::SubstanceGroup)
+KEEP_ALIVE_MEMBER(RDKit::SubstanceGroup::CState)
+KEEP_ALIVE_MEMBER(RDKit::SubstanceGroup::AttachPoint)
+
+KEEP_ALIVE_SHARED_PTR(Atom, RDKit::Atom *, const RDKit::Atom *, RDKit::Atom *const &,
+                      const RDKit::Atom *const &)
+KEEP_ALIVE_SHARED_PTR(Bond, RDKit::Bond *, const RDKit::Bond *, RDKit::Bond *const &,
+                      const RDKit::Bond *const &)
+KEEP_ALIVE_SHARED_PTR(RingInfo, RDKit::RingInfo *, const RDKit::RingInfo *)
+KEEP_ALIVE_SHARED_REF(Conformer, RDKit::Conformer &, const RDKit::Conformer &)
+
+KEEP_ALIVE_POINTER(RDKit::AtomMonomerInfo *, const RDKit::AtomMonomerInfo *)
+KEEP_ALIVE_POINTER(std::vector<RDKit::Atom*> *, std::vector<RDKit::Bond*> *)
+KEEP_ALIVE_REF(const std::vector<RDKit::Atom*> &, const std::vector<RDKit::Bond*> &,
+               const std::vector<RDKit::StereoGroup> &)
+KEEP_ALIVE_POINTER(const RDKit::SubstanceGroup::CState *,
+                   const RDKit::SubstanceGroup::AttachPoint *)
+KEEP_ALIVE_REF(const RDKit::StereoGroup &, RDGeom::Point3D &, const RDGeom::Point3D &)
+
+// only these return a molecule which belongs to another object
+KEEP_ALIVE_SHARED_REF(ROMol, RDKit::ROMol &RDKit::Atom::getOwningMol,
+                      RDKit::ROMol &RDKit::Bond::getOwningMol,
+                      RDKit::ROMol &RDKit::Conformer::getOwningMol,
+                      RDKit::ROMol &RDKit::SubstanceGroup::getOwningMol)
+
+// the vector is a member of the bond
+KEEP_ALIVE_REF(const std::vector<int> &RDKit::Bond::getStereoAtoms,
+               std::vector<int> &RDKit::Bond::getStereoAtoms)
+
+// Iterators point into the molecule too, also when they are created from Java.
+// The javaconstruct typemap is shared by all constructors of a class. The names
+// "mol" and "other" are the parameters of the C++ constructors, and in those
+// without such a parameter they are the constants declared here.
+%define KEEP_ALIVE_ITERATOR(TYPE...)
+%typemap(javacode) TYPE %{
+  Object swigKeepAlive;
+  private static final ROMol mol = null;
+  private static final $javaclassname other = null;
+%}
+%typemap(javaconstruct) TYPE {
+    this($imcall, true);
+    if (mol != null) {
+      swigKeepAlive = (mol.swigKeepAlive != null) ? mol.swigKeepAlive : mol;
+    } else if (other != null) {
+      swigKeepAlive = other.swigKeepAlive;
+    }
+  }
+// returned by value, so the proxy owns the copy
+%typemap(javaout) TYPE {
+    $javaclassname res = new $javaclassname($jnicall, true);
+    res.swigKeepAlive = (swigKeepAlive != null) ? swigKeepAlive : this;
+    return res;
+  }
+// the pre-increment and pre-decrement operators return the iterator itself
+%typemap(javaout) TYPE & {
+    $jnicall;
+    return this;
+  }
+%enddef
+KEEP_ALIVE_ITERATOR(RDKit::AtomIterator_<RDKit::Atom,RDKit::ROMol>)
+KEEP_ALIVE_ITERATOR(RDKit::HeteroatomIterator_<RDKit::Atom,RDKit::ROMol>)
+KEEP_ALIVE_ITERATOR(RDKit::AromaticAtomIterator_<RDKit::Atom,RDKit::ROMol>)
+KEEP_ALIVE_ITERATOR(RDKit::QueryAtomIterator_<RDKit::Atom,RDKit::ROMol>)
+KEEP_ALIVE_ITERATOR(RDKit::BondIterator_)
+KEEP_ALIVE_ITERATOR(RDKit::ConstBondIterator_)
+
+// static functions have no "this". These create a new atom or bond
+%typemap(javaout) RDKit::Atom *RDKit::v1::SmilesToAtom,
+    RDKit::Atom *RDKit::v1::SmartsToAtom {
+    long cPtr = $jnicall;
+    return (cPtr == 0) ? null : new Atom(cPtr, true);
+  }
+%typemap(javaout) RDKit::Bond *RDKit::v1::SmilesToBond,
+    RDKit::Bond *RDKit::v1::SmartsToBond {
+    long cPtr = $jnicall;
+    return (cPtr == 0) ? null : new Bond(cPtr, true);
+  }
+// and these return a member of their argument
+%typemap(javaout) RDKit::Atom *RDKit::replaceAtomWithQueryAtom,
+    RDKit::Atom *RDKit::QueryOps::replaceAtomWithQueryAtom {
+    long cPtr = $jnicall;
+    if (cPtr == 0) {
+      return null;
+    }
+    Atom res = new Atom(cPtr, true);
+    res.swigKeepAlive = (mol.swigKeepAlive != null) ? mol.swigKeepAlive : mol;
+    return res;
+  }
+%typemap(javaout) RDKit::SubstanceGroup *getSubstanceGroupWithIdx {
+    long cPtr = $jnicall;
+    if (cPtr == 0) {
+      return null;
+    }
+    SubstanceGroup res = new SubstanceGroup(cPtr, true);
+    res.swigKeepAlive = (mol.swigKeepAlive != null) ? mol.swigKeepAlive : mol;
+    return res;
+  }
