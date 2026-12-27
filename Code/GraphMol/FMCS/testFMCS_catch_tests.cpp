@@ -495,3 +495,44 @@ TEST_CASE("MaxMatchSteps: StoreAll keeps an MCS which is an initial seed") {
   const auto &query = res.DegenerateSmartsQueryMolDict.begin()->second;
   CHECK(query->getNumBonds() == res.NumBonds);
 }
+
+namespace {
+bool rejectAllMatches(const std::uint32_t[], const std::uint32_t[],
+                      const ROMol &, const FMCS::Graph &, const ROMol &,
+                      const FMCS::Graph &, const MCSParameters *) {
+  return false;
+}
+
+// a complete binary tree of nitrogen atoms, which contains a chain in many ways
+std::string nitrogenTree(unsigned int depth) {
+  if (!depth) {
+    return "N";
+  }
+  const auto branch = nitrogenTree(depth - 1);
+  return "N(" + branch + ")" + branch;
+}
+}  // namespace
+
+TEST_CASE("MaxMatchSteps: an InitialSeed result can always be described") {
+  // The InitialSeed is found twice in the query. If the limit is reached while
+  // matching the second one, the first one is only found again in the caches,
+  // so it has no mapping to describe the MCS with.
+  const auto mols = toMols({std::string(15, 'C'), nitrogenTree(7)});
+  MCSParameters p;
+  p.AtomTyper = MCSAtomCompareAny;
+  p.InitialSeed = std::string(14, 'C');
+  // so that matching the nitrogen tree again takes too many steps
+  p.FinalMatchChecker = rejectAllMatches;
+  for (unsigned int limit = 1; limit <= 1000; ++limit) {
+    INFO(limit);
+    p.MaxMatchSteps = limit;
+    const auto res = findMCS(mols, &p);
+    if (res.NumBonds) {
+      REQUIRE(res.QueryMol);
+      for (const auto &mol : mols) {
+        MatchVectType match;
+        REQUIRE(SubstructMatch(*mol, *res.QueryMol, match));
+      }
+    }
+  }
+}

@@ -1115,7 +1115,8 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
                          StepCounter.Count);
       }
       makeInitialSeeds();  // check all possible initial seeds
-      if (!areSeedsEmpty) {
+      // a FinalMatchChecker, not used the first time, may reject all of them
+      if (!areSeedsEmpty && !Seeds.empty()) {
         const Seed &fs = Seeds.front();
         // like matching them, checking single bond seeds is not limited
         StepCounter.Enforce = fs.getNumBonds() > 1;
@@ -1125,13 +1126,24 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
                queryIsBondInRing(fs.MoleculeFragment.Bonds.front()))) &&
             checkIfShouldAcceptMCS(fs.MoleculeFragment, *QueryMolecule, Targets,
                                    Parameters, StepCounter)) {
-          McsIdx.QueryMolecule = QueryMolecule;
-          McsIdx.Targets = Targets;
-          McsIdx.Atoms = fs.MoleculeFragment.Atoms;
-          McsIdx.Bonds = fs.MoleculeFragment.Bonds;
-          McsIdx.Mappings = fs.MatchResult;
-          if (Parameters.StoreAll) {
-            storeDegenerateMCS();
+          // a seed which was found in the caches has not been matched, so it
+          // has no mappings yet. As in growSeeds(), they have to be known.
+          Seed accepted;
+          bool describable = true;
+          if (Parameters.MaxMatchSteps) {
+            accepted = fs;
+            describable = completeTargetMatches(accepted);
+            StepCounter.Refused = StepCounter.Refused || !describable;
+          }
+          if (describable) {
+            McsIdx.QueryMolecule = QueryMolecule;
+            McsIdx.Targets = Targets;
+            McsIdx.Atoms = fs.MoleculeFragment.Atoms;
+            McsIdx.Bonds = fs.MoleculeFragment.Bonds;
+            McsIdx.Mappings = accepted.MatchResult;
+            if (Parameters.StoreAll) {
+              storeDegenerateMCS();
+            }
           }
         }
       }
