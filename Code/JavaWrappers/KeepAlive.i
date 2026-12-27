@@ -95,7 +95,7 @@ KEEP_ALIVE_REF(const std::vector<RDKit::Atom*> &, const std::vector<RDKit::Bond*
                const std::vector<RDKit::StereoGroup> &)
 KEEP_ALIVE_POINTER(const RDKit::SubstanceGroup::CState *,
                    const RDKit::SubstanceGroup::AttachPoint *)
-KEEP_ALIVE_REF(const RDKit::StereoGroup &, RDGeom::Point3D &, const RDGeom::Point3D &)
+KEEP_ALIVE_REF(RDGeom::Point3D &, const RDGeom::Point3D &)
 
 // only these return a molecule which belongs to another object
 KEEP_ALIVE_SHARED_REF(ROMol, RDKit::ROMol &RDKit::Atom::getOwningMol,
@@ -139,9 +139,11 @@ KEEP_ALIVE_OWNED_POINTER(
     const RDKit::SubstanceGroup::AttachPoint *RDKit::SubstanceGroup::getAttachPoint)
 
 // Atoms and bonds lead back to the molecule, so to avoid a chain only the vectors
-// of a group which owns its memory refer to the group
+// of a group which owns its memory refer to the group. The same goes for the groups
+// in a vector
 %typemap(javaout) const std::vector<RDKit::Atom*> &RDKit::StereoGroup::getAtoms,
-                  const std::vector<RDKit::Bond*> &RDKit::StereoGroup::getBonds {
+                  const std::vector<RDKit::Bond*> &RDKit::StereoGroup::getBonds,
+                  const RDKit::StereoGroup & {
     $javaclassname res = new $javaclassname($jnicall, $owner);
     res.swigKeepAlive = (swigKeepAlive != null && !swigCMemOwn) ? swigKeepAlive : this;
     return res;
@@ -165,10 +167,8 @@ KEEP_ALIVE_OWNED_POINTER(
     this($imcall, true);
     if (other != null) {
       swigKeepAlive = other.swigKeepAlive;
-    } else if (atoms != null && atoms.swigKeepAlive != null) {
-      swigKeepAlive = atoms.swigKeepAlive;
-    } else if (bonds != null) {
-      swigKeepAlive = bonds.swigKeepAlive;
+    } else if (atoms != null && bonds != null) {
+      swigKeepAlive = $module.mergeKeepAlive(atoms.swigKeepAlive, bonds.swigKeepAlive);
     }
   }
 
@@ -185,6 +185,73 @@ KEEP_ALIVE_OWNED_POINTER(
       swigKeepAlive = (owning_mol.swigKeepAlive != null) ? owning_mol.swigKeepAlive : owning_mol;
     }
   }
+
+// Pointers can also be set from Java, and then an object may have to keep more than
+// one other object alive
+%pragma(java) modulecode=%{
+  private static class KeepAliveSet {
+    private final java.util.Set<Object> objects =
+        java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Object, Boolean>());
+    synchronized void add(Object obj) {
+      if (obj != this) {
+        objects.add(obj);
+      }
+    }
+  }
+
+  // returns an object which keeps both arguments alive, either of them can be null
+  static Object mergeKeepAlive(Object current, Object added) {
+    if (added == null || added == current) {
+      return current;
+    }
+    if (current == null) {
+      return added;
+    }
+    KeepAliveSet res;
+    if (current instanceof KeepAliveSet) {
+      res = (KeepAliveSet) current;
+    } else {
+      res = new KeepAliveSet();
+      res.add(current);
+    }
+    res.add(added);
+    return res;
+  }
+%}
+
+// An object which owns its memory is added too, because its members and the vectors
+// it is added to only take over swigKeepAlive
+%define KEEP_ALIVE_SET_OWNING_MOL(MOL, SIG...)
+%typemap(javaout) SIG {
+    $jnicall;
+    if (MOL != null) {
+      swigKeepAlive = $module.mergeKeepAlive((swigKeepAlive != null) ? swigKeepAlive : this,
+          (MOL.swigKeepAlive != null) ? MOL.swigKeepAlive : MOL);
+    }
+  }
+%enddef
+KEEP_ALIVE_SET_OWNING_MOL(other, void RDKit::Bond::setOwningMol)
+KEEP_ALIVE_SET_OWNING_MOL(mol, void RDKit::SubstanceGroup::setOwningMol)
+
+// Vectors of pointers refer to the owners of everything which was put into them.
+// push_back() is add() in Java, "x" and "val" are the parameters in std_vector.i
+%define KEEP_ALIVE_VECTOR_ELEMENT(ARG, SIG...)
+%typemap(javaout) SIG {
+    $jnicall;
+    if (ARG != null) {
+      swigKeepAlive = $module.mergeKeepAlive(swigKeepAlive,
+          (ARG.swigKeepAlive != null) ? ARG.swigKeepAlive : ARG);
+    }
+  }
+%enddef
+%define KEEP_ALIVE_VECTOR(TYPE...)
+KEEP_ALIVE_VECTOR_ELEMENT(x, void TYPE::push_back)
+KEEP_ALIVE_VECTOR_ELEMENT(val, void TYPE::set)
+%enddef
+KEEP_ALIVE_VECTOR(std::vector<RDKit::Atom*>)
+KEEP_ALIVE_VECTOR(std::vector<RDKit::Bond*>)
+KEEP_ALIVE_VECTOR(std::vector<const RDKit::Bond*>)
+KEEP_ALIVE_VECTOR(std::vector<RDKit::StereoGroup>)
 
 %define KEEP_ALIVE_ITERATOR(TYPE...)
 %typemap(javacode) TYPE %{

@@ -276,6 +276,130 @@ public class LifetimeTests extends GraphMolTest {
 		assertSame(mol, conf.swigKeepAlive);
 	}
 
+	private static Bond ownedBond(RWMol mol) {
+		Bond bond = new Bond(Bond.BondType.DOUBLE);
+		bond.setOwningMol(mol);
+		return bond;
+	}
+
+	private static SubstanceGroup movedSubstanceGroup(RWMol mol) {
+		SubstanceGroup group = new SubstanceGroup(RWMol.MolFromSmiles("CC"), "SUP");
+		group.setOwningMol(mol);
+		return group;
+	}
+
+	@Test
+	public void testSetOwningMolOfBond() throws Exception {
+		check("Bond.setOwningMol", mol -> ownedBond(mol));
+		check("Bond.setOwningMol.getOwningMol", mol -> ownedBond(mol).getOwningMol());
+		RWMol mol = RWMol.MolFromSmiles("CC");
+		checkMember("Bond.getStereoAtoms", mol, m -> ownedBond(m), bond -> bond.getStereoAtoms());
+		checkMember("Bond in a vector", mol, m -> ownedBond(m), bond -> {
+			Bond_Vect bonds = new Bond_Vect();
+			bonds.add(bond);
+			return bonds;
+		});
+		// setting the same molecule again changes nothing
+		Bond bond = mol.getBondWithIdx(0);
+		bond.setOwningMol(mol);
+		assertSame(mol, bond.swigKeepAlive);
+	}
+
+	@Test
+	public void testSetOwningMolOfSubstanceGroup() throws Exception {
+		check("SubstanceGroup.setOwningMol", mol -> movedSubstanceGroup(mol));
+		check("SubstanceGroup.setOwningMol.getOwningMol",
+				mol -> movedSubstanceGroup(mol).getOwningMol());
+	}
+
+	private static Atom_Vect atomVector(RWMol mol) {
+		Atom_Vect res = new Atom_Vect();
+		res.add(mol.getAtomWithIdx(0));
+		return res;
+	}
+
+	private static Bond_Vect bondVector(RWMol mol) {
+		Bond_Vect res = new Bond_Vect();
+		res.add(mol.getBondWithIdx(0));
+		return res;
+	}
+
+	private static StereoGroup_Vect stereoGroupVector(RWMol mol) {
+		StereoGroup_Vect res = new StereoGroup_Vect();
+		res.add(mol.getStereoGroups().get(0));
+		return res;
+	}
+
+	@Test
+	public void testAtomAndBondVectors() throws Exception {
+		check("Atom_Vect.add", mol -> atomVector(mol));
+		check("Atom_Vect.add.get", mol -> atomVector(mol).get(0));
+		check("Atom_Vect.set", mol -> {
+			Atom_Vect atoms = new Atom_Vect(1);
+			atoms.set(0, mol.getAtomWithIdx(0));
+			return atoms;
+		});
+		check("Bond_Vect.add", mol -> bondVector(mol));
+		check("Bond_Vect.add.get", mol -> bondVector(mol).get(0));
+		check("Const_Bond_Vect.add", mol -> {
+			Const_Bond_Vect bonds = new Const_Bond_Vect();
+			bonds.add(mol.getBondWithIdx(0));
+			return bonds;
+		});
+		check("StereoGroup of an Atom_Vect", mol -> new StereoGroup(StereoGroupType.STEREO_OR,
+				atomVector(mol), new Bond_Vect()));
+		check("StereoGroup of a Bond_Vect", mol -> new StereoGroup(StereoGroupType.STEREO_OR,
+				atomVector(RWMol.MolFromSmiles("CC")), bondVector(mol)));
+	}
+
+	@Test
+	public void testStereoGroupVector() throws Exception {
+		check("StereoGroup_Vect.add", mol -> stereoGroupVector(mol));
+		check("StereoGroup_Vect.add.get", mol -> stereoGroupVector(mol).get(0));
+		check("StereoGroup_Vect.add.get.getAtoms",
+				mol -> stereoGroupVector(mol).get(0).getAtoms().get(0));
+		check("StereoGroup_Vect.set", mol -> {
+			StereoGroup_Vect groups = new StereoGroup_Vect(1);
+			groups.set(0, mol.getStereoGroups().get(0));
+			return groups;
+		});
+		// the vector contains copies
+		checkMember("StereoGroup_Vect.get", RWMol.MolFromSmiles("C[C@H](F)Cl |&1:1|"),
+				m -> stereoGroupVector(m), groups -> groups.get(0));
+	}
+
+	@Test
+	public void testVectorOfSeveralOwners() throws Exception {
+		Atom_Vect atoms = new Atom_Vect();
+		Held[] held = new Held[3];
+		for (int i = 0; i < held.length; i++) {
+			held[i] = take(mol -> {
+				atoms.add(mol.getAtomWithIdx(0));
+				return "";
+			});
+		}
+		Object[] member = new Object[1];
+		WeakReference<Atom> atom = takeMember(null, m -> new Atom(7), a -> {
+			atoms.add(a);
+			return "";
+		}, member);
+		for (Held h : held) {
+			check("Atom_Vect with several molecules", h);
+		}
+		assertNotNull("Atom_Vect does not keep a new atom alive", atom.get());
+		assertEquals(7, atoms.get(3).getAtomicNum());
+	}
+
+	// The references must not prevent the molecule from being released in the end
+	@Test
+	public void testSetOwnersAreReleased() throws Exception {
+		Held bond = take(mol -> Boolean.valueOf(ownedBond(mol).hasOwningMol()));
+		Held atoms = take(mol -> Long.valueOf(atomVector(mol).size()));
+		collectGarbage();
+		assertNull(bond.mol.get());
+		assertNull(atoms.mol.get());
+	}
+
 	// Without a molecule there is nothing to keep alive
 	@Test
 	public void testCopiesWithoutMolecule() {
