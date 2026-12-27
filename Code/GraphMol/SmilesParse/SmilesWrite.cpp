@@ -794,14 +794,14 @@ std::string MolToCXSmiles(const ROMol &romol,
         continue;
       }
 
-      // we want to preserve wiggly bond information for discovery by
-      // CXSmilesOps::get_bond_config_block
+      // Preserve the molfile CFG precedence in clear mode. In the absence
+      // of CFG, retain direction- or property-only unknown stereo.
       using RDKit::common_properties::_MolFileBondCfg;
-      // this is a wiggly bond
-      if (auto cfg = 0u;
-          Chirality::detail::hasUnknownStereoAnnotation(bond) ||
-          (bond->getPropIfPresent<unsigned int>(_MolFileBondCfg, cfg) &&
-           cfg == 2)) {
+      auto cfg = 0u;
+      const auto hasCfg =
+          bond->getPropIfPresent<unsigned int>(_MolFileBondCfg, cfg);
+      if (hasCfg ? cfg == 2
+                 : Chirality::detail::hasUnknownStereoAnnotation(bond)) {
         bond->setBondDir(Bond::BondDir::UNKNOWN);
       } else {
         if (bond->getBondDir() != Bond::BondDir::NONE) {
@@ -809,6 +809,9 @@ std::string MolToCXSmiles(const ROMol &romol,
         }
 
         bond->clearProp(_MolFileBondCfg);
+        // Do not let conflicting unknown-stereo metadata reintroduce the
+        // direction we just cleared. This is a temporary molecule copy.
+        bond->clearProp(common_properties::_UnknownStereo);
       }
     }
   }
@@ -1092,7 +1095,12 @@ std::string MolFragmentToCXSmiles(const ROMol &mol,
                                   const std::vector<std::string> *bondSymbols) {
   auto res = MolFragmentToSmiles(mol, params, atomsToUse, bondsToUse,
                                  atomSymbols, bondSymbols);
-  auto cxext = SmilesWrite::getCXExtensions(mol);
+  std::uint32_t flags = SmilesWrite::CXSmilesFields::CX_ALL;
+  if (!params.doIsomericSmiles) {
+    flags &= ~(SmilesWrite::CXSmilesFields::CX_ENHANCEDSTEREO |
+               SmilesWrite::CXSmilesFields::CX_BOND_CFG);
+  }
+  auto cxext = SmilesWrite::getCXExtensions(mol, flags);
   if (!cxext.empty()) {
     res += " " + cxext;
   }

@@ -753,6 +753,18 @@ TEST_CASE(
           "CC=CC");
   }
 
+  SECTION("fragment writer honors doIsomericSmiles") {
+    auto m = "CC=CC.O"_smiles;
+    REQUIRE(m);
+    setUnknown(*m, 1, 2, 0, 3);
+    const std::vector<int> atomsToUse{0, 1, 2, 3};
+    SmilesWriteParams ps;
+    const auto out = MolFragmentToCXSmiles(*m, ps, atomsToUse);
+    checkRoundTrip(out, 1, 1);
+    ps.doIsomericSmiles = false;
+    CHECK(MolFragmentToCXSmiles(*m, ps, atomsToUse) == "CC=CC");
+  }
+
   SECTION("ring STEREOANY uses ctu, not w") {
     auto m = "C1CC=CCCCC1"_smiles;
     REQUIRE(m);

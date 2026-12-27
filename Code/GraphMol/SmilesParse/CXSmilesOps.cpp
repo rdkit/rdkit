@@ -2248,21 +2248,6 @@ std::string get_bond_config_block(
         bd = Bond::BondDir::NONE;
     }
 
-    // Wiggly assignments have an explicit direction and start atom, so
-    // they do not require a conformer. This also covers _UnknownStereo
-    // annotations reserved by pickBondsToWedge().
-    if (!atropisomerOnly) {
-      const auto it = wedgeBonds.find(idx);
-      if (it != wedgeBonds.end() &&
-          it->second->getType() ==
-              Chirality::WedgeInfoType::WedgeInfoTypeWiggly) {
-        bd = Bond::BondDir::UNKNOWN;
-        wedgeStartAtomIdx = it->second->getIdx();
-      } else if (Chirality::detail::hasUnknownStereoAnnotation(bond)) {
-        bd = Bond::BondDir::UNKNOWN;
-      }
-    }
-
     if (atropisomerOnly && bd == Bond::BondDir::NONE) {
       continue;
     }
@@ -2374,6 +2359,21 @@ std::string get_bond_config_block(
 
           default:
             bd = Bond::BondDir::NONE;
+        }
+      }
+
+      // Explicit bond directions and molfile CFG values take precedence.
+      // Otherwise a wiggly assignment has a direction and start atom even
+      // without a conformer (including a synthetic STEREOANY annotation).
+      if (bd == Bond::BondDir::NONE) {
+        const auto it = wedgeBonds.find(idx);
+        if (it != wedgeBonds.end() &&
+            it->second->getType() ==
+                Chirality::WedgeInfoType::WedgeInfoTypeWiggly) {
+          bd = Bond::BondDir::UNKNOWN;
+          wedgeStartAtomIdx = it->second->getIdx();
+        } else if (Chirality::detail::hasUnknownStereoAnnotation(bond)) {
+          bd = Bond::BondDir::UNKNOWN;
         }
       }
 
