@@ -481,3 +481,17 @@ TEST_CASE("MaxMatchSteps: the number of steps of a search") {
   findMCS(mols, &p);
   CHECK(log.steps.back() == 78575);
 }
+
+TEST_CASE("MaxMatchSteps: StoreAll keeps an MCS which is an initial seed") {
+  const auto mols = toMols({"CCCC", "CCCC"});
+  MCSParameters p;
+  p.StoreAll = true;
+  p.InitialSeed = "CCC";
+  p.MaxMatchSteps = 1;
+  const auto res = findMCS(mols, &p);
+  CHECK(res.Canceled);
+  REQUIRE(res.NumBonds > 0);
+  REQUIRE(res.DegenerateSmartsQueryMolDict.size() == 1);
+  const auto &query = res.DegenerateSmartsQueryMolDict.begin()->second;
+  CHECK(query->getNumBonds() == res.NumBonds);
+}

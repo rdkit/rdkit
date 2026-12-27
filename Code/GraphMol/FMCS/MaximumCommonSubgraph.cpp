@@ -649,6 +649,17 @@ bool checkIfShouldAcceptMCS(const FMCS::MolFragment &f, const ROMol &query,
 }
 
 }  // namespace
+void MaximumCommonSubgraph::storeDegenerateMCS() {
+  std::vector<unsigned int> key(McsIdx.Bonds.size());
+  std::transform(McsIdx.Bonds.begin(), McsIdx.Bonds.end(), key.begin(),
+                 [](const auto bond) { return bond->getIdx(); });
+  std::sort(key.begin(), key.end());
+  MCS value(McsIdx);
+  value.QueryMolecule = QueryMolecule;
+  value.Targets = Targets;
+  DegenerateMcsMap[key] = value;
+}
+
 bool MaximumCommonSubgraph::growSeeds() {
   bool mcsFound = false;
   bool canceled = false;
@@ -727,15 +738,7 @@ bool MaximumCommonSubgraph::growSeeds() {
             if (!isDegenerateMCS) {
               DegenerateMcsMap.clear();
             }
-            std::vector<unsigned int> key(McsIdx.Bonds.size());
-            std::transform(McsIdx.Bonds.begin(), McsIdx.Bonds.end(),
-                           key.begin(),
-                           [](const auto bond) { return bond->getIdx(); });
-            std::sort(key.begin(), key.end());
-            MCS value(McsIdx);
-            value.QueryMolecule = QueryMolecule;
-            value.Targets = Targets;
-            DegenerateMcsMap[key] = value;
+            storeDegenerateMCS();
           }
         }
       }
@@ -1127,6 +1130,9 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
           McsIdx.Atoms = fs.MoleculeFragment.Atoms;
           McsIdx.Bonds = fs.MoleculeFragment.Bonds;
           McsIdx.Mappings = fs.MatchResult;
+          if (Parameters.StoreAll) {
+            storeDegenerateMCS();
+          }
         }
       }
       StepCounter.Enforce = false;
