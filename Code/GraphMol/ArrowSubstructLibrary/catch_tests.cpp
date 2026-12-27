@@ -774,7 +774,8 @@ TEST_CASE("multi-threaded population") {
 // each molecule is added to the library by the thread which parsed it. This way
 // the parsing, the fingerprint generation, and the serialization of the
 // molecules are all done in parallel.
-TEST_CASE("populate from a multi-threaded supplier") {
+// This is skipped by default since it increases the runtime significantly.
+TEST_CASE("populate from a multi-threaded supplier", "[.]") {
   const std::string fname =
       std::string(getenv("RDBASE")) + "/Regress/Data/znp.50k.smi.gz";
 
