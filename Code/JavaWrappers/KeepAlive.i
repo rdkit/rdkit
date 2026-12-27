@@ -257,9 +257,10 @@ KEEP_ALIVE_SET_OWNING_MOL(mol, void RDKit::SubstanceGroup::setOwningMol)
     swigOwners.set(i, owner);
   }
 
-  // only for the owner of a vector which isn't going to be changed any more
+  // a snapshot, later changes of the vector don't affect it
   Object swigAllOwners() {
-    return swigOwners.isEmpty() ? swigKeepAlive : new Object[] {swigKeepAlive, swigOwners};
+    return swigOwners.isEmpty() ? swigKeepAlive
+                                : new Object[] {swigKeepAlive, swigOwners.toArray()};
   }
 %}
 %typemap(javaout) ELEMENT *const & {

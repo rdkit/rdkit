@@ -480,6 +480,24 @@ public class LifetimeTests extends GraphMolTest {
 		});
 	}
 
+	// A StereoGroup takes over the owners of the vectors it is constructed from. The vectors
+	// can't be used after that, so this checks the owners without constructing a group
+	@Test
+	public void testOwnersOfVectorAreSnapshot() throws Exception {
+		check("owners of a cleared vector", mol -> {
+			Atom_Vect atoms = atomVector(mol);
+			Object owners = atoms.swigAllOwners();
+			atoms.clear();
+			return owners;
+		});
+		check("owners of a vector with a replaced element", mol -> {
+			Bond_Vect bonds = bondVector(mol);
+			Object owners = bonds.swigAllOwners();
+			bonds.set(0, RWMol.MolFromSmiles("CC").getBondWithIdx(0));
+			return owners;
+		});
+	}
+
 	// The references must not prevent the molecule from being released in the end
 	@Test
 	public void testSetOwnersAreReleased() throws Exception {
