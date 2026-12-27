@@ -3,6 +3,7 @@ package org.RDKit;
 import static org.junit.Assert.*;
 
 import java.lang.ref.WeakReference;
+import java.util.function.Function;
 
 import org.junit.Test;
 
@@ -214,6 +215,65 @@ public class LifetimeTests extends GraphMolTest {
 		check("new StereoGroup", mol -> new StereoGroup(StereoGroupType.STEREO_OR,
 				mol.getAtoms(), mol.getBonds()));
 		check("new SubstanceGroup", mol -> new SubstanceGroup(mol, "SUP"));
+	}
+
+	// Copies own their members, so those have to keep the copy alive, not only the molecule
+	private static <T> void checkMember(String name, RWMol mol, Function<RWMol, T> maker,
+			Function<T, Object> accessor) throws InterruptedException {
+		Object[] member = new Object[1];
+		WeakReference<T> owner = takeMember(mol, maker, accessor, member);
+		collectGarbage();
+		assertNotNull(name + " does not keep its owner alive", owner.get());
+		assertNotNull(member[0]);
+	}
+
+	private static <T> WeakReference<T> takeMember(RWMol mol, Function<RWMol, T> maker,
+			Function<T, Object> accessor, Object[] member) {
+		T owner = maker.apply(mol);
+		member[0] = accessor.apply(owner);
+		return new WeakReference<T>(owner);
+	}
+
+	@Test
+	public void testMembersOfCopiedConformer() throws Exception {
+		RWMol mol = RWMol.MolFromSmiles("CC");
+		mol.addConformer(new Conformer(mol.getNumAtoms()), true);
+		checkMember("Conformer.getAtomPos", mol, m -> new Conformer(m.getConformer()),
+				conf -> conf.getAtomPos(0));
+	}
+
+	@Test
+	public void testMembersOfConstructedStereoGroup() throws Exception {
+		RWMol mol = RWMol.MolFromSmiles("C[C@H](F)Cl |&1:1|");
+		checkMember("StereoGroup.getAtoms", mol,
+				m -> new StereoGroup(m.getStereoGroups().get(0)), group -> group.getAtoms());
+		checkMember("StereoGroup.getBonds", mol,
+				m -> new StereoGroup(m.getStereoGroups().get(0)), group -> group.getBonds());
+		checkMember("constructed StereoGroup.getAtoms", mol,
+				m -> new StereoGroup(StereoGroupType.STEREO_OR, m.getAtoms(), m.getBonds()),
+				group -> group.getAtoms());
+	}
+
+	@Test
+	public void testMembersOfCopiedSubstanceGroup() throws Exception {
+		RWMol mol = RWMol.MolFromMolBlock(SGROUP_MOL);
+		checkMember("SubstanceGroup.getCState", mol,
+				m -> new SubstanceGroup(RDKFuncs.getSubstanceGroupWithIdx(m, 0)),
+				group -> group.getCState(0));
+		checkMember("SubstanceGroup.getAttachPoint", mol,
+				m -> new SubstanceGroup(RDKFuncs.getSubstanceGroupWithIdx(m, 0)),
+				group -> group.getAttachPoint(0));
+	}
+
+	// A conformer added to a molecule belongs to it, so it has to refer to the molecule
+	@Test
+	public void testMembersOfAddedConformer() {
+		RWMol mol = RWMol.MolFromSmiles("CC");
+		Conformer conf = new Conformer(mol.getNumAtoms());
+		assertSame(conf, conf.getAtomPos(0).swigKeepAlive);
+		mol.addConformer(conf, true);
+		assertSame(conf, conf.getAtomPos(0).swigKeepAlive);
+		assertSame(mol, conf.swigKeepAlive);
 	}
 
 	// Without a molecule there is nothing to keep alive

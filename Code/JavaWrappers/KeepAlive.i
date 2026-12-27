@@ -112,8 +112,42 @@ KEEP_ALIVE_REF(const std::vector<int> &RDKit::Bond::getStereoAtoms,
 // it uses ("mol", "other", ...) are the parameters of the C++ constructors, and in
 // those without such a parameter they are the constants declared in the javacode.
 
-// Copies refer to the same molecule as the original. The constant for Conformer
-// is in Conformer.i
+// Copies refer to the same molecule as the original, but own their members. So the
+// members refer to the object they came from, which refers to the molecule.
+%define KEEP_ALIVE_OWNED_POINTER(SIG...)
+%typemap(javaout) SIG {
+    long cPtr = $jnicall;
+    if (cPtr == 0) {
+      return null;
+    }
+    $javaclassname res = new $javaclassname(cPtr, $owner);
+    res.swigKeepAlive = this;
+    return res;
+  }
+%enddef
+%define KEEP_ALIVE_OWNED_REF(SIG...)
+%typemap(javaout) SIG {
+    $javaclassname res = new $javaclassname($jnicall, $owner);
+    res.swigKeepAlive = this;
+    return res;
+  }
+%enddef
+KEEP_ALIVE_OWNED_REF(RDGeom::Point3D &RDKit::Conformer::getAtomPos,
+                     const RDGeom::Point3D &RDKit::Conformer::getAtomPos)
+KEEP_ALIVE_OWNED_POINTER(
+    const RDKit::SubstanceGroup::CState *RDKit::SubstanceGroup::getCState,
+    const RDKit::SubstanceGroup::AttachPoint *RDKit::SubstanceGroup::getAttachPoint)
+
+// Atoms and bonds lead back to the molecule, so to avoid a chain only the vectors
+// of a group which owns its memory refer to the group
+%typemap(javaout) const std::vector<RDKit::Atom*> &RDKit::StereoGroup::getAtoms,
+                  const std::vector<RDKit::Bond*> &RDKit::StereoGroup::getBonds {
+    $javaclassname res = new $javaclassname($jnicall, $owner);
+    res.swigKeepAlive = (swigKeepAlive != null && !swigCMemOwn) ? swigKeepAlive : this;
+    return res;
+  }
+
+// The members of Conformer are declared in Conformer.i
 %typemap(javaconstruct) RDKit::Conformer {
     this($imcall, true);
     if (other != null) {
