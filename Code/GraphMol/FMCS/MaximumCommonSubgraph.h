@@ -89,7 +89,8 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
   unsigned int getMaxNumberAtoms() const { return McsIdx.Atoms.size(); }
   bool checkIfMatchAndAppend(Seed &seed);
   bool match(Seed &seed);
-  bool matchStepRefused() const { return StepCounter.Refused; }
+  // returns false if MaxMatchSteps has been reached
+  bool countMatchStep() { return StepCounter.step(); }
   const MCSParameters &parameters() const { return Parameters; }
   MCSParameters &parameters() { return Parameters; }
 

@@ -177,8 +177,10 @@ struct RDKIT_FMCS_EXPORT MCSParameters {
   MCSAcceptanceFunction ShouldAcceptMCS = nullptr;
   void *ShouldAcceptMCSUserData = nullptr;
   std::string InitialSeed = "";  // user defined or empty string (default)
-  // Maximum number of atom pairs tested during substructure matching; 0 means
-  // no limit. Unlike Timeout, gives reproducible results. Generating the result
+  // Maximum number of steps of the search; 0 means no limit. Most steps are
+  // atom pairs tested during substructure matching, but creating a candidate
+  // and extending a known match by a bond are steps too.
+  // Unlike Timeout, gives reproducible results. Generating the result
   // additionally allows each molecule MaxMatchSteps, but at least
   // 10 * (atoms in the MCS) * (atoms in the molecule). The molecules which the
   // MCS has to match keep the mapping found by the search if that is not enough.

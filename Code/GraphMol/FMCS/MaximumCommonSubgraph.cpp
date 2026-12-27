@@ -64,6 +64,8 @@ void MaximumCommonSubgraph::init(size_t startIdx) {
   QueryBondLabels.clear();
   QueryAtomMatchTable.clear();
   QueryBondMatchTable.clear();
+  // the entries refer to atoms and bonds of the previous query molecule
+  HashCache.clear();
 #endif
 #ifdef DUP_SUBSTRUCT_CACHE
   DuplicateCache.clear();
@@ -302,8 +304,7 @@ bool MaximumCommonSubgraph::completeTargetMatches(Seed &seed) {
     return true;
   }
   StepCounter.Refused = StepCounter.Refused || refused;
-  // without a final match check the search itself has matched the targets
-  return !checked && !refused;
+  return false;
 }
 
 struct WeightedBond {

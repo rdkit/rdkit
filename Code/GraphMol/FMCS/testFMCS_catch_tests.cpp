@@ -479,7 +479,7 @@ TEST_CASE("MaxMatchSteps: the number of steps of a search") {
   p.ProgressCallback = logSteps;
   p.ProgressCallbackUserData = &log;
   findMCS(mols, &p);
-  CHECK(log.steps.back() == 78575);
+  CHECK(log.steps.back() == 79673);
 }
 
 TEST_CASE("MaxMatchSteps: StoreAll keeps an MCS which is an initial seed") {
@@ -597,5 +597,60 @@ TEST_CASE("an InitialSeed rejected by the final match check is ignored") {
     // MCS than the search without a seed
     p.InitialSeed = "C(=O)NCC";
     CHECK(findMCS(mols, &p).NumBonds == 8);
+  }
+}
+
+TEST_CASE("MaxMatchSteps: combinations of new bonds are counted") {
+  // The InitialSeed is the chain of quaternary atoms, which has 16 outgoing
+  // bonds. Adding all of them leads to the MCS. The other 2^16 combinations are
+  // too small, so they are skipped without matching anything.
+  std::string smiles = "CC(C)(C)";
+  std::string seed = "[CH0]";
+  for (unsigned int i = 0; i < 6; ++i) {
+    smiles += "C(C)(C)";
+    seed += "[CH0]";
+  }
+  const auto mols = toMols({smiles + "CCCO", smiles + "CCCN"});
+  StepLog log;
+  MCSParameters p;
+  p.InitialSeed = seed;
+  p.ProgressCallback = logSteps;
+  p.ProgressCallbackUserData = &log;
+  const auto full = findMCS(mols, &p);
+  CHECK(!full.Canceled);
+  CHECK(full.NumBonds == mols[0]->getNumBonds() - 1);
+  REQUIRE(!log.steps.empty());
+  CHECK(log.steps.back() > (1U << 16));
+
+  p.MaxMatchSteps = 20000;
+  const auto res = findMCS(mols, &p);
+  CHECK(res.Canceled);
+  CHECK(res.NumBonds == full.NumBonds);
+}
+
+TEST_CASE("Threshold and StoreAll: every MCS matches enough molecules") {
+  // what has been found for one query molecule is not valid for the next one
+  const auto mols =
+      toMols({"C[2CH2][3CH2]C", "[2CH2]CC[2CH2][3CH2][3CH2]", "C[3CH2]CC"});
+  MCSParameters p;
+  p.AtomTyper = MCSAtomCompareIsotopes;
+  p.Threshold = 0.5;
+  p.StoreAll = true;
+  for (unsigned int limit : {0, 1000000}) {
+    INFO(limit);
+    p.MaxMatchSteps = limit;
+    const auto res = findMCS(mols, &p);
+    CHECK(!res.Canceled);
+    CHECK(res.NumBonds == 2);
+    CHECK(!res.DegenerateSmartsQueryMolDict.empty());
+    for (const auto &[smarts, query] : res.DegenerateSmartsQueryMolDict) {
+      INFO(smarts);
+      const auto numMatched =
+          std::count_if(mols.begin(), mols.end(), [&query](const auto &mol) {
+            MatchVectType match;
+            return SubstructMatch(*mol, *query, match);
+          });
+      CHECK(numMatched >= 2);
+    }
   }
 }
