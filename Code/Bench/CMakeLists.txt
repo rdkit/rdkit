@@ -1,4 +1,5 @@
 add_executable(bench EXCLUDE_FROM_ALL bench_common.cpp
+  bitops.cpp
   descriptors.cpp
   fingerprint.cpp
   meta.cpp
@@ -12,6 +13,7 @@ add_executable(bench EXCLUDE_FROM_ALL bench_common.cpp
 )
 target_link_libraries(bench rdkitCatch
   CIPLabeler
+  DataStructs
   Descriptors
   Fingerprints
   SmilesParse
