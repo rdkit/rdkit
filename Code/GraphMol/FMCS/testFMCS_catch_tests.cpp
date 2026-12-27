@@ -654,3 +654,29 @@ TEST_CASE("Threshold and StoreAll: every MCS matches enough molecules") {
     }
   }
 }
+
+TEST_CASE("MaxMatchSteps: finding the InitialSeed in the query is limited") {
+  // Matching the odd-sized ring against the grid practically never ends. If the
+  // limit stops working, this test hangs.
+  const std::vector<ROMOL_SPTR> mols{squareGrid(8), squareGrid(8)};
+  const std::string ring = "C1" + std::string(21, 'C') + "C1";
+  // a recursive query is matched separately, before the seed itself
+  for (const auto &seed : {ring, "[$(" + ring + ")]C"}) {
+    INFO(seed);
+    for (unsigned int limit : {1, 100000}) {
+      INFO(limit);
+      MCSParameters p;
+      p.InitialSeed = seed;
+      p.MaxMatchSteps = limit;
+      const auto res = findMCS(mols, &p);
+      CHECK(res.Canceled);
+      // there is no seed, so only a single bond is left
+      CHECK(res.NumBonds == 1);
+      REQUIRE(res.QueryMol);
+      for (const auto &mol : mols) {
+        MatchVectType match;
+        CHECK(SubstructMatch(*mol, *res.QueryMol, match));
+      }
+    }
+  }
+}

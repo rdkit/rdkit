@@ -244,13 +244,13 @@ bool isCompleteMapping(const TargetMatch &mapping, const Seed &seed) {
 }
 }  // namespace
 
-MatchStepCounter MaximumCommonSubgraph::resultMatchCounter(
-    unsigned int numAtoms, const Target &target) const {
+MatchStepCounter MaximumCommonSubgraph::separateMatchCounter(
+    unsigned int numAtoms, const ROMol &mol) const {
   MatchStepCounter counter;
   if (Parameters.MaxMatchSteps) {
     // the lower bound keeps a small limit from spoiling the result
     const std::uint64_t minSteps = std::uint64_t{10} * numAtoms *
-                                   target.Molecule->getNumAtoms();
+                                   mol.getNumAtoms();
     // saturates instead of being truncated
     counter.Limit = static_cast<unsigned int>(std::min<std::uint64_t>(
         std::max<std::uint64_t>(Parameters.MaxMatchSteps, minSteps),
@@ -282,7 +282,7 @@ bool MaximumCommonSubgraph::completeTargetMatches(Seed &seed) {
     if (!matched) {
       // the steps of the search must not be affected by this
       auto searchCounter = StepCounter;
-      StepCounter = resultMatchCounter(seed.getNumAtoms(), target);
+      StepCounter = separateMatchCounter(seed.getNumAtoms(), *target.Molecule);
       matched = !checked && !mapping.empty() &&
                 matchIncrementalFast(seed, itarget);
       if (!matched) {
@@ -344,8 +344,19 @@ void MaximumCommonSubgraph::makeInitialSeeds() {
         static_cast<const ROMol *>(SmartsToMol(Parameters.InitialSeed)));
     // make a set of of seed as indices and pointers to current query
     // molecule items based on matching results
-    std::vector<MatchVectType> matching_substructs;
-    SubstructMatch(*QueryMolecule, *initialSeedMolecule, matching_substructs);
+    // This gets an allowance of its own, so a small limit does not lose a seed
+    // which is easy to find. The matches found until then are used.
+    auto counter = separateMatchCounter(initialSeedMolecule->getNumAtoms(),
+                                        *QueryMolecule);
+    SubstructMatchParameters matchParams;
+    if (Parameters.MaxMatchSteps) {
+      matchParams.extraAtomCheck = [&counter](const Atom &, const Atom &) {
+        return counter.step();
+      };
+    }
+    const auto matching_substructs =
+        SubstructMatch(*QueryMolecule, *initialSeedMolecule, matchParams);
+    StepCounter.Refused = StepCounter.Refused || counter.Refused;
     // loop throw all fragments of Query matched to initial seed
     for (const auto &ms : matching_substructs) {
       Seed seed;
@@ -826,7 +837,7 @@ MaximumCommonSubgraph::generateResultSMARTSAndQueryMol(
       match_V_t match;  // THERE IS NO Bonds match INFO !!!!
       // each target gets an allowance of its own, which does not depend on what
       // the search has used
-      auto counter = resultMatchCounter(seed.getNumAtoms(), tag);
+      auto counter = separateMatchCounter(seed.getNumAtoms(), *tag.Molecule);
       bool target_matched = SubstructMatchCustomTable(
           tag.Topology, *tag.Molecule, seed.Topology, *QueryMolecule,
           tag.AtomMatchTable, tag.BondMatchTable, &Parameters, &match,

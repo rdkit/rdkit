@@ -113,9 +113,10 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
   bool matchIncrementalFast(Seed &seed, unsigned int itarget);
   // true if complete matches are checked, e.g. for chirality
   bool hasFinalMatchCheck() const;
-  // allowance for a match needed to describe the result, not part of the search
-  MatchStepCounter resultMatchCounter(unsigned int numAtoms,
-                                      const Target &target) const;
+  // allowance for a match which is not part of the search: finding the
+  // InitialSeed in the query or describing the result
+  MatchStepCounter separateMatchCounter(unsigned int numAtoms,
+                                        const ROMol &mol) const;
   // matches the targets still needed for the MCS; false if given up
   bool completeTargetMatches(Seed &seed);
 };
