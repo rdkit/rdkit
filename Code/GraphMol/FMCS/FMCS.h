@@ -179,7 +179,8 @@ struct RDKIT_FMCS_EXPORT MCSParameters {
   std::string InitialSeed = "";  // user defined or empty string (default)
   // Maximum number of search steps, mostly tested atom pairs; 0 means no limit.
   // Unlike Timeout, gives reproducible results. Finding the InitialSeed and
-  // generating the result have separate limits of at least this size.
+  // matching each MCS candidate to a molecule once more to describe it have
+  // separate limits of at least this size, so the total can be larger.
   unsigned int MaxMatchSteps = 0;
   void setMCSAtomTyperFromEnum(AtomComparator atomComp);
   void setMCSAtomTyperFromConstChar(const char *atomComp);

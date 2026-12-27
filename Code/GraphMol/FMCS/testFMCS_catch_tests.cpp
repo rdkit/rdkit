@@ -8,12 +8,14 @@
 //  of the RDKit source tree.
 
 #include <algorithm>
+#include <limits>
 #include <set>
 
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/Substruct/SubstructMatch.h>
 
 #include "FMCS.h"
+#include "SubstructMatchCustom.h"
 
 #include <catch2/catch_all.hpp>
 
@@ -736,4 +738,21 @@ TEST_CASE("MaxMatchSteps: switching the query molecule takes no steps") {
   const auto res = findMCS(mols, &p);
   CHECK(res.NumBonds == 3);
   CHECK(!res.Canceled);
+}
+
+TEST_CASE("MaxMatchSteps: the number of steps does not wrap around") {
+  const auto maxCount = std::numeric_limits<unsigned int>::max();
+  FMCS::MatchStepCounter counter;
+  counter.Count = maxCount - 1;
+  CHECK(counter.step());
+  CHECK(counter.Count == maxCount);
+  // there is no limit, so the search goes on
+  CHECK(counter.step());
+  CHECK(counter.Count == maxCount);
+  CHECK(!counter.Refused);
+
+  counter.Limit = maxCount;
+  counter.Enforce = true;
+  CHECK(!counter.step());
+  CHECK(counter.Refused);
 }

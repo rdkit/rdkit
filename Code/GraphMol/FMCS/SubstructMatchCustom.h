@@ -35,7 +35,9 @@ struct MatchStepCounter {
       Refused = true;
       return false;
     }
-    ++Count;
+    if (Count < std::numeric_limits<unsigned int>::max()) {
+      ++Count;  // does not wrap around in a long search without a limit
+    }
     return true;
   }
 };
