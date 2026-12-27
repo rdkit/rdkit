@@ -44,6 +44,8 @@
 
 %typemap(javacode) RDKit::Conformer %{
   Object swigKeepAlive;
+  // used by the javaconstruct typemap in KeepAlive.i
+  private static final Conformer other = null;
   public void setSwigCMemOwn(boolean cMemoryOwn) {
     swigCMemOwn = cMemoryOwn;
   }

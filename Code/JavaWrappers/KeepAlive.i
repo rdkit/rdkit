@@ -65,11 +65,11 @@
   }
 %enddef
 
-// Conformer and ROMol declare the member in their own javacode
+// Conformer and ROMol declare the member in their own javacode,
+// StereoGroup and SubstanceGroup do it below
 KEEP_ALIVE_MEMBER(RDKit::Atom)
 KEEP_ALIVE_MEMBER(RDKit::Bond)
 KEEP_ALIVE_MEMBER(RDKit::RingInfo)
-KEEP_ALIVE_MEMBER(RDKit::StereoGroup)
 KEEP_ALIVE_MEMBER(RDKit::AtomMonomerInfo)
 KEEP_ALIVE_MEMBER(RDGeom::Point3D)
 KEEP_ALIVE_MEMBER(std::vector<RDKit::Atom*>)
@@ -79,7 +79,6 @@ KEEP_ALIVE_MEMBER(std::vector<RDKit::StereoGroup>)
 KEEP_ALIVE_MEMBER(std::vector<int>)
 KEEP_ALIVE_MEMBER(std::map<int,RDGeom::Point3D>)
 KEEP_ALIVE_MEMBER(RDKit::Canon::MolStackUnion)
-KEEP_ALIVE_MEMBER(RDKit::SubstanceGroup)
 KEEP_ALIVE_MEMBER(RDKit::SubstanceGroup::CState)
 KEEP_ALIVE_MEMBER(RDKit::SubstanceGroup::AttachPoint)
 
@@ -108,10 +107,51 @@ KEEP_ALIVE_SHARED_REF(ROMol, RDKit::ROMol &RDKit::Atom::getOwningMol,
 KEEP_ALIVE_REF(const std::vector<int> &RDKit::Bond::getStereoAtoms,
                std::vector<int> &RDKit::Bond::getStereoAtoms)
 
-// Iterators point into the molecule too, also when they are created from Java.
+// Objects created from Java can point into a molecule too.
 // The javaconstruct typemap is shared by all constructors of a class. The names
-// "mol" and "other" are the parameters of the C++ constructors, and in those
-// without such a parameter they are the constants declared here.
+// it uses ("mol", "other", ...) are the parameters of the C++ constructors, and in
+// those without such a parameter they are the constants declared in the javacode.
+
+// Copies refer to the same molecule as the original. The constant for Conformer
+// is in Conformer.i
+%typemap(javaconstruct) RDKit::Conformer {
+    this($imcall, true);
+    if (other != null) {
+      swigKeepAlive = other.swigKeepAlive;
+    }
+  }
+
+%typemap(javacode) RDKit::StereoGroup %{
+  Object swigKeepAlive;
+  private static final StereoGroup other = null;
+  private static final Atom_Vect atoms = null;
+  private static final Bond_Vect bonds = null;
+%}
+%typemap(javaconstruct) RDKit::StereoGroup {
+    this($imcall, true);
+    if (other != null) {
+      swigKeepAlive = other.swigKeepAlive;
+    } else if (atoms != null && atoms.swigKeepAlive != null) {
+      swigKeepAlive = atoms.swigKeepAlive;
+    } else if (bonds != null) {
+      swigKeepAlive = bonds.swigKeepAlive;
+    }
+  }
+
+%typemap(javacode) RDKit::SubstanceGroup %{
+  Object swigKeepAlive;
+  private static final SubstanceGroup other = null;
+  private static final ROMol owning_mol = null;
+%}
+%typemap(javaconstruct) RDKit::SubstanceGroup {
+    this($imcall, true);
+    if (other != null) {
+      swigKeepAlive = other.swigKeepAlive;
+    } else if (owning_mol != null) {
+      swigKeepAlive = (owning_mol.swigKeepAlive != null) ? owning_mol.swigKeepAlive : owning_mol;
+    }
+  }
+
 %define KEEP_ALIVE_ITERATOR(TYPE...)
 %typemap(javacode) TYPE %{
   Object swigKeepAlive;

@@ -200,6 +200,31 @@ public class LifetimeTests extends GraphMolTest {
 				takeSubstanceGroup(mol -> RDKFuncs.getSubstanceGroupWithIdx(mol, 0).getCState(0)));
 	}
 
+	// Copies point into the same molecule as the original
+	@Test
+	public void testCopies() throws Exception {
+		check("copied StereoGroup", mol -> new StereoGroup(mol.getStereoGroups().get(0)));
+		check("copied StereoGroup.getAtoms",
+				mol -> new StereoGroup(mol.getStereoGroups().get(0)).getAtoms().get(0));
+		check("copied Conformer", mol -> new Conformer(mol.getConformer()));
+		check("copied Conformer.getOwningMol",
+				mol -> new Conformer(mol.getConformer()).getOwningMol());
+		check("copied SubstanceGroup", takeSubstanceGroup(
+				mol -> new SubstanceGroup(RDKFuncs.getSubstanceGroupWithIdx(mol, 0))));
+		check("new StereoGroup", mol -> new StereoGroup(StereoGroupType.STEREO_OR,
+				mol.getAtoms(), mol.getBonds()));
+		check("new SubstanceGroup", mol -> new SubstanceGroup(mol, "SUP"));
+	}
+
+	// Without a molecule there is nothing to keep alive
+	@Test
+	public void testCopiesWithoutMolecule() {
+		Conformer conf = new Conformer(new Conformer(3));
+		assertNull(conf.swigKeepAlive);
+		assertFalse(conf.hasOwningMol());
+		assertNull(new StereoGroup(new StereoGroup()).swigKeepAlive);
+	}
+
 	@Test
 	public void testAddedConformer() throws Exception {
 		check("addConformer", mol -> {
