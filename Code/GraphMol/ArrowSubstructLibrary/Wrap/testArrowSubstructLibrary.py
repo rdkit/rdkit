@@ -35,6 +35,13 @@ def load_tests(loader, tests, ignore):
     test = parser.get_doctest(rdASL.ArrowSubstructLibrary.__doc__, {}, 'ArrowSubstructLibrary',
                               None, None)
     tests.addTest(doctest.DocTestCase(test))
+  # only use the examples, Boost.Python adds signatures to the docstrings
+  doc = rdASL.BuildSortedArrowSubstructLibrary.__doc__
+  start = doc.index('>>>')
+  doc = doc[doc.rindex('\n', 0, start) + 1:doc.index("'CCCO']", start) + len("'CCCO']")]
+  test = doctest.DocTestParser().get_doctest(doc, {}, 'BuildSortedArrowSubstructLibrary', None,
+                                             None)
+  tests.addTest(doctest.DocTestCase(test))
   return tests
 
 
@@ -325,6 +332,57 @@ class TestCase(unittest.TestCase):
       rdASL.ArrowSubstructLibrary(table, opts)
     with self.assertRaises(TypeError):
       rdASL.ArrowSubstructLibrary(42)
+
+  def testBuildSorted(self):
+    # sorted() is also stable
+    expected = [
+      m.GetProp('SMILES') for m in sorted(self.mols, key=lambda m: m.GetNumHeavyAtoms())
+    ]
+    self.assertNotEqual(expected, [m.GetProp('SMILES') for m in self.mols])
+    opts = rdASL.ArrowSubstructLibraryOptions()
+    opts.keyColumns = ['SMILES']
+    opts.batchSize = 50
+    sdf = os.path.join(RDConfig.RDDataDir, 'NCI', 'first_200.props.sdf')
+    with tempfile.TemporaryDirectory() as tdir:
+      fname = os.path.join(tdir, 'sorted.arrow')
+      sources = (
+        lambda: self.mols,
+        lambda: Chem.SDMolSupplier(sdf),
+        lambda: Chem.ForwardSDMolSupplier(sdf),
+        # Nones are ignored, the same molecule can be there more than once
+        lambda: (m for pr in zip(self.mols, [None] * len(self.mols)) for m in pr),
+      )
+      for source in sources:
+        for kwargs in ({}, dict(maxBufferSize=1, numThreads=1), dict(maxBufferSize=20000,
+                                                                     tempDir=tdir, numThreads=4)):
+          lib = rdASL.BuildSortedArrowSubstructLibrary(source(), fname, opts, **kwargs)
+          self.assertEqual(os.listdir(tdir), ['sorted.arrow'])
+          self.assertEqual(len(lib), len(self.mols))
+          self.assertEqual(lib.GetKeys(range(len(lib))), expected)
+          self.assertEqual(lib.CountMatches(self.query), 11)
+          del lib
+      lib = rdASL.ArrowSubstructLibrary.FromFile(fname)
+      self.assertEqual(lib.GetKeys(range(len(lib))), expected)
+      del lib
+
+      lib = rdASL.BuildSortedArrowSubstructLibrary([self.mols[0]] * 1000, fname, numThreads=4)
+      self.assertEqual(len(lib), 1000)
+      del lib
+      os.unlink(fname)
+
+      # errors in the Python code are passed through
+      def badSource():
+        yield from self.mols
+        raise KeyError('from the generator')
+
+      for kwargs in ({}, dict(maxBufferSize=1)):
+        with self.assertRaisesRegex(KeyError, 'from the generator'):
+          rdASL.BuildSortedArrowSubstructLibrary(badSource(), fname, **kwargs)
+        with self.assertRaises(Exception):
+          rdASL.BuildSortedArrowSubstructLibrary(self.mols + ['CCO'], fname, **kwargs)
+      with self.assertRaises(TypeError):
+        rdASL.BuildSortedArrowSubstructLibrary(3, fname)
+      self.assertEqual(os.listdir(tdir), [])
 
 
 if __name__ == '__main__':

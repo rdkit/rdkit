@@ -16,8 +16,10 @@
 #include <RDGeneral/BadFileException.h>
 #include <RDGeneral/Exceptions.h>
 #include <RDGeneral/Invariant.h>
+#include <RDGeneral/RDThreads.h>
 
 #include <arrow/array.h>
+#include <arrow/array/concatenate.h>
 #include <arrow/builder.h>
 #include <arrow/io/file.h>
 #include <arrow/io/memory.h>
@@ -37,11 +39,16 @@
 #include <algorithm>
 #include <array>
 #include <charconv>
+#include <deque>
 #include <filesystem>
+#include <future>
 #include <limits>
+#include <map>
 #include <mutex>
+#include <random>
 #include <shared_mutex>
 #include <set>
+#include <sstream>
 #include <string_view>
 #include <system_error>
 
@@ -82,12 +89,15 @@ T check(arrow::Result<T> result) {
   check(result.status());
   return std::move(result).ValueUnsafe();
 }
+void checkFile(const arrow::Status &status, const std::string &filename) {
+  if (!status.ok()) {
+    throw BadFileException("Problems with file " + filename + ": " +
+                           status.ToString());
+  }
+}
 template <typename T>
 T checkFile(arrow::Result<T> result, const std::string &filename) {
-  if (!result.ok()) {
-    throw BadFileException("Problems with file " + filename + ": " +
-                           result.status().ToString());
-  }
+  checkFile(result.status(), filename);
   return std::move(result).ValueUnsafe();
 }
 
@@ -267,6 +277,14 @@ struct ArrowSubstructContents {
     std::string mol;
     std::string fp;
     std::vector<std::optional<std::string>> keys;
+
+    size_t numBytes() const {
+      auto res = mol.size() + fp.size();
+      for (const auto &key : keys) {
+        res += key ? key->size() : 0;
+      }
+      return res;
+    }
   };
   static constexpr unsigned int blockSize = 1024;
   using Block = std::array<Row, blockSize>;
@@ -425,8 +443,12 @@ class ArrowSubstructStore {
     return res;
   }
 
-  unsigned int addMol(const ROMol &mol) {
-    // do all of the slow work before acquiring the lock
+  //! Arrow uses 32bit offsets for binary and utf8 arrays, so the amount of data
+  //! in a single batch is limited to 2GB. Stay well below that.
+  static constexpr size_t maxBatchBytes = size_t{1} << 30;
+
+  //! generates the data for a molecule, this is the slow part of adding one
+  Contents::Row makeRow(const ROMol &mol) const {
     Contents::Row row;
     if (d_options.molFormat == Options::MolFormat::Pickle) {
       MolPickler::pickleMol(mol, row.mol);
@@ -437,16 +459,60 @@ class ArrowSubstructStore {
       std::unique_ptr<ExplicitBitVect> fp(d_fpGenerator->makeFingerprint(mol));
       row.fp = BitVectToBinaryText(*fp);
     }
-    size_t numBytes = row.mol.size() + row.fp.size();
     for (const auto &column : d_options.keyColumns) {
       std::string value;
       if (mol.getPropIfPresent(column, value)) {
-        numBytes += value.size();
         row.keys.emplace_back(std::move(value));
       } else {
         row.keys.emplace_back(std::nullopt);
       }
     }
+    return row;
+  }
+
+  //! creates a batch from numRows rows. getRow is called with the index of a
+  //! row and returns a reference to it
+  template <typename GetRow>
+  std::shared_ptr<arrow::RecordBatch> makeBatch(int64_t numRows,
+                                                GetRow getRow) const {
+    arrow::ArrayVector columns;
+
+    // append is called with the builder and each of the rows
+    auto addColumn = [&](auto &&builder, auto append) {
+      check(builder.Reserve(numRows));
+      for (int64_t i = 0; i < numRows; ++i) {
+        check(append(builder, getRow(i)));
+      }
+      columns.push_back(check(builder.Finish()));
+    };
+    auto appendMol = [](auto &builder, const Contents::Row &row) {
+      return builder.Append(row.mol);
+    };
+    if (d_options.molFormat == Options::MolFormat::Pickle) {
+      addColumn(arrow::BinaryBuilder(), appendMol);
+    } else {
+      addColumn(arrow::StringBuilder(), appendMol);
+    }
+    if (hasFingerprints(d_options)) {
+      addColumn(arrow::FixedSizeBinaryBuilder(d_schema->field(1)->type()),
+                [](auto &builder, const Contents::Row &row) {
+                  return builder.Append(row.fp);
+                });
+    }
+    for (size_t which = 0; which < d_options.keyColumns.size(); ++which) {
+      addColumn(arrow::StringBuilder(),
+                [which](auto &builder, const Contents::Row &row) {
+                  const auto &key = row.keys[which];
+                  return key ? builder.Append(*key) : builder.AppendNull();
+                });
+    }
+    return arrow::RecordBatch::Make(d_schema, numRows, std::move(columns));
+  }
+
+  unsigned int addMol(const ROMol &mol) {
+    // do all of the slow work before acquiring the lock
+    auto row = makeRow(mol);
+    const auto numBytes = row.numBytes();
 
     const std::unique_lock lock(d_mutex);
     checkSize(1);
@@ -481,10 +547,6 @@ class ArrowSubstructStore {
   }
 
  private:
-  // Arrow uses 32bit offsets for binary and utf8 arrays, so the amount of data
-  // in a single batch is limited to 2GB. Stay well below that.
-  static constexpr size_t maxBatchBytes = size_t{1} << 30;
-
   void checkSize(int64_t numToAdd) const {
     if (numToAdd >
         static_cast<int64_t>(std::numeric_limits<unsigned int>::max() -
@@ -521,39 +583,10 @@ class ArrowSubstructStore {
 
   std::shared_ptr<arrow::RecordBatch> pendingToBatch(
       const Contents &contents) const {
-    const auto numRows = contents.size - contents.numBatched;
-    arrow::ArrayVector columns;
-
-    // append is called with the builder and each of the rows
-    auto addColumn = [&](auto &&builder, auto append) {
-      check(builder.Reserve(numRows));
-      for (auto i = 0u; i < numRows; ++i) {
-        check(append(builder, contents.pendingRow(i)));
-      }
-      columns.push_back(check(builder.Finish()));
-    };
-    auto appendMol = [](auto &builder, const Contents::Row &row) {
-      return builder.Append(row.mol);
-    };
-    if (d_options.molFormat == Options::MolFormat::Pickle) {
-      addColumn(arrow::BinaryBuilder(), appendMol);
-    } else {
-      addColumn(arrow::StringBuilder(), appendMol);
-    }
-    if (hasFingerprints(d_options)) {
-      addColumn(arrow::FixedSizeBinaryBuilder(d_schema->field(1)->type()),
-                [](auto &builder, const Contents::Row &row) {
-                  return builder.Append(row.fp);
-                });
-    }
-    for (size_t which = 0; which < d_options.keyColumns.size(); ++which) {
-      addColumn(arrow::StringBuilder(),
-                [which](auto &builder, const Contents::Row &row) {
-                  const auto &key = row.keys[which];
-                  return key ? builder.Append(*key) : builder.AppendNull();
-                });
-    }
-    return arrow::RecordBatch::Make(d_schema, numRows, std::move(columns));
+    return makeBatch(contents.size - contents.numBatched,
+                     [&contents](int64_t i) -> const Contents::Row & {
+                       return contents.pendingRow(static_cast<unsigned int>(i));
+                     });
   }
 
   void flush() {
@@ -723,6 +756,288 @@ std::shared_ptr<arrow::Table> tableFromFile(const std::string &filename,
   }
   return checkFile(readIPCFile(file), filename);
 }
+
+//! Removes a file when it goes out of scope
+class FileRemover {
+ public:
+  explicit FileRemover(std::string filename)
+      : d_filename(std::move(filename)) {}
+  FileRemover(const FileRemover &) = delete;
+  FileRemover &operator=(const FileRemover &) = delete;
+  ~FileRemover() {
+    if (!d_filename.empty()) {
+      std::error_code ec;
+      std::filesystem::remove(d_filename, ec);
+    }
+  }
+  void release() { d_filename.clear(); }
+
+ private:
+  std::string d_filename;
+};
+
+//! Calls write() with an output stream and then replaces filename with the
+//! results. An existing file is not modified if there are problems.
+/*!
+  A library may be using a memory map of the file which is being written.
+  Overwriting that would pull the rug out from under it, so write to a temporary
+  file and move that into place when finished.
+*/
+template <typename Write>
+void writeAndReplace(const std::string &filename, Write write) {
+  const auto tmpName = filename + ".tmp";
+  auto output = checkFile(arrow::io::FileOutputStream::Open(tmpName), tmpName);
+  FileRemover remover(tmpName);
+  std::string error;
+  try {
+    auto status = write(output);
+    if (status.ok()) {
+      status = output->Close();
+    }
+    if (!status.ok()) {
+      error = status.ToString();
+    }
+  } catch (...) {
+    // open files can't be removed on every platform
+    output.reset();
+    throw;
+  }
+  output.reset();
+  if (error.empty()) {
+    std::error_code ec;
+    std::filesystem::rename(tmpName, filename, ec);
+    if (!ec) {
+      remover.release();
+      return;
+    }
+    error = ec.message();
+  }
+  throw BadFileException("Problems writing file " + filename + ": " + error);
+}
+
+// ---------------------------
+// Sorting
+
+//! Combines batches so that the ones which are written have the right size
+class BatchCombiner {
+ public:
+  BatchCombiner(arrow::ipc::RecordBatchWriter &writer, int64_t maxRows,
+                size_t maxBytes, const std::string &filename)
+      : d_writer(writer),
+        d_maxRows(maxRows),
+        d_maxBytes(maxBytes),
+        d_filename(filename) {}
+
+  void add(const std::shared_ptr<arrow::RecordBatch> &batch) {
+    int64_t start = 0;
+    while (start < batch->num_rows()) {
+      auto slice = batch->Slice(start, d_maxRows - d_numRows);
+      const auto numBytes = getNumBytes(*slice);
+      if (d_numBytes && d_numBytes + numBytes > d_maxBytes) {
+        flush();
+        continue;  // there is now space for more rows
+      }
+      start += slice->num_rows();
+      d_numRows += slice->num_rows();
+      d_numBytes += numBytes;
+      d_batches.push_back(std::move(slice));
+      if (d_numRows >= d_maxRows) {
+        flush();
+      }
+    }
+  }
+
+  void flush() {
+    if (d_batches.empty()) {
+      return;
+    }
+    auto batch = d_batches.front();
+    if (d_batches.size() > 1) {
+      arrow::ArrayVector columns;
+      for (auto i = 0; i < batch->num_columns(); ++i) {
+        arrow::ArrayVector pieces;
+        for (const auto &piece : d_batches) {
+          pieces.push_back(piece->column(i));
+        }
+        columns.push_back(check(arrow::Concatenate(pieces)));
+      }
+      batch = arrow::RecordBatch::Make(batch->schema(), d_numRows,
+                                       std::move(columns));
+    }
+    checkFile(d_writer.WriteRecordBatch(*batch), d_filename);
+    d_batches.clear();
+    d_numRows = 0;
+    d_numBytes = 0;
+  }
+
+ private:
+  static size_t getNumBytes(const arrow::RecordBatch &batch) {
+    int64_t res = 0;
+    for (const auto &column : batch.columns()) {
+      if (const auto *fps =
+              dynamic_cast<const arrow::FixedSizeBinaryArray *>(column.get())) {
+        res += fps->length() * fps->byte_width();
+      } else {
+        res += static_cast<const arrow::BinaryArray &>(*column)
+                   .total_values_length();
+      }
+    }
+    return static_cast<size_t>(res);
+  }
+
+  arrow::ipc::RecordBatchWriter &d_writer;
+  int64_t d_maxRows;
+  size_t d_maxBytes;
+  std::string d_filename;
+
+  arrow::RecordBatchVector d_batches;
+  int64_t d_numRows = 0;
+  size_t d_numBytes = 0;
+};
+
+//! Sorts rows by the number of heavy atoms using a limited amount of memory
+/*!
+  Rows are collected in a buffer. Each time that is full it is sorted and
+  written to a temporary file. There are only a limited number of different
+  values for the number of heavy atoms, so we make sure that every batch in that
+  file only has rows with the same value and keep track of which batches belong
+  to each value. The sorted output can then be generated by simply reading the
+  batches in the right order, there's no need to merge anything.
+*/
+class HeavyAtomSorter {
+ public:
+  struct Item {
+    unsigned int numHeavyAtoms;
+    Contents::Row row;
+  };
+
+  HeavyAtomSorter(const Store &store, size_t maxBufferSize,
+                  std::string tempFilename)
+      : d_store(store),
+        d_maxBufferSize(maxBufferSize),
+        d_maxBatchBytes(std::min(maxBufferSize, Store::maxBatchBytes)),
+        d_tempFilename(std::move(tempFilename)) {}
+
+  void add(Item item) {
+    d_bufferSize += item.row.numBytes() + sizeof(Item) +
+                    item.row.keys.capacity() * sizeof(item.row.keys[0]);
+    d_buffer.push_back(std::move(item));
+    if (d_bufferSize > d_maxBufferSize) {
+      spill();
+    }
+  }
+
+  //! writes all of the rows, in order. This can only be called once.
+  void write(arrow::ipc::RecordBatchWriter &writer,
+             const std::string &filename) {
+    if (d_batchesForCount.empty()) {
+      // everything fit in memory
+      sortBuffer();
+      forEachBlock(false, [&](auto, const auto &batch) {
+        checkFile(writer.WriteRecordBatch(*batch), filename);
+      });
+      return;
+    }
+    spill();
+    std::vector<Item>().swap(d_buffer);
+    checkFile(d_tempWriter->Close(), d_tempFilename);
+    checkFile(d_tempOutput->Close(), d_tempFilename);
+
+    // this isn't memory mapped since we only need to read each batch once
+    const auto input = checkFile(arrow::io::ReadableFile::Open(d_tempFilename),
+                                 d_tempFilename);
+    const auto reader = checkFile(
+        arrow::ipc::RecordBatchFileReader::Open(input), d_tempFilename);
+    BatchCombiner combiner(writer, d_store.options().batchSize, d_maxBatchBytes,
+                           filename);
+    for (const auto &[numHeavyAtoms, batches] : d_batchesForCount) {
+      for (const auto which : batches) {
+        combiner.add(checkFile(reader->ReadRecordBatch(which), d_tempFilename));
+      }
+    }
+    combiner.flush();
+  }
+
+ private:
+  void sortBuffer() {
+    // stable, so that molecules with the same size stay in the input order
+    std::ranges::stable_sort(d_buffer, {}, &Item::numHeavyAtoms);
+  }
+
+  //! splits the (sorted) buffer into batches and calls func with the number of
+  //! heavy atoms in the first row and the batch for each of them
+  template <typename Func>
+  void forEachBlock(bool splitByCount, Func func) const {
+    size_t start = 0;
+    while (start < d_buffer.size()) {
+      const auto numHeavyAtoms = d_buffer[start].numHeavyAtoms;
+      auto numBytes = d_buffer[start].row.numBytes();
+      auto end = start + 1;
+      for (;
+           end < d_buffer.size() && end - start < d_store.options().batchSize &&
+           (!splitByCount || d_buffer[end].numHeavyAtoms == numHeavyAtoms);
+           ++end) {
+        numBytes += d_buffer[end].row.numBytes();
+        if (numBytes > d_maxBatchBytes) {
+          break;
+        }
+      }
+      func(numHeavyAtoms,
+           d_store.makeBatch(static_cast<int64_t>(end - start),
+                             [&](int64_t i) -> const Contents::Row & {
+                               return d_buffer[start + i].row;
+                             }));
+      start = end;
+    }
+  }
+
+  void spill() {
+    if (!d_tempWriter) {
+      d_tempOutput = checkFile(
+          arrow::io::FileOutputStream::Open(d_tempFilename), d_tempFilename);
+      d_tempRemover = std::make_unique<FileRemover>(d_tempFilename);
+      d_tempWriter =
+          checkFile(arrow::ipc::MakeFileWriter(d_tempOutput, d_store.schema()),
+                    d_tempFilename);
+    }
+    sortBuffer();
+    forEachBlock(true, [this](auto numHeavyAtoms, const auto &batch) {
+      checkFile(d_tempWriter->WriteRecordBatch(*batch), d_tempFilename);
+      d_batchesForCount[numHeavyAtoms].push_back(d_numTempBatches++);
+    });
+    d_buffer.clear();
+    d_bufferSize = 0;
+  }
+
+  const Store &d_store;
+  size_t d_maxBufferSize;
+  size_t d_maxBatchBytes;
+  std::string d_tempFilename;
+
+  std::vector<Item> d_buffer;
+  size_t d_bufferSize = 0;
+
+  // the batches in the temporary file for each number of heavy atoms
+  std::map<unsigned int, std::vector<int>> d_batchesForCount;
+  int d_numTempBatches = 0;
+  // the order matters here: the file needs to be closed before it is removed
+  std::unique_ptr<FileRemover> d_tempRemover;
+  std::shared_ptr<arrow::io::OutputStream> d_tempOutput;
+  std::shared_ptr<arrow::ipc::RecordBatchWriter> d_tempWriter;
+};
+
+std::string getTempFilename(const std::string &filename,
+                            const std::string &tempDir) {
+  const std::filesystem::path path(filename);
+  // the directory may be shared, so make sure that the name is unique
+  std::random_device rd;
+  std::ostringstream name;
+  name << path.filename().string() << "." << std::hex << rd() << rd()
+       << ".sort.tmp";
+  const auto dir =
+      tempDir.empty() ? path.parent_path() : std::filesystem::path(tempDir);
+  return (dir / name.str()).string();
+}
 }  // namespace
 
 ArrowSubstructLibrary::ArrowSubstructLibrary(std::shared_ptr<Store> store)
@@ -857,37 +1172,18 @@ std::shared_ptr<arrow::Table> ArrowSubstructLibrary::getTable() const {
 void ArrowSubstructLibrary::writeFile(const std::string &filename,
                                       FileFormat format) const {
   const auto table = getTable();
-  // The library may be using a memory map of the file which is being written.
-  // Overwriting that would pull the rug out from under it, so write to a
-  // temporary file and move that into place when finished.
-  const auto tmpName = filename + ".tmp";
-  auto output = checkFile(arrow::io::FileOutputStream::Open(tmpName), tmpName);
-  auto write = [&]() -> arrow::Status {
-    if (format == FileFormat::Parquet) {
-      ARROW_RETURN_NOT_OK(writeParquet(*table, getOptions(), output));
-    } else {
-      ARROW_ASSIGN_OR_RAISE(
-          auto writer, arrow::ipc::MakeFileWriter(output, table->schema()));
-      ARROW_RETURN_NOT_OK(writer->WriteTable(*table));
-      ARROW_RETURN_NOT_OK(writer->Close());
-    }
-    return output->Close();
-  };
-  std::string error;
-  if (const auto status = write(); !status.ok()) {
-    error = status.ToString();
-  } else {
-    std::error_code ec;
-    std::filesystem::rename(tmpName, filename, ec);
-    if (ec) {
-      error = ec.message();
-    }
-  }
-  if (!error.empty()) {
-    std::error_code ec;
-    std::filesystem::remove(tmpName, ec);
-    throw BadFileException("Problems writing file " + filename + ": " + error);
-  }
+  writeAndReplace(filename,
+                  [&](const std::shared_ptr<arrow::io::OutputStream> &output)
+                      -> arrow::Status {
+                    if (format == FileFormat::Parquet) {
+                      return writeParquet(*table, getOptions(), output);
+                    }
+                    ARROW_ASSIGN_OR_RAISE(
+                        auto writer,
+                        arrow::ipc::MakeFileWriter(output, table->schema()));
+                    ARROW_RETURN_NOT_OK(writer->WriteTable(*table));
+                    return writer->Close();
+                  });
 }
 
 std::string ArrowSubstructLibrary::serialize(FileFormat format) const {
@@ -901,6 +1197,95 @@ std::string ArrowSubstructLibrary::serialize(FileFormat format) const {
     check(writer->Close());
   }
   return check(output->Finish())->ToString();
+}
+
+ArrowSubstructLibrary buildSortedArrowSubstructLibrary(
+    const ArrowSubstructLibraryMolSource &source, const std::string &filename,
+    const Options &options, const ArrowSubstructLibrarySortParameters &params) {
+  PRECONDITION(source, "no source provided");
+  // Molecules are handed to the worker threads in chunks. The number of atoms
+  // is also limited so that sets of very large molecules don't need too much
+  // memory
+  constexpr size_t maxChunkMols = 100;
+  constexpr size_t maxChunkAtoms = 10000;
+  using Chunk = std::vector<std::shared_ptr<const ROMol>>;
+  using Items = std::vector<HeavyAtomSorter::Item>;
+
+  const Store store(options);
+
+  bool atEnd = false;
+  auto readChunk = [&source, &atEnd]() {
+    Chunk res;
+    size_t numAtoms = 0;
+    std::shared_ptr<const ROMol> mol;
+    while (!atEnd && res.size() < maxChunkMols && numAtoms < maxChunkAtoms) {
+      mol.reset();
+      if (!source(mol)) {
+        atEnd = true;
+      } else if (mol) {
+        numAtoms += mol->getNumAtoms();
+        res.push_back(std::move(mol));
+      }
+    }
+    return res;
+  };
+  auto processChunk = [&store](Chunk &chunk) {
+    Items res;
+    res.reserve(chunk.size());
+    for (auto &mol : chunk) {
+      res.push_back({mol->getNumHeavyAtoms(), store.makeRow(*mol)});
+      mol.reset();  // no longer needed
+    }
+    return res;
+  };
+
+  // creating the output file first means that we find out about any problems
+  // with that before doing all of the work
+  writeAndReplace(
+      filename,
+      [&](const std::shared_ptr<arrow::io::OutputStream> &output)
+          -> arrow::Status {
+        HeavyAtomSorter sorter(store, params.maxBufferSize,
+                               getTempFilename(filename, params.tempDir));
+        size_t numRows = 0;
+
+        // The results are collected in the same order that the chunks were
+        // read, so the output does not depend on the number of threads
+        const auto numThreads = getNumThreadsToUse(params.numThreads);
+        const auto policy =
+            numThreads > 1 ? std::launch::async : std::launch::deferred;
+        std::deque<std::future<Items>> pending;
+        auto finishChunk = [&]() {
+          auto items = pending.front().get();
+          pending.pop_front();
+          numRows += items.size();
+          if (numRows > std::numeric_limits<unsigned int>::max()) {
+            throw ValueErrorException(
+                "too many rows for an ArrowSubstructLibrary");
+          }
+          for (auto &item : items) {
+            sorter.add(std::move(item));
+          }
+        };
+        for (auto chunk = readChunk(); !chunk.empty(); chunk = readChunk()) {
+          if (pending.size() >= numThreads) {
+            finishChunk();
+          }
+          pending.push_back(std::async(
+              policy, [&processChunk, chunk = std::move(chunk)]() mutable {
+                return processChunk(chunk);
+              }));
+        }
+        while (!pending.empty()) {
+          finishChunk();
+        }
+
+        ARROW_ASSIGN_OR_RAISE(
+            auto writer, arrow::ipc::MakeFileWriter(output, store.schema()));
+        sorter.write(*writer, filename);
+        return writer->Close();
+      });
+  return ArrowSubstructLibrary::fromFile(filename);
 }
 
 }  // namespace RDKit

@@ -118,6 +118,48 @@ which are added by the RDKit, then options need to be provided too:
 1
 )DOC";
 
+const char *buildSortedDoc =
+    R"DOC(Creates a library file with the molecules sorted by number of heavy atoms.
+
+The molecules are in order of increasing number of heavy atoms. Molecules with
+the same number of heavy atoms are in the order in which they were provided.
+
+This is intended for data sets which are too large to fit in memory: it uses an
+external sort, and the library which is returned is a memory map of the output
+file.
+
+ARGUMENTS:
+  - mols: a molecule supplier or any other iterable of molecules. Any Nones are
+    skipped. Do not pass a list if the molecules do not all fit in memory.
+  - filename: name of the output file, this is always in the Arrow IPC format. An
+    existing file is only replaced once the new one is complete. The file must not
+    be modified while the library is in use.
+  - options: options for the library
+  - maxBufferSize: approximate amount of data, in bytes, to collect in memory
+    before writing it to a temporary file. The total memory usage will be higher
+    than this, but it does not depend on the number of molecules.
+  - tempDir: directory for the temporary file, which is about the same size as the
+    output file. The default is to use the directory containing the output file.
+  - numThreads: number of threads used to generate fingerprints and serialize
+    molecules. Values <= 0 are relative to the number of hardware threads.
+
+RETURNS: an ArrowSubstructLibrary
+
+Using one of the multi-threaded suppliers makes this significantly faster, but the
+order of molecules with the same number of heavy atoms is then not deterministic.
+
+>>> import os, tempfile
+>>> from rdkit import Chem
+>>> from rdkit.Chem import rdArrowSubstructLibrary
+>>> mols = (Chem.MolFromSmiles(smi) for smi in ('CCCO', 'C', 'CCN', 'CC'))
+>>> with tempfile.TemporaryDirectory() as tdir:
+...   library = rdArrowSubstructLibrary.BuildSortedArrowSubstructLibrary(
+...     mols, os.path.join(tdir, 'sorted.arrow'))
+...   print([Chem.MolToSmiles(mol) for mol in library])
+...   del library
+['C', 'CC', 'CCN', 'CCCO']
+)DOC";
+
 // Calls a function without holding the GIL, this allows other Python threads to
 // run while we are working or waiting for the library's lock
 template <typename Func>
@@ -227,6 +269,37 @@ struct MolIterator {
   }
 };
 MolIterator getIterator(const Library &self) { return {&self}; }
+
+Library *buildSorted(nb::handle mols, const std::string &filename,
+                     const Options &options, size_t maxBufferSize,
+                     const std::string &tempDir, int numThreads) {
+  ArrowSubstructLibrarySortParameters params;
+  params.maxBufferSize = maxBufferSize;
+  params.tempDir = tempDir;
+  params.numThreads = numThreads;
+  nb::iterator iter = nb::iter(mols);
+  auto source = [&iter](std::shared_ptr<const ROMol> &mol) {
+    PyGILStateHolder gil;
+    // this isn't using the C++ iterator interface since that reads one item
+    // ahead
+    auto item = nb::steal(PyIter_Next(iter.ptr()));
+    if (!item.is_valid()) {
+      if (PyErr_Occurred()) {
+        throw nb::python_error();
+      }
+      return false;
+    }
+    if (!item.is_none()) {
+      // Python code can still access the original, and it can only be destroyed
+      // while holding the GIL, so the worker threads need to have a copy
+      mol = std::make_shared<ROMol>(nb::cast<const ROMol &>(item));
+    }
+    return true;
+  };
+  NOGIL h;
+  return new Library(
+      buildSortedArrowSubstructLibrary(source, filename, options, params));
+}
 
 std::string bytesToString(const nb::bytes &data) {
   return std::string(static_cast<const char *>(data.data()), data.size());
@@ -504,6 +577,13 @@ void wrapLibrary(nb::module_ &m) {
   addSearchFunctions<TautomerQuery>(cls);
   addSearchFunctions<MolBundle>(cls);
   addSearchFunctions<ExtendedQueryMol>(cls);
+
+  m.def("BuildSortedArrowSubstructLibrary", &buildSorted, "mols"_a,
+        "filename"_a, "options"_a = Options(),
+        "maxBufferSize"_a = ArrowSubstructLibrarySortParameters().maxBufferSize,
+        "tempDir"_a = "",
+        "numThreads"_a = ArrowSubstructLibrarySortParameters().numThreads,
+        nb::rv_policy::take_ownership, buildSortedDoc);
 }
 }  // namespace
 }  // namespace RDKit

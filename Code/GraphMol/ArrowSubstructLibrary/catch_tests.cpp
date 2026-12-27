@@ -38,6 +38,8 @@
 #include <limits>
 #include <numeric>
 #include <ranges>
+#include <set>
+#include <sstream>
 #include <thread>
 
 using namespace RDKit;
@@ -933,4 +935,234 @@ TEST_CASE("search order") {
           std::vector<unsigned int>{3, 1, 0, 2});
   }
   CHECK_THROWS_AS(lib.setSearchOrder({4}), IndexErrorException);
+}
+
+TEST_CASE("sorting by number of heavy atoms") {
+  // use our own directory so that we can check for left over files
+  const std::filesystem::path dir = tempFilename("rdkit_arrow_sort_test");
+  std::filesystem::remove_all(dir);
+  std::filesystem::create_directories(dir / "tmp");
+  const auto filename = (dir / "sorted.arrow").string();
+  auto numFiles = [](const std::filesystem::path &path) {
+    return std::distance(std::filesystem::directory_iterator(path),
+                         std::filesystem::directory_iterator());
+  };
+
+  const auto &mols = getMols();
+  auto makeSource = [&mols](size_t numToFail) {
+    return [&mols, numToFail,
+            idx = size_t{0}](std::shared_ptr<const ROMol> &mol) mutable {
+      if (idx == mols.size()) {
+        return false;
+      }
+      if (idx == numToFail) {
+        throw std::runtime_error("source failed");
+      }
+      auto res = std::make_shared<ROMol>(*mols[idx]);
+      res->setProp("idx", idx);
+      // the first molecule doesn't have this
+      if (idx) {
+        res->setProp("maybe", "val" + std::to_string(idx));
+      }
+      mol = std::move(res);
+      ++idx;
+      return true;
+    };
+  };
+  constexpr auto neverFail = std::numeric_limits<size_t>::max();
+
+  Options options;
+  options.keyColumns = {"idx", "maybe"};
+  ArrowSubstructLibrarySortParameters params;
+  params.tempDir = (dir / "tmp").string();
+
+  // the order we expect
+  std::vector<unsigned int> order(mols.size());
+  std::iota(order.begin(), order.end(), 0u);
+  std::ranges::stable_sort(
+      order, {}, [&mols](auto i) { return mols[i]->getNumHeavyAtoms(); });
+  REQUIRE(!std::ranges::is_sorted(order));
+
+  SECTION("results") {
+    options.molFormat = GENERATE(MolFormat::Pickle, MolFormat::TrustedSmiles);
+    options.fingerprintType =
+        GENERATE(FingerprintType::None, FingerprintType::Pattern);
+    options.batchSize = GENERATE(1u, 7u, 65536u);
+    // every row is written separately, multiple rows at a time, all in memory
+    params.maxBufferSize = GENERATE(size_t{1}, size_t{20000}, size_t{1} << 30);
+    params.numThreads = GENERATE(1, 4);
+    CAPTURE(options.batchSize, params.maxBufferSize, params.numThreads);
+
+    ArrowSubstructLibrary reference(options);
+    for (const auto idx : order) {
+      ROMol mol(*mols[idx]);
+      mol.setProp("idx", idx);
+      if (idx) {
+        mol.setProp("maybe", "val" + std::to_string(idx));
+      }
+      reference.addMol(mol);
+    }
+
+    const auto lib = buildSortedArrowSubstructLibrary(
+        makeSource(neverFail), filename, options, params);
+    CHECK(numFiles(dir / "tmp") == 0);
+    CHECK(numFiles(dir) == 2);  // the output and the tmp directory
+    // this ignores differences in how the rows are split into batches
+    CHECK(lib.getTable()->Equals(*reference.getTable()));
+    CHECK(lib.getSchema()->Equals(*reference.getSchema(), true));
+    for (const auto &smarts : querySmarts) {
+      std::unique_ptr<RWMol> query(SmartsToMol(smarts));
+      CHECK(lib.getMatches(*query) == reference.getMatches(*query));
+    }
+    const auto numBatches = lib.getTable()->column(0)->num_chunks();
+    if (params.maxBufferSize == size_t{1} << 30) {
+      CHECK(numBatches ==
+            static_cast<int>((mols.size() + options.batchSize - 1) /
+                             options.batchSize));
+    }
+  }
+
+  SECTION("suppliers") {
+    const auto sdf =
+        std::string(getenv("RDBASE")) + "/Data/NCI/first_200.props.sdf";
+    options.keyColumns = {"SMILES"};
+    std::vector<std::optional<std::string>> expected;
+    for (const auto idx : order) {
+      expected.emplace_back(mols[idx]->getProp<std::string>("SMILES"));
+    }
+    // make sure that this is actually testing the order
+    REQUIRE(std::set(expected.begin(), expected.end()).size() > 150);
+    auto checkOrder = [&](const auto &lib) {
+      std::vector<unsigned int> rows(lib.size());
+      std::iota(rows.begin(), rows.end(), 0u);
+      CHECK(lib.getKeys(rows) == expected);
+    };
+    {
+      SDMolSupplier suppl(sdf);
+      checkOrder(
+          buildSortedArrowSubstructLibrary(suppl, filename, options, params));
+    }
+    {
+      v2::FileParsers::SDMolSupplier suppl(sdf);
+      checkOrder(
+          buildSortedArrowSubstructLibrary(suppl, filename, options, params));
+    }
+  }
+
+#ifdef RDK_BUILD_THREADSAFE_SSS
+  SECTION("multi-threaded supplier, records which can't be parsed") {
+    std::string smiles;
+    for (auto i = 0; i < 500; ++i) {
+      smiles += std::string(1 + (i * 7) % 20, 'C') + " " + std::to_string(i) +
+                (i % 10 ? "\n" : "\nnot_smiles bad\n");
+    }
+    v2::FileParsers::SmilesMolSupplierParams parseParams;
+    parseParams.titleLine = false;
+    v2::FileParsers::MultithreadedMolSupplier::Parameters threadParams;
+    threadParams.numWriterThreads = 3;
+    v2::FileParsers::MultithreadedSmilesMolSupplier suppl(
+        new std::istringstream(smiles), true, threadParams, parseParams);
+    params.maxBufferSize = 10000;
+    const auto lib =
+        buildSortedArrowSubstructLibrary(suppl, filename, options, params);
+    REQUIRE(lib.size() == 500);
+    CHECK(std::ranges::is_sorted(
+        lib, {}, [](const auto &mol) { return mol->getNumHeavyAtoms(); }));
+  }
+#endif
+
+  SECTION("only heavy atoms count") {
+    options.keyColumns.clear();
+    std::vector<std::string> smiles{"CC", "[H]C([H])([H])[H]", "CCC"};
+    auto lib = buildSortedArrowSubstructLibrary(
+        [&smiles, idx = size_t{0}](std::shared_ptr<const ROMol> &mol) mutable {
+          if (idx == smiles.size()) {
+            return false;
+          }
+          v2::SmilesParse::SmilesParserParams ps;
+          ps.removeHs = false;
+          mol = v2::SmilesParse::MolFromSmiles(smiles[idx++], ps);
+          return true;
+        },
+        filename, options, params);
+    REQUIRE(lib.size() == 3);
+    CHECK(lib[0]->getNumAtoms() == 5);
+    CHECK(lib[1]->getNumAtoms() == 2);
+    // we can still add molecules
+    CHECK(lib.addMol(*"C"_smiles) == 3);
+    CHECK(lib.size() == 4);
+  }
+
+  SECTION("no molecules") {
+    const auto lib = buildSortedArrowSubstructLibrary(
+        [](std::shared_ptr<const ROMol> &) { return false; }, filename, options,
+        params);
+    CHECK(lib.size() == 0);
+    CHECK(lib.getOptions().keyColumns == options.keyColumns);
+  }
+
+  SECTION("replacing the file used by another library") {
+    auto lib = buildSortedArrowSubstructLibrary(makeSource(neverFail), filename,
+                                                options, params);
+    const auto smiles = MolToSmiles(*lib[0]);
+    const auto lib2 = buildSortedArrowSubstructLibrary(
+        [first = true](std::shared_ptr<const ROMol> &mol) mutable {
+          mol.reset(SmilesToMol("CCCCCCCCCCCCCCCCO"));
+          return std::exchange(first, false);
+        },
+        filename, options, params);
+    CHECK(lib2.size() == 1);
+    CHECK(lib.size() == mols.size());
+    CHECK(MolToSmiles(*lib[0]) == smiles);
+  }
+
+  SECTION("errors") {
+    params.maxBufferSize = GENERATE(size_t{1}, size_t{1} << 30);
+    params.numThreads = GENERATE(1, 4);
+    {
+      std::ofstream existing(filename);
+      existing << "original";
+    }
+    // it should be possible to have used the temporary file before failing
+    CHECK_THROWS_AS(buildSortedArrowSubstructLibrary(makeSource(150), filename,
+                                                     options, params),
+                    std::runtime_error);
+    // problems in the worker threads
+    CHECK_THROWS(buildSortedArrowSubstructLibrary(
+        [idx = 0](std::shared_ptr<const ROMol> &mol) mutable {
+          mol = v2::SmilesParse::MolFromSmiles("CCO");
+          if (++idx == 150) {
+            // can't be converted to a string
+            auto bad = std::make_shared<ROMol>(*mol);
+            bad->setProp("idx", std::vector<std::shared_ptr<int>>());
+            mol = bad;
+          }
+          return idx <= 200;
+        },
+        filename, options, params));
+    CHECK(numFiles(dir / "tmp") == 0);
+    CHECK(numFiles(dir) == 2);
+    std::ifstream existing(filename);
+    std::string contents;
+    existing >> contents;
+    CHECK(contents == "original");
+
+    // problems with the output should be found before reading anything
+    auto shouldNotBeCalled = [](std::shared_ptr<const ROMol> &) -> bool {
+      throw std::logic_error("source was used");
+    };
+    CHECK_THROWS_AS(
+        buildSortedArrowSubstructLibrary(
+            shouldNotBeCalled, (dir / "missing" / "lib.arrow").string(),
+            options, params),
+        BadFileException);
+    if (params.maxBufferSize == 1) {
+      params.tempDir = (dir / "missing").string();
+      CHECK_THROWS_AS(buildSortedArrowSubstructLibrary(
+                          makeSource(neverFail), filename, options, params),
+                      BadFileException);
+      CHECK(numFiles(dir) == 2);
+    }
+  }
+  std::filesystem::remove_all(dir);
 }

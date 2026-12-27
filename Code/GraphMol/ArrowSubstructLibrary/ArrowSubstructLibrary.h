@@ -17,7 +17,9 @@
 #include <arrow/type_fwd.h>
 
 #include <compare>
+#include <concepts>
 #include <cstddef>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <optional>
@@ -350,6 +352,96 @@ class RDKIT_ARROWSUBSTRUCTLIBRARY_EXPORT ArrowSubstructLibrary {
 
   std::shared_ptr<detail::ArrowSubstructStore> d_store;
 };
+
+//! Parameters controlling buildSortedArrowSubstructLibrary()
+struct RDKIT_ARROWSUBSTRUCTLIBRARY_EXPORT ArrowSubstructLibrarySortParameters {
+  //! approximate amount of data, in bytes, to collect in memory before writing
+  //! it to the temporary file. The total memory usage will be higher than this,
+  //! but it does not depend on the number of molecules.
+  size_t maxBufferSize = size_t{1} << 30;
+  //! directory to use for the temporary file. If this is empty the directory
+  //! containing the output file is used.
+  std::string tempDir;
+  //! number of threads used to generate fingerprints and serialize molecules.
+  //! Values <= 0 are relative to the number of hardware threads.
+  int numThreads = -1;
+};
+
+//! Provides molecules to buildSortedArrowSubstructLibrary()
+/*!
+  Each call should either set the argument to the next molecule and return true
+  or, if there are no more molecules, return false. Null molecules are skipped.
+
+  This is always called from the thread which called
+  buildSortedArrowSubstructLibrary(), but the molecules are used in, and may be
+  destroyed by, other threads.
+*/
+using ArrowSubstructLibraryMolSource =
+    std::function<bool(std::shared_ptr<const ROMol> &)>;
+
+//! Creates a library file with the molecules sorted by number of heavy atoms
+/*!
+  The molecules are in order of increasing number of heavy atoms, those with the
+  same number of heavy atoms are in the order in which they were provided.
+
+  This is intended for data sets which are too large to fit in memory: it uses
+  an external sort, and the library which is returned is a memory map of the
+  output file. The amount of memory required is determined by the parameters and
+  the batchSize in the options, not by the number of molecules.
+
+  If there is more than params.maxBufferSize of data then a temporary file is
+  used. This is about the same size as the output file and is removed before the
+  function returns.
+
+  \param source    provides the molecules
+  \param filename  name of the output file. This is always in the Arrow IPC
+                   format. As with ArrowSubstructLibrary::writeFile(), an
+                   existing file is only replaced once the new one is complete.
+                   The file must not be modified while the library is in use.
+  \param options   options for the library
+  \param params    parameters controlling the sorting
+
+  Any exception thrown while reading or processing the molecules is passed on to
+  the caller. No files are left behind in this case.
+
+  Molecules which are added to the library afterwards are not sorted.
+*/
+RDKIT_ARROWSUBSTRUCTLIBRARY_EXPORT ArrowSubstructLibrary
+buildSortedArrowSubstructLibrary(
+    const ArrowSubstructLibraryMolSource &source, const std::string &filename,
+    const ArrowSubstructLibraryOptions &options = {},
+    const ArrowSubstructLibrarySortParameters &params = {});
+
+//! \overload
+/*!
+  This reads the molecules from any type of MolSupplier. Records which the
+  supplier could not parse are skipped.
+
+  Using one of the multi-threaded suppliers makes this significantly faster, but
+  the order of molecules with the same number of heavy atoms is then not
+  deterministic.
+*/
+template <typename Supplier>
+requires requires(Supplier &supplier) {
+  { supplier.atEnd() } -> std::convertible_to<bool>;
+  std::shared_ptr<const ROMol>(supplier.next());
+}
+ArrowSubstructLibrary buildSortedArrowSubstructLibrary(
+    Supplier &supplier, const std::string &filename,
+    const ArrowSubstructLibraryOptions &options = {},
+    const ArrowSubstructLibrarySortParameters &params = {}) {
+  return buildSortedArrowSubstructLibrary(
+      ArrowSubstructLibraryMolSource(
+          [&supplier](std::shared_ptr<const ROMol> &mol) {
+            if (supplier.atEnd()) {
+              return false;
+            }
+            // some of the suppliers return raw pointers which we now own
+            mol = std::shared_ptr<const ROMol>(supplier.next());
+            return true;
+          }),
+      filename, options, params);
+}
 
 }  // namespace RDKit
 #endif

@@ -15,8 +15,10 @@ export RDBASE=".."
 ## Loading an ArrowSubstructLibrary
 
 This is a separate program since it takes a few minutes to run. It compares
-building a library using a standard supplier with using a multi-threaded one, and
-requires a build with `-DRDK_BUILD_ARROW_SUPPORT=ON`:
+building a library using a standard supplier with using a multi-threaded one. It
+also shows how much time is needed to sort the molecules by number of heavy atoms
+while loading them, both with and without needing a temporary file. This requires
+a build with `-DRDK_BUILD_ARROW_SUPPORT=ON`:
 
 ```bash
 cmake --build . --target arrow_substruct_library_load_bench -j "$(nproc)"
