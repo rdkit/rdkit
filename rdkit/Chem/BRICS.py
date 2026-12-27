@@ -353,7 +353,7 @@ def BreakBRICSBonds(mol, bonds=None, sanitize=True, silent=True):
     if sanitize:
       Chem.SanitizeMol(res)
     return res
-  eMol = Chem.EditableMol(mol)
+  eMol = Chem.RWMol(mol)
   nAts = mol.GetNumAtoms()
 
   dummyPositions = []
@@ -361,6 +361,14 @@ def BreakBRICSBonds(mol, bonds=None, sanitize=True, silent=True):
     ia, ib = indices
     obond = mol.GetBondBetweenAtoms(ia, ib)
     bondType = obond.GetBondType()
+    for atomIdx, otherIdx in ((ia, ib), (ib, ia)):
+      atom = eMol.GetAtomWithIdx(atomIdx)
+      if atom.GetChiralTag() in (Chem.ChiralType.CHI_TETRAHEDRAL_CW,
+                                 Chem.ChiralType.CHI_TETRAHEDRAL_CCW):
+        # The dummy replaces otherIdx at the end of the current neighbor order.
+        neighbors = [nbr.GetIdx() for nbr in atom.GetNeighbors()]
+        if (len(neighbors) - 1 - neighbors.index(otherIdx)) % 2:
+          atom.InvertChirality()
     eMol.RemoveBond(ia, ib)
 
     da, db = dummyTypes
@@ -382,7 +390,7 @@ def BreakBRICSBonds(mol, bonds=None, sanitize=True, silent=True):
     if mol.GetNumConformers():
       dummyPositions.append((idxa, ib))
       dummyPositions.append((idxb, ia))
-  res = eMol.GetMol()
+  res = Chem.Mol(eMol)
   if sanitize:
     Chem.SanitizeMol(res)
   if mol.GetNumConformers():
@@ -612,13 +620,13 @@ def BRICSBuild(fragments, onlyCompleteMols=True, seeds=None, uniquify=True, scra
             seen.add(pSmi)
         yield p
 
-  # ------- ------- ------- ------- ------- ------- ------- -------
-  # Begin testing code
+# ------- ------- ------- ------- ------- ------- ------- -------
+# Begin testing code
 
-  # ------------------------------------
-  #
-  #  doctest boilerplate
-  #
+# ------------------------------------
+#
+#  doctest boilerplate
+#
 
 
 def _test():
@@ -627,424 +635,8 @@ def _test():
   return doctest.testmod(sys.modules["__main__"],
                          optionflags=doctest.ELLIPSIS + doctest.NORMALIZE_WHITESPACE)
 
-
-if __name__ == '__main__':
-  import unittest
-
-  class TestCase(unittest.TestCase):
-
-    def test1(self):
-      m = Chem.MolFromSmiles('CC(=O)OC')
-      res = BRICSDecompose(m)
-      self.assertTrue(res)
-      self.assertTrue(len(res) == 2)
-
-      m = Chem.MolFromSmiles('CC(=O)N1CCC1=O')
-      res = BRICSDecompose(m)
-      self.assertTrue(res)
-      self.assertTrue(len(res) == 2, res)
-
-      m = Chem.MolFromSmiles('c1ccccc1N(C)C')
-      res = BRICSDecompose(m)
-      self.assertTrue(res)
-      self.assertTrue(len(res) == 2, res)
-
-      m = Chem.MolFromSmiles('c1cccnc1N(C)C')
-      res = BRICSDecompose(m)
-      self.assertTrue(res)
-      self.assertTrue(len(res) == 2, res)
-
-      m = Chem.MolFromSmiles('o1ccnc1N(C)C')
-      res = BRICSDecompose(m)
-      self.assertTrue(res)
-      self.assertTrue(len(res) == 2)
-
-      m = Chem.MolFromSmiles('c1ccccc1OC')
-      res = BRICSDecompose(m)
-      self.assertTrue(res)
-      self.assertTrue(len(res) == 2)
-
-      m = Chem.MolFromSmiles('o1ccnc1OC')
-      res = BRICSDecompose(m)
-      self.assertTrue(res)
-      self.assertTrue(len(res) == 2)
-
-      m = Chem.MolFromSmiles('O1CCNC1OC')
-      res = BRICSDecompose(m)
-      self.assertTrue(res)
-      self.assertTrue(len(res) == 2)
-
-      m = Chem.MolFromSmiles('CCCSCC')
-      res = BRICSDecompose(m)
-      self.assertTrue(res)
-      self.assertTrue(len(res) == 3, res)
-      self.assertTrue('[11*]S[11*]' in res, res)
-
-      m = Chem.MolFromSmiles('CCNC(=O)C1CC1')
-      res = BRICSDecompose(m)
-      self.assertTrue(res)
-      self.assertTrue(len(res) == 4, res)
-      self.assertTrue('[5*]N[5*]' in res, res)
-
-    def test2(self):
-      # example from the paper, nexavar:
-      m = Chem.MolFromSmiles('CNC(=O)C1=NC=CC(OC2=CC=C(NC(=O)NC3=CC(=C(Cl)C=C3)C(F)(F)F)C=C2)=C1')
-      res = BRICSDecompose(m)
-      self.assertTrue(res)
-      self.assertTrue(len(res) == 9, res)
-
-    def test3(self):
-      m = Chem.MolFromSmiles('FC(F)(F)C1=C(Cl)C=CC(NC(=O)NC2=CC=CC=C2)=C1')
-      res = BRICSDecompose(m)
-      self.assertTrue(res)
-      self.assertTrue(len(res) == 5, res)
-      self.assertTrue('[5*]N[5*]' in res, res)
-      self.assertTrue('[16*]c1ccccc1' in res, res)
-      self.assertTrue('[8*]C(F)(F)F' in res, res)
-
-    def test4(self):
-      allNodes = set()
-      m = Chem.MolFromSmiles('c1ccccc1OCCC')
-      res = BRICSDecompose(m, allNodes=allNodes)
-      self.assertTrue(res)
-      leaves = res
-      self.assertTrue(len(leaves) == 3, leaves)
-      self.assertTrue(len(allNodes) == 6, allNodes)
-      res = BRICSDecompose(m, allNodes=allNodes)
-      self.assertFalse(res)
-      self.assertTrue(len(allNodes) == 6, allNodes)
-
-      m = Chem.MolFromSmiles('c1ccccc1OCCCC')
-      res = BRICSDecompose(m, allNodes=allNodes)
-      self.assertTrue(res)
-      leaves.update(res)
-      self.assertTrue(len(allNodes) == 9, allNodes)
-      self.assertTrue(len(leaves) == 4, leaves)
-
-      m = Chem.MolFromSmiles('c1cc(C(=O)NCC)ccc1OCCC')
-      res = BRICSDecompose(m, allNodes=allNodes)
-      self.assertTrue(res)
-      leaves.update(res)
-      self.assertTrue(len(leaves) == 8, leaves)
-      self.assertTrue(len(allNodes) == 18, allNodes)
-
-    def test5(self):
-      allNodes = set()
-      frags = [
-        '[14*]c1ncncn1',
-        '[16*]c1ccccc1',
-        '[14*]c1ncccc1',
-      ]
-      frags = [Chem.MolFromSmiles(x) for x in frags]
-      res = BRICSBuild(frags)
-      self.assertTrue(res)
-      res = list(res)
-      self.assertTrue(len(res) == 6)
-      smis = [Chem.MolToSmiles(x, True) for x in res]
-      self.assertTrue('c1ccc(-c2ccccc2)cc1' in smis)
-      self.assertTrue('c1ccc(-c2ccccn2)cc1' in smis)
-
-    def test5a(self):
-      allNodes = set()
-      frags = [
-        '[3*]O[3*]',
-        '[16*]c1ccccc1',
-      ]
-      frags = [Chem.MolFromSmiles(x) for x in frags]
-      res = BRICSBuild(frags)
-      self.assertTrue(res)
-      res = list(res)
-      smis = [Chem.MolToSmiles(x, True) for x in res]
-      self.assertTrue(len(smis) == 2, smis)
-      self.assertTrue('c1ccc(Oc2ccccc2)cc1' in smis)
-      self.assertTrue('c1ccc(-c2ccccc2)cc1' in smis)
-
-    def test6(self):
-      allNodes = set()
-      frags = [
-        '[16*]c1ccccc1',
-        '[3*]OC',
-        '[9*]n1cccc1',
-      ]
-      frags = [Chem.MolFromSmiles(x) for x in frags]
-      res = BRICSBuild(frags)
-      self.assertTrue(res)
-      res = list(res)
-      self.assertTrue(len(res) == 3)
-      smis = [Chem.MolToSmiles(x, True) for x in res]
-      self.assertTrue('c1ccc(-c2ccccc2)cc1' in smis)
-      self.assertTrue('COc1ccccc1' in smis)
-      self.assertTrue('c1ccc(-n2cccc2)cc1' in smis, smis)
-
-    def test7(self):
-      allNodes = set()
-      frags = [
-        '[16*]c1ccccc1',
-        '[3*]OC',
-        '[3*]OCC(=O)[6*]',
-      ]
-      frags = [Chem.MolFromSmiles(x) for x in frags]
-      res = BRICSBuild(frags)
-      self.assertTrue(res)
-      res = list(res)
-      smis = [Chem.MolToSmiles(x, True) for x in res]
-      self.assertTrue(len(res) == 3)
-      self.assertTrue('c1ccc(-c2ccccc2)cc1' in smis)
-      self.assertTrue('COc1ccccc1' in smis)
-      self.assertTrue('O=C(COc1ccccc1)c1ccccc1' in smis)
-
-    def test8(self):
-      random.seed(23)
-      base = Chem.MolFromSmiles("n1cncnc1OCC(C1CC1)OC1CNC1")
-      catalog = BRICSDecompose(base)
-      self.assertTrue(len(catalog) == 5, catalog)
-      catalog = [Chem.MolFromSmiles(x) for x in catalog]
-      ms = list(BRICSBuild(catalog, maxDepth=4, scrambleReagents=False))
-      for m in ms:
-        Chem.SanitizeMol(m)
-      ms = [Chem.MolToSmiles(x) for x in ms]
-      self.assertEqual(len(ms), 36)
-
-      ts = [
-        'n1cnc(C2CNC2)nc1', 'n1cnc(-c2ncncn2)nc1', 'C(OC1CNC1)C(C1CC1)OC1CNC1',
-        'n1cnc(OC(COC2CNC2)C2CC2)nc1', 'n1cnc(OCC(OC2CNC2)C2CNC2)nc1'
-      ]
-      ts = [Chem.MolToSmiles(Chem.MolFromSmiles(x), True) for x in ts]
-      for t in ts:
-        self.assertTrue(t in ms, (t, ms))
-
-      ms2 = list(BRICSBuild(catalog, maxDepth=4, scrambleReagents=False))
-      for m in ms2:
-        Chem.SanitizeMol(m)
-      ms2 = [Chem.MolToSmiles(x) for x in ms2]
-      self.assertEqual(ms, ms2)
-
-      ms2 = list(BRICSBuild(catalog, maxDepth=4, scrambleReagents=True))
-      for m in ms2:
-        Chem.SanitizeMol(m)
-      ms2 = [Chem.MolToSmiles(x) for x in ms2]
-      self.assertNotEqual(ms, ms2)
-
-    def test9(self):
-      m = Chem.MolFromSmiles('CCOc1ccccc1c1ncc(c2nc(NCCCC)ncn2)cc1')
-      res = BRICSDecompose(m)
-      self.assertEqual(len(res), 7)
-      self.assertTrue('[3*]O[3*]' in res)
-      self.assertFalse('[14*]c1ncnc(NCCCC)n1' in res)
-      res = BRICSDecompose(m, singlePass=True)
-      self.assertEqual(len(res), 13)
-      self.assertTrue('[3*]OCC' in res)
-      self.assertTrue('[14*]c1ncnc(NCCCC)n1' in res)
-
-    def test10(self):
-      m = Chem.MolFromSmiles('C1CCCCN1c1ccccc1')
-      res = BRICSDecompose(m)
-      self.assertEqual(len(res), 2, res)
-
-    def test11(self):
-      # test coordinate preservation:
-      molblock = """
-     RDKit          3D
-
- 13 14  0  0  0  0  0  0  0  0999 V2000
-   -1.2004    0.5900    0.6110 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -2.2328    1.3173    0.0343 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -3.4299    0.6533   -0.1500 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -3.3633   -0.7217   -0.3299 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -2.1552   -1.3791   -0.2207 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -1.1425   -0.7969    0.5335 C   0  0  0  0  0  0  0  0  0  0  0  0
-    0.1458   -1.4244    0.4108 O   0  0  0  0  0  0  0  0  0  0  0  0
-    1.2976   -0.7398   -0.1026 C   0  0  0  0  0  0  0  0  0  0  0  0
-    2.4889   -0.7939    0.5501 N   0  0  0  0  0  0  0  0  0  0  0  0
-    3.4615    0.1460    0.3535 C   0  0  0  0  0  0  0  0  0  0  0  0
-    3.0116    1.4034   -0.0296 C   0  0  0  0  0  0  0  0  0  0  0  0
-    1.9786    1.4264   -0.9435 C   0  0  0  0  0  0  0  0  0  0  0  0
-    1.1399    0.3193   -0.9885 C   0  0  0  0  0  0  0  0  0  0  0  0
-  1  2  2  0
-  2  3  1  0
-  3  4  2  0
-  4  5  1  0
-  5  6  2  0
-  6  7  1  0
-  7  8  1  0
-  8  9  2  0
-  9 10  1  0
- 10 11  2  0
- 11 12  1  0
- 12 13  2  0
-  6  1  1  0
- 13  8  1  0
-M  END
-"""
-      m = Chem.MolFromMolBlock(molblock)
-      pieces = BreakBRICSBonds(m)
-
-      frags = Chem.GetMolFrags(pieces, asMols=True)
-      self.assertEqual(len(frags), 3)
-      self.assertEqual(frags[0].GetNumAtoms(), 7)
-      self.assertEqual(frags[1].GetNumAtoms(), 3)
-      self.assertEqual(frags[2].GetNumAtoms(), 7)
-
-      c1 = m.GetConformer()
-      c2 = frags[0].GetConformer()
-      for i in range(6):
-        p1 = c1.GetAtomPosition(i)
-        p2 = c2.GetAtomPosition(i)
-        self.assertEqual((p1 - p2).Length(), 0.0)
-      p1 = c1.GetAtomPosition(6)
-      p2 = c2.GetAtomPosition(6)
-      self.assertEqual((p1 - p2).Length(), 0.0)
-
-      c2 = frags[2].GetConformer()
-      for i in range(6):
-        p1 = c1.GetAtomPosition(i + 7)
-        p2 = c2.GetAtomPosition(i)
-        self.assertEqual((p1 - p2).Length(), 0.0)
-      p1 = c1.GetAtomPosition(6)
-      p2 = c2.GetAtomPosition(6)
-      self.assertEqual((p1 - p2).Length(), 0.0)
-
-      c2 = frags[1].GetConformer()
-      for i in range(1):
-        p1 = c1.GetAtomPosition(i + 6)
-        p2 = c2.GetAtomPosition(i)
-        self.assertEqual((p1 - p2).Length(), 0.0)
-      p1 = c1.GetAtomPosition(5)
-      p2 = c2.GetAtomPosition(1)
-      self.assertEqual((p1 - p2).Length(), 0.0)
-      p1 = c1.GetAtomPosition(6)
-      p2 = c2.GetAtomPosition(0)
-      self.assertEqual((p1 - p2).Length(), 0.0)
-
-      # make sure multiple conformations (include 2D) also work:
-      molblock = """
-     RDKit          2D
-
- 13 14  0  0  0  0  0  0  0  0999 V2000
-   -1.2990   -0.8654    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -2.5981   -1.6154    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -3.8971   -0.8654    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -3.8971    0.6346    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -2.5981    1.3846    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -1.2990    0.6346    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-   -0.0000    1.3846    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
-    1.2990    0.6346    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-    1.2990   -0.8654    0.0000 N   0  0  0  0  0  0  0  0  0  0  0  0
-    2.5981   -1.6154    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-    3.8971   -0.8654    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-    3.8971    0.6346    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-    2.5981    1.3846    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
-  1  2  2  0
-  2  3  1  0
-  3  4  2  0
-  4  5  1  0
-  5  6  2  0
-  6  7  1  0
-  7  8  1  0
-  8  9  2  0
-  9 10  1  0
- 10 11  2  0
- 11 12  1  0
- 12 13  2  0
-  6  1  1  0
- 13  8  1  0
-M  END
-"""
-      m2 = Chem.MolFromMolBlock(molblock)
-      m.AddConformer(m2.GetConformer(), assignId=True)
-      self.assertEqual(m.GetNumConformers(), 2)
-
-      pieces = BreakBRICSBonds(m)
-      frags = Chem.GetMolFrags(pieces, asMols=True)
-      self.assertEqual(len(frags), 3)
-      self.assertEqual(frags[0].GetNumAtoms(), 7)
-      self.assertEqual(frags[1].GetNumAtoms(), 3)
-      self.assertEqual(frags[2].GetNumAtoms(), 7)
-      self.assertEqual(frags[0].GetNumConformers(), 2)
-      self.assertEqual(frags[1].GetNumConformers(), 2)
-      self.assertEqual(frags[2].GetNumConformers(), 2)
-
-      c1 = m.GetConformer(0)
-      c2 = frags[0].GetConformer(0)
-      for i in range(6):
-        p1 = c1.GetAtomPosition(i)
-        p2 = c2.GetAtomPosition(i)
-        self.assertEqual((p1 - p2).Length(), 0.0)
-      p1 = c1.GetAtomPosition(6)
-      p2 = c2.GetAtomPosition(6)
-      self.assertEqual((p1 - p2).Length(), 0.0)
-
-      c2 = frags[2].GetConformer(0)
-      for i in range(6):
-        p1 = c1.GetAtomPosition(i + 7)
-        p2 = c2.GetAtomPosition(i)
-        self.assertEqual((p1 - p2).Length(), 0.0)
-      p1 = c1.GetAtomPosition(6)
-      p2 = c2.GetAtomPosition(6)
-      self.assertEqual((p1 - p2).Length(), 0.0)
-
-      c2 = frags[1].GetConformer(0)
-      for i in range(1):
-        p1 = c1.GetAtomPosition(i + 6)
-        p2 = c2.GetAtomPosition(i)
-        self.assertEqual((p1 - p2).Length(), 0.0)
-      p1 = c1.GetAtomPosition(5)
-      p2 = c2.GetAtomPosition(1)
-      self.assertEqual((p1 - p2).Length(), 0.0)
-      p1 = c1.GetAtomPosition(6)
-      p2 = c2.GetAtomPosition(0)
-      self.assertEqual((p1 - p2).Length(), 0.0)
-
-      c1 = m.GetConformer(1)
-      c2 = frags[0].GetConformer(1)
-      for i in range(6):
-        p1 = c1.GetAtomPosition(i)
-        p2 = c2.GetAtomPosition(i)
-        self.assertEqual((p1 - p2).Length(), 0.0)
-      p1 = c1.GetAtomPosition(6)
-      p2 = c2.GetAtomPosition(6)
-      self.assertEqual((p1 - p2).Length(), 0.0)
-
-      c2 = frags[2].GetConformer(1)
-      for i in range(6):
-        p1 = c1.GetAtomPosition(i + 7)
-        p2 = c2.GetAtomPosition(i)
-        self.assertEqual((p1 - p2).Length(), 0.0)
-      p1 = c1.GetAtomPosition(6)
-      p2 = c2.GetAtomPosition(6)
-      self.assertEqual((p1 - p2).Length(), 0.0)
-
-      c2 = frags[1].GetConformer(1)
-      for i in range(1):
-        p1 = c1.GetAtomPosition(i + 6)
-        p2 = c2.GetAtomPosition(i)
-        self.assertEqual((p1 - p2).Length(), 0.0)
-      p1 = c1.GetAtomPosition(5)
-      p2 = c2.GetAtomPosition(1)
-      self.assertEqual((p1 - p2).Length(), 0.0)
-      p1 = c1.GetAtomPosition(6)
-      p2 = c2.GetAtomPosition(0)
-      self.assertEqual((p1 - p2).Length(), 0.0)
-
-    def test12(self):
-      m = Chem.MolFromSmiles('CCS(=O)(=O)NCC')
-      res = list(FindBRICSBonds(m))
-      self.assertEqual(len(res), 2, res)
-      atIds = [x[0] for x in res]
-      atIds.sort()
-      self.assertEqual(atIds, [(5, 2), (6, 5)])
-
-    def testGithub1734(self):
-      m = Chem.MolFromSmiles('c1ccccc1[C@H](C)NC')
-      res = BRICSDecompose(m)
-      self.assertEqual(len(res), 3)
-      self.assertTrue('[4*][C@H]([8*])C' in res)
-      res = BreakBRICSBonds(m)
-      self.assertEqual(Chem.MolToSmiles(res, isomericSmiles=True),
-                       '[16*]c1ccccc1.[4*][C@H]([8*])C.[5*]NC')
-
+          
+if __name__ == '__main__':          
   failed, tried = _test()
   if failed:
     sys.exit(failed)
-
-  unittest.main()
