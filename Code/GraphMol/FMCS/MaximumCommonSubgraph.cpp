@@ -268,23 +268,23 @@ bool MaximumCommonSubgraph::hasFinalMatchCheck() const {
 }
 
 bool MaximumCommonSubgraph::completeTargetMatches(Seed &seed) {
+  if (hasFinalMatchCheck()) {
+    // the search may have found these mappings without the final match check
+    seed.MatchResult.clear();
+  }
   seed.MatchResult.resize(Targets.size());
   unsigned int numMatched = 0;
   bool refused = false;
-  const bool checked = hasFinalMatchCheck();
   for (unsigned int itarget = 0;
        itarget < Targets.size() && numMatched < ThresholdCount; ++itarget) {
     auto &mapping = seed.MatchResult[itarget];
     const auto &target = Targets[itarget];
-    // the mappings of the search have not necessarily passed the final match
-    // check, so they cannot be used if there is one
-    bool matched = !checked && isCompleteMapping(mapping, seed);
+    bool matched = isCompleteMapping(mapping, seed);
     if (!matched) {
       // the steps of the search must not be affected by this
       auto searchCounter = StepCounter;
       StepCounter = separateMatchCounter(seed.getNumAtoms(), *target.Molecule);
-      matched = !checked && !mapping.empty() &&
-                matchIncrementalFast(seed, itarget);
+      matched = !mapping.empty() && matchIncrementalFast(seed, itarget);
       if (!matched) {
         match_V_t match;
         matched = SubstructMatchCustomTable(

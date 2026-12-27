@@ -680,3 +680,29 @@ TEST_CASE("MaxMatchSteps: finding the InitialSeed in the query is limited") {
     }
   }
 }
+
+namespace {
+bool rejectNitrogen(const std::uint32_t[], const std::uint32_t[], const ROMol &,
+                    const FMCS::Graph &, const ROMol &target,
+                    const FMCS::Graph &, const MCSParameters *) {
+  return target.getAtomWithIdx(0)->getAtomicNum() != 7;
+}
+}  // namespace
+
+TEST_CASE("MaxMatchSteps: a rejected molecule does not change the SMARTS") {
+  // The InitialSeed is matched to the nitrogen tree without the check. Matching
+  // it again with the check takes too many steps, but the last molecule is
+  // enough for the threshold.
+  const std::string chain(14, 'C');
+  const auto mols = toMols({chain, nitrogenTree(7), std::string(300, 'C')});
+  MCSParameters p;
+  p.AtomTyper = MCSAtomCompareAny;
+  p.Threshold = 0.5;
+  p.InitialSeed = chain;
+  p.FinalMatchChecker = rejectNitrogen;
+  p.MaxMatchSteps = 10000;
+  const auto res = findMCS(mols, &p);
+  CHECK(res.NumBonds == 13);
+  CHECK(res.SmartsString.find("#7") == std::string::npos);
+  CHECK(res.Canceled);
+}
