@@ -436,9 +436,8 @@ TEST_CASE("MaxMatchSteps: generating the result is limited too") {
 }
 
 TEST_CASE("MaxMatchSteps: switching the query molecule is limited too") {
-  // With Threshold < 1 the MCS is matched against the molecule which is the
-  // next query. Here that is the grid, which the search never had to look at.
-  // If the limit stops working, this test hangs.
+  // With Threshold < 1 the grid becomes the query, which the search never had to
+  // look at before. If the limit stops working, this test hangs.
   const std::string ring = "C1" + std::string(21, 'C') + "C1";
   auto mols = toMols({ring, ring});
   mols.push_back(squareGrid(8));
@@ -449,7 +448,12 @@ TEST_CASE("MaxMatchSteps: switching the query molecule is limited too") {
   p.MaxMatchSteps = 1000000;
   const auto res = findMCS(mols, &p);
   CHECK(res.Canceled);
-  CHECK(res.NumBonds == 23);
+  // a path through all atoms of the grid, which is also part of the chain, is
+  // larger than the ring found first
+  CHECK(res.NumBonds == 63);
+  REQUIRE(res.QueryMol);
+  MatchVectType match;
+  CHECK(SubstructMatch(*mols.back(), *res.QueryMol, match));
 }
 
 TEST_CASE("MaxMatchSteps: a matched InitialSeed is kept") {
@@ -705,4 +709,31 @@ TEST_CASE("MaxMatchSteps: a rejected molecule does not change the SMARTS") {
   CHECK(res.NumBonds == 13);
   CHECK(res.SmartsString.find("#7") == std::string::npos);
   CHECK(res.Canceled);
+}
+
+namespace {
+// a molecule only matches others which are at least as large
+bool compareElementsAndSize(const MCSAtomCompareParameters &, const ROMol &mol1,
+                            unsigned int atom1, const ROMol &mol2,
+                            unsigned int atom2, void *) {
+  return mol1.getNumAtoms() <= mol2.getNumAtoms() &&
+         mol1.getAtomWithIdx(atom1)->getAtomicNum() ==
+             mol2.getAtomWithIdx(atom2)->getAtomicNum();
+}
+}  // namespace
+
+TEST_CASE("MaxMatchSteps: switching the query molecule takes no steps") {
+  // The MCS, a ring of three atoms, is found with few steps. The grid is the
+  // last query, but it matches nothing. Looking for the ring in it would take
+  // about 300 steps.
+  auto mols = toMols({"C1CC1", "C1CC1"});
+  mols.push_back(squareGrid(5));
+  mols.push_back(toMols({std::string(100, 'N')}).front());
+  MCSParameters p;
+  p.AtomTyper = compareElementsAndSize;
+  p.Threshold = 0.5;
+  p.MaxMatchSteps = 100;
+  const auto res = findMCS(mols, &p);
+  CHECK(res.NumBonds == 3);
+  CHECK(!res.Canceled);
 }

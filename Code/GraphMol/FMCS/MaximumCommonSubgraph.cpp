@@ -995,59 +995,6 @@ MaximumCommonSubgraph::generateResultSMARTSAndQueryMol(
   return std::make_pair(MolToSmarts(*mol, true), molSptr);
 }
 
-bool MaximumCommonSubgraph::createSeedFromMCS(size_t newQueryTarget,
-                                              Seed &newSeed) {
-  Seed mcs;
-  mcs.setStoreAllDegenerateMCS(Parameters.StoreAll);
-  mcs.ExcludedBonds.resize(McsIdx.QueryMolecule->getNumBonds(), false);
-  std::vector<unsigned int> mcsAtomIdxMap(McsIdx.QueryMolecule->getNumAtoms());
-
-  for (const auto &atom : McsIdx.Atoms) {
-    mcsAtomIdxMap[atom->getIdx()] = mcs.addAtom(atom);
-  }
-  for (const auto &bond : McsIdx.Bonds) {
-    mcs.addBond(bond);
-  }
-
-  const Target &newQuery = McsIdx.Targets.at(newQueryTarget);
-
-  match_V_t match;
-  StepCounter.Enforce = true;
-  bool target_matched = SubstructMatchCustomTable(
-      newQuery.Topology, *newQuery.Molecule, mcs.Topology,
-      *McsIdx.QueryMolecule, newQuery.AtomMatchTable, newQuery.BondMatchTable,
-      &Parameters, &match, &StepCounter);
-  StepCounter.Enforce = false;
-  if (!target_matched) {
-    return false;
-  }
-
-  AtomMatchSet atomMatchResult(mcs.getNumAtoms());
-
-  newSeed.ExcludedBonds.resize(newQuery.Molecule->getNumBonds(), false);
-
-  for (const auto &m : match) {
-    unsigned int ai = m.first;  // SeedAtomIdx in mcs seed
-    atomMatchResult[ai].QueryAtomIdx = mcs.Topology[m.first];
-    atomMatchResult[ai].TargetAtomIdx = newQuery.Topology[m.second];
-    const auto ta =
-        newQuery.Molecule->getAtomWithIdx(newQuery.Topology[m.second]);
-    newSeed.addAtom(ta);
-  }
-
-  for (const auto &bond : McsIdx.Bonds) {
-    unsigned int i = mcsAtomIdxMap.at(bond->getBeginAtomIdx());
-    unsigned int j = mcsAtomIdxMap.at(bond->getEndAtomIdx());
-    unsigned int ti = atomMatchResult.at(i).TargetAtomIdx;
-    unsigned int tj = atomMatchResult.at(j).TargetAtomIdx;
-    const auto tb = newQuery.Molecule->getBondBetweenAtoms(ti, tj);
-    CHECK_INVARIANT(tb, "tb most not be NULL");
-    newSeed.addBond(tb);
-  }
-  newSeed.computeRemainingSize(*newQuery.Molecule);
-  return true;
-}
-
 MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
   clear();
   StepCounter = MatchStepCounter();
@@ -1206,12 +1153,6 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
         McsIdx.Bonds = std::vector<const Bond *>();
       }
     } else if (i + 1 < endIdx) {
-      Seed seed;
-      // there is no next search to prepare if this one has been canceled
-      if (!res.Canceled && createSeedFromMCS(i, seed)) {
-        Seeds.push_back(seed);  // MCS is matched with new query
-      }
-      res.Canceled = res.Canceled || StepCounter.Refused;
       std::swap(
           Molecules.at(startIdx),
           Molecules.at(i + 1));  // change query molecule for threshold < 1.

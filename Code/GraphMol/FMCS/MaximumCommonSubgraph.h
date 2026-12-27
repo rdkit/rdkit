@@ -102,7 +102,6 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
   }
   void init(size_t startIdx);
   void makeInitialSeeds();
-  bool createSeedFromMCS(size_t newQueryTarget, Seed &seed);
   bool growSeeds();  // returns false if canceled
   // adds McsIdx to the results returned with StoreAll
   void storeDegenerateMCS();
