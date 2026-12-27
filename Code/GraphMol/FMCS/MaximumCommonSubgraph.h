@@ -69,6 +69,7 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
   unsigned int QueryMoleculeMatchedBonds;
   unsigned int QueryMoleculeMatchedAtoms;
   const Atom *QueryMoleculeSingleMatchedAtom;
+  bool InitialSeedMatched{false};  // the seeds are made from the InitialSeed
   std::vector<Target> Targets;
   SeedSet Seeds;
   MCS McsIdx;

@@ -337,6 +337,7 @@ void MaximumCommonSubgraph::makeInitialSeeds() {
   QueryMoleculeMatchedBonds = 0;
   QueryMoleculeMatchedAtoms = 0;
   QueryMoleculeSingleMatchedAtom = nullptr;
+  InitialSeedMatched = false;
   if (!Parameters.InitialSeed.empty()) {  // make user defined seed
     std::unique_ptr<const ROMol> initialSeedMolecule(
         static_cast<const ROMol *>(SmartsToMol(Parameters.InitialSeed)));
@@ -393,6 +394,7 @@ void MaximumCommonSubgraph::makeInitialSeeds() {
       }
       StepCounter.Enforce = false;
     }
+    InitialSeedMatched = !Seeds.empty();
     if (Seeds.empty() && !StepCounter.Refused) {
       BOOST_LOG(rdWarningLog)
           << "The provided InitialSeed is not an MCS and will be ignored"
@@ -1105,6 +1107,7 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
     Parameters.FinalMatchChecker = nullptr;
     makeInitialSeeds();
     Parameters.FinalMatchChecker = tff;  // restore final functor
+    const bool initialSeedUsed = InitialSeedMatched;
 
     if (Parameters.Verbose) {
       std::cout << "Query " << MolToSmiles(*QueryMolecule) << " "
@@ -1131,40 +1134,58 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
                          StepCounter.Count);
       }
       makeInitialSeeds();  // check all possible initial seeds
-      // a FinalMatchChecker, not used the first time, may reject all of them
-      if (!areSeedsEmpty && !Seeds.empty()) {
-        const Seed &fs = Seeds.front();
+      // The first seed which passes all checks is the result. There may be no
+      // seeds: a FinalMatchChecker, not used the first time, may reject them.
+      const bool alreadyRefused = StepCounter.Refused;
+      StepCounter.Refused = false;
+      for (const auto &fs : Seeds) {
+        if (areSeedsEmpty || McsIdx.QueryMolecule || StepCounter.Refused) {
+          break;
+        }
+        if (Parameters.BondCompareParameters.CompleteRingsOnly &&
+            fs.getNumBonds() == 1 &&
+            queryIsBondInRing(fs.MoleculeFragment.Bonds.front())) {
+          continue;
+        }
         // like matching them, checking single bond seeds is not limited
         StepCounter.Enforce = fs.getNumBonds() > 1;
-        if ((1 == getMaxNumberBonds() ||
-             !(Parameters.BondCompareParameters.CompleteRingsOnly &&
-               fs.MoleculeFragment.Bonds.size() == 1 &&
-               queryIsBondInRing(fs.MoleculeFragment.Bonds.front()))) &&
-            checkIfShouldAcceptMCS(fs.MoleculeFragment, *QueryMolecule, Targets,
-                                   Parameters, StepCounter)) {
-          // a seed which was found in the caches has not been matched, so it
-          // has no mappings yet. As in growSeeds(), they have to be known.
-          Seed accepted;
-          bool describable = true;
-          if (Parameters.MaxMatchSteps || hasFinalMatchCheck()) {
-            accepted = fs;
-            describable = completeTargetMatches(accepted);
-          }
-          if (describable) {
-            McsIdx.QueryMolecule = QueryMolecule;
-            McsIdx.Targets = Targets;
-            McsIdx.Atoms = fs.MoleculeFragment.Atoms;
-            McsIdx.Bonds = fs.MoleculeFragment.Bonds;
-            McsIdx.Mappings = accepted.MatchResult;
-            if (Parameters.StoreAll) {
-              storeDegenerateMCS();
-            }
+        if (!checkIfShouldAcceptMCS(fs.MoleculeFragment, *QueryMolecule,
+                                    Targets, Parameters, StepCounter)) {
+          continue;
+        }
+        // a seed which was found in the caches has not been matched, so it
+        // has no mappings yet. As in growSeeds(), they have to be known.
+        Seed accepted;
+        if (Parameters.MaxMatchSteps || hasFinalMatchCheck()) {
+          accepted = fs;
+          if (!completeTargetMatches(accepted)) {
+            continue;
           }
         }
+        McsIdx.QueryMolecule = QueryMolecule;
+        McsIdx.Targets = Targets;
+        McsIdx.Atoms = fs.MoleculeFragment.Atoms;
+        McsIdx.Bonds = fs.MoleculeFragment.Bonds;
+        McsIdx.Mappings = accepted.MatchResult;
+        if (Parameters.StoreAll) {
+          storeDegenerateMCS();
+        }
       }
+      StepCounter.Refused = StepCounter.Refused || alreadyRefused;
       StepCounter.Enforce = false;
       StepCounter.Limit = Parameters.MaxMatchSteps;
       res.Canceled = res.Canceled || StepCounter.Refused;
+      if (!McsIdx.QueryMolecule && initialSeedUsed && !res.Canceled &&
+          hasFinalMatchCheck()) {
+        // the InitialSeed was matched without the final match check, which has
+        // rejected it and everything grown from it
+        BOOST_LOG(rdWarningLog) << "The provided InitialSeed does not pass the "
+                                   "final match check and will be ignored"
+                                << std::endl;
+        Parameters.InitialSeed.clear();
+        --i;  // search the same query molecule again
+        continue;
+      }
       if (!McsIdx.QueryMolecule && QueryMoleculeSingleMatchedAtom) {
         McsIdx.QueryMolecule = QueryMolecule;
         McsIdx.Targets = Targets;

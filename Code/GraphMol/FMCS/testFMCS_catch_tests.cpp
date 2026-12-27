@@ -556,3 +556,46 @@ TEST_CASE("the FinalMatchChecker is applied to the MCS which is returned") {
     }
   }
 }
+
+TEST_CASE("MaxMatchSteps: CompleteRingsOnly keeps a chain bond") {
+  // the first seeds are ring bonds, which are no result on their own
+  const auto mols = toMols({"c1ccccc1CCCC", "c1ccccc1CCCC"});
+  MCSParameters p;
+  p.BondCompareParameters.CompleteRingsOnly = true;
+  for (unsigned int limit : {1, 5, 20, 100}) {
+    INFO(limit);
+    p.MaxMatchSteps = limit;
+    const auto res = findMCS(mols, &p);
+    CHECK(res.Canceled);
+    CHECK(res.NumBonds > 0);
+    REQUIRE(res.QueryMol);
+    for (const auto &mol : mols) {
+      MatchVectType match;
+      CHECK(SubstructMatch(*mol, *res.QueryMol, match));
+    }
+  }
+}
+
+TEST_CASE("an InitialSeed rejected by the final match check is ignored") {
+  const auto mols =
+      toMols({"C[C@H](N)C(=O)NCCCCCC", "C[C@@H](N)C(=O)NCCCCCC"});
+  for (unsigned int limit : {0, 1000000}) {
+    INFO(limit);
+    MCSParameters p;
+    p.AtomCompareParameters.MatchChiralTag = true;
+    p.MaxMatchSteps = limit;
+    const auto expected = findMCS(mols, &p);
+    REQUIRE(expected.NumBonds == 10);
+
+    p.InitialSeed = "CC(N)C(=O)N";
+    const auto res = findMCS(mols, &p);
+    CHECK(!res.Canceled);
+    CHECK(res.NumBonds == expected.NumBonds);
+    CHECK(res.SmartsString == expected.SmartsString);
+
+    // a seed which passes the check is still used: growing it gives a smaller
+    // MCS than the search without a seed
+    p.InitialSeed = "C(=O)NCC";
+    CHECK(findMCS(mols, &p).NumBonds == 8);
+  }
+}
