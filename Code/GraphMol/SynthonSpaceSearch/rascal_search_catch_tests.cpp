@@ -8,6 +8,7 @@
 //  of the RDKit source tree.
 
 #include <algorithm>
+#include <csignal>
 #include <fstream>
 
 #include <GraphMol/SubstructLibrary/SubstructLibrary.h>
@@ -19,6 +20,7 @@
 #include <GraphMol/SynthonSpaceSearch/SynthonSpaceSearch_details.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
+#include <RDGeneral/ControlCHandler.h>
 
 #include <catch2/catch_all.hpp>
 
@@ -154,4 +156,39 @@ TEST_CASE("R Write Possible Hits") {
       synthonspace.rascalSearch(*queryMol, rascalOptions, params, 0);
   CHECK(newResults.getHitMolecules().size() == 6);
   std::remove("r_poss_hits_1.txt");
+}
+namespace {
+volatile std::sig_atomic_t outsideSigInts = 0;
+void countSigInt(int) { outsideSigInts = outsideSigInts + 1; }
+}  // namespace
+
+TEST_CASE("RASCAL search catches SIGINT") {
+  REQUIRE(rdbase);
+  std::string libName(rdbase);
+  libName += "/Code/GraphMol/SynthonSpaceSearch/data/amide_space.txt";
+  SynthonSpace synthonspace;
+  bool cancelled = false;
+  synthonspace.readTextFile(libName, cancelled);
+  auto queryMol = v2::SmilesParse::MolFromSmiles("c1ccccc1C(=O)N1CCCC1");
+  REQUIRE(queryMol);
+
+  outsideSigInts = 0;
+  auto original = std::signal(SIGINT, countSigInt);
+  bool raised = false;
+  bool caught = false;
+  auto cb = [&raised, &caught](const std::vector<std::unique_ptr<ROMol>> &) {
+    if (!raised) {
+      raised = true;
+      std::raise(SIGINT);
+      caught = ControlCHandler::getGotSignal();
+    }
+    return false;
+  };
+  synthonspace.rascalSearch(*queryMol, RascalOptions(), cb,
+                            SynthonSpaceSearchParams());
+  auto restored = std::signal(SIGINT, original);
+  REQUIRE(raised);
+  CHECK(caught);
+  CHECK(outsideSigInts == 0);
+  CHECK(restored == &countSigInt);
 }

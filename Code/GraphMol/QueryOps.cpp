@@ -1,5 +1,5 @@
 //
-// Copyright (C) 2003-2021 Greg Landrum and other RDKit contributors
+// Copyright (C) 2003-2026 Greg Landrum and other RDKit contributors
 //
 //   @@ All Rights Reserved @@
 //  This file is part of the RDKit.
@@ -8,7 +8,9 @@
 //  of the RDKit source tree.
 //
 #include "QueryOps.h"
+#include "Bridgeheads.h"
 #include <algorithm>
+#include <array>
 #include <RDGeneral/types.h>
 #include <GraphMol/QueryAtom.h>
 #include <boost/range/iterator_range.hpp>
@@ -27,66 +29,19 @@ int queryIsAtomBridgehead(Atom const *at) {
   // rings" because of structures like CC12CCN(CC1)C2 where there are only two
   // SSSRs
   PRECONDITION(at, "no atom");
-  if (at->getDegree() < 3) {
+  if (!at->hasOwningMol() || at->getDegree() < 3 ||
+      queryAtomRingBondCount(at) < 3) {
     return 0;
   }
-  const auto &mol = at->getOwningMol();
-  const auto ri = mol.getRingInfo();
-  if (!ri || !ri->isInitialized()) {
-    return 0;
-  }
-  // track which ring bonds involve this atom
-  boost::dynamic_bitset<> atomRingBonds(mol.getNumBonds());
-  for (const auto bnd : mol.atomBonds(at)) {
-    if (ri->numBondRings(bnd->getIdx())) {
-      atomRingBonds.set(bnd->getIdx());
+  std::vector<unsigned int> onlyWithAtoms{at->getIdx()};
+  auto bridgeheads = MolOps::findBridgeheads(at->getOwningMol(), onlyWithAtoms);
+  for (const auto &bh : bridgeheads) {
+    if (bh.atom1 == at->getIdx() || bh.atom2 == at->getIdx()) {
+      return 1;
     }
-  }
-  if (atomRingBonds.count() < 3) {
-    return 0;
   }
 
-  boost::dynamic_bitset<> bondsInRingI(mol.getNumBonds());
-  boost::dynamic_bitset<> ringsOverlap(ri->numRings());
-  const auto bondRings = ri->bondRings();
-  for (unsigned int i = 0; i < bondRings.size(); ++i) {
-    bondsInRingI.reset();
-    bool atomInRingI = false;
-    const auto ringI = bondRings[i];
-    for (const auto bidx : ringI) {
-      bondsInRingI.set(bidx);
-      if (atomRingBonds[bidx]) {
-        atomInRingI = true;
-      }
-    }
-    if (!atomInRingI) {
-      continue;
-    }
-    for (unsigned int j = i + 1; j < bondRings.size(); ++j) {
-      unsigned int overlap = 0;
-      bool atomInRingJ = false;
-      const auto ringJ = bondRings[j];
-      for (const auto bidx : ringJ) {
-        if (atomRingBonds[bidx]) {
-          atomInRingJ = true;
-        }
-        if (bondsInRingI[bidx]) {
-          ++overlap;
-        }
-        if (overlap >= 2 && atomInRingJ) {
-          // we have two rings containing the atom which share at least two
-          // bonds:
-          ringsOverlap.set(i);
-          ringsOverlap.set(j);
-          break;
-        }
-      }
-    }
-    if (!ringsOverlap[i]) {
-      return 0;
-    }
-  }
-  return 1;
+  return 0;
 }
 
 //! returns a Query for matching atoms with a particular number of ring bonds
@@ -447,6 +402,24 @@ ATOM_OR_QUERY *makeMAtomQuery() {
 
   return res;
 }
+namespace {
+constexpr std::array excludedFromMH = {0,  2,  5,  6,  7,  8,  9,  10,
+                                       14, 15, 16, 17, 18, 33, 34, 35,
+                                       36, 52, 53, 54, 85, 86};
+
+constexpr auto makeMetalTable() {
+  // Atom stores the atomic number as std::uint8_t, so even values above
+  // the highest known atomic number are valid indices into this table.
+  std::array<bool, 256> metals{};
+  metals.fill(true);
+  metals[1] = false;
+  for (auto number : excludedFromMH) {
+    metals[number] = false;
+  }
+  return metals;
+}
+}  // namespace
+
 ATOM_OR_QUERY *makeMHAtomQuery() {
   // using the definition from Marvin Sketch, which produces the following
   // SMARTS:
@@ -456,50 +429,10 @@ ATOM_OR_QUERY *makeMHAtomQuery() {
   auto *res = new ATOM_OR_QUERY;
   res->setDescription("AtomOr");
   res->setNegation(true);
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(0)));
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(2)));
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(5)));
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(6)));
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(7)));
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(8)));
-  res->addChild(
-      Queries::Query<int, Atom const *, true>::CHILD_TYPE(makeAtomNumQuery(9)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(10)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(14)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(15)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(16)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(17)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(18)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(33)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(34)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(35)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(36)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(52)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(53)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(54)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(85)));
-  res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
-      makeAtomNumQuery(86)));
+  for (auto number : excludedFromMH) {
+    res->addChild(Queries::Query<int, Atom const *, true>::CHILD_TYPE(
+        makeAtomNumQuery(number)));
+  }
   res->setTypeLabel("MH");
   return res;
 }
@@ -1165,8 +1098,8 @@ void finalizeQueryFromDescription(
 }
 
 bool isMetal(const Atom &atom) {
-  static const std::unique_ptr<ATOM_OR_QUERY> q(makeMAtomQuery());
-  return q->Match(&atom);
+  static constexpr auto metals = makeMetalTable();
+  return metals[atom.getAtomicNum()];
 }
 
 }  // namespace QueryOps

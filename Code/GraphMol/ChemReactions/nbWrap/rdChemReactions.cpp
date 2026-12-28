@@ -1166,7 +1166,7 @@ One unrecognized group type in a comma-separated list makes the whole thing fail
   True
 )DOC");
 
-  nb::enum_<RDKit::RxnOps::SanitizeRxnFlags>(m, "SanitizeFlags")
+  nb::enum_<RDKit::RxnOps::SanitizeRxnFlags>(m, "SanitizeFlags", nb::is_arithmetic())
       .value("SANITIZE_NONE", RDKit::RxnOps::SANITIZE_NONE)
       .value("SANITIZE_ATOM_MAPS", RDKit::RxnOps::SANITIZE_ATOM_MAPS)
       .value("SANITIZE_RGROUP_NAMES", RDKit::RxnOps::SANITIZE_RGROUP_NAMES)

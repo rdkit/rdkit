@@ -22,6 +22,7 @@
 #include <GraphMol/RDKitQueries.h>
 #include <GraphMol/MonomerInfo.h>
 #include <GraphMol/Chirality.h>
+#include <GraphMol/Bridgeheads.h>
 #include <GraphMol/Substruct/SubstructMatch.h>
 #include <GraphMol/Substruct/SubstructUtils.h>
 #include <GraphMol/Wrap/substructmethods.h>
@@ -1166,6 +1167,24 @@ ROMol *copyMolSubsetHelper4(const ROMol &mol, python::object path,
   return copyMolSubset(mol, *pathvect, selectionInfo, options).release();
 }
 
+std::vector<unsigned int> findBridgeheadAtomsHelper(
+    const ROMol &mol, python::object onlyWithAtoms) {
+  auto onlyWithAtomsVect = pythonObjectToVect<unsigned int>(onlyWithAtoms);
+  if (!onlyWithAtomsVect.get()) {
+    onlyWithAtomsVect = std::make_unique<std::vector<unsigned int>>();
+  }
+  return MolOps::findBridgeheadAtoms(mol, *onlyWithAtomsVect);
+}
+
+std::vector<MolOps::Bridgehead> findBridgeheadsHelper(
+    ROMol &mol, python::object onlyWithAtoms) {
+  auto onlyWithAtomsVect = pythonObjectToVect<unsigned int>(onlyWithAtoms);
+  if (!onlyWithAtomsVect.get()) {
+    onlyWithAtomsVect = std::make_unique<std::vector<unsigned int>>();
+  }
+  return MolOps::findBridgeheads(mol, *onlyWithAtomsVect);
+}
+
 struct molops_wrapper {
   static void wrap() {
     std::string docString;
@@ -1476,6 +1495,8 @@ struct molops_wrapper {
     - Hs that are part of the definition of double bond Stereochemistry\n\
       will not be removed\n\
     - Hs that are not connected to anything else will not be removed\n\
+    - Hs can't be removed from an RWMol with a batch edit in progress;\n\
+      a ValueError is raised if this is attempted.\n\
 \n ";
 #if defined(__GNUC__) or defined(__clang__)
 #pragma GCC diagnostic push
@@ -1556,12 +1577,14 @@ struct molops_wrapper {
         (python::arg("mol"), python::arg("params"),
          python::arg("sanitize") = true),
         "Returns a copy of the molecule with Hs removed. Which Hs are "
-        "removed is controlled by the params argument",
+        "removed is controlled by the params argument. Raises a ValueError "
+        "if mol is an RWMol with a batch edit in progress.",
         python::return_value_policy<python::manage_new_object>());
     python::def("RemoveAllHs",
                 (ROMol * (*)(const ROMol &, bool)) & MolOps::removeAllHs,
                 (python::arg("mol"), python::arg("sanitize") = true),
-                "Returns a copy of the molecule with all Hs removed.",
+                "Returns a copy of the molecule with all Hs removed. Raises a "
+                "ValueError if mol is an RWMol with a batch edit in progress.",
                 python::return_value_policy<python::manage_new_object>());
     python::def("MergeQueryHs",
                 (ROMol * (*)(const ROMol &, bool, bool)) & MolOps::mergeQueryHs,
@@ -3584,6 +3607,27 @@ ARGUMENTS:\n\
          python::arg("options") = SubsetOptions()),
         "copy a subset of a molecule",
         python::return_value_policy<python::manage_new_object>());
+
+    docString = R"DOC(Bridgehead)DOC";
+    python::class_<MolOps::Bridgehead>("Bridgehead", docString.c_str())
+        .def_readonly("atom1", &MolOps::Bridgehead::atom1,
+                      "first bridgehead atom")
+        .def_readonly("atom2", &MolOps::Bridgehead::atom2,
+                      "second bridgehead atom")
+        .def_readonly("ring1", &MolOps::Bridgehead::ring1, "first ring")
+        .def_readonly("ring2", &MolOps::Bridgehead::ring2, "second ring");
+
+    bool noproxy = true;
+    RegisterVectorConverter<MolOps::Bridgehead>("BridgeheadList", noproxy);
+
+    python::def(
+        "FindBridgeheads", findBridgeheadsHelper,
+        (python::arg("mol"), python::arg("onlyWithAtoms") = python::object()),
+        "Find bridgehead atoms in a molecule");
+    python::def(
+        "FindBridgeheadAtoms", findBridgeheadAtomsHelper,
+        (python::arg("mol"), python::arg("onlyWithAtoms") = python::object()),
+        "Find bridgehead atoms in a molecule");
   }
 };
 }  // namespace RDKit

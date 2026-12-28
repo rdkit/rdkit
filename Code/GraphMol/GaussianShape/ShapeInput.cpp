@@ -176,7 +176,7 @@ ShapeInput::ShapeInput(const ROMol &mol, const int confId,
   }
   d_activeShape = 0;
   calcNormalization();
-  calcExtremes();
+  calculateExtremes();
   calculateSelfOverlaps(overlayOpts);
   if (opts.shapePruneThreshold > 0.0 && tmpMol->getNumConformers() > 1) {
     pruneShapes(opts.shapePruneThreshold);
@@ -402,7 +402,13 @@ const std::array<double, 3> &ShapeInput::calcEigenValues() {
 }
 
 const std::array<size_t, 6> &ShapeInput::calcExtremes() {
-  if (!d_normalizationOKs[d_activeShape]) {
+  if (!d_normalizationOKs[d_activeShape] ||
+      (d_extremePointss[d_activeShape][0] == 0 &&
+       d_extremePointss[d_activeShape][1] == 0 &&
+       d_extremePointss[d_activeShape][2] == 0 &&
+       d_extremePointss[d_activeShape][3] == 0 &&
+       d_extremePointss[d_activeShape][4] == 0 &&
+       d_extremePointss[d_activeShape][5] == 0)) {
     calculateExtremes();
   }
   return d_extremePointss[d_activeShape];
@@ -522,7 +528,7 @@ std::array<double, 3> ShapeInput::bestSimilarity(
   bestThisShape = -1;
   bestFitShape = -1;
   std::array<double, 3> bestSim{-1.0, -1.0, -1.0};
-  if (maxPossibleSimilarity(fitShape) < threshold) {
+  if (maxPossibleSimilarity(fitShape, overlayOpts) < threshold) {
     return bestSim;
   }
 
@@ -564,10 +570,10 @@ double ShapeInput::maxPossibleSimilarity(
   double maxSim = 0.0;
   for (unsigned int i = 0; i < getNumShapes(); i++) {
     for (unsigned int j = 0; j < fitShape.getNumShapes(); j++) {
-      const auto sim = maxScore(fitShape.d_selfOverlapShapeVols[j],
-                                d_selfOverlapShapeVols[i],
-                                fitShape.d_selfOverlapColorVols[j],
-                                d_selfOverlapColorVols[i], overlayOpts);
+      const auto sim = maxScore(
+          d_selfOverlapShapeVols[i], fitShape.d_selfOverlapShapeVols[j],
+          d_selfOverlapColorVols[i], fitShape.d_selfOverlapColorVols[j],
+          overlayOpts);
       if (sim > maxSim) {
         maxSim = sim;
       }

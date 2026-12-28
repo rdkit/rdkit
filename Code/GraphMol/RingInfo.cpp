@@ -13,6 +13,7 @@
 #include <RDGeneral/Invariant.h>
 #include <RDGeneral/Exceptions.h>
 #include <algorithm>
+#include <boost/container/small_vector.hpp>
 #include <limits>
 #include <numeric>
 #include <utility>
@@ -166,7 +167,8 @@ void rebuildRingTypeMemberships(std::vector<uint32_t> &membershipBegins,
 
   memberships.resize(membersInRings.size());
   // Keep the CSR offsets intact while tracking the next free slot per member.
-  auto nextMembership = membershipBegins;
+  boost::container::small_vector<uint32_t, 48> nextMembership(
+      membershipBegins.begin(), membershipBegins.end());
   for (size_t ringIdx = 0; ringIdx + 1 < ringBegins.size(); ++ringIdx) {
     for (auto pos = ringBegins[ringIdx]; pos < ringBegins[ringIdx + 1]; ++pos) {
       memberships[nextMembership[membersInRings[pos]]++] = rdcast<int>(ringIdx);
@@ -440,7 +442,10 @@ unsigned int RingInfo::numRingFamilies() const {
 
 unsigned int RingInfo::numRelevantCycles() const {
   PRECONDITION(df_init, "RingInfo not initialized");
-  PRECONDITION(dp_urfData, "Ring families not initialized");
+  if (!dp_urfData) {
+    BOOST_LOG(rdWarningLog) << "URF data not initialized" << std::endl;
+    return 0;
+  }
   auto nURF = RDL_getNofURF(dp_urfData.get());
   // RDL counts the cycles as a double, which can be far larger than an
   // unsigned int (and is RDL_INVALID_RC_COUNT on failure). Check the range
@@ -560,7 +565,10 @@ std::vector<std::vector<int>> truncatedRelevantCycles(
 
 std::vector<std::vector<int>> RingInfo::atomRelevantCycles() const {
   PRECONDITION(df_init, "RingInfo not initialized");
-  PRECONDITION(dp_urfData, "Ring families not initialized");
+  if (!dp_urfData) {
+    BOOST_LOG(rdWarningLog) << "URF data not initialized" << std::endl;
+    return {};
+  }
 
   size_t nURF = RDL_getNofURF(dp_urfData.get());
   auto nRC = RDL_getNofRC(dp_urfData.get());
