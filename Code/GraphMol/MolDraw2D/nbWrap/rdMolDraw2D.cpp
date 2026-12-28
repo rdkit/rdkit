@@ -671,10 +671,9 @@ void updateDrawerParamsHelper(RDKit::MolDraw2D &obj, std::string json) {
 }
 
 std::string molToSVG(const ROMol &mol, unsigned int width, unsigned int height,
-                     nb::object pyHighlightAtoms, bool kekulize,
-                     unsigned int lineWidthMult, bool includeAtomCircles,
-                     int confId) {
-  RDUNUSED_PARAM(kekulize);
+                     nb::object pyHighlightAtoms,
+                     [[maybe_unused]] bool kekulize, unsigned int lineWidthMult,
+                     bool includeAtomCircles, int confId) {
   std::unique_ptr<std::vector<int>> highlightAtoms =
       pythonObjectToVect(pyHighlightAtoms, static_cast<int>(mol.getNumAtoms()));
   std::stringstream outs;

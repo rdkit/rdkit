@@ -262,10 +262,9 @@ std::pair<MMFF::MMFFMolProperties, bool> parametrizeMMFF(ROMol mol) {
   return std::make_pair(params, params.isValid());
 }
 
-double calcUFF12(const ROMol &mol, const Bond &bond,
+double calcUFF12([[maybe_unused]] const ROMol &mol, const Bond &bond,
                  const UFF::AtomicParamVect &params, const std::size_t i,
                  const std::size_t j) {
-  RDUNUSED_PARAM(mol)
   const auto bOrder = bond.getBondTypeAsDouble();
   return (bOrder > 0.0 && params[i] && params[j])
              ? ForceFields::UFF::Utils::calcBondRestLength(bOrder, params[i],

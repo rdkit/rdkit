@@ -148,11 +148,9 @@ struct sdmolsup_wrap {
              nb::rv_policy::reference_internal)
         .def(
             "__exit__",
-            [](SDMolSupplier *self, nb::object exc_type, nb::object exc_val,
-               nb::object traceback) {
-              RDUNUSED_PARAM(exc_type);
-              RDUNUSED_PARAM(exc_val);
-              RDUNUSED_PARAM(traceback);
+            [](SDMolSupplier *self, [[maybe_unused]] nb::object exc_type,
+               [[maybe_unused]] nb::object exc_val,
+               [[maybe_unused]] nb::object traceback) {
               self->close();
               return false;
             },
