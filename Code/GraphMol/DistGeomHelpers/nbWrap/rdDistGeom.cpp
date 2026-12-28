@@ -77,7 +77,7 @@ struct PyEmbedParameters : public RDKit::DGeomHelpers::EmbedParameters {
     auto *cData = new double[dSize];
     memcpy(cData, bm.data(), dSize * sizeof(double));
     DistGeom::BoundsMatrix::DATA_SPTR sdata(cData);
-    boundsMat = boost::shared_ptr<const DistGeom::BoundsMatrix>(
+    boundsMat = std::shared_ptr<const DistGeom::BoundsMatrix>(
         new DistGeom::BoundsMatrix(nrows, sdata));
   }
 

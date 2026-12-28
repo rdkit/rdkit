@@ -211,7 +211,7 @@ void addPatternsHelper1(SubstructLibrary &self, int numThreads) {
 }
 
 void addPatternsHelper2(SubstructLibrary &self,
-                        boost::shared_ptr<FPHolderBase> patterns,
+                        std::shared_ptr<FPHolderBase> patterns,
                         int numThreads) {
   NOGIL gil;
   addPatterns(self, patterns, numThreads);
@@ -595,34 +595,34 @@ void wrap_substructlibrary(nb::module_ &m) {
       .def(nb::new_([](std::string pkl) { return new SubstructLibrary(pkl); }))
       .def(nb::new_([](nb::handle mols_h) {
              return new SubstructLibrary(
-                 nb::cast<boost::shared_ptr<MolHolderBase>>(mols_h));
+                 nb::cast<std::shared_ptr<MolHolderBase>>(mols_h));
            }),
            "molecules"_a)
       .def(nb::new_([](nb::handle mols_h, nb::handle second) {
              // The second arg can be fingerprints (FPHolderBase) or keys
              // (KeyHolderBase) or None.
-             auto molPtr = nb::cast<boost::shared_ptr<MolHolderBase>>(mols_h);
+             auto molPtr = nb::cast<std::shared_ptr<MolHolderBase>>(mols_h);
              if (second.is_none()) {
                return new SubstructLibrary(molPtr);
              } else if (nb::isinstance<FPHolderBase>(second)) {
-               auto fps = nb::cast<boost::shared_ptr<FPHolderBase>>(second);
+               auto fps = nb::cast<std::shared_ptr<FPHolderBase>>(second);
                return new SubstructLibrary(molPtr, fps);
              } else {
-               auto keys = nb::cast<boost::shared_ptr<KeyHolderBase>>(second);
+               auto keys = nb::cast<std::shared_ptr<KeyHolderBase>>(second);
                return new SubstructLibrary(molPtr, keys);
              }
            }),
            "molecules"_a, "fingerprints_or_keys"_a.none())
       .def(nb::new_([](nb::handle mols_h, nb::handle fps_h, nb::handle keys_h) {
-             auto molPtr = nb::cast<boost::shared_ptr<MolHolderBase>>(mols_h);
+             auto molPtr = nb::cast<std::shared_ptr<MolHolderBase>>(mols_h);
 
-             boost::shared_ptr<FPHolderBase> fpHolder;
+             std::shared_ptr<FPHolderBase> fpHolder;
              if (!fps_h.is_none()) {
-               fpHolder = nb::cast<boost::shared_ptr<FPHolderBase>>(fps_h);
+               fpHolder = nb::cast<std::shared_ptr<FPHolderBase>>(fps_h);
              }
-             boost::shared_ptr<KeyHolderBase> keyHolder;
+             std::shared_ptr<KeyHolderBase> keyHolder;
              if (!keys_h.is_none()) {
-               keyHolder = nb::cast<boost::shared_ptr<KeyHolderBase>>(keys_h);
+               keyHolder = nb::cast<std::shared_ptr<KeyHolderBase>>(keys_h);
              }
              return new SubstructLibrary(molPtr, fpHolder, keyHolder);
            }),

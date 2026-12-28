@@ -30,11 +30,11 @@ namespace nb = nanobind;
 // pattern for this from the "Better alternative" section of this StackOverflow
 // answer: https://stackoverflow.com/a/71575543
 template <typename T>
-std::shared_ptr<T> toStd(boost::shared_ptr<T> bptr) {
+std::shared_ptr<T> toStd(std::shared_ptr<T> bptr) {
   if (!bptr) {
     return nullptr;
   }
-  auto resHolder = std::make_shared<boost::shared_ptr<T>>(std::move(bptr));
+  auto resHolder = std::make_shared<std::shared_ptr<T>>(std::move(bptr));
   return {resHolder, resHolder.get()->get()};
 }
 

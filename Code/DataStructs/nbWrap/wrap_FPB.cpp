@@ -121,7 +121,7 @@ ExplicitBitVect getFPHelper(const FPBReader *self, unsigned int which) {
 }
 
 nb::tuple getItemHelper(const FPBReader *self, unsigned int which) {
-  std::pair<boost::shared_ptr<ExplicitBitVect>, std::string> v = (*self)[which];
+  std::pair<std::shared_ptr<ExplicitBitVect>, std::string> v = (*self)[which];
   if (!v.first) {
     throw nb::value_error("null fingerprint pointer");
   }

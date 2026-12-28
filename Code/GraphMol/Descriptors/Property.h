@@ -37,7 +37,7 @@
 #include <string>
 #include <utility>
 #include <RDGeneral/BoostStartInclude.h>
-#include <boost/shared_ptr.hpp>
+#include <memory>
 #include <RDGeneral/BoostEndInclude.h>
 #include <Query/Query.h>
 #include <RDGeneral/Exceptions.h>
@@ -91,7 +91,7 @@ struct RDKIT_DESCRIPTORS_EXPORT PropertyFunctor {
 //! Holds a collection of properties for computation purposes
 class RDKIT_DESCRIPTORS_EXPORT Properties {
  protected:
-  std::vector<boost::shared_ptr<PropertyFunctor>> m_properties;
+  std::vector<std::shared_ptr<PropertyFunctor>> m_properties;
 
  public:
   Properties();
@@ -130,18 +130,17 @@ class RDKIT_DESCRIPTORS_EXPORT Properties {
   std::vector<std::vector<double>> computePropertiesForMols(
       const std::vector<const RDKit::ROMol *> &mols, int numThreads = 1) const;
   //! The functors this instance computes, in getPropertyNames() order
-  const std::vector<boost::shared_ptr<PropertyFunctor>> &getProperties() const {
+  const std::vector<std::shared_ptr<PropertyFunctor>> &getProperties() const {
     return m_properties;
   }
   void annotateProperties(RDKit::ROMol &mol) const;
 
   //! Register a property function - takes ownership
   static int registerProperty(PropertyFunctor *ptr);
-  static int registerProperty(boost::shared_ptr<PropertyFunctor> prop);
-  static boost::shared_ptr<PropertyFunctor> getProperty(
-      const std::string &name);
+  static int registerProperty(std::shared_ptr<PropertyFunctor> prop);
+  static std::shared_ptr<PropertyFunctor> getProperty(const std::string &name);
   static std::vector<std::string> getAvailableProperties();
-  static std::vector<boost::shared_ptr<PropertyFunctor>> registry;
+  static std::vector<std::shared_ptr<PropertyFunctor>> registry;
 };
 
 typedef Queries::Query<bool, const ROMol &, true> PROP_BOOL_QUERY;

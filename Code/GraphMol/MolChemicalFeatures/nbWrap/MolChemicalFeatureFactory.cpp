@@ -44,7 +44,7 @@ std::shared_ptr<MolChemicalFeature> getMolFeature(
   for (int i = 0; i < idx; ++i) {
     ++fi;
   }
-  // Aliasing constructor: wraps the boost::shared_ptr in a std::shared_ptr
+  // Aliasing constructor: wraps the std::shared_ptr in a std::shared_ptr
   // so nanobind can manage the feature's lifetime correctly.
   auto holder = std::make_shared<FeatSPtr>(*fi);
   return std::shared_ptr<MolChemicalFeature>(holder, holder->get());

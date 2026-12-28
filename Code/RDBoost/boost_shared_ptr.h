@@ -1,5 +1,5 @@
 /*
-    RDBoost/boost_shared_ptr.h: Type caster for boost::shared_ptr<T>
+    RDBoost/boost_shared_ptr.h: Type caster for std::shared_ptr<T>
     adapted from nanobind's type caster for std::shared_ptr<T>
     https://github.com/wjakob/nanobind/blob/master/include/nanobind/stl/shared_ptr.h
 
@@ -44,27 +44,27 @@ struct boost_py_deleter {
  * single shared_ptr type_caster, which would enlarge the binding size)
  */
 template <typename T>
-inline NB_NOINLINE boost::shared_ptr<T> boost_shared_from_python(
+inline NB_NOINLINE std::shared_ptr<T> boost_shared_from_python(
     T *ptr, handle h) noexcept {
   if (ptr)
-    return boost::shared_ptr<T>(ptr, boost_py_deleter{h.inc_ref().ptr()});
+    return std::shared_ptr<T>(ptr, boost_py_deleter{h.inc_ref().ptr()});
   else
-    return boost::shared_ptr<T>(nullptr);
+    return std::shared_ptr<T>(nullptr);
 }
 
-inline NB_NOINLINE void boost_shared_from_cpp(boost::shared_ptr<void> &&ptr,
+inline NB_NOINLINE void boost_shared_from_cpp(std::shared_ptr<void> &&ptr,
                                               PyObject *o) noexcept {
-  keep_alive(o, new boost::shared_ptr<void>(std::move(ptr)),
-             [](void *p) noexcept { delete (boost::shared_ptr<void> *)p; });
+  keep_alive(o, new std::shared_ptr<void>(std::move(ptr)),
+             [](void *p) noexcept { delete (std::shared_ptr<void> *)p; });
 }
 
 template <typename T>
-struct type_caster<boost::shared_ptr<T>> {
+struct type_caster<std::shared_ptr<T>> {
   static constexpr bool IsClass = true;
   using Caster = make_caster<T>;
   using Td = std::decay_t<T>;
 
-  NB_TYPE_CASTER(boost::shared_ptr<T>, Caster::Name)
+  NB_TYPE_CASTER(std::shared_ptr<T>, Caster::Name)
 
   static_assert(is_base_caster_v<Caster>,
                 "Conversion of ``shared_ptr<T>`` requires that ``T`` is "
@@ -119,7 +119,7 @@ struct type_caster<boost::shared_ptr<T>> {
     }
 
     if (is_new) {
-      boost::shared_ptr<void> pp;
+      std::shared_ptr<void> pp;
       if constexpr (std::is_const_v<T>)
         pp = boost::static_pointer_cast<void>(
             boost::const_pointer_cast<Td>(value));
