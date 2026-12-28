@@ -776,6 +776,23 @@ class FileRemover {
   std::string d_filename;
 };
 
+//! Returns a randomized name for a temporary file used when writing filename
+/*!
+  The file is in the same directory as filename if tempDir is empty.
+*/
+std::string getTempFilename(const std::string &filename,
+                            const std::string &suffix,
+                            const std::string &tempDir = "") {
+  const std::filesystem::path path(filename);
+  // the directory may be shared, so avoid collisions with other writers
+  std::random_device rd;
+  std::ostringstream name;
+  name << path.filename().string() << "." << std::hex << rd() << rd() << suffix;
+  const auto dir =
+      tempDir.empty() ? path.parent_path() : std::filesystem::path(tempDir);
+  return (dir / name.str()).string();
+}
+
 //! Calls write() with an output stream and then replaces filename with the
 //! results. An existing file is not modified if there are problems.
 /*!
@@ -785,7 +802,7 @@ class FileRemover {
 */
 template <typename Write>
 void writeAndReplace(const std::string &filename, Write write) {
-  const auto tmpName = filename + ".tmp";
+  const auto tmpName = getTempFilename(filename, ".tmp");
   auto output = checkFile(arrow::io::FileOutputStream::Open(tmpName), tmpName);
   FileRemover remover(tmpName);
   std::string error;
@@ -1025,19 +1042,6 @@ class HeavyAtomSorter {
   std::shared_ptr<arrow::io::OutputStream> d_tempOutput;
   std::shared_ptr<arrow::ipc::RecordBatchWriter> d_tempWriter;
 };
-
-std::string getTempFilename(const std::string &filename,
-                            const std::string &tempDir) {
-  const std::filesystem::path path(filename);
-  // the directory may be shared, so make sure that the name is unique
-  std::random_device rd;
-  std::ostringstream name;
-  name << path.filename().string() << "." << std::hex << rd() << rd()
-       << ".sort.tmp";
-  const auto dir =
-      tempDir.empty() ? path.parent_path() : std::filesystem::path(tempDir);
-  return (dir / name.str()).string();
-}
 }  // namespace
 
 ArrowSubstructLibrary::ArrowSubstructLibrary(std::shared_ptr<Store> store)
@@ -1245,8 +1249,9 @@ ArrowSubstructLibrary buildSortedArrowSubstructLibrary(
       filename,
       [&](const std::shared_ptr<arrow::io::OutputStream> &output)
           -> arrow::Status {
-        HeavyAtomSorter sorter(store, params.maxBufferSize,
-                               getTempFilename(filename, params.tempDir));
+        HeavyAtomSorter sorter(
+            store, params.maxBufferSize,
+            getTempFilename(filename, ".sort.tmp", params.tempDir));
         size_t numRows = 0;
 
         // The results are collected in the same order that the chunks were

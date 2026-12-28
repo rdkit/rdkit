@@ -355,7 +355,15 @@ TEST_CASE("round tripping") {
     CHECK(other.size() == lib.size() + 1);
   }
   SECTION("file") {
-    const auto fname = tempFilename("arrow_substruct_library_roundtrip.data");
+    // use a separate directory so that we can check for leftover files
+    const std::filesystem::path dir =
+        tempFilename("arrow_substruct_library_roundtrip");
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directory(dir);
+    const auto fname = (dir / "library.data").string();
+    // the names of the temporary files aren't predictable, so this is not used
+    const auto otherFile = fname + ".tmp";
+    std::ofstream(otherFile) << "other";
     const auto format = GENERATE(FileFormat::Parquet, FileFormat::ArrowIPC);
     for (const auto memoryMap : {true, false}) {
       lib.writeFile(fname, format);
@@ -366,9 +374,14 @@ TEST_CASE("round tripping") {
       CHECK(tlib.getMatches(*query).size() == expected.size() + 1);
       auto tlib2 = ArrowSubstructLibrary::fromFile(fname, memoryMap);
       CHECK(tlib2.getTable()->Equals(*tlib.getTable(), true));
-      CHECK(!std::filesystem::exists(fname + ".tmp"));
+      // just the library and the other file
+      CHECK(std::distance(std::filesystem::directory_iterator(dir),
+                          std::filesystem::directory_iterator()) == 2);
+      std::string contents;
+      std::ifstream(otherFile) >> contents;
+      CHECK(contents == "other");
     }
-    std::filesystem::remove(fname);
+    std::filesystem::remove_all(dir);
   }
 }
 

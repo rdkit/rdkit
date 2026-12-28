@@ -308,9 +308,9 @@ class RDKIT_ARROWSUBSTRUCTLIBRARY_EXPORT ArrowSubstructLibrary {
 
   //! Write the library to a file
   /*!
-    The data are written to a temporary file (filename + ".tmp") which then
-    replaces any existing file. This makes it safe to write to the file which
-    the library was read from.
+    The data are written to a temporary file with a random name in the same
+    directory, which then replaces any existing file. This makes it safe to
+    write to the file which the library was read from.
   */
   void writeFile(const std::string &filename,
                  FileFormat format = FileFormat::Parquet) const;
