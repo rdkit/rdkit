@@ -1128,8 +1128,17 @@ void ParseV3000ParseLabel(const std::string &label,
     if (label == "XBHEAD" || label == "XBCORR") {
       std::vector<unsigned int> bvect =
           ParseV3000Array<unsigned int>(lineStream, mol->getNumBonds(), true);
-      std::transform(bvect.begin(), bvect.end(), bvect.begin(),
-                     [](unsigned int v) -> unsigned int { return v - 1; });
+      // unlike the other index lists here, these are stored as they are
+      // instead of being resolved through a bond bookmark, so check them
+      for (auto &bondIdx : bvect) {
+        if (bondIdx < 1 || bondIdx > mol->getNumBonds()) {
+          std::ostringstream errout;
+          errout << "Bond " << bondIdx << " in the SGroup " << label
+                 << " on line " << line << " is not in the molecule";
+          throw FileParseException(errout.str());
+        }
+        --bondIdx;
+      }
       sgroup.setProp(label, bvect);
     } else if (label == "ATOMS") {
       for (auto atomIdx : ParseV3000Array<unsigned int>(

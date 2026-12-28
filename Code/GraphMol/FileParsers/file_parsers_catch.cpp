@@ -8197,3 +8197,72 @@ TEST_CASE("Github #10031: atom map numbers and isotopes above 999") {
   CHECK(m2->getAtomWithIdx(0)->getAtomMapNum() == 999);
   CHECK(m2->getAtomWithIdx(0)->getIsotope() == 999);
 }
+
+TEST_CASE("out-of-range crossing bonds in a V3000 SGroup") {
+  std::string molblock = R"CTAB(
+     RDKit          2D
+
+  0  0  0  0  0  0  0  0  0  0999 V3000
+M  V30 BEGIN CTAB
+M  V30 COUNTS 5 4 1 0 0
+M  V30 BEGIN ATOM
+M  V30 1 C 0.0 0.0 0.0 0
+M  V30 2 C 1.0 0.0 0.0 0
+M  V30 3 C 2.0 0.0 0.0 0
+M  V30 4 C 3.0 0.0 0.0 0
+M  V30 5 C 4.0 0.0 0.0 0
+M  V30 END ATOM
+M  V30 BEGIN BOND
+M  V30 1 1 1 2
+M  V30 2 1 2 3
+M  V30 3 1 3 4
+M  V30 4 1 4 5
+M  V30 END BOND
+M  V30 BEGIN SGROUP
+M  V30 1 SRU 0 ATOMS=(2 2 3) XBONDS=(2 1 3) CONNECT=HT LABEL=n XBHEAD=(2 1 3) XBCORR=(4 1 3 1 3)
+M  V30 END SGROUP
+M  V30 END CTAB
+M  END
+)CTAB";
+  SECTION("bonds which are in the molecule still work") {
+    auto mol = v2::FileParsers::MolFromMolBlock(molblock);
+    REQUIRE(mol);
+    REQUIRE(getSubstanceGroups(*mol).size() == 1);
+    CHECK(MolToCXSmiles(*mol).find("Sg:n:1,2:n:ht:0,2:2,2:") !=
+          std::string::npos);
+  }
+  SECTION("XBHEAD bond index zero") {
+    auto molblockBad =
+        boost::replace_all_copy(molblock, "XBHEAD=(2 1 3)", "XBHEAD=(2 0 0)");
+    CHECK_THROWS_AS(v2::FileParsers::MolFromMolBlock(molblockBad),
+                    FileParseException);
+  }
+  SECTION("XBHEAD bond index past the end") {
+    auto molblockBad = boost::replace_all_copy(molblock, "XBHEAD=(2 1 3)",
+                                               "XBHEAD=(2 900000 900001)");
+    CHECK_THROWS_AS(v2::FileParsers::MolFromMolBlock(molblockBad),
+                    FileParseException);
+  }
+  SECTION("XBCORR bond index zero") {
+    auto molblockBad = boost::replace_all_copy(molblock, "XBCORR=(4 1 3 1 3)",
+                                               "XBCORR=(4 0 0 0 0)");
+    CHECK_THROWS_AS(v2::FileParsers::MolFromMolBlock(molblockBad),
+                    FileParseException);
+  }
+  SECTION("XBCORR bond index past the end") {
+    auto molblockBad = boost::replace_all_copy(molblock, "XBCORR=(4 1 3 1 3)",
+                                               "XBCORR=(4 1 777777 1 3)");
+    CHECK_THROWS_AS(v2::FileParsers::MolFromMolBlock(molblockBad),
+                    FileParseException);
+  }
+  SECTION("the SGroup is dropped without strictParsing") {
+    auto molblockBad =
+        boost::replace_all_copy(molblock, "XBHEAD=(2 1 3)", "XBHEAD=(2 0 0)");
+    v2::FileParsers::MolFileParserParams params;
+    params.strictParsing = false;
+    auto mol = v2::FileParsers::MolFromMolBlock(molblockBad, params);
+    REQUIRE(mol);
+    CHECK(getSubstanceGroups(*mol).empty());
+    CHECK(MolToCXSmiles(*mol).find("Sg:") == std::string::npos);
+  }
+}
