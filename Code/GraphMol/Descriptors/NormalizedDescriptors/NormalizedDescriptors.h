@@ -39,7 +39,7 @@ namespace NormalizedDescriptors {
     bins[bisect(bins, (v,))][1]
   (see tools/make_normalized_histograms.py for how the tables are made).
 */
-class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT CumulativeHistogram {
+class RDKIT_DESCRIPTORS_EXPORT CumulativeHistogram {
  public:
   CumulativeHistogram() = default;
   //! \c edges must be non-empty, sorted ascending, and the same size as
@@ -62,20 +62,22 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT CumulativeHistogram {
 
 //! A named collection of histogram tables, one per descriptor.
 /*!
-  The text format read and written by this class (the one produced by
-  tools/make_normalized_histograms.py) has, for each descriptor, a header line
-  followed by nbins lines of bins sorted by edge:
+  The text format read and written by this class (the one produced by the
+  scripts in tools/) has, for each descriptor, a header line followed by nbins
+  lines of bins sorted by edge:
 
-    histogram <name> <nbins>
+    histogram <name> <nbins> <version>
     <edge> <cumulative fraction>
     ...
 
   Fields are whitespace separated. Blank lines and lines starting with '#'
-  are ignored.
+  are ignored. The version is the version of the descriptor
+  (Descriptors::PropertyFunctor::getVersion()) whose values were binned to
+  make the table.
 
   Tables are immutable and can be shared between sets.
 */
-class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT HistogramSet {
+class RDKIT_DESCRIPTORS_EXPORT HistogramSet {
  public:
   using SharedTable = std::shared_ptr<const CumulativeHistogram>;
 
@@ -83,14 +85,21 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT HistogramSet {
 
   //! adds (or replaces) the table for descriptor \c name
   /*!
+    \param name    the descriptor name
+    \param table   the table
+    \param version the version of the descriptor the table was made with,
+                   which must not be empty
+
     A new table gets the next index (see getTableIndex()); replacing a table
-    keeps its index. Holders of the replaced table (see getSharedTable()) keep
-    the old table.
+    keeps its index and replaces its version. Holders of the replaced table
+    (see getTable()) keep the old table.
   */
-  void addTable(const std::string &name, CumulativeHistogram table);
+  void addTable(const std::string &name, CumulativeHistogram table,
+                const std::string &version);
   //! as above, sharing \c table instead of copying it. \c table must not be
   //! null.
-  void addTable(const std::string &name, SharedTable table);
+  void addTable(const std::string &name, SharedTable table,
+                const std::string &version);
   bool hasTable(const std::string &name) const;
   //! returns the SharedTable referenced by name
   //! after the table is replaced or the set is destroyed. Throws a
@@ -99,7 +108,12 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT HistogramSet {
   //! as above, by index. Throws an IndexErrorException if \c idx is out of
   //! range.
   SharedTable getTable(size_t idx) const;
-  
+  //! returns the version of the descriptor the table for \c name was made
+  //! with. Throws a KeyErrorException if \c name has no table.
+  const std::string &getVersion(const std::string &name) const;
+  //! as above, by index. Throws an IndexErrorException if \c idx is out of
+  //! range.
+  const std::string &getVersion(size_t idx) const;
   //! returns the index of the table for \c name, or -1 if there is none
   int getTableIndex(const std::string &name) const;
   //! returns the descriptor names, in index order
@@ -125,19 +139,23 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT HistogramSet {
   void writeToStream(std::ostream &outStream) const;
 
  private:
+  // d_tables[i] is the table for d_names[i], made with version
+  // d_versions[i] of that descriptor
   std::vector<SharedTable> d_tables;
   std::vector<std::string> d_names;
+  std::vector<std::string> d_versions;
   std::map<std::string, size_t> d_index;
 };
 
 //! returns the path of the histogram tables built from the reference
 //! distributions of descriptastorus' RDKit2DHistogramNormalized:
-//!   $RDBASE/External/NormalizedDescriptors/data/normalized_descriptor_histograms.txt
-RDKIT_NORMALIZEDDESCRIPTORS_EXPORT std::string getDefaultTablePath();
+//!   $RDBASE/Code/GraphMol/Descriptors/NormalizedDescriptors/data/
+//!     normalized_descriptor_histograms.txt
+RDKIT_DESCRIPTORS_EXPORT std::string getDefaultTablePath();
 
 //! returns the default histogram tables, loading them from
 //! getDefaultTablePath() on first use
-RDKIT_NORMALIZEDDESCRIPTORS_EXPORT const HistogramSet &getDefaultTables();
+RDKIT_DESCRIPTORS_EXPORT const HistogramSet &getDefaultTables();
 
 //! Computes descriptors with the RDKit property registry
 //! (Descriptors::Properties) and normalizes them with histogram tables.
@@ -157,8 +175,14 @@ RDKIT_NORMALIZEDDESCRIPTORS_EXPORT const HistogramSet &getDefaultTables();
   computeProperties() returns normalized values. A descriptor that fails to
   compute, or that has no table, gets the failure value, which is 0.0 by
   default as in descriptastorus (see setFailureValue()).
+
+  The tables record the version of the descriptor they were made with (see
+  HistogramSet). getPropertyVersions() gives the versions of the descriptors
+  that are computed, getTableVersions() those the tables were made with, and
+  getOutdatedTables() the descriptors where the two differ, whose tables
+  should be rebuilt (see tools/make_property_distributions.py).
 */
-class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT NormalizedProperties
+class RDKIT_DESCRIPTORS_EXPORT NormalizedProperties
     : public Descriptors::Properties {
  public:
   //! the descriptors of getNormalizedDescriptorNames(), with the default
@@ -189,12 +213,22 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT NormalizedProperties
     return d_descriptorNames;
   }
   const HistogramSet &getTables() const { return *d_tables; }
+  //! the version of the descriptor each table was made with, in
+  //! getPropertyNames() order; empty for a descriptor without a table
+  const std::vector<std::string> &getTableVersions() const {
+    return d_tableVersions;
+  }
+  //! the descriptors whose table was made with a different version of the
+  //! descriptor than the one computed (see getPropertyVersions()).
+  //! Descriptors without a table are not included.
+  std::vector<std::string> getOutdatedTables() const;
 
  private:
   std::vector<std::string> d_descriptorNames;
   std::shared_ptr<const HistogramSet> d_tables;
 
   std::vector<HistogramSet::SharedTable> d_descriptorTables;
+  std::vector<std::string> d_tableVersions;
 };
 
 //! returns the names of the descriptors calculated by
@@ -203,19 +237,19 @@ class RDKIT_NORMALIZEDDESCRIPTORS_EXPORT NormalizedProperties
   These are the descriptors in rdkit.Chem.Descriptors._descList, in the same
   order.
 */
-RDKIT_NORMALIZEDDESCRIPTORS_EXPORT const std::vector<std::string> &
+RDKIT_DESCRIPTORS_EXPORT const std::vector<std::string> &
 getNormalizedDescriptorNames();
 
 //! returns the name of the registered property (Descriptors::Properties)
 //! that computes the descriptor \c name, e.g. "exactmw" for "ExactMolWt";
 //! names without an alias are returned unchanged
-RDKIT_NORMALIZEDDESCRIPTORS_EXPORT std::string getPropertyName(
+RDKIT_DESCRIPTORS_EXPORT std::string getPropertyName(
     const std::string &name);
 
 //! calculates the raw (unnormalized) values of the descriptors named by
 //! getNormalizedDescriptorNames(); a descriptor that cannot be calculated
 //! for \c mol is NaN
-RDKIT_NORMALIZEDDESCRIPTORS_EXPORT std::vector<double> calcDescriptorValues(
+RDKIT_DESCRIPTORS_EXPORT std::vector<double> calcDescriptorValues(
     const ROMol &mol);
 
 //! calculates the descriptors named by getNormalizedDescriptorNames() and
@@ -224,11 +258,11 @@ RDKIT_NORMALIZEDDESCRIPTORS_EXPORT std::vector<double> calcDescriptorValues(
   Following descriptastorus, a descriptor that cannot be
   calculated, or that has no table, is 0.0.
 */
-RDKIT_NORMALIZEDDESCRIPTORS_EXPORT std::vector<double>
+RDKIT_DESCRIPTORS_EXPORT std::vector<double>
 calcNormalizedDescriptors(const ROMol &mol, const HistogramSet &tables);
 
 //! calculates the normalized descriptors using getDefaultTables()
-RDKIT_NORMALIZEDDESCRIPTORS_EXPORT std::vector<double>
+RDKIT_DESCRIPTORS_EXPORT std::vector<double>
 calcNormalizedDescriptors(const ROMol &mol);
 
 }  // namespace NormalizedDescriptors

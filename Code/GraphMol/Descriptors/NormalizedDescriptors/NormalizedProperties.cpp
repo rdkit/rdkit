@@ -266,10 +266,27 @@ NormalizedProperties::NormalizedProperties(
   }
   // as in descriptastorus, descriptors without a table normalize to 0.0
   d_descriptorTables.reserve(d_descriptorNames.size());
+  d_tableVersions.reserve(d_descriptorNames.size());
   for (const auto &name : d_descriptorNames) {
-    d_descriptorTables.push_back(
-        d_tables->hasTable(name) ? d_tables->getTable(name) : nullptr);
+    if (d_tables->hasTable(name)) {
+      d_descriptorTables.push_back(d_tables->getTable(name));
+      d_tableVersions.push_back(d_tables->getVersion(name));
+    } else {
+      d_descriptorTables.push_back(nullptr);
+      d_tableVersions.emplace_back();
+    }
   }
+}
+
+std::vector<std::string> NormalizedProperties::getOutdatedTables() const {
+  std::vector<std::string> res;
+  const auto versions = getPropertyVersions();
+  for (size_t i = 0; i < d_descriptorNames.size(); ++i) {
+    if (d_descriptorTables[i] && d_tableVersions[i] != versions[i]) {
+      res.push_back(d_descriptorNames[i]);
+    }
+  }
+  return res;
 }
 
 std::vector<double> NormalizedProperties::computeRawProperties(

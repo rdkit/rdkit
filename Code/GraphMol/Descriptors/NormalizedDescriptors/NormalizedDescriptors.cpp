@@ -51,25 +51,31 @@ double CumulativeHistogram::normalize(double value) const {
   return 1.0;
 }
 
-void HistogramSet::addTable(const std::string &name,
-                            CumulativeHistogram table) {
-  addTable(name, std::make_shared<const CumulativeHistogram>(std::move(table)));
+void HistogramSet::addTable(const std::string &name, CumulativeHistogram table,
+                            const std::string &version) {
+  addTable(name, std::make_shared<const CumulativeHistogram>(std::move(table)),
+           version);
 }
 
-void HistogramSet::addTable(const std::string &name, SharedTable table) {
+void HistogramSet::addTable(const std::string &name, SharedTable table,
+                            const std::string &version) {
   if (!table) {
-    throw ValueErrorException("HistogramSet::addTable: null table for " +
-                              name);
+    throw ValueErrorException("HistogramSet::addTable: null table for " + name);
+  }
+  if (version.empty()) {
+    throw ValueErrorException("HistogramSet::addTable: no version for " + name);
   }
   auto it = d_index.find(name);
   if (it != d_index.end()) {
     // swap in the new table; anyone holding the old one keeps it
     d_tables[it->second] = std::move(table);
+    d_versions[it->second] = version;
     return;
   }
   auto idx = d_tables.size();
   d_tables.push_back(std::move(table));
   d_names.push_back(name);
+  d_versions.push_back(version);
   d_index.emplace(name, idx);
 }
 
@@ -91,6 +97,21 @@ HistogramSet::SharedTable HistogramSet::getTable(size_t idx) const {
     throw IndexErrorException(static_cast<int>(idx));
   }
   return d_tables[idx];
+}
+
+const std::string &HistogramSet::getVersion(const std::string &name) const {
+  auto it = d_index.find(name);
+  if (it == d_index.end()) {
+    throw KeyErrorException(name);
+  }
+  return d_versions[it->second];
+}
+
+const std::string &HistogramSet::getVersion(size_t idx) const {
+  if (idx >= d_versions.size()) {
+    throw IndexErrorException(static_cast<int>(idx));
+  }
+  return d_versions[idx];
 }
 
 int HistogramSet::getTableIndex(const std::string &name) const {
@@ -139,12 +160,12 @@ void HistogramSet::loadFromStream(std::istream &inStream) {
   while (getDataLine(inStream, line, lineNum)) {
     std::istringstream ls(line);
     ls.imbue(std::locale::classic());
-    std::string keyword, name, extra;
+    std::string keyword, name, version, extra;
     size_t nbins;
     if (!(ls >> keyword) || keyword != "histogram") {
       parseError("expected a 'histogram' line", lineNum);
     }
-    if (!(ls >> name >> nbins) || nbins == 0 || (ls >> extra)) {
+    if (!(ls >> name >> nbins >> version) || nbins == 0 || (ls >> extra)) {
       parseError("bad histogram header", lineNum);
     }
     std::vector<double> edges(nbins), fractions(nbins);
@@ -159,10 +180,11 @@ void HistogramSet::loadFromStream(std::istream &inStream) {
       }
     }
     loaded.addTable(name,
-                    CumulativeHistogram(std::move(edges), std::move(fractions)));
+                    CumulativeHistogram(std::move(edges), std::move(fractions)),
+                    version);
   }
   for (size_t i = 0; i < loaded.size(); ++i) {
-    addTable(loaded.d_names[i], loaded.d_tables[i]);
+    addTable(loaded.d_names[i], loaded.d_tables[i], loaded.d_versions[i]);
   }
 }
 
@@ -180,7 +202,7 @@ void HistogramSet::writeToStream(std::ostream &outStream) const {
   for (size_t i = 0; i < d_tables.size(); ++i) {
     const auto &table = *d_tables[i];
     outStream << "histogram " << d_names[i] << " " << table.getEdges().size()
-              << "\n";
+              << " " << d_versions[i] << "\n";
     for (size_t j = 0; j < table.getEdges().size(); ++j) {
       outStream << table.getEdges()[j] << " " << table.getFractions()[j]
                 << "\n";
@@ -193,7 +215,8 @@ std::string getDefaultTablePath() {
   const char *rdbase = std::getenv("RDBASE");
   std::string base = rdbase ? rdbase : "";
   return base +
-         "/External/NormalizedDescriptors/data/normalized_descriptor_histograms.txt";
+         "/Code/GraphMol/Descriptors/NormalizedDescriptors/data/"
+         "normalized_descriptor_histograms.txt";
 }
 
 std::shared_ptr<const HistogramSet> defaultTablesPtr() {

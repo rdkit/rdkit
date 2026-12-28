@@ -21,20 +21,31 @@ fraction) pairs, and a value v is looked up the way descriptastorus does it:
 
 see https://github.com/bp-kelley/descriptastorus.git
 
-Table (relative to External/NormalizedDescriptors):
+Table (relative to Code/GraphMol/Descriptors/NormalizedDescriptors):
 
   data/normalized_descriptor_histograms.txt
 
 Subcommands:
 
-  import-hists  seed or update the table from a descriptastorus hists.py
   compute       compute descriptor values for a SMILES file (descriptastorus'
                 data/chembl_100k.smi) and write one d_<name>.gz sample file
                 per descriptor, in the same format as descriptastorus'
-                data/d_descriptors
-  histogram     bin each sample file and add it to the table
+                data/d_descriptors with a first line giving the descriptor's
+                version
+  histogram     bin each sample file and add it to the table, with the
+                version from the sample file
   missing       list RDKit descriptors that have no histogram yet
+  outdated      list histograms made with a different version of their
+                descriptor than the installed RDKit has
+  stamp-versions  record the installed RDKit's descriptor versions in the
+                table without rebinning
   check         compare table lookups against a descriptastorus hists.py
+
+Each histogram records the version of the descriptor
+(rdMolDescriptors.Properties.GetProperty(name).GetVersion()) whose values were
+binned. When a descriptor's version changes, rebuild its histogram (or, if the
+change does not affect its distribution, stamp-versions it); the tests check
+that the table's versions match the installed RDKit's.
 
 Adding new descriptors (e.g. everything RDKit has that isn't in the table):
 
@@ -108,17 +119,73 @@ def safe_literal_eval(txt):
   return _eval(node)
 
 # ---------------------------------------------------------------------------
-# samples (descriptastorus data/d_descriptors format: gzipped python list)
+# descriptor versions
+
+
+def descriptor_versions(names):
+  """{name: version} for descriptors named as in
+  rdkit.Chem.Descriptors._descList or the property registry, from
+  rdMolDescriptors.Properties. Names the registry doesn't have use the
+  version attribute of their rdkit.Chem.Descriptors function; names with
+  neither are left out."""
+  from rdkit.Chem import rdMolDescriptors
+  # rdMolDescriptors only has GetPropertyName when the RDKit is built with
+  # the normalized descriptors
+  GetPropertyName = getattr(rdMolDescriptors, "GetPropertyName", lambda n: n)
+  funcs = None
+  res = {}
+  for name in names:
+    try:
+      res[name] = rdMolDescriptors.Properties.GetProperty(
+        GetPropertyName(name)).GetVersion()
+      continue
+    except (KeyError, RuntimeError):
+      pass
+    if funcs is None:
+      funcs = rdkit_descriptor_functions()
+    version = getattr(funcs.get(name), "version", "")
+    if version:
+      res[name] = version
+  return res
+
+
+class HistTable(dict):
+  """{descriptor name: [(edge, cumulative fraction), ...]}; versions maps a
+  descriptor name to the version of the descriptor its histogram was made
+  with"""
+
+  def __init__(self, *args, **kwargs):
+    super().__init__(*args, **kwargs)
+    self.versions = {}
+
+  def update(self, other=(), **kwargs):
+    super().update(other, **kwargs)
+    for name in dict(other, **kwargs):
+      self.versions.pop(name, None)
+    self.versions.update(getattr(other, "versions", {}))
+
+
+# ---------------------------------------------------------------------------
+# samples: a first line "# version <descriptor version>", then the values as
+# a python list (descriptastorus' data/d_descriptors format), gzipped
+
+SAMPLE_VERSION_PREFIX = "# version "
 
 
 def read_sample(path):
+  """returns (finite values, descriptor version) of a sample file"""
   with gzip.open(path, "rt") as f:
     txt = f.read()
+  first, _, txt = txt.partition("\n")
+  version = first[len(SAMPLE_VERSION_PREFIX):].strip()
+  if not first.startswith(SAMPLE_VERSION_PREFIX) or not version:
+    raise ValueError(f"{path}: the first line must be "
+                     f"'{SAMPLE_VERSION_PREFIX}<descriptor version>'")
 
   vals = safe_literal_eval(txt)
 
   vals = np.asarray(vals, dtype=float)
-  return vals[np.isfinite(vals)]
+  return vals[np.isfinite(vals)], version
 
 
 def sample_name(path):
@@ -130,8 +197,13 @@ def sample_name(path):
   return base
 
 
-def write_sample(path, values):
+def write_sample(path, values, version):
+  """writes a sample file; version is the descriptor's version, written as
+  the first line"""
+  if not version:
+    raise ValueError(f"{path}: no descriptor version")
   with gzip.open(path, "wt") as f:
+    f.write(f"{SAMPLE_VERSION_PREFIX}{version}\n")
     f.write(repr([float(v) for v in values]))
 
 
@@ -192,6 +264,11 @@ def cmd_compute(args):
   if unknown:
     log(f"Skipping names RDKit doesn't compute: {' '.join(unknown)}")
     args.descriptors = [n for n in args.descriptors if n in funcs]
+  versions = descriptor_versions(args.descriptors)
+  unversioned = [n for n in args.descriptors if n not in versions]
+  if unversioned:
+    log(f"Skipping descriptors without a version: {' '.join(unversioned)}")
+    args.descriptors = [n for n in args.descriptors if n in versions]
   smiles = read_smiles(args.smiles)
   log(f"Computing {len(args.descriptors)} descriptors for {len(smiles)} "
       f"molecules from {args.smiles}")
@@ -211,7 +288,7 @@ def cmd_compute(args):
   os.makedirs(args.out, exist_ok=True)
   for n, vs in values.items():
     path = os.path.join(args.out, f"d_{n}.gz")
-    write_sample(path, vs)
+    write_sample(path, vs, versions[n])
     log(f"Wrote {len(vs)} values to {path}")
 
 
@@ -225,6 +302,39 @@ def cmd_missing(args):
 def cmd_names(args):
   for n in sorted(read_hist_table(args.table)):
     print(n)
+
+
+def outdated_histograms(table):
+  """the descriptors whose histogram was made with a different version of
+  the descriptor than the installed RDKit has, as
+  {name: (table version, current version)}"""
+  current = descriptor_versions(table)
+  res = {}
+  for name in table:
+    have = table.versions[name]
+    if name in current and have != current[name]:
+      res[name] = (have, current[name])
+  return res
+
+
+def cmd_outdated(args):
+  for name, (have, current) in sorted(
+      outdated_histograms(read_hist_table(args.table)).items()):
+    print(f"{name}\t{have}\t{current}")
+
+
+def cmd_stamp_versions(args):
+  table = read_hist_table(args.table)
+  names = args.descriptors or list(table)
+  unknown = [n for n in names if n not in table]
+  if unknown:
+    log(f"Skipping names without a histogram: {' '.join(unknown)}")
+  current = descriptor_versions([n for n in names if n in table])
+  for name, version in current.items():
+    if table.versions[name] != version:
+      log(f"{name}: {table.versions[name]} -> {version}")
+    table.versions[name] = version
+  write_hist_table(table, args.table)
 
 
 # ---------------------------------------------------------------------------
@@ -257,27 +367,40 @@ def hist_lookup(bins, v):
 
 
 def read_hist_table(path):
-  hists = {}
+  """returns a HistTable, empty if path doesn't exist"""
+  hists = HistTable()
   if not os.path.exists(path):
     return hists
   with open(path) as f:
     it = (l for l in f if l.strip() and not l.startswith("#"))
     for line in it:
-      tag, name, n = line.split()
-      assert tag == "histogram", line
+      fields = line.split()
+      if len(fields) != 4 or fields[0] != "histogram":
+        raise ValueError(f"{path}: expected 'histogram <name> <nbins> "
+                         f"<version>', got {line.strip()!r}")
+      _, name, n, version = fields
       bins = []
       for _ in range(int(n)):
         x, c = next(it).split()
         bins.append((float(x), float(c)))
       hists[name] = bins
+      hists.versions[name] = version
   return hists
 
 
-def write_hist_table(hists, path):
+def write_hist_table(hists, path, versions=None):
+  """writes hists, {name: bins}, to path. versions, {name: descriptor
+  version}, defaults to hists.versions for a HistTable, and must give a
+  version for every histogram"""
+  if versions is None:
+    versions = getattr(hists, "versions", {})
+  unversioned = sorted(n for n in hists if not versions.get(n))
+  if unversioned:
+    raise ValueError(f"no descriptor version for {' '.join(unversioned)}")
   lines = [
     "# NormalizedDescriptors histogram table, format version "
     f"{TABLE_FORMAT_VERSION}",
-    "# Generated by tools/make_normalized_histograms.py; do not edit.",
+    "# Generated by the scripts in tools/; do not edit.",
     "#",
     "# Raw-data histograms (no fitted distribution), as descriptastorus'",
     "# RDKit2DHistogramNormalized. For each descriptor, nbins lines of",
@@ -286,12 +409,12 @@ def write_hist_table(hists, path):
     "# greater than every edge (python: bins[bisect(bins, (v,))][1]).",
     "# No interpolation and no clipping.",
     "#",
-    "# histogram <name> <nbins>",
+    "# histogram <name> <nbins> <descriptor version>",
     "# <edge> <cumulative fraction>   (nbins lines)",
   ]
   for name in sorted(hists):
     bins = hists[name]
-    lines.append(f"histogram {name} {len(bins)}")
+    lines.append(f"histogram {name} {len(bins)} {versions[name]}")
     lines.extend(f"{x!r} {c!r}" for x, c in bins)
   with open(path, "w") as f:
     f.write("\n".join(lines))
@@ -307,19 +430,6 @@ def read_hists_py(path):
   return ns["hists"]
 
 
-def cmd_import_hists(args):
-  hists = read_hist_table(args.table)
-  src = read_hists_py(args.hists_py)
-  n = 0
-  for name, bins in src.items():
-    if name in hists and not args.replace:
-      continue
-    hists[name] = [(float(x), float(c)) for x, c in bins]
-    n += 1
-  log(f"Imported {n} of {len(src)} histograms from {args.hists_py}")
-  write_hist_table(hists, args.table)
-
-
 def cmd_histogram(args):
   hists = read_hist_table(args.table)
   for path in args.samples:
@@ -327,11 +437,12 @@ def cmd_histogram(args):
     if name in hists and not args.replace:
       log(f"Skipping {name}: already has a histogram (use --replace)")
       continue
-    vals = read_sample(path)
+    vals, version = read_sample(path)
     if len(vals) == 0:
       log(f"Skipping {name}: no finite values in {path}")
       continue
     hists[name] = make_histogram(vals)
+    hists.versions[name] = version
     log(f"{name}: {len(hists[name])} bins from {len(vals)} values")
   write_hist_table(hists, args.table)
 
@@ -373,12 +484,6 @@ def main(argv=None):
                  help="histogram table (default: %(default)s)")
   sub = p.add_subparsers(dest="cmd", required=True)
 
-  s = sub.add_parser("import-hists", help="import a descriptastorus hists.py")
-  s.add_argument("hists_py")
-  s.add_argument("--replace", action="store_true",
-                 help="overwrite descriptors already in the table")
-  s.set_defaults(func=cmd_import_hists)
-
   s = sub.add_parser("compute", help="compute descriptor samples")
   s.add_argument("descriptors", nargs="+", help="RDKit descriptor names")
   s.add_argument("--smiles", required=True,
@@ -400,6 +505,19 @@ def main(argv=None):
 
   s = sub.add_parser("names", help="list descriptors in the table")
   s.set_defaults(func=cmd_names)
+
+  s = sub.add_parser("outdated",
+                     help="list histograms whose descriptor version differs "
+                     "from the installed RDKit's (name, table version, "
+                     "current version)")
+  s.set_defaults(func=cmd_outdated)
+
+  s = sub.add_parser("stamp-versions",
+                     help="record the installed RDKit's descriptor versions "
+                     "in the table, without rebinning")
+  s.add_argument("descriptors", nargs="*",
+                 help="descriptor names (default: every histogram)")
+  s.set_defaults(func=cmd_stamp_versions)
 
   s = sub.add_parser("check",
                      help="check table lookups against a descriptastorus "

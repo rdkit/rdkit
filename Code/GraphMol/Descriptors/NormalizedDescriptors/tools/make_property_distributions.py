@@ -10,7 +10,7 @@
 """Make normalized-descriptor histograms for an rdMolDescriptors.Properties.
 
 Computes every property of a Properties object (rdMolDescriptors.Properties,
-or rdNormalizedDescriptors.NormalizedProperties, whose raw values are used)
+or rdMolDescriptors.NormalizedProperties, whose raw values are used)
 over a reference set of molecules, by default data/chembl_100k.smi.gz, bins
 each one the way descriptastorus does (see make_normalized_histograms.py) and
 writes a table that HistogramSet / NormalizedProperties can load.
@@ -19,7 +19,8 @@ Tables are named by Properties.GetPropertyNames(). A plain Properties uses
 registry names (e.g. "exactmw"); a NormalizedProperties uses the
 rdkit.Chem.Descriptors._descList names (e.g. "ExactMolWt") that the default
 tables use. Either way, NormalizedProperties built with the same names finds
-the tables.
+the tables. Each table records the version of its property
+(Properties.GetPropertyVersions()).
 
 From python:
 
@@ -27,15 +28,14 @@ From python:
   import make_property_distributions as mpd
   props = rdMolDescriptors.Properties(['exactmw', 'NumHBD', 'tpsa'])
   hists = mpd.make_distributions(props)       # {name: [(edge, cdf), ...]}
-  mpd.write_hist_table(hists, 'my_hists.txt')
+  mpd.write_hist_table(hists, 'my_hists.txt') # with hists.versions
 
-  from rdkit.Chem import rdNormalizedDescriptors as rdnd
-  tables = rdnd.HistogramSet()
+  tables = rdMolDescriptors.HistogramSet()
   tables.LoadFromFile('my_hists.txt')
-  nprops = rdnd.NormalizedProperties(['exactmw', 'NumHBD', 'tpsa'], tables)
+  nprops = rdMolDescriptors.NormalizedProperties(['exactmw', 'NumHBD', 'tpsa'], tables)
 
 From the command line, the properties are given by name (the default is
-every descriptor of rdNormalizedDescriptors.NormalizedProperties()):
+every descriptor of rdMolDescriptors.NormalizedProperties()):
 
   python make_property_distributions.py --out my_hists.txt exactmw NumHBD tpsa
   python make_property_distributions.py --normalized --out all_hists.txt
@@ -58,9 +58,9 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from make_normalized_histograms import (DATA_DIR, log, make_histogram,
-                                        read_hist_table, write_hist_table,
-                                        write_sample)
+from make_normalized_histograms import (DATA_DIR, HistTable, log,
+                                        make_histogram, read_hist_table,
+                                        write_hist_table, write_sample)
 
 DEFAULT_SMILES = os.path.join(DATA_DIR, "chembl_100k.smi.gz")
 CHUNK_SIZE = 500
@@ -96,6 +96,11 @@ def property_names(props):
   return list(props.GetPropertyNames())
 
 
+def property_versions(props):
+  """{property name: version} for props"""
+  return dict(zip(property_names(props), props.GetPropertyVersions()))
+
+
 def _raw_computer(props):
   """returns f(mol) -> list of raw values, NaN where a property fails"""
   names = property_names(props)
@@ -108,11 +113,7 @@ def _raw_computer(props):
     nonlocal funcs
     if funcs is None:
       from rdkit.Chem import rdMolDescriptors
-      try:
-        from rdkit.Chem import rdNormalizedDescriptors
-        getname = rdNormalizedDescriptors.GetPropertyName
-      except ImportError:
-        getname = lambda n: n
+      getname = getattr(rdMolDescriptors, "GetPropertyName", lambda n: n)
       funcs = [rdMolDescriptors.Properties.GetProperty(getname(n))
                for n in names]
     res = []
@@ -200,9 +201,10 @@ def make_distributions(props, smiles=DEFAULT_SMILES, nprocs=0, limit=None,
                        samples_dir=None):
   """Computes the properties of props over the molecules in smiles and
   returns {property name: histogram}, a histogram being the list of
-  (left edge, cumulative fraction) bins that HistogramSet reads.
+  (left edge, cumulative fraction) bins that HistogramSet reads. The result
+  is a HistTable, whose versions give each property's version.
 
-  props: rdMolDescriptors.Properties or rdNormalizedDescriptors.
+  props: rdMolDescriptors.Properties or rdMolDescriptors.
          NormalizedProperties (its raw values are binned)
   smiles: SMILES file (optionally gzipped) or a list of SMILES; default
           data/chembl_100k.smi.gz
@@ -229,17 +231,20 @@ def make_distributions(props, smiles=DEFAULT_SMILES, nprocs=0, limit=None,
   if samples_dir:
     os.makedirs(samples_dir, exist_ok=True)
 
-  hists = {}
+  versions = property_versions(props)
+  hists = HistTable()
   for j, name in enumerate(names):
     col = values[:, j]
     finite = col[np.isfinite(col)]
     if samples_dir:
-      write_sample(os.path.join(samples_dir, f"d_{name}.gz"), finite)
+      write_sample(os.path.join(samples_dir, f"d_{name}.gz"), finite,
+                   versions[name])
     nbad = len(col) - len(finite)
     if not len(finite):
       log(f"{name}: no finite values, no histogram made")
       continue
     hists[name] = make_histogram(finite)
+    hists.versions[name] = versions[name]
     msg = f"{name}: {len(hists[name])} bins from {len(finite)} values"
     if nbad:
       msg += f" ({nbad} failed or non-finite)"
@@ -259,7 +264,7 @@ def main(argv=None):
                  help="property names (default: every descriptor of "
                  "NormalizedProperties())")
   p.add_argument("--normalized", action="store_true",
-                 help="build the Properties object as rdNormalizedDescriptors."
+                 help="build the Properties object as rdMolDescriptors."
                  "NormalizedProperties, so names are _descList names "
                  "(implied when no properties are given)")
   p.add_argument("--smiles", default=DEFAULT_SMILES,
@@ -276,14 +281,13 @@ def main(argv=None):
                  help="only use the first LIMIT molecules (for testing)")
   args = p.parse_args(argv)
 
+  from rdkit.Chem import rdMolDescriptors
   if args.normalized or not args.properties:
-    from rdkit.Chem import rdNormalizedDescriptors as rdnd
     if args.properties:
-      props = rdnd.NormalizedProperties(args.properties)
+      props = rdMolDescriptors.NormalizedProperties(args.properties)
     else:
-      props = rdnd.NormalizedProperties()
+      props = rdMolDescriptors.NormalizedProperties()
   else:
-    from rdkit.Chem import rdMolDescriptors
     props = rdMolDescriptors.Properties(args.properties)
 
   hists = make_distributions(props, args.smiles, nprocs=args.nprocs,

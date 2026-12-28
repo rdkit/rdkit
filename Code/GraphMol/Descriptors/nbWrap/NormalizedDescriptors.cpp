@@ -21,7 +21,7 @@
 #include <nanobind/ndarray.h>
 
 #include <RDBoost/Wrap_nb.h>
-#include "../NormalizedDescriptors.h"
+#include <GraphMol/Descriptors/NormalizedDescriptors/NormalizedDescriptors.h>
 
 namespace nb = nanobind;
 using namespace nb::literals;
@@ -63,8 +63,9 @@ std::shared_ptr<const CumulativeHistogram> getTableByIndex(const HistogramSet &t
 }
   
 void addTableHelper(HistogramSet &tables, const std::string &name,
-                    std::shared_ptr<CumulativeHistogram> table) {
-  tables.addTable(name, HistogramSet::SharedTable(std::move(table)));
+                    std::shared_ptr<CumulativeHistogram> table,
+                    const std::string &version) {
+  tables.addTable(name, HistogramSet::SharedTable(std::move(table)), version);
 }
 
 nb::list getNames(const HistogramSet &tables) {
@@ -141,12 +142,10 @@ double normalizeWithDefaults(const std::string &name, double value) {
 }
 }  // namespace
 
-NB_MODULE(rdNormalizedDescriptors, m) {
-  m.doc() =
-      "Module containing histogram normalization of molecular descriptors, a "
-      "port of the RDKit2DHistogramNormalized descriptors from "
-      "descriptastorus";
-
+// histogram normalization of molecular descriptors, a port of the
+// RDKit2DHistogramNormalized descriptors from descriptastorus. Called from
+// the rdMolDescriptors module after Properties is wrapped.
+void wrap_normalizeddescriptors(nb::module_ &m) {
   nb::class_<CumulativeHistogram>(
       m, "CumulativeHistogram",
       "A cumulative histogram for one descriptor: the left edge of each bin "
@@ -165,9 +164,10 @@ NB_MODULE(rdNormalizedDescriptors, m) {
       m, "HistogramSet",
       "A collection of histogram tables keyed by descriptor name")
       .def(nb::init<>())
-      .def("AddTable", addTableHelper, "name"_a, "table"_a,
+      .def("AddTable", addTableHelper, "name"_a, "table"_a, "version"_a,
            "adds (or replaces) the table for a descriptor. The table is "
-           "shared, not copied")
+           "shared, not copied. version is the version of the descriptor "
+           "the table was made with; raises ValueError if it is empty")
       .def("HasTable", &HistogramSet::hasTable, ("name"_a))
       .def("GetTable", getTableByIndex, "idx"_a,
            "returns the table with an index, raises IndexError if out of "
@@ -176,6 +176,18 @@ NB_MODULE(rdNormalizedDescriptors, m) {
            "returns the table for a descriptor, raises KeyError if missing. "
            "The table stays valid if the set is changed or deleted")
       .def("GetNames", getNames, "returns the descriptor names, in index order")
+      .def("GetVersion",
+           (const std::string &(HistogramSet::*)(size_t) const) &
+               HistogramSet::getVersion,
+           "idx"_a,
+           "returns the version of the descriptor the table with an index "
+           "was made with")
+      .def("GetVersion",
+           (const std::string &(HistogramSet::*)(const std::string &) const) &
+               HistogramSet::getVersion,
+           "name"_a,
+           "returns the version of the descriptor its table was made with. "
+           "Raises KeyError if there is no table")
       .def("GetTableIndex", &HistogramSet::getTableIndex, "name"_a,
            "returns the index of the table for a descriptor, -1 if missing")
       .def("Normalize",
@@ -197,8 +209,6 @@ NB_MODULE(rdNormalizedDescriptors, m) {
            "returns the tables in the text format read by LoadFromString")
       .def("__len__", &HistogramSet::size);
 
-   nb::module_::import_("rdkit.Chem.rdMolDescriptors");
-   
   nb::class_<NormalizedProperties, RDKit::Descriptors::Properties>(
       m, "NormalizedProperties",
       "Computes descriptors with the rdMolDescriptors.Properties registry and "
@@ -220,7 +230,14 @@ NB_MODULE(rdNormalizedDescriptors, m) {
 	 "names"_a, "tables"_a = nb::none())
     .def("ComputeRawProperties", computeRawHelper, "mol"_a,
 	 "returns the unnormalized descriptor values; failures are nan")
-    .def("GetTables", &NormalizedProperties::getTables);
+    .def("GetTables", &NormalizedProperties::getTables)
+    .def("GetTableVersions", &NormalizedProperties::getTableVersions,
+         "returns the version of the descriptor each table was made with, "
+         "in GetPropertyNames() order; empty for descriptors without a "
+         "table")
+    .def("GetOutdatedTables", &NormalizedProperties::getOutdatedTables,
+         "returns the descriptors whose table was made with a different "
+         "version of the descriptor than GetPropertyVersions() gives");
   
   m.def("GetPropertyName", getPropertyName, "name"_a,
               "returns the name of the rdMolDescriptors property that computes "

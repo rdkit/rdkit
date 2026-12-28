@@ -291,6 +291,15 @@ std::vector<std::string> Properties::getPropertyNames() const {
   return names;
 }
 
+std::vector<std::string> Properties::getPropertyVersions() const {
+  std::vector<std::string> versions;
+  versions.reserve(m_properties.size());
+  for (const auto &prop : m_properties) {
+    versions.push_back(prop->getVersion());
+  }
+  return versions;
+}
+
 namespace {
 // what a property gives when its calculation throws, per its failureMode()
 double failedValue(const PropertyFunctor &prop) {

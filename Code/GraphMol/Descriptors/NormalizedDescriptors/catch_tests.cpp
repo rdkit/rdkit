@@ -72,13 +72,13 @@ TEST_CASE("CumulativeHistogram lookup") {
 
 TEST_CASE("HistogramSet") {
   std::string text = R"TXT(# a comment
-histogram foo 3
+histogram foo 3 1.2.0
 0 0.2
 # comments are allowed between bins
 5 0.5
 
 10 1
-histogram bar 2
+histogram bar 2 1.0.0
 -1 0.25
 1 0.75
 )TXT";
@@ -91,6 +91,26 @@ histogram bar 2
   CHECK(tables.normalize("foo", 2.5) == 0.5);
   CHECK(tables.normalize("bar", 0.0) == 0.75);
 
+  SECTION("descriptor versions") {
+    CHECK(tables.getVersion("foo") == "1.2.0");
+    CHECK(tables.getVersion("bar") == "1.0.0");
+    CHECK(tables.getVersion(0) == "1.2.0");
+    CHECK_THROWS_AS(tables.getVersion("baz"), KeyErrorException);
+    CHECK_THROWS_AS(tables.getVersion(2), IndexErrorException);
+    // the version is required
+    CHECK_THROWS_AS(tables.addTable("baz", CumulativeHistogram({0}, {1.0}), ""),
+                    ValueErrorException);
+    CHECK(!tables.hasTable("baz"));
+    // replacing a table replaces its version
+    tables.addTable("bar", CumulativeHistogram({0}, {1.0}), "2.0.0");
+    CHECK(tables.getVersion("bar") == "2.0.0");
+    // a failed load leaves the versions alone too
+    std::istringstream bad(
+        "histogram bar 1 3.0.0\n0 0.5\nhistogram qux 2 1.0.0\n");
+    CHECK_THROWS_AS(tables.loadFromStream(bad), ValueErrorException);
+    CHECK(tables.getVersion("bar") == "2.0.0");
+  }
+
   SECTION("index-based access") {
     CHECK(tables.getTableIndex("foo") == 0);
     CHECK(tables.getTableIndex("bar") == 1);
@@ -100,7 +120,7 @@ histogram bar 2
     CHECK_THROWS_AS(tables.getTable(2), IndexErrorException);
     CHECK_THROWS_AS(tables.normalize(2, 1.0), IndexErrorException);
     // replacing a table keeps its index
-    tables.addTable("foo", CumulativeHistogram({0, 1}, {0.3, 0.6}));
+    tables.addTable("foo", CumulativeHistogram({0, 1}, {0.3, 0.6}), "1.2.0");
     CHECK(tables.getTableIndex("foo") == 0);
     CHECK(tables.size() == 2);
     CHECK(tables.normalize(0, 0.5) == 0.6);
@@ -108,16 +128,18 @@ histogram bar 2
   SECTION("test shared_ptr tables") {
     HistogramSet copy(tables);
     CHECK(copy.getTable("bar") == tables.getTable("bar"));
-    copy.addTable("bar", CumulativeHistogram({0}, {0.9}));
+    copy.addTable("bar", CumulativeHistogram({0}, {0.9}), "1.0.0");
     CHECK(tables.normalize("bar", 0.0) == 0.75);
     CHECK(copy.normalize("bar", 0.0) == 0.9);
-    CHECK_THROWS_AS(tables.addTable("nul", HistogramSet::SharedTable()),
-                    ValueErrorException);
+    CHECK_THROWS_AS(
+        tables.addTable("nul", HistogramSet::SharedTable(), "1.0.0"),
+        ValueErrorException);
     CHECK_THROWS_AS(tables.getTable("baz"), KeyErrorException);
     CHECK_THROWS_AS(tables.getTable(1000), IndexErrorException);
   }
   SECTION("a failed load leaves the set unchanged") {
-    std::istringstream bad("histogram baz 1\n0 0.5\nhistogram qux 2\n0 0\n");
+    std::istringstream bad(
+        "histogram baz 1 1.0.0\n0 0.5\nhistogram qux 2 1.0.0\n0 0\n");
     CHECK_THROWS_AS(tables.loadFromStream(bad), ValueErrorException);
     CHECK(tables.size() == 2);
     CHECK(!tables.hasTable("baz"));
@@ -139,19 +161,23 @@ histogram bar 2
             tables.getTable(name)->getEdges());
       CHECK(tables2.getTable(name)->getFractions() ==
             tables.getTable(name)->getFractions());
+      CHECK(tables2.getVersion(name) == tables.getVersion(name));
     }
+    CHECK(outStream.str().find("histogram foo 3 1.2.0\n") != std::string::npos);
+    CHECK(outStream.str().find("histogram bar 2 1.0.0\n") != std::string::npos);
   }
   SECTION("malformed input") {
     for (const auto &bad : {
              "foo 1\n0 0",                      // missing keyword
              "descriptor foo norm 0 1 1\n0 0",  // fitted-table header
              "histogram foo",                   // short header
-             "histogram foo 0",                 // no bins
-             "histogram foo 2\n0 0",            // too few bins
-             "histogram foo 1\n0 0 1",          // extra field
-             "histogram foo 1\na 0",            // bad number
-             "histogram foo 1 7\n0 0",          // extra header field
-             "histogram foo 2\n1 0\n0 1",       // unsorted edges
+             "histogram foo 1\n0 0",            // no version
+             "histogram foo 0 1.0",             // no bins
+             "histogram foo 2 1.0\n0 0",        // too few bins
+             "histogram foo 1 1.0\n0 0 1",      // extra field
+             "histogram foo 1 1.0\na 0",        // bad number
+             "histogram foo 1 1.0 x\n0 0",      // extra header field
+             "histogram foo 2 1.0\n1 0\n0 1",   // unsorted edges
          }) {
       INFO(bad);
       HistogramSet badTables;
@@ -161,25 +187,26 @@ histogram bar 2
   }
 }
 
-TEST_CASE("default tables match descriptastorus") {
+TEST_CASE("default tables") {
   const auto &tables = getDefaultTables();
-  CHECK(tables.size() >= 201);
-  // reference values from descriptastorus' RDKit2DHistogramNormalized, i.e.
-  // bins[bisect(bins, (v,))][1] with the bins in descriptastorus' hists.py
+  CHECK(tables.size() == getNormalizedDescriptorNames().size());
+  // descriptastorus' lookup, bins[bisect(bins, (v,))][1], done in python on
+  // the bins in data/normalized_descriptor_histograms.txt
   struct {
     const char *name;
     double value;
     double expected;
   } refs[] = {
-      {"MolLogP", 2.5, 0.29897092796495756},
-      {"MolLogP", -100.0, 1.000070004900343e-05},
-      {"MolLogP", 100.0, 1.0},
-      {"NumHDonors", 0.0, 0.5992519476363345},
-      {"NumHDonors", 2.0, 0.9729981098676908},
-      {"ExactMolWt", 350.1, 0.37919654375806305},
-      {"TPSA", 75.3, 0.5698098866920684},
-      {"fr_benzene", 1.0, 0.8641404898342884},
-      {"qed", 0.6, 0.5122958607102497},
+      {"MolLogP", 2.5, 0.41491414914149144},
+      {"MolLogP", -100.0, 1.000010000100001e-05},
+      {"MolLogP", 1000.0, 1.0},
+      {"NumHDonors", 0.0, 0.5559955599555996},
+      {"NumHDonors", 2.0, 0.8983289832898329},
+      {"ExactMolWt", 350.1, 0.3968139681396814},
+      {"TPSA", 75.3, 0.5750257502575026},
+      {"fr_benzene", 1.0, 0.5149551495514955},
+      {"qed", 0.6, 0.5613356133561336},
+      {"VSA_EState1", 0.0, 0.27320273202732026},
   };
   for (const auto &ref : refs) {
     INFO(ref.name << " " << ref.value);
@@ -197,6 +224,41 @@ std::vector<std::string> splitTabs(const std::string &line) {
   }
   return res;
 }
+
+const std::string referenceFile =
+    "/Code/GraphMol/Descriptors/NormalizedDescriptors/test_data/"
+    "reference_descriptors.tsv";
+
+// the reference file: a line of descriptor versions, a header line and a
+// line of values per molecule, tab separated, each starting with one extra
+// field (the smiles)
+struct ReferenceFile {
+  std::vector<std::string> versions;
+  std::vector<std::string> names;
+  std::vector<std::vector<std::string>> rows;
+};
+
+ReferenceFile readReferenceFile() {
+  const char *rdbase = std::getenv("RDBASE");
+  REQUIRE(rdbase);
+  std::ifstream inStream(std::string(rdbase) + referenceFile);
+  REQUIRE(inStream);
+  ReferenceFile res;
+  std::string line;
+  REQUIRE(std::getline(inStream, line));
+  res.versions = splitTabs(line);
+  REQUIRE(res.versions.front() == "#version");
+  res.versions.erase(res.versions.begin());
+  REQUIRE(std::getline(inStream, line));
+  res.names = splitTabs(line);
+  REQUIRE(res.names.size() == res.versions.size() + 1);
+  res.names.erase(res.names.begin());
+  while (std::getline(inStream, line)) {
+    res.rows.push_back(splitTabs(line));
+    REQUIRE(res.rows.back().size() == res.names.size() + 1);
+  }
+  return res;
+}
 }  // namespace
 
 TEST_CASE("calcNormalizedDescriptors matches rdkit.Chem.Descriptors") {
@@ -205,27 +267,15 @@ TEST_CASE("calcNormalizedDescriptors matches rdkit.Chem.Descriptors") {
   CHECK(names.front() == "MaxAbsEStateIndex");
   CHECK(names.back() == "fr_urea");
 
-  const char *rdbase = std::getenv("RDBASE");
-  REQUIRE(rdbase);
-  std::ifstream inStream(
-      std::string(rdbase) +
-      "/External/NormalizedDescriptors/test_data/reference_descriptors.tsv");
-  REQUIRE(inStream);
-  std::string line;
-  REQUIRE(std::getline(inStream, line));
-  auto header = splitTabs(line);
-  REQUIRE(header.size() == names.size() + 1);
-  for (size_t i = 0; i < names.size(); ++i) {
-    CHECK(header[i + 1] == names[i]);
-  }
+  const auto reference = readReferenceFile();
+  REQUIRE(reference.names == names);
 
   const auto &tables = getDefaultTables();
   NormalizedProperties props;
   REQUIRE(props.getPropertyNames() == names);
+  const auto versions = props.getPropertyVersions();
   unsigned int nMols = 0;
-  while (std::getline(inStream, line)) {
-    auto fields = splitTabs(line);
-    REQUIRE(fields.size() == names.size() + 1);
+  for (const auto &fields : reference.rows) {
     std::unique_ptr<RDKit::ROMol> mol(RDKit::SmilesToMol(fields[0]));
     REQUIRE(mol);
     ++nMols;
@@ -239,13 +289,66 @@ TEST_CASE("calcNormalizedDescriptors matches rdkit.Chem.Descriptors") {
       INFO(fields[0] << " " << names[i]);
       double expected = std::stod(fields[i + 1]);
       double tol = 1e-4 * std::max(1.0, std::fabs(expected));
-      CHECK_THAT(raw[i], WithinAbs(expected, tol));
+      if (std::isnan(expected) ? !std::isnan(raw[i])
+                               : !(std::fabs(raw[i] - expected) <= tol)) {
+        // a descriptor whose values change needs a new version
+        if (versions[i] == reference.versions[i]) {
+          FAIL_CHECK(names[i] << " is " << raw[i] << " instead of " << expected
+                              << " but still has version " << versions[i]
+                              << ". If the change is intended, bump the "
+                                 "descriptor's version and regenerate "
+                              << referenceFile);
+        } else {
+          FAIL_CHECK(names[i] << " is " << raw[i] << " instead of " << expected
+                              << ". Its version changed from "
+                              << reference.versions[i] << " to " << versions[i]
+                              << ", regenerate " << referenceFile
+                              << " and rebuild its histogram");
+        }
+      }
       CHECK(normalized[i] == tables.normalize(names[i], raw[i]));
       CHECK(normalized[i] >= 0.0);
       CHECK(normalized[i] <= 1.0);
     }
   }
   CHECK(nMols == 10);
+}
+
+TEST_CASE("descriptor versions are up to date") {
+  NormalizedProperties props;
+  const auto &names = props.getPropertyNames();
+  const auto versions = props.getPropertyVersions();
+  REQUIRE(versions.size() == names.size());
+  for (size_t i = 0; i < names.size(); ++i) {
+    CHECK(versions[i] ==
+          RDKit::Descriptors::Properties::getProperty(getPropertyName(names[i]))
+              ->getVersion());
+  }
+
+  SECTION("the reference values") {
+    const auto reference = readReferenceFile();
+    REQUIRE(reference.names == names);
+    for (size_t i = 0; i < names.size(); ++i) {
+      INFO(names[i] << " has version " << versions[i] << " but "
+                    << referenceFile << " was made with version "
+                    << reference.versions[i]
+                    << ": regenerate it with test_data/make_reference.py");
+      CHECK(reference.versions[i] == versions[i]);
+    }
+  }
+  SECTION("the default tables") {
+    const auto &tableVersions = props.getTableVersions();
+    REQUIRE(tableVersions.size() == names.size());
+    for (size_t i = 0; i < names.size(); ++i) {
+      INFO(names[i] << " has version " << versions[i]
+                    << " but its histogram in " << getDefaultTablePath()
+                    << " was made with version '" << tableVersions[i]
+                    << "': rebuild it (see tools/README.md)");
+      CHECK(getDefaultTables().hasTable(names[i]));
+      CHECK(tableVersions[i] == versions[i]);
+    }
+    CHECK(props.getOutdatedTables().empty());
+  }
 }
 
 TEST_CASE("NormalizedProperties") {
@@ -270,7 +373,6 @@ TEST_CASE("NormalizedProperties") {
       auto propName = getPropertyName(propNames[i]);
       CHECK(std::find(available.begin(), available.end(), propName) !=
             available.end());
-    std::cerr << propNames[i] << " " << propName << std::endl;
       auto single =
           (*RDKit::Descriptors::Properties::getProperty(propName))(*mol);
       CHECK_THAT(single, WithinAbs(raw[i], 1e-12));
@@ -278,10 +380,11 @@ TEST_CASE("NormalizedProperties") {
   }
   SECTION("a subset, with other tables") {
     HistogramSet tables;
-    tables.addTable("ExactMolWt", CumulativeHistogram({0, 200}, {0.25, 0.5}));
+    tables.addTable("ExactMolWt", CumulativeHistogram({0, 200}, {0.25, 0.5}),
+                    "1.0.0");
     NormalizedProperties props({"ExactMolWt", "NumHDonors"}, tables);
     // the properties keep their tables when the set changes or goes away
-    tables.addTable("ExactMolWt", CumulativeHistogram({0}, {0.99}));
+    tables.addTable("ExactMolWt", CumulativeHistogram({0}, {0.99}), "1.0.0");
     tables = HistogramSet();
     CHECK(props.getPropertyNames() ==
           std::vector<std::string>{"ExactMolWt", "NumHDonors"});
@@ -306,6 +409,21 @@ TEST_CASE("NormalizedProperties") {
       CHECK(std::isnan(rows[1][0]));
       CHECK(rows[2] == props.computeProperties(*mol2));
     }
+  }
+  SECTION("table versions") {
+    const auto current =
+        RDKit::Descriptors::Properties::getProperty("exactmw")->getVersion();
+    HistogramSet tables;
+    tables.addTable("ExactMolWt", CumulativeHistogram({0}, {0.5}), "0.0.1");
+    tables.addTable(
+        "TPSA", CumulativeHistogram({0}, {0.5}),
+        RDKit::Descriptors::Properties::getProperty("tpsa")->getVersion());
+    NormalizedProperties props({"ExactMolWt", "TPSA", "qed"}, tables);
+    CHECK(props.getPropertyVersions()[0] == current);
+    CHECK(props.getTableVersions() ==
+          std::vector<std::string>{"0.0.1", tables.getVersion("TPSA"), ""});
+    // qed has no table, so it isn't outdated
+    CHECK(props.getOutdatedTables() == std::vector<std::string>{"ExactMolWt"});
   }
   SECTION("unknown names") {
     CHECK_THROWS_AS(

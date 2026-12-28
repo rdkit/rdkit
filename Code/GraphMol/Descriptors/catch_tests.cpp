@@ -1477,6 +1477,13 @@ TEST_CASE("Property registry") {
     CHECK(res[0] == calcChi2v(*mol));
     CHECK(res[1] == calcChi2n(*mol));
   }
+  SECTION("property versions") {
+    Properties props({"exactmw", "tpsa", "BCUT2D_MWHI"});
+    CHECK(props.getPropertyVersions() ==
+          std::vector<std::string>{exactmwVersion, tpsaVersion, BCUT2DVersion});
+    Properties all;
+    CHECK(all.getPropertyVersions().size() == all.getPropertyNames().size());
+  }
   SECTION("vector descriptors are registered element by element") {
     Properties props(
         {"PEOE_VSA1", "PEOE_VSA14", "SlogP_VSA2", "fr_amide", "BCUT2D_MRLOW"});

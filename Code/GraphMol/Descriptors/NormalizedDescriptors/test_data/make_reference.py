@@ -10,10 +10,19 @@
 """Writes reference_descriptors.tsv: raw rdkit.Chem.Descriptors values for a
 few molecules, used by the NormalizedDescriptors tests.
 
+The first line gives the version of each descriptor (from the
+rdMolDescriptors.Properties registry), the second the descriptor names, and
+each following line a molecule's values. The tests check that the versions
+are still the registry's, so regenerate the file when a descriptor's version
+changes.
+
 Usage: python make_reference.py > reference_descriptors.tsv
 """
 from rdkit import Chem
 from rdkit.Chem import Descriptors
+from rdkit.Chem import rdMolDescriptors
+
+VERSION_TAG = '#version'
 
 SMILES = [
   'CC(=O)Oc1ccccc1C(=O)O',
@@ -30,12 +39,17 @@ SMILES = [
 
 
 def main():
-  names = [n for n, _ in Descriptors._descList]
+  # the normalized descriptors: rdkit.Chem.Descriptors._descList, in that
+  # order, less the ones the property registry doesn't have
+  names = list(rdMolDescriptors.GetNormalizedDescriptorNames())
+  funcs = dict(Descriptors._descList)
+  versions = rdMolDescriptors.NormalizedProperties(names).GetPropertyVersions()
+  print('\t'.join([VERSION_TAG] + list(versions)))
   print('\t'.join(['smiles'] + names))
   for smi in SMILES:
     mol = Chem.MolFromSmiles(smi)
     vals = []
-    for _, fn in Descriptors._descList:
+    for fn in (funcs[n] for n in names):
       try:
         vals.append(repr(float(fn(mol))))
       except Exception:

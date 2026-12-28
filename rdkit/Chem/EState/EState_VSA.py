@@ -78,7 +78,7 @@ def _descriptor_VSA_EState(nbin):
   name = "VSA_EState{0}".format(nbin + 1)
   fn = VSA_EState_bin
   fn.__doc__ = _descriptorDocstring('VSA EState', nbin, vsaBins)
-  fn.version = '1.0.0'
+  fn.version = rdMolDescriptors._CalcVSA_EState_version
   return name, fn
 
 
@@ -93,7 +93,7 @@ def _descriptor_EState_VSA(nbin):
   if hasattr(fn, '__qualname__'):
     fn.__qualname__ = name
   fn.__doc__ = _descriptorDocstring('EState VSA', nbin, estateBins)
-  fn.version = '1.0.1'
+  fn.version = rdMolDescriptors._CalcEState_VSA_version
   return name, fn
 
 
@@ -107,6 +107,4 @@ def _InstallDescriptors():
     globals()[name] = fn
 
 
-# Change log for EState_VSA descriptors:
-#  version 1.0.1: optimizations, values unaffected
 _InstallDescriptors()

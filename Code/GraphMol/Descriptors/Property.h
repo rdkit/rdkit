@@ -126,6 +126,9 @@ class RDKIT_DESCRIPTORS_EXPORT Properties {
   virtual ~Properties() = default;
 
   virtual std::vector<std::string> getPropertyNames() const;
+  //! The version of each property this instance computes, in
+  //! getPropertyNames() order
+  std::vector<std::string> getPropertyVersions() const;
   //! computes the properties for \c mol
   /*!
     If a property's calculation throws a std::exception, its failureMode()

@@ -18,7 +18,7 @@
 #include <GraphMol/Descriptors/Property.h>
 
 #include <memory>
-#include "../NormalizedDescriptors.h"
+#include <GraphMol/Descriptors/NormalizedDescriptors/NormalizedDescriptors.h>
 
 namespace python = boost::python;
 using namespace RDKit::NormalizedDescriptors;
@@ -59,8 +59,9 @@ std::shared_ptr<const CumulativeHistogram> getTableByIndex(const HistogramSet &t
 }
 
 void addTableHelper(HistogramSet &tables, const std::string &name,
-                    std::shared_ptr<CumulativeHistogram> table) {
-  tables.addTable(name, HistogramSet::SharedTable(std::move(table)));
+                    std::shared_ptr<CumulativeHistogram> table,
+                    const std::string &version) {
+  tables.addTable(name, HistogramSet::SharedTable(std::move(table)), version);
 }
 
 python::list getNames(const HistogramSet &tables) {
@@ -133,6 +134,22 @@ python::list computeRawHelper(const NormalizedProperties &props,
   return toList(props.computeRawProperties(mol));
 }
 
+python::list toStringList(const std::vector<std::string> &vals) {
+  python::list res;
+  for (const auto &v : vals) {
+    res.append(v);
+  }
+  return res;
+}
+
+python::list getTableVersionsHelper(const NormalizedProperties &props) {
+  return toStringList(props.getTableVersions());
+}
+
+python::list getOutdatedTablesHelper(const NormalizedProperties &props) {
+  return toStringList(props.getOutdatedTables());
+}
+
 double normalizeWithDefaults(const std::string &name, double value) {
   return getDefaultTables().normalize(name, value);
 }
@@ -148,12 +165,10 @@ template <typename T>
   
 }  // namespace
 
-BOOST_PYTHON_MODULE(rdNormalizedDescriptors) {
-  python::scope().attr("__doc__") =
-      "Module containing histogram normalization of molecular descriptors, a "
-      "port of the RDKit2DHistogramNormalized descriptors from "
-      "descriptastorus";
-
+// histogram normalization of molecular descriptors, a port of the
+// RDKit2DHistogramNormalized descriptors from descriptastorus. Called from
+// the rdMolDescriptors module after Properties is wrapped.
+void wrap_normalizeddescriptors() {
   python::class_<CumulativeHistogram, std::shared_ptr<CumulativeHistogram>>(
       "CumulativeHistogram",
       "A cumulative histogram for one descriptor: the left edge of each bin "
@@ -187,9 +202,11 @@ BOOST_PYTHON_MODULE(rdNormalizedDescriptors) {
       "A collection of histogram tables keyed by descriptor name",
       python::init<>(python::args("self")))
       .def("AddTable", addTableHelper,
-           (python::arg("self"), python::arg("name"), python::arg("table")),
+           (python::arg("self"), python::arg("name"), python::arg("table"),
+            python::arg("version")),
            "adds (or replaces) the table for a descriptor. The table is "
-           "shared, not copied")
+           "shared, not copied. version is the version of the descriptor "
+           "the table was made with; raises ValueError if it is empty")
       .def("HasTable", &HistogramSet::hasTable,
            (python::arg("self"), python::arg("name")))
       .def("GetTable", getTableByIndex,
@@ -202,6 +219,20 @@ BOOST_PYTHON_MODULE(rdNormalizedDescriptors) {
            "The table stays valid if the set is changed or deleted")
       .def("GetNames", getNames, python::arg("self"),
            "returns the descriptor names, in index order")
+      .def("GetVersion",
+           (const std::string &(HistogramSet::*)(size_t) const) &
+               HistogramSet::getVersion,
+           python::return_value_policy<python::copy_const_reference>(),
+           (python::arg("self"), python::arg("idx")),
+           "returns the version of the descriptor the table with an index "
+           "was made with")
+      .def("GetVersion",
+           (const std::string &(HistogramSet::*)(const std::string &) const) &
+               HistogramSet::getVersion,
+           python::return_value_policy<python::copy_const_reference>(),
+           (python::arg("self"), python::arg("name")),
+           "returns the version of the descriptor its table was made with. "
+           "Raises KeyError if there is no table")
       .def("GetTableIndex", &HistogramSet::getTableIndex,
            (python::arg("self"), python::arg("name")),
            "returns the index of the table for a descriptor, -1 if missing")
@@ -226,8 +257,6 @@ BOOST_PYTHON_MODULE(rdNormalizedDescriptors) {
            "returns the tables in the text format read by LoadFromString")
       .def("__len__", &HistogramSet::size, python::arg("self"));
 
-  // NormalizedProperties derives from rdMolDescriptors.Properties
-  python::import("rdkit.Chem.rdMolDescriptors");
   python::class_<NormalizedProperties, boost::shared_ptr<NormalizedProperties>,
                  python::bases<RDKit::Descriptors::Properties>,
                  boost::noncopyable>(
@@ -246,9 +275,15 @@ BOOST_PYTHON_MODULE(rdNormalizedDescriptors) {
            (python::arg("self"), python::arg("mol")),
            "returns the unnormalized descriptor values; failures are nan")
       .def("GetTables", &NormalizedProperties::getTables,
-           python::return_internal_reference<1>(), python::arg("self"));
+           python::return_internal_reference<1>(), python::arg("self"))
+      .def("GetTableVersions", getTableVersionsHelper, python::arg("self"),
+           "returns the version of the descriptor each table was made with, "
+           "in GetPropertyNames() order; empty for descriptors without a "
+           "table")
+      .def("GetOutdatedTables", getOutdatedTablesHelper, python::arg("self"),
+           "returns the descriptors whose table was made with a different "
+           "version of the descriptor than GetPropertyVersions() gives");
 
-  
   python::def("GetPropertyName", getPropertyName, python::arg("name"),
               "returns the name of the rdMolDescriptors property that computes "
               "a descriptor, e.g. 'exactmw' for 'ExactMolWt'");

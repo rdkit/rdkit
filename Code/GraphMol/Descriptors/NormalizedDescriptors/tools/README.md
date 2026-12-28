@@ -11,16 +11,21 @@ looking it up in the cumulative bins, exactly as descriptastorus does.
 
 ## Table
 
-`../data/normalized_descriptor_histograms.txt`. The first 201 histograms are
-imported unchanged from descriptastorus' `descriptastorus/descriptors/hists.py`.
-The other 17 (SPS, AvgIpc, Phi, BCUT2D_* and the newer counts) are binned from
-descriptastorus' `data/chembl_100k.smi`, which is also in this repository as
-`../data/chembl_100k.smi.gz` (both scripts read gzipped SMILES).
+`../data/normalized_descriptor_histograms.txt`. Every histogram is binned from
+the property registry's values for descriptastorus' `data/chembl_100k.smi`,
+which is also in this repository as `../data/chembl_100k.smi.gz` (both
+scripts read gzipped SMILES), by `make_property_distributions.py` (see
+[Rebuilding the default table](#rebuilding-the-default-table)).
 
     # comment lines start with #
-    histogram <name> <nbins>
+    histogram <name> <nbins> <descriptor version>
     <left edge> <cumulative fraction>
     ... (nbins lines, edges ascending)
+
+The descriptor version is the registry's
+(`rdMolDescriptors.Properties.GetProperty(name).GetVersion()`) for the values
+that were binned. Every histogram has one; the tools refuse to read or write a
+table without them.
 
 There are `min(1000, distinct values)` equal-width bins. The cumulative
 fraction on each line is the share of values up to and including that bin.
@@ -32,11 +37,17 @@ clipping.
 
 ## Commands
 
-    # check the table against a descriptastorus hists.py, lookup for lookup
+    # check a table against a descriptastorus hists.py, lookup for lookup
+    # (the default table is binned with the current RDKit, so most of its
+    # histograms differ from descriptastorus')
     python make_normalized_histograms.py check /path/to/descriptastorus/descriptastorus/descriptors/hists.py
 
     # RDKit descriptors that have no histogram yet
     python make_normalized_histograms.py missing
+
+    # histograms made with another version of their descriptor than the
+    # installed RDKit's (name, table version, current version)
+    python make_normalized_histograms.py outdated
 
     # compute them (one d_<name>.gz per descriptor, the same format as
     # descriptastorus' data/d_descriptors) and bin them into the table
@@ -45,10 +56,19 @@ clipping.
         --out samples $(python make_normalized_histograms.py missing)
     python make_normalized_histograms.py histogram samples/d_*.gz
 
+`compute` writes the descriptor's version as the first line of each sample
+file (`# version <version>`), and `histogram` records it in the table. A
+sample file without that line (such as descriptastorus' own d_descriptors
+files) is refused, and `compute` skips descriptors that have no version.
+
+    # record the installed RDKit's versions without rebinning, e.g. after a
+    # version bump that doesn't change a descriptor's distribution
+    python make_normalized_histograms.py stamp-versions [names]
+
 ## Histograms for any `Properties` object
 
 `make_property_distributions.py` builds histograms straight from an
-`rdMolDescriptors.Properties` (or an `rdNormalizedDescriptors.NormalizedProperties`,
+`rdMolDescriptors.Properties` (or an `rdMolDescriptors.NormalizedProperties`,
 whose raw values are used). It computes every property over
 `../data/chembl_100k.smi.gz` (or `--smiles`), bins each one exactly as above
 and writes a table in the format above. Tables are named by
@@ -57,18 +77,18 @@ and writes a table in the format above. Tables are named by
 `NormalizedProperties` made with the same names and the table finds them.
 
 ```python
-import sys; sys.path.append('External/NormalizedDescriptors/tools')
+import sys; sys.path.append('Code/GraphMol/Descriptors/NormalizedDescriptors/tools')
 import make_property_distributions as mpd
 from rdkit.Chem import rdMolDescriptors
-from rdkit.Chem import rdNormalizedDescriptors as rdnd
 
 props = rdMolDescriptors.Properties(['exactmw', 'NumHBD', 'tpsa'])
 hists = mpd.make_distributions(props)   # {name: [(edge, cdf), ...]}
+hists.versions                          # {name: property version}
 mpd.write_hist_table(hists, 'my_hists.txt')
 
-tables = rdnd.HistogramSet()
+tables = rdMolDescriptors.HistogramSet()
 tables.LoadFromFile('my_hists.txt')
-nprops = rdnd.NormalizedProperties(['exactmw', 'NumHBD', 'tpsa'], tables)
+nprops = rdMolDescriptors.NormalizedProperties(['exactmw', 'NumHBD', 'tpsa'], tables)
 ```
 
 From the command line:
@@ -82,26 +102,33 @@ From the command line:
     python make_property_distributions.py --normalized --merge \
         --out ../data/normalized_descriptor_histograms.txt SPS AvgIpc
 
+Each table records its property's version (`GetPropertyVersions()`).
 `--samples DIR` also writes the raw values as `d_<name>.gz`, `--limit N` uses
 only the first N molecules, and `--nprocs` sets the number of worker
 processes (forked, since `Properties` objects can't be pickled; without fork
 the calculation runs in one process). Values that fail to compute (NaN) are
 left out of the histograms.
 
-## Rebuilding with the current RDKit
+## Rebuilding the default table
 
-The imported histograms were computed with an older RDKit on a different
-molecule set. To rebuild every histogram with the installed RDKit on
-`chembl_100k.smi`:
+The default table is every `NormalizedProperties()` descriptor, binned from the
+registry's values (the ones `NormalizedProperties` normalizes) for
+`../data/chembl_100k.smi.gz` with the installed RDKit:
 
-    python make_normalized_histograms.py compute \
-        --smiles /path/to/descriptastorus/data/chembl_100k.smi \
-        --out samples $(python make_normalized_histograms.py names)
-    python make_normalized_histograms.py histogram --replace samples/d_*.gz
+    python make_property_distributions.py \
+        --out ../data/normalized_descriptor_histograms.txt
 
-`compute` uses `rdkit.Chem.Descriptors._descList`. Of the 218 names, only
-`RDKit2D_calculated` (descriptastorus' marker column) is not in it, so that
-one is kept as imported. AvgIpc is slow on large peptides, and computing it for
-100k molecules takes on the order of 40 CPU-minutes.
+or, after a descriptor's version changes, only that descriptor:
+
+    python make_property_distributions.py --normalized --merge \
+        --out ../data/normalized_descriptor_histograms.txt VSA_EState1
+
+A full rebuild takes about 10 CPU-minutes. Regenerate
+`../test_data/reference_descriptors.tsv` (`../test_data/make_reference.py`)
+at the same time.
+
+`make_normalized_histograms.py compute` bins the values of
+`rdkit.Chem.Descriptors._descList` instead, which are the same where the
+python descriptors are ports of the registry's.
 
 Requires numpy; `compute` also needs the RDKit python wrappers.
