@@ -1532,3 +1532,19 @@ TEST_CASE("SA score") {
     std::remove(truncatedPath.c_str());
   }
 }
+
+TEST_CASE("Github #10077: Kappa3 for even numbers of heavy atoms") {
+  // even A: (A - 3) * (A - 2)^2 / P3^2, odd A: (A - 1) * (A - 3)^2 / P3^2
+  // alpha is zero for alkanes, P3 = A - 3 for n-alkanes
+  const std::vector<std::pair<std::string, double>> data = {
+      {"CCCC", 4.0},    {"CCCCC", 4.0},    {"CCCCCC", 16. / 3.},
+      {"CCCCCCC", 6.0}, {"CCCCCCCC", 7.2}, {"CCCCCCCCC", 8.0},
+  };
+  for (const auto &[smiles, expected] : data) {
+    INFO(smiles);
+    auto m = v2::SmilesParse::MolFromSmiles(smiles);
+    REQUIRE(m);
+    CHECK_THAT(Descriptors::calcKappa3(*m),
+               Catch::Matchers::WithinAbs(expected, 1e-4));
+  }
+}

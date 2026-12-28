@@ -193,6 +193,8 @@ class TestCase(unittest.TestCase):
             ('CCC(C)C(C)(C)(CC)', 2.380), ('CCC(C)CC(C)CC', 4.500), ('CC(C)CCC(C)CC', 5.878),
             ('CC(C)CCCC(C)C', 8.000), ('CCC(C)C1CCC(C)CC1', 2.500), ('CC(C)CC1CCC(C)CC1', 3.265),
             ('CC(C)C1CCC(C)CCC1', 2.844)]
+    # n-alkanes with an even number of atoms: (A - 3) * (A - 2)^2 / P3^2, P3 = A - 3
+    data += [('CCCC', 4.000), ('CCCCCC', 16. / 3.), ('CCCCCCCC', 7.200)]
     for smi, res in data:
       # we have some molecules in there with bogus valences, so we need
       # to do custom sanitization
