@@ -15,7 +15,10 @@
 #include <GraphMol/SmilesParse/SmilesWrite.h>
 #include "MolHash.h"
 
+#include <cstdint>
 #include <fstream>
+#include <numeric>
+#include <set>
 
 using namespace RDKit;
 
@@ -1219,6 +1222,203 @@ TEST_CASE("exclude bonds with properties") {
       auto hsh2 =
           MolHash::MolHash(&m3, MolHash::HashFunction::HetAtomTautomerv2);
       CHECK(hsh2 == "[CH2]=[CH]-[C]:[C]:[O]_3_0");
+    }
+  }
+}
+
+TEST_CASE(
+    "Github #10089: MolHash of chiral molecules should not depend on atom order") {
+  // returns the set of hashes generated for different atom orderings of the
+  // molecule: all the rotations of the atom indices and of the reversed atom
+  // indices, plus some shuffled orders, each written as a non-canonical
+  // SMILES. The shuffles use a simple LCG so that they are the same on every
+  // platform.
+  auto hashesForAtomOrders = [](const ROMol &mol, MolHash::HashFunction func) {
+    const auto nAtoms = mol.getNumAtoms();
+    std::vector<std::vector<unsigned int>> orders;
+    for (auto reversed : {false, true}) {
+      for (unsigned int shift = 0; shift < nAtoms; ++shift) {
+        std::vector<unsigned int> order(nAtoms);
+        for (unsigned int i = 0; i < nAtoms; ++i) {
+          auto idx = (i + shift) % nAtoms;
+          order[i] = reversed ? nAtoms - 1 - idx : idx;
+        }
+        orders.push_back(order);
+      }
+    }
+    std::uint32_t state = 42;
+    for (unsigned int iter = 0; iter < 100; ++iter) {
+      std::vector<unsigned int> order(nAtoms);
+      std::iota(order.begin(), order.end(), 0);
+      for (unsigned int i = nAtoms - 1; i > 0; --i) {
+        state = state * 1664525u + 1013904223u;
+        std::swap(order[i], order[(state >> 8) % (i + 1)]);
+      }
+      orders.push_back(order);
+    }
+    std::set<std::string> hashes;
+    for (const auto &order : orders) {
+      std::unique_ptr<ROMol> renumbered(MolOps::renumberAtoms(mol, order));
+      // renumberAtoms() keeps the bonds in their original order, so also
+      // round trip through a non-canonical SMILES to change that too:
+      SmilesWriteParams ps;
+      ps.canonical = false;
+      std::unique_ptr<RWMol> cp(SmilesToMol(MolToSmiles(*renumbered, ps)));
+      REQUIRE(cp);
+      hashes.insert(MolHash::MolHash(cp.get(), func));
+    }
+    return hashes;
+  };
+
+  SECTION("MurckoScaffold: substituent on a stereocenter replaced by H") {
+    auto m = "C[C@@]1(c2ccccc2)CCNC1"_smiles;
+    REQUIRE(m);
+    auto hashes =
+        hashesForAtomOrders(*m, MolHash::HashFunction::MurckoScaffold);
+    CHECK(hashes == std::set<std::string>{"c1ccc([C@@H]2CCNC2)cc1"});
+  }
+  SECTION("Regioisomer: bond to a stereocenter split") {
+    auto m = "CC[C@H](C)c1ccccc1"_smiles;
+    REQUIRE(m);
+    auto hashes = hashesForAtomOrders(*m, MolHash::HashFunction::Regioisomer);
+    CHECK(hashes == std::set<std::string>{"*[C@@H](C)CC.c1ccccc1"});
+  }
+  SECTION("sulfoxide S=O converted to a single bond") {
+    auto m = "CC[S@](=O)C"_smiles;
+    REQUIRE(m);
+    for (auto func : {MolHash::HashFunction::HetAtomTautomer,
+                      MolHash::HashFunction::HetAtomProtomer,
+                      MolHash::HashFunction::Mesomer,
+                      MolHash::HashFunction::ElementGraph}) {
+      INFO("hash function " << static_cast<int>(func));
+      auto hashes = hashesForAtomOrders(*m, func);
+      CHECK(hashes.size() == 1);
+      // the sulfur is no longer a stereocenter:
+      CHECK(hashes.begin()->find('@') == std::string::npos);
+    }
+  }
+  SECTION("AnonymousGraph: ring stereo of a CH") {
+    auto m = "C[C@H]1CC[C@H](O)OC1"_smiles;
+    REQUIRE(m);
+    auto hashes =
+        hashesForAtomOrders(*m, MolHash::HashFunction::AnonymousGraph);
+    CHECK(hashes == std::set<std::string>{"**1***(*)**1"});
+  }
+  SECTION("cyclic sulfoxides S=O converted to a single bond") {
+    for (const auto smi : {"O=[S@]1CC[S@](=O)CC1", "C[C@H]1CC[S@](=O)CC1",
+                           "C1C[S@](=O)(C)CC[S@@]1=O"}) {
+      auto m = v2::SmilesParse::MolFromSmiles(smi);
+      REQUIRE(m);
+      for (auto func : {MolHash::HashFunction::HetAtomTautomer,
+                        MolHash::HashFunction::HetAtomProtomer,
+                        MolHash::HashFunction::Mesomer,
+                        MolHash::HashFunction::ElementGraph}) {
+        INFO(smi << " hash function " << static_cast<int>(func));
+        auto hashes = hashesForAtomOrders(*m, func);
+        CHECK(hashes.size() == 1);
+        // the sulfurs are no longer stereocenters, so neither is the ring:
+        CHECK(hashes.begin()->find('@') == std::string::npos);
+      }
+    }
+  }
+  SECTION("square planar stereo") {
+    auto m = "C[Pt@SP1](Cl)(Br)F"_smiles;
+    REQUIRE(m);
+    // all bonds to the Pt are split, so its bonds are reordered:
+    CHECK(hashesForAtomOrders(*m, MolHash::HashFunction::Regioisomer) ==
+          std::set<std::string>{"C.[*][Pt@SP3]([F])([Cl])[Br]"});
+    // a dummy atom is not a non-tetrahedral stereocenter:
+    CHECK(hashesForAtomOrders(*m, MolHash::HashFunction::AnonymousGraph) ==
+          std::set<std::string>{"**(*)(*)*"});
+  }
+  SECTION("Regioisomer: several bonds to a stereocenter split") {
+    auto m = "CC[C@](C)(O)c1ccccc1"_smiles;
+    REQUIRE(m);
+    auto hashes = hashesForAtomOrders(*m, MolHash::HashFunction::Regioisomer);
+    CHECK(hashes == std::set<std::string>{"*O.*[C@H](C)CC.c1ccccc1"});
+  }
+  SECTION("esomeprazole") {
+    auto m = "COc1ccc2[nH]c([S@@](=O)Cc3ncc(C)c(OC)c3C)nc2c1"_smiles;
+    REQUIRE(m);
+    for (auto func : {MolHash::HashFunction::HetAtomTautomer,
+                      MolHash::HashFunction::HetAtomTautomerv2}) {
+      INFO("hash function " << static_cast<int>(func));
+      auto hashes = hashesForAtomOrders(*m, func);
+      CHECK(hashes.size() == 1);
+    }
+  }
+  SECTION("square planar: two bonds to a stereocenter replaced by Hs") {
+    // the same molecule written with different neighbor orders on the Pt.
+    // The O and the CH2 are cis, so once both the Cl and the F are replaced
+    // by Hs, the two Hs must be cis too:
+    for (const auto smi : {"C1C[CH2][Pt@SP1]([Cl])([F])[O]1",
+                           "C1C[CH2][Pt@SP1]([O]1)([F])[Cl]"}) {
+      INFO(smi);
+      auto m = v2::SmilesParse::MolFromSmiles(smi);
+      REQUIRE(m);
+      CHECK(hashesForAtomOrders(*m, MolHash::HashFunction::MurckoScaffold) ==
+            std::set<std::string>{"C1C[O][Pt@SP1H2][CH2]1"});
+      CHECK(hashesForAtomOrders(*m, MolHash::HashFunction::Regioisomer) ==
+            std::set<std::string>{"*Cl.*F.C1C[O][Pt@SP1H2][CH2]1"});
+    }
+    // the isomer with the O and the CH2 trans is still distinguished:
+    auto m = "C1C[CH2][Pt@SP1]([Cl])([O]1)[F]"_smiles;
+    REQUIRE(m);
+    CHECK(hashesForAtomOrders(*m, MolHash::HashFunction::MurckoScaffold) ==
+          std::set<std::string>{"C1C[O][Pt@SP3H2][CH2]1"});
+    CHECK(hashesForAtomOrders(*m, MolHash::HashFunction::Regioisomer) ==
+          std::set<std::string>{"*Cl.*F.C1C[O][Pt@SP3H2][CH2]1"});
+  }
+  SECTION("square planar: two bonds to a stereocenter replaced by dummies") {
+    // both methyls are split off the Pt, leaving two equivalent dummy atoms
+    {
+      // methyls cis
+      auto m = "C[Pt@SP1](C)(F)Cl"_smiles;
+      REQUIRE(m);
+      CHECK(hashesForAtomOrders(*m, MolHash::HashFunction::Regioisomer) ==
+            std::set<std::string>{"C.C.[*][Pt@SP1]([*])([F])[Cl]"});
+    }
+    {
+      // methyls trans
+      auto m = "C[Pt@SP1](F)(C)Cl"_smiles;
+      REQUIRE(m);
+      CHECK(hashesForAtomOrders(*m, MolHash::HashFunction::Regioisomer) ==
+            std::set<std::string>{"C.C.[*][Pt@SP2]([*])([F])[Cl]"});
+    }
+  }
+  SECTION("square planar: symmetric chelate rings are not exchanged") {
+    // the ring arms are symmetry equivalent, but exchanging them changes
+    // the configuration: in SP1 the ends of the two rings are trans to each
+    // other, in SP2 they are cis. Note that the canonical SMILES of the cis
+    // isomer itself depends on the atom order (it can be written with either
+    // @SP2 or @SP3), so only check that the two isomers never get the same
+    // hash.
+    for (auto func : {MolHash::HashFunction::MurckoScaffold,
+                      MolHash::HashFunction::Regioisomer}) {
+      INFO("hash function " << static_cast<int>(func));
+      auto m1 = "[Pt@SP1]12(CCC1)CCC2"_smiles;
+      REQUIRE(m1);
+      auto m2 = "[Pt@SP2]12(CCC1)CCC2"_smiles;
+      REQUIRE(m2);
+      auto hashes1 = hashesForAtomOrders(*m1, func);
+      auto hashes2 = hashesForAtomOrders(*m2, func);
+      CHECK(hashes1.size() == 1);
+      for (const auto &hash : hashes2) {
+        INFO(hash);
+        CHECK(hashes1.count(hash) == 0);
+      }
+    }
+  }
+  SECTION("square planar: opposite-direction dative dummies are not exchanged") {
+    auto m1 = "*->[Pt@SP1](->*)(F)Cl"_smiles;
+    REQUIRE(m1);
+    auto m2 = "*->[Pt@SP3](->*)(F)Cl"_smiles;
+    REQUIRE(m2);
+    auto hashes1 = hashesForAtomOrders(*m1, MolHash::HashFunction::Regioisomer);
+    auto hashes2 = hashesForAtomOrders(*m2, MolHash::HashFunction::Regioisomer);
+    for (const auto &hash : hashes2) {
+      INFO(hash);
+      CHECK(hashes1.count(hash) == 0);
     }
   }
 }
