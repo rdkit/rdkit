@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <limits>
+#include <locale>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -165,6 +166,36 @@ histogram bar 2 1.0.0
     }
     CHECK(outStream.str().find("histogram foo 3 1.2.0\n") != std::string::npos);
     CHECK(outStream.str().find("histogram bar 2 1.0.0\n") != std::string::npos);
+  }
+  SECTION("writing ignores the stream's locale") {
+    // a decimal comma and a thousands separator between every digit
+    struct CommaNumpunct : std::numpunct<char> {
+      char do_decimal_point() const override { return ','; }
+      char do_thousands_sep() const override { return '.'; }
+      std::string do_grouping() const override { return "\1"; }
+    };
+    const std::locale commaLocale(std::locale::classic(), new CommaNumpunct);
+    std::ostringstream outStream;
+    outStream.imbue(commaLocale);
+    outStream.precision(3);
+    tables.writeToStream(outStream);
+    const auto text = outStream.str();
+    CHECK(text.find("\n10 1\n") != std::string::npos);
+    CHECK(text.find("\n-1 0.25\n") != std::string::npos);
+    CHECK(text.find(',') == std::string::npos);
+    // the stream's own settings are restored
+    CHECK(outStream.getloc() == commaLocale);
+    CHECK(outStream.precision() == 3);
+    HistogramSet tables2;
+    std::istringstream inStream2(text);
+    tables2.loadFromStream(inStream2);
+    REQUIRE(tables2.getNames() == tables.getNames());
+    for (const auto &name : tables.getNames()) {
+      CHECK(tables2.getTable(name)->getEdges() ==
+            tables.getTable(name)->getEdges());
+      CHECK(tables2.getTable(name)->getFractions() ==
+            tables.getTable(name)->getFractions());
+    }
   }
   SECTION("malformed input") {
     for (const auto &bad : {

@@ -166,7 +166,7 @@ RDKIT_DESCRIPTORS_EXPORT const HistogramSet &getDefaultTables();
 
   Note that the names here in getPropertyNames are mapped to the ones
   in _descList which are NOT the same as C++ registeres the properties.
-  
+
   Descriptors are named as in rdkit.Chem.Descriptors._descList. Where the
   property registry already had the descriptor under another name (e.g.
   "exactmw" for "ExactMolWt") that property is used, and its table is looked
@@ -243,8 +243,7 @@ getNormalizedDescriptorNames();
 //! returns the name of the registered property (Descriptors::Properties)
 //! that computes the descriptor \c name, e.g. "exactmw" for "ExactMolWt";
 //! names without an alias are returned unchanged
-RDKIT_DESCRIPTORS_EXPORT std::string getPropertyName(
-    const std::string &name);
+RDKIT_DESCRIPTORS_EXPORT std::string getPropertyName(const std::string &name);
 
 //! calculates the raw (unnormalized) values of the descriptors named by
 //! getNormalizedDescriptorNames(); a descriptor that cannot be calculated
@@ -258,12 +257,12 @@ RDKIT_DESCRIPTORS_EXPORT std::vector<double> calcDescriptorValues(
   Following descriptastorus, a descriptor that cannot be
   calculated, or that has no table, is 0.0.
 */
-RDKIT_DESCRIPTORS_EXPORT std::vector<double>
-calcNormalizedDescriptors(const ROMol &mol, const HistogramSet &tables);
+RDKIT_DESCRIPTORS_EXPORT std::vector<double> calcNormalizedDescriptors(
+    const ROMol &mol, const HistogramSet &tables);
 
 //! calculates the normalized descriptors using getDefaultTables()
-RDKIT_DESCRIPTORS_EXPORT std::vector<double>
-calcNormalizedDescriptors(const ROMol &mol);
+RDKIT_DESCRIPTORS_EXPORT std::vector<double> calcNormalizedDescriptors(
+    const ROMol &mol);
 
 }  // namespace NormalizedDescriptors
 }  // namespace RDKit

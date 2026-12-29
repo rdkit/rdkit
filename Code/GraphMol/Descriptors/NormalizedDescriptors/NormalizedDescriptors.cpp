@@ -11,6 +11,7 @@
 
 #include <RDGeneral/BadFileException.h>
 #include <RDGeneral/Exceptions.h>
+#include <RDGeneral/LocaleSwitcher.h>
 
 #include <algorithm>
 #include <cmath>
@@ -197,6 +198,8 @@ void HistogramSet::loadFromFile(const std::string &fileName) {
 }
 
 void HistogramSet::writeToStream(std::ostream &outStream) const {
+  // write with the classic locale, which loadFromStream() reads with
+  Utils::LocaleSwitcher ls(outStream);
   auto oldPrecision =
       outStream.precision(std::numeric_limits<double>::max_digits10);
   for (size_t i = 0; i < d_tables.size(); ++i) {
