@@ -153,8 +153,9 @@ class TestCase(unittest.TestCase):
         self.assertIsInstance(lib[i], Chem.RWMol)
         self.assertEqual(Chem.MolToSmiles(lib[i]), expected[i])
       self.assertEqual(Chem.MolToSmiles(lib[numpy.int64(3)]), expected[3])
-      for slc in (slice(3), slice(60, 70), slice(-3, None), slice(None, None, -50), slice(5, 2),
-                  slice(190, 1000)):
+      for slc in (slice(3), slice(60, 70), slice(-3, None), slice(None, None,
+                                                                  -50), slice(5,
+                                                                              2), slice(190, 1000)):
         self.assertEqual([Chem.MolToSmiles(m) for m in lib[slc]], expected[slc])
       for bad in (len(lib), -len(lib) - 1, 2**80):
         with self.assertRaises(IndexError):
@@ -165,6 +166,17 @@ class TestCase(unittest.TestCase):
       with self.assertRaises(ValueError):
         lib[::0]
     self.assertEqual(list(rdASL.ArrowSubstructLibrary()), [])
+    # iterators should raise StopIteration when exhausted
+    nlib = self._makeLibrary()
+    it = iter(nlib)
+    for _ in range(len(expected)):
+      next(it)
+    with self.assertRaises(StopIteration):
+      next(it)
+    # even if the library is modified:
+    nlib.AddMol(self.mols[0])
+    with self.assertRaises(StopIteration):
+      next(it)
 
     # an iterator needs to keep the library alive
     it = iter(self._makeLibrary())

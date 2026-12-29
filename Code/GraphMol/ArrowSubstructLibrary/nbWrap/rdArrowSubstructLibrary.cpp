@@ -260,9 +260,14 @@ nb::object getItem(const Library &self, const nb::object &which) {
 struct MolIterator {
   const Library *library;
   unsigned int idx = 0;
+  bool finished = false;
 
   nb::object next() {
+    if (finished) {
+      throw nb::stop_iteration();
+    }
     if (idx >= library->size()) {
+      finished = true;
       throw nb::stop_iteration();
     }
     return getMol(*library, idx++);

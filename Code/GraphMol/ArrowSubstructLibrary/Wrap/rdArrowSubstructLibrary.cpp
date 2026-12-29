@@ -377,9 +377,15 @@ python::object getItem(const Library &self, const python::object &which) {
 struct MolIterator {
   const Library *library;
   unsigned int idx = 0;
+  bool finished = false;
 
   python::object next() {
+    if (finished) {
+      PyErr_SetNone(PyExc_StopIteration);
+      python::throw_error_already_set();
+    }
     if (idx >= library->size()) {
+      finished = true;
       PyErr_SetNone(PyExc_StopIteration);
       python::throw_error_already_set();
     }
