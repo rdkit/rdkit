@@ -143,9 +143,17 @@ TopologicalTorsionEnvGenerator<OutputType>::getEnvironments(
     }
     std::vector<std::uint32_t> pathCodes;
     const PATH_TYPE &path = *pathIt;
+    const bool isClosedCycle = path.size() > 2 && path.front() == path.back();
     if (fromAtomsBV) {
-      if (fromAtomsBV->test(static_cast<std::uint32_t>(path.front())) ||
-          fromAtomsBV->test(static_cast<std::uint32_t>(path.back()))) {
+      if (isClosedCycle) {
+        for (int pElem : path) {
+          if (fromAtomsBV->test(static_cast<std::uint32_t>(pElem))) {
+            keepIt = true;
+            break;
+          }
+        }
+      } else if (fromAtomsBV->test(static_cast<std::uint32_t>(path.front())) ||
+                 fromAtomsBV->test(static_cast<std::uint32_t>(path.back()))) {
         keepIt = true;
       }
     }
@@ -160,10 +168,10 @@ TopologicalTorsionEnvGenerator<OutputType>::getEnvironments(
     if (keepIt) {
       pAtoms.reset();
       for (auto pIt = path.begin(); pIt < path.end(); ++pIt) {
-        // look for a cycle that doesn't start at the first atom
-        // we can't effectively canonicalize these at the moment
-        // (was github #811)
-        if (pIt != path.begin() && *pIt != *(path.begin()) && pAtoms[*pIt]) {
+        // look for a cycle that doesn't close back onto the first atom
+        // at the end of the path (was github #811)
+        if (pIt != path.begin() &&
+            !(isClosedCycle && pIt + 1 == path.end()) && pAtoms[*pIt]) {
           pathCodes.clear();
           break;
         }
@@ -176,6 +184,10 @@ TopologicalTorsionEnvGenerator<OutputType>::getEnvironments(
         pathCodes.push_back(code);
       }
       if (pathCodes.size()) {
+        PATH_TYPE atomPath = path;
+        if (isClosedCycle) {
+          canonicalizeTopologicalTorsionCycle(atomPath, pathCodes);
+        }
         OutputType code;
         if (hashResults) {
           code = getTopologicalTorsionHash(pathCodes);
@@ -183,7 +195,8 @@ TopologicalTorsionEnvGenerator<OutputType>::getEnvironments(
           code = getTopologicalTorsionCode(
               pathCodes, topologicalTorsionArguments->df_includeChirality);
         }
-        result.push_back(new TopologicalTorsionAtomEnv<OutputType>(code, path));
+        result.push_back(
+            new TopologicalTorsionAtomEnv<OutputType>(code, atomPath));
       }
     }
   }
