@@ -217,7 +217,9 @@ std::unique_ptr<RWMol> MolFromTPLDataStream(std::istream &inStream,
   nAtoms = FileParserUtils::stripSpacesAndCast<unsigned int>(splitText[0]);
   nBonds = FileParserUtils::stripSpacesAndCast<unsigned int>(splitText[1]);
 
-  auto *conf = new Conformer(nAtoms);
+  // Do not size the conformer from the claimed atom count (see the
+  // V3000 parser); setAtomPos() grows it as atoms are parsed.
+  auto *conf = new Conformer();
   conf->setId(0);
   for (unsigned int i = 0; i < nAtoms; ++i) {
     line++;

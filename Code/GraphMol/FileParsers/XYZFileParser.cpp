@@ -127,7 +127,9 @@ std::unique_ptr<RWMol> MolFromXYZDataStream(std::istream &inStream) {
 
   auto mol = std::make_unique<RWMol>();
   if (numAtoms) {
-    Conformer *conf = new Conformer(numAtoms);
+    // Do not size the conformer from the claimed atom count (see the
+    // V3000 parser); setAtomPos() grows it as atoms are parsed.
+    Conformer *conf = new Conformer();
     if (!comment.empty()) {
       mol->setProp("_FileComments", comment);
     }

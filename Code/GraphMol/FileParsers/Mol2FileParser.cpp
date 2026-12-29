@@ -730,12 +730,15 @@ void ParseMol2AtomBlock(std::istream *inStream, RWMol *res, unsigned int nAtoms,
   PRECONDITION(inStream, "inStream not valid");
   PRECONDITION(!inStream->eof(), "inStream is at eof");
   PRECONDITION(res, "RWMol not valid");
-  PRECONDITION(idxCorresp.size() == nAtoms, "vector size mismatch");
+  PRECONDITION(idxCorresp.empty(), "idxCorresp should be empty");
   unsigned int nLP = 0;
   bool hasHAtoms = false;
 
+  // nAtoms comes from the counts line of an untrusted file, so do not
+  // size containers from it before the atom lines have been read: a
+  // truncated file claiming a huge atom count would otherwise force a
+  // multi-GB allocation. Both containers grow as atoms are parsed.
   std::vector<RDGeom::Point3D> threeDPs;
-  threeDPs.reserve(nAtoms);
 
   for (unsigned int i = 0; i < nAtoms; ++i) {
     std::string tempStr = getLine(inStream);
@@ -748,12 +751,13 @@ void ParseMol2AtomBlock(std::istream *inStream, RWMol *res, unsigned int nAtoms,
     // if atom is NULL then we hit LP
     if (atom) {
       int aid = res->addAtom(atom, false, true);
-      idxCorresp[i] = aid;
+      idxCorresp.push_back(aid);
       threeDPs.push_back(pos);
       if (atom->getSymbol() == "H") {
         hasHAtoms = true;
       }
     } else {
+      idxCorresp.push_back(-1);
       ++nLP;
     }
   }
@@ -917,7 +921,7 @@ std::unique_ptr<RWMol> MolFromMol2DataStream(std::istream &inStream,
   boost::trim(tempStr);
   res->setProp("_TriposChargeType", tempStr);
   // stop here since we don't support anything else from the MOLECULE block
-  INT_VECT idxCorresp(nAtoms, -1);
+  INT_VECT idxCorresp;
   inStream.seekg(atomStart, std::ios::beg);
   ParseMol2AtomBlock(&inStream, res.get(), nAtoms, idxCorresp);
   if (nBonds) {
