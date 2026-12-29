@@ -9,14 +9,23 @@
 //  of the RDKit source tree.
 //
 #include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
 #include <RDGeneral/test.h>
 #include <catch2/catch_all.hpp>
 
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/ForceFieldHelpers/FFConvenience.h>
+#include <GraphMol/ForceFieldHelpers/UFF/Builder.h>
+#include <GraphMol/ForceFieldHelpers/MMFF/Builder.h>
+#include <GraphMol/ForceFieldHelpers/MMFF/AtomTyper.h>
+#include <GraphMol/MolOps.h>
+#include <GraphMol/Conformer.h>
 
 #include <ForceField/AngleConstraints.h>
 #include <ForceField/DistanceConstraints.h>
+#include <ForceField/ForceField.h>
 #include <ForceField/UFF/Params.h>
 
 using namespace RDKit;
@@ -147,4 +156,96 @@ TEST_CASE("Force field copies preserve fixed points") {
   CHECK_THAT(other.getConformer().getAtomPos(1).x,
              Catch::Matchers::WithinAbs(1.0, 1e-3));
   CHECK(mol->getConformer().getAtomPos(1).x == 2.0);
+}
+
+namespace {
+std::unique_ptr<ROMol> makeWaterMol(
+    const std::vector<RDGeom::Point3D> &coords) {
+  auto mol = "O"_smiles;
+  REQUIRE(mol);
+  MolOps::addHs(*mol);
+  REQUIRE(mol->getNumAtoms() == coords.size());
+  auto *conf = new Conformer(mol->getNumAtoms());
+  for (unsigned int i = 0; i < mol->getNumAtoms(); ++i) {
+    conf->setAtomPos(i, coords[i]);
+  }
+  mol->addConformer(conf, true);
+  return mol;
+}
+
+std::vector<double> scatterPositions(const ForceFields::ForceField &ff) {
+  std::vector<double> pos(ff.dimension() * ff.numPoints());
+  const auto &positions = ff.positions();
+  for (unsigned int i = 0; i < ff.numPoints(); ++i) {
+    for (unsigned int di = 0; di < ff.dimension(); ++di) {
+      pos[i * ff.dimension() + di] = (*positions[i])[di];
+    }
+  }
+  return pos;
+}
+
+double maxAbsDiff(const std::vector<double> &a, const std::vector<double> &b) {
+  REQUIRE(a.size() == b.size());
+  double res = 0.0;
+  for (size_t i = 0; i < a.size(); ++i) {
+    res = std::max(res, std::fabs(a[i] - b[i]));
+  }
+  return res;
+}
+
+std::unique_ptr<ForceFields::ForceField> makeWaterForceField(
+    ROMol &mol, const std::string &variant) {
+  std::unique_ptr<ForceFields::ForceField> ff;
+  if (variant == "UFF") {
+    ff.reset(UFF::constructForceField(mol));
+  } else {
+    MMFF::MMFFMolProperties props(mol, variant);
+    REQUIRE(props.isValid());
+    ff.reset(MMFF::constructForceField(mol, &props));
+  }
+  REQUIRE(ff);
+  ff->initialize();
+  return ff;
+}
+}  // namespace
+
+TEST_CASE(
+    "ForceField distance cache is not reused across geometries GitHub #10085") {
+  const std::vector<RDGeom::Point3D> ptsA{
+      {0.0, 0.0, 0.0}, {0.96, 0.0, 0.0}, {-0.24, 0.93, 0.0}};
+  const std::vector<RDGeom::Point3D> ptsB{
+      {0.0, 0.0, 0.0}, {0.97, 0.0, 0.0}, {-0.24, 0.93, 0.0}};
+
+  for (const auto &variant : {"MMFF94", "MMFF94s", "UFF"}) {
+    SECTION(variant) {
+      auto molA = makeWaterMol(ptsA);
+      auto molB = makeWaterMol(ptsB);
+      auto ffA = makeWaterForceField(*molA, variant);
+      auto ffB = makeWaterForceField(*molB, variant);
+
+      auto posA = scatterPositions(*ffA);
+      auto posB = scatterPositions(*ffB);
+
+      const double energyA = ffA->calcEnergy();
+      std::vector<double> gradA(posA.size(), 0.0);
+      std::vector<double> gradB(posB.size(), 0.0);
+      ffA->calcGrad(gradA.data());
+      ffB->calcGrad(gradB.data());
+
+      // Cached distances from A must not be reused when evaluating B.
+      std::vector<double> gradBFromA(posB.size(), 0.0);
+      ffA->calcGrad(posB.data(), gradBFromA.data());
+      CHECK_THAT(maxAbsDiff(gradB, gradBFromA),
+                 Catch::Matchers::WithinAbs(0.0, 1e-8));
+
+      // Evaluating an external buffer must not poison later no-arg calls on A.
+      ffA->calcEnergy(posB.data());
+      CHECK_THAT(ffA->calcEnergy(), Catch::Matchers::WithinAbs(energyA, 1e-10));
+      std::vector<double> gradAAfter(posA.size(), 0.0);
+      ffA->calcGrad(gradAAfter.data());
+      CHECK_THAT(maxAbsDiff(gradA, gradAAfter),
+                 Catch::Matchers::WithinAbs(0.0, 1e-8));
+      CHECK(scatterPositions(*ffA) == posA);
+    }
+  }
 }
