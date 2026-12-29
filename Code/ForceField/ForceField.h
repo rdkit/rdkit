@@ -99,6 +99,10 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
       This function is less efficient than calcEnergy with postions passed in as
   double *
       the positions need to be converted to double * here
+
+    <b>Side effects:</b>
+      - Calling this resets the current distance matrix
+      - The individual contributions may further update the distance matrix
   */
   double calcEnergy(std::vector<double> *contribs = nullptr) const;
 
@@ -125,6 +129,10 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
     <b>Note:</b>
       This function is less efficient than calcGrad with positions passed in
       the positions need to be converted to double * here
+
+    <b>Side effects:</b>
+      - Calling this resets the current distance matrix
+      - The individual contributions may further update the distance matrix
    */
   void calcGrad(double *forces) const;
 
@@ -135,7 +143,8 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
     \param forces   an array of doubles.  Should be \c 3*this->numPoints() long.
 
     <b>Side effects:</b>
-      - The individual contributions may modify the distance matrix
+      - Calling this resets the current distance matrix
+      - The individual contributions may further update the distance matrix
    */
   void calcGrad(double *pos, double *forces);
 
@@ -246,9 +255,9 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
   unsigned int d_numPoints{0};  //!< the number of active points
   double *dp_distMat{nullptr};  //!< our internal distance matrix
   //! set when the cached distances need to be cleared before they are next
-  //! used. This lets calcEnergy() avoid an O(N^2) reset on every call when
-  //! none of the contribs use the distance cache.
-  bool df_distMatNeedsReset{false};
+  //! used. This lets energy and gradient evaluations avoid an O(N^2) reset
+  //! on every call when none of the contribs use the distance cache.
+  mutable bool df_distMatNeedsReset{false};
   RDGeom::PointPtrVect d_positions;  //!< pointers to the points we're using
   ContribPtrVect d_contribs;         //!< contributions to the energy
   INT_VECT d_fixedPoints;
