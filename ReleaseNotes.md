@@ -25,6 +25,13 @@ Co5mos, İlker YILMAZ
   function CalcNumBridgeheadAtoms() may now return different results for some
   molecules. To reflect this, the version number of that descriptor has been
   increased from 2.0 to 3.0.
+- `MurckoScaffold.MakeScaffoldGeneric()` now removes all stereochemistry
+  information from its result. Previously the cis/trans labels of double bonds
+  were left on the bonds after these had been converted to single bonds, so
+  stereoisomers of a molecule could produce different SMILES for the same
+  generic scaffold. The SMILES generated for the generic scaffolds of molecules
+  with double bond stereochemistry may change: `C1CC1/C=C/CC1CC1` now gives
+  `C(CC1CC1)CC1CC1`, the same as `C1CC1C=CCC1CC1`, instead of `C1CC1CCCC1CC1`.
 
 ## Code removed in this release:
 

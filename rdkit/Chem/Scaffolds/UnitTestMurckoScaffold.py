@@ -75,6 +75,47 @@ class TestCase(unittest.TestCase):
     # Examples from github issue 6855
     self.assertEqual(testSmiles('[235U]1CC1'), 'C1CC1')
 
+  def test_github4753_MakeScaffoldGenericStereo(self):
+    # stereoisomers and the molecule without stereo all have the same generic scaffold
+    testSets = (
+      ('C(CC1CC1)CC1CC1', ('C1CC1C=CCC1CC1', 'C1CC1/C=C/CC1CC1', 'C1CC1/C=C\\CC1CC1')),
+      ('C1CCC(CCC2CCCC(CC3CCCCC3)C2)CC1',
+       ('c1ccc(C=Cc2ccccn2)cc1Cc1ccccc1', 'c1ccc(/C=C/c2ccccn2)cc1Cc1ccccc1',
+        'c1ccc(/C=C\\c2ccccn2)cc1Cc1ccccc1')),
+      ('CC(CC1CCCC(C(C)CCC2CCCCC2)C1)C1CCCCC1',
+       ('CC(C=Cc1ccccc1)c1cccc(CC(O)c2ccccn2)c1',
+        'C[C@H](/C=C/c1ccccc1)c1cccc(C[C@@H](O)c2ccccn2)c1',
+        'C[C@@H](/C=C\\c1ccccc1)c1cccc(C[C@H](O)c2ccccn2)c1')),
+      # atropisomer
+      ('CC1CCCC(C)C1C1C(C)CCCC1CCC1CCCCC1',
+       ('Cc1cccc(Cl)c1-c1c(C)cccc1CCc1ccccn1', 'Cc1cccc(Cl)c1-c1c(C)cccc1CCc1ccccn1 |wU:7.7|',
+        'Cc1cccc(Cl)c1-c1c(C)cccc1CCc1ccccn1 |wD:7.7|')),
+    )
+    for expected, smilesSet in testSets:
+      for smiles in smilesSet:
+        mol = Chem.MolFromSmiles(smiles)
+        origSmiles = Chem.MolToCXSmiles(mol)
+        generic = MakeScaffoldGeneric(mol)
+        genericSmiles = Chem.MolToSmiles(generic)
+        self.assertEqual(genericSmiles, expected, msg=smiles)
+        # the output is canonical
+        self.assertEqual(Chem.MolToSmiles(Chem.MolFromSmiles(genericSmiles)), genericSmiles,
+                         msg=smiles)
+        # nothing stereo-related is left on the result
+        for bond in generic.GetBonds():
+          self.assertEqual(bond.GetStereo(), Chem.BondStereo.STEREONONE, msg=smiles)
+          self.assertEqual(bond.GetBondDir(), Chem.BondDir.NONE, msg=smiles)
+        for atom in generic.GetAtoms():
+          self.assertEqual(atom.GetChiralTag(), Chem.ChiralType.CHI_UNSPECIFIED, msg=smiles)
+        # and the input molecule is not modified
+        self.assertEqual(Chem.MolToCXSmiles(mol), origSmiles, msg=smiles)
+
+    # the example from the issue report
+    mol = Chem.MolFromSmiles('CN(C/C=C/C1=CC=CC=C1)CC2=CC=CC3=CC=CC=C32')
+    scaffoldSmiles = Chem.MolToSmiles(GetScaffoldForMol(MakeScaffoldGeneric(mol)))
+    self.assertEqual(scaffoldSmiles, 'C1CCC(CCCCCC2CCCC3CCCCC23)CC1')
+    self.assertEqual(Chem.MolToSmiles(Chem.MolFromSmiles(scaffoldSmiles)), scaffoldSmiles)
+
   testMolecules = [
     _TestMolecule('CC1CCC1', 'C1CCC1'),
     _TestMolecule('NCNCC2CC2C1CC1O', 'C1CC1C1CC1'),

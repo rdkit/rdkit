@@ -25,6 +25,13 @@ def MakeScaffoldGeneric(mol):
   >>> Chem.MolToSmiles(MakeScaffoldGeneric(Chem.MolFromSmiles('c1ncccc1')))
   'C1CCCCC1'
 
+  Stereochemistry is removed too, so all stereoisomers of a molecule give the
+  same generic scaffold (github issue 4753):
+  >>> Chem.MolToSmiles(MakeScaffoldGeneric(Chem.MolFromSmiles('C1CC1/C=C/CC1CC1')))
+  'C(CC1CC1)CC1CC1'
+  >>> Chem.MolToSmiles(MakeScaffoldGeneric(Chem.MolFromSmiles('C1CC1C=CCC1CC1')))
+  'C(CC1CC1)CC1CC1'
+
   The following were associated with sf.net issue 246
   >>> Chem.MolToSmiles(MakeScaffoldGeneric(Chem.MolFromSmiles('c1[nH]ccc1')))
   'C1CCCC1'
@@ -35,6 +42,9 @@ def MakeScaffoldGeneric(mol):
 
   """
   res = Chem.Mol(mol)
+  # this has to be done before the bond types are changed: it only clears the
+  # cis/trans labels of bonds which are still double bonds
+  Chem.RemoveStereochemistry(res)
   for atom in res.GetAtoms():
     if atom.GetAtomicNum() != 1:
       atom.SetAtomicNum(6)
@@ -47,6 +57,8 @@ def MakeScaffoldGeneric(mol):
   for bond in res.GetBonds():
     bond.SetBondType(Chem.BondType.SINGLE)
     bond.SetIsAromatic(False)
+    # RemoveStereochemistry() does not clear the wedging of aromatic bonds
+    bond.SetBondDir(Chem.BondDir.NONE)
   return Chem.RemoveHs(res)
 
 
