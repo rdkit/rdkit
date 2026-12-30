@@ -3941,7 +3941,7 @@ void MarvinMolBase::processSgroupsFromRDKit() {
     std::unordered_map<std::string, MarvinAtom *> contractedAtoms;
     for (auto atom : this->parent->atoms) {
       if (!atom->sgroupRef.empty()) {
-        contractedAtoms.emplace(atom->sgroupRef, atom);
+        contractedAtoms[atom->sgroupRef] = atom;
       }
     }
 
