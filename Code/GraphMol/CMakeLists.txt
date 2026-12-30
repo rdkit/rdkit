@@ -38,6 +38,8 @@ rdkit_headers(Atom.h
         MolOps.h
         MolPickler.h
         PeriodicTable.h
+        QueryAtom.h
+        QueryBond.h
         QueryOps.h
         RDKitBase.h
         RDKitQueries.h

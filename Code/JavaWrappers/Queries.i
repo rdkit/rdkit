@@ -36,8 +36,8 @@
  %define QAFUNC1(funcname, func, type)
  %inline %{
 
-   boost::shared_ptr<RDKit::Atom> funcname ## EqualsQueryAtom(type val, bool negate=false) {
-    boost::shared_ptr<RDKit::Atom> res(new RDKit::Atom());
+   boost::shared_ptr<RDKit::SWIGQueryAtom> funcname ## EqualsQueryAtom(type val, bool negate=false) {
+    boost::shared_ptr<RDKit::SWIGQueryAtom> res(new RDKit::SWIGQueryAtom());
     res->setQuery(RDKit:: ## func(val));
     if (negate) {
       res->getQuery()->setNegation(true);
@@ -45,8 +45,8 @@
     return res;
   }
 
-  boost::shared_ptr<RDKit::Atom> funcname ## LessQueryAtom(type val, bool negate=false) {
-    boost::shared_ptr<RDKit::Atom> res(new RDKit::Atom());
+  boost::shared_ptr<RDKit::SWIGQueryAtom> funcname ## LessQueryAtom(type val, bool negate=false) {
+    boost::shared_ptr<RDKit::SWIGQueryAtom> res(new RDKit::SWIGQueryAtom());
     res->setQuery(
         RDKit:: ## func <RDKit::ATOM_GREATER_QUERY>(val, std::string( # funcname "Less")));
     if (negate) {
@@ -55,8 +55,8 @@
     return res;
   }
 
-  boost::shared_ptr<RDKit::Atom> funcname ## GreaterQueryAtom(type val, bool negate=false) {
-    boost::shared_ptr<RDKit::Atom> res(new RDKit::Atom());
+  boost::shared_ptr<RDKit::SWIGQueryAtom> funcname ## GreaterQueryAtom(type val, bool negate=false) {
+    boost::shared_ptr<RDKit::SWIGQueryAtom> res(new RDKit::SWIGQueryAtom());
     res->setQuery(
         RDKit:: ## func <RDKit::ATOM_LESS_QUERY>(val, std::string(# funcname "Greater")));
     if (negate) {
@@ -69,8 +69,8 @@
 
 %define QAFUNC2(funcname, func, type)
 %inline %{
-  boost::shared_ptr<RDKit::Atom> funcname(bool negate=false) {
-    boost::shared_ptr<RDKit::Atom> res(new RDKit::Atom());
+  boost::shared_ptr<RDKit::SWIGQueryAtom> funcname(bool negate=false) {
+    boost::shared_ptr<RDKit::SWIGQueryAtom> res(new RDKit::SWIGQueryAtom());
     res->setQuery(RDKit:: ## func());
     if (negate) {
       res->getQuery()->setNegation(true);
@@ -149,8 +149,8 @@ QAFUNC2(MHAtomQueryAtom, makeMHAtomQuery, int);
 	return res;
   }
 
-  boost::shared_ptr<RDKit::Atom> HasPropQueryAtom(const std::string &propname, bool negate=false) {
-	boost::shared_ptr<RDKit::Atom> res(new RDKit::Atom());
+  boost::shared_ptr<RDKit::SWIGQueryAtom> HasPropQueryAtom(const std::string &propname, bool negate=false) {
+	boost::shared_ptr<RDKit::SWIGQueryAtom> res(new RDKit::SWIGQueryAtom());
 	res->setQuery(RDKit::makeHasPropQuery<RDKit::Atom>(propname));
 	if (negate) {
 	  res->getQuery()->setNegation(true);
@@ -158,28 +158,28 @@ QAFUNC2(MHAtomQueryAtom, makeMHAtomQuery, int);
 	return res;
   }
 
-  boost::shared_ptr<RDKit::Atom> HasIntPropWithValueQueryAtom(const std::string &propname, int val, bool negate=false) {
- 	return PropQuery<RDKit::Atom, RDKit::Atom, int>(propname, val, negate);
+  boost::shared_ptr<RDKit::SWIGQueryAtom> HasIntPropWithValueQueryAtom(const std::string &propname, int val, bool negate=false) {
+ 	return PropQuery<RDKit::Atom, RDKit::SWIGQueryAtom, int>(propname, val, negate);
   }
 
-  boost::shared_ptr<RDKit::Atom> HasBoolPropWithValueQueryAtom(const std::string &propname, bool val, bool negate=false) {
-	return PropQuery<RDKit::Atom, RDKit::Atom, bool>(propname, val, negate);
+  boost::shared_ptr<RDKit::SWIGQueryAtom> HasBoolPropWithValueQueryAtom(const std::string &propname, bool val, bool negate=false) {
+	return PropQuery<RDKit::Atom, RDKit::SWIGQueryAtom, bool>(propname, val, negate);
   }
 
-  boost::shared_ptr<RDKit::Atom> HasStringPropWithValueQueryAtom(const std::string &propname, const std::string &val, bool negate=false) {
-	return PropQuery<RDKit::Atom, RDKit::Atom, std::string>(propname, val, negate);
+  boost::shared_ptr<RDKit::SWIGQueryAtom> HasStringPropWithValueQueryAtom(const std::string &propname, const std::string &val, bool negate=false) {
+	return PropQuery<RDKit::Atom, RDKit::SWIGQueryAtom, std::string>(propname, val, negate);
   }
 
-  boost::shared_ptr<RDKit::Atom> HasDoublePropWithValueQueryAtom(const std::string &propname, double val, bool negate=false, double tol=0) {
-	return PropQueryWithTol<RDKit::Atom, RDKit::Atom, double>(propname, val, negate, tol);
+  boost::shared_ptr<RDKit::SWIGQueryAtom> HasDoublePropWithValueQueryAtom(const std::string &propname, double val, bool negate=false, double tol=0) {
+	return PropQueryWithTol<RDKit::Atom, RDKit::SWIGQueryAtom, double>(propname, val, negate, tol);
   }
 
-  boost::shared_ptr<RDKit::Atom> HasBitVectPropWithValueQueryAtom(const std::string  &propname, const ExplicitBitVect &val, bool negate=false, float tol=0) {
-	return PropQueryWithTol<RDKit::Atom, RDKit::Atom>(propname, val, negate, tol);
+  boost::shared_ptr<RDKit::SWIGQueryAtom> HasBitVectPropWithValueQueryAtom(const std::string  &propname, const ExplicitBitVect &val, bool negate=false, float tol=0) {
+	return PropQueryWithTol<RDKit::Atom, RDKit::SWIGQueryAtom>(propname, val, negate, tol);
   }
 
-  boost::shared_ptr<RDKit::Bond> HasPropQueryBond(const std::string &propname, bool negate=false) {
-	boost::shared_ptr<RDKit::Bond> res(new RDKit::Bond());
+  boost::shared_ptr<RDKit::SWIGQueryBond> HasPropQueryBond(const std::string &propname, bool negate=false) {
+	boost::shared_ptr<RDKit::SWIGQueryBond> res(new RDKit::SWIGQueryBond());
 	res->setQuery(RDKit::makeHasPropQuery<RDKit::Bond>(propname));
 	if (negate) {
 	  res->getQuery()->setNegation(true);
@@ -187,36 +187,36 @@ QAFUNC2(MHAtomQueryAtom, makeMHAtomQuery, int);
 	return res;
   }
 
-  boost::shared_ptr<RDKit::Bond> HasIntPropWithValueQueryBond(const std::string &propname, int val, bool negate=false) {
-    return PropQuery<RDKit::Bond, RDKit::Bond, int>(propname, val, negate);
+  boost::shared_ptr<RDKit::SWIGQueryBond> HasIntPropWithValueQueryBond(const std::string &propname, int val, bool negate=false) {
+    return PropQuery<RDKit::Bond, RDKit::SWIGQueryBond, int>(propname, val, negate);
   }
 
-  boost::shared_ptr<RDKit::Bond> HasBoolPropWithValueQueryBond(const std::string &propname, bool val, bool negate=false) {
-    return PropQuery<RDKit::Bond, RDKit::Bond, bool>(propname, val, negate);
+  boost::shared_ptr<RDKit::SWIGQueryBond> HasBoolPropWithValueQueryBond(const std::string &propname, bool val, bool negate=false) {
+    return PropQuery<RDKit::Bond, RDKit::SWIGQueryBond, bool>(propname, val, negate);
   }
 
-  boost::shared_ptr<RDKit::Bond> HasStringPropWithValueQueryBond(const std::string &propname, const std::string &val, bool negate=false) {
-    return PropQuery<RDKit::Bond, RDKit::Bond, std::string>(propname, val, negate);
+  boost::shared_ptr<RDKit::SWIGQueryBond> HasStringPropWithValueQueryBond(const std::string &propname, const std::string &val, bool negate=false) {
+    return PropQuery<RDKit::Bond, RDKit::SWIGQueryBond, std::string>(propname, val, negate);
   }
 
-  boost::shared_ptr<RDKit::Bond> HasDoublePropWithValueQueryBond(const std::string &propname, double val, bool negate=false, double tol=0) {
-    return PropQueryWithTol<RDKit::Bond, RDKit::Bond, double>(propname, val, negate, tol);
+  boost::shared_ptr<RDKit::SWIGQueryBond> HasDoublePropWithValueQueryBond(const std::string &propname, double val, bool negate=false, double tol=0) {
+    return PropQueryWithTol<RDKit::Bond, RDKit::SWIGQueryBond, double>(propname, val, negate, tol);
   }
 
 %}
 
-boost::shared_ptr<RDKit::Atom> HasPropQueryAtom(const std::string &propname, bool negate=false);
-boost::shared_ptr<RDKit::Bond> HasPropQueryBond(const std::string &propname, bool negate=false);
-boost::shared_ptr<RDKit::Atom> HasIntPropWithValueQueryAtom(const std::string &propname, int val, bool negate=false);
-boost::shared_ptr<RDKit::Atom> HasBoolPropWithValueQueryAtom(const std::string &propname, bool val, bool negate=false);
-boost::shared_ptr<RDKit::Atom> HasStringPropWithValueQueryAtom(const std::string &propname, const std::string &val, bool negate=false);
-boost::shared_ptr<RDKit::Atom> HasDoublePropWithValueQueryAtom(const std::string &propname, double val, bool negate=false, double tol=0);
-boost::shared_ptr<RDKit::Atom> HasBitVectPropWithValueQueryAtom(const std::string  &propname, const ExplicitBitVect &val, bool negate=false, float tol=0);
-boost::shared_ptr<RDKit::Bond> HasPropQueryBond(const std::string &propname, bool negate=false);
-boost::shared_ptr<RDKit::Bond> HasIntPropWithValueQueryBond(const std::string &propname, int val, bool negate=false);
-boost::shared_ptr<RDKit::Bond> HasBoolPropWithValueQueryBond(const std::string &propname, bool val, bool negate=false);
-boost::shared_ptr<RDKit::Bond> HasStringPropWithValueQueryBond(const std::string &propname, const std::string &val, bool negate=false);
-boost::shared_ptr<RDKit::Bond> HasDoublePropWithValueQueryBond(const std::string &propname, double val, bool negate=false, double tol=0);
+boost::shared_ptr<RDKit::SWIGQueryAtom> HasPropQueryAtom(const std::string &propname, bool negate=false);
+boost::shared_ptr<RDKit::SWIGQueryBond> HasPropQueryBond(const std::string &propname, bool negate=false);
+boost::shared_ptr<RDKit::SWIGQueryAtom> HasIntPropWithValueQueryAtom(const std::string &propname, int val, bool negate=false);
+boost::shared_ptr<RDKit::SWIGQueryAtom> HasBoolPropWithValueQueryAtom(const std::string &propname, bool val, bool negate=false);
+boost::shared_ptr<RDKit::SWIGQueryAtom> HasStringPropWithValueQueryAtom(const std::string &propname, const std::string &val, bool negate=false);
+boost::shared_ptr<RDKit::SWIGQueryAtom> HasDoublePropWithValueQueryAtom(const std::string &propname, double val, bool negate=false, double tol=0);
+boost::shared_ptr<RDKit::SWIGQueryAtom> HasBitVectPropWithValueQueryAtom(const std::string  &propname, const ExplicitBitVect &val, bool negate=false, float tol=0);
+boost::shared_ptr<RDKit::SWIGQueryBond> HasPropQueryBond(const std::string &propname, bool negate=false);
+boost::shared_ptr<RDKit::SWIGQueryBond> HasIntPropWithValueQueryBond(const std::string &propname, int val, bool negate=false);
+boost::shared_ptr<RDKit::SWIGQueryBond> HasBoolPropWithValueQueryBond(const std::string &propname, bool val, bool negate=false);
+boost::shared_ptr<RDKit::SWIGQueryBond> HasStringPropWithValueQueryBond(const std::string &propname, const std::string &val, bool negate=false);
+boost::shared_ptr<RDKit::SWIGQueryBond> HasDoublePropWithValueQueryBond(const std::string &propname, double val, bool negate=false, double tol=0);
 
 %extend RDKit::Atom {
   bool MatchAtom(RDKit::Atom const *what) {

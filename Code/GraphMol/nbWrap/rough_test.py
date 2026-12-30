@@ -5628,10 +5628,22 @@ M  END
     self.assertTrue(m.GetAtomWithIdx(0).HasQuery())
     self.assertTrue(m.GetAtomWithIdx(0).GetQueryType() == "")
 
+  def testDeprecatedQueryAliases(self):
+    from rdkit.Chem import AllChem, rdchem
+    for module in (Chem, rdchem, AllChem):
+      with self.assertWarnsRegex(DeprecationWarning, 'use Atom') as cm:
+        self.assertIs(module.QueryAtom, Chem.Atom)
+      # the warning needs to point to the code using the alias
+      self.assertEqual(cm.filename, __file__)
+      with self.assertWarnsRegex(DeprecationWarning, 'use Bond'):
+        self.assertIs(module.QueryBond, Chem.Bond)
+      with self.assertRaises(AttributeError):
+        module.NotARealName
+    with self.assertWarns(DeprecationWarning):
+      from rdkit.Chem import QueryAtom
+    self.assertIs(QueryAtom, Chem.Atom)
+
   def testQueriesOnPlainAtomsAndBonds(self):
-    # there are no separate classes for query atoms and bonds
-    self.assertFalse(hasattr(Chem, 'QueryAtom'))
-    self.assertFalse(hasattr(Chem, 'QueryBond'))
     m = Chem.MolFromSmiles('CC=N')
     atom = m.GetAtomWithIdx(0)
     self.assertFalse(atom.HasQuery())

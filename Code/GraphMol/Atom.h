@@ -501,6 +501,20 @@ RDKIT_GRAPHMOL_EXPORT bool isEarlyAtom(int atomicNum);
 RDKIT_GRAPHMOL_EXPORT bool isAromaticAtom(const Atom &atom);
 //! returns the number of pi electrons on the atom
 RDKIT_GRAPHMOL_EXPORT unsigned int numPiElectrons(const Atom &atom);
+
+#ifndef SWIG
+//! \deprecated There is no longer a separate class for query atoms, this alias
+//! is only here for backwards compatibility.
+/*!
+  Note that, since this is just another name for Atom:
+    - the constructors do not add a query. Use makeQueryAtom() or
+      QueryOps::ensureAtomHasQuery() from QueryOps.h to do that.
+    - a \c dynamic_cast to QueryAtom always succeeds. Use Atom::hasQuery() to
+      check for a query.
+*/
+using QueryAtom [[deprecated("please use Atom instead")]] = Atom;
+#endif
+
 };  // namespace RDKit
 
 //! allows Atom objects to be dumped to streams

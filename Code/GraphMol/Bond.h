@@ -473,6 +473,19 @@ inline bool canHaveDirection(const Bond &bond) {
 //! (e.g. SINGLE->2, AROMATIC->3, etc.)
 RDKIT_GRAPHMOL_EXPORT extern uint8_t getTwiceBondType(const RDKit::Bond &b);
 
+#ifndef SWIG
+//! \deprecated There is no longer a separate class for query bonds, this alias
+//! is only here for backwards compatibility.
+/*!
+  Note that, since this is just another name for Bond:
+    - the constructors do not add a query. Use makeQueryBond() or
+      QueryOps::ensureBondHasQuery() from QueryOps.h to do that.
+    - a \c dynamic_cast to QueryBond always succeeds. Use Bond::hasQuery() to
+      check for a query.
+*/
+using QueryBond [[deprecated("please use Bond instead")]] = Bond;
+#endif
+
 };  // namespace RDKit
 
 //! allows Bond objects to be dumped to streams

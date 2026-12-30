@@ -23,27 +23,28 @@ public class QueryAtomTest extends GraphMolTest {
         // smiles c1[nH]ccc1
         // Chemdraw will convert explicit hydrogens in aromatic compounds to query hydrogen count
         String block = String.join("\n",
-                "ChemDraw05012418152D",
                 "",
-                "0 0 0 0 0 0 V3000",
-                "M V30 BEGIN CTAB",
-                "M V30 COUNTS 5 5 0 0 0",
-                "M V30 BEGIN ATOM",
-                "M V30 1 C - 0.652854 - 0.050688 0.000000 0",
-                "M V30 2 C - 0.240354 0.663783 0.000000 0",
-                "M V30 3 C 0.566618 0.492256 0.000000 0",
-                "M V30 4 C 0.652854 - 0.328225 0.000000 0",
-                "M V30 5 N - 0.100821 - 0.663783 0.000000 0 HCOUNT = 1",
-                "M V30 END ATOM",
-                "M V30 BEGIN BOND",
-                "M V30 1 4 1 2",
-                "M V30 2 4 2 3",
-                "M V30 3 4 3 4",
-                "M V30 4 4 4 5",
-                "M V30 5 4 1 5",
-                "M V30 END BOND",
-                "M V30 END CTAB",
-                "M END",
+                "  ChemDraw05012418152D",
+                "",
+                "  0  0  0     0  0              0 V3000",
+                "M  V30 BEGIN CTAB",
+                "M  V30 COUNTS 5 5 0 0 0",
+                "M  V30 BEGIN ATOM",
+                "M  V30 1 C -0.652854 -0.050688 0.000000 0",
+                "M  V30 2 C -0.240354 0.663783 0.000000 0",
+                "M  V30 3 C 0.566618 0.492256 0.000000 0",
+                "M  V30 4 C 0.652854 -0.328225 0.000000 0",
+                "M  V30 5 N -0.100821 -0.663783 0.000000 0 HCOUNT=1",
+                "M  V30 END ATOM",
+                "M  V30 BEGIN BOND",
+                "M  V30 1 4 1 2",
+                "M  V30 2 4 2 3",
+                "M  V30 3 4 3 4",
+                "M  V30 4 4 4 5",
+                "M  V30 5 4 1 5",
+                "M  V30 END BOND",
+                "M  V30 END CTAB",
+                "M  END",
                 "");
         RWMol mol = RWMol.MolFromMolBlock(block, false);
         assertNotNull(mol);
@@ -98,6 +99,45 @@ public class QueryAtomTest extends GraphMolTest {
         assertFalse(mol1.hasSubstructMatch(query));
         RWMol mol2 = RWMol.MolFromSmiles("Cc1[nH]ccc1");
         assertTrue(mol2.hasSubstructMatch(query));
+    }
+
+    @SuppressWarnings("deprecation")
+    @Test
+    public void testDeprecatedQueryClasses() {
+        assertTrue(QueryAtom.class.isAnnotationPresent(Deprecated.class));
+        assertTrue(QueryBond.class.isAnnotationPresent(Deprecated.class));
+
+        RWMol m = RWMol.MolFromSmiles("CC=N");
+        QueryAtom qa = new QueryAtom(7);
+        assertTrue(qa.hasQuery());
+        assertTrue(qa.MatchAtom(m.getAtomWithIdx(2)));
+        assertFalse(qa.MatchAtom(m.getAtomWithIdx(0)));
+        assertFalse(new QueryAtom().hasQuery());
+        qa = new QueryAtom(m.getAtomWithIdx(0));
+        assertTrue(qa.hasQuery());
+        qa.ExpandQuery(new QueryAtom(7), CompositeQueryType.COMPOSITE_OR);
+        assertTrue(qa.MatchAtom(m.getAtomWithIdx(0)));
+        assertTrue(qa.MatchAtom(m.getAtomWithIdx(2)));
+        // this is an Atom, but can still be stored in a QueryAtom
+        qa = RDKFuncs.AtomNumEqualsQueryAtom(6);
+        assertTrue(qa.MatchAtom(m.getAtomWithIdx(0)));
+
+        // the query is still there after being added to a molecule
+        RWMol qm = new RWMol();
+        qm.addAtom(qa);
+        assertTrue(qm.getAtomWithIdx(0).hasQuery());
+        qm.delete();
+        assertTrue(qa.hasQuery());
+
+        QueryBond qb = new QueryBond(Bond.BondType.DOUBLE);
+        assertTrue(qb.hasQuery());
+        assertFalse(qb.MatchBond(m.getBondWithIdx(0)));
+        assertTrue(qb.MatchBond(m.getBondWithIdx(1)));
+        qb = new QueryBond(m.getBondWithIdx(0));
+        assertTrue(qb.hasQuery());
+        assertTrue(qb.MatchBond(m.getBondWithIdx(0)));
+        qb = RDKFuncs.HasPropQueryBond("foo");
+        assertFalse(qb.MatchBond(m.getBondWithIdx(0)));
     }
 
     // adapted from Python tests
@@ -263,6 +303,6 @@ public class QueryAtomTest extends GraphMolTest {
     }
 
     public static void main(String args[]) {
-        org.junit.runner.JUnitCore.main("org.RDKit.RascalMCESTest");
+        org.junit.runner.JUnitCore.main("org.RDKit.QueryAtomTest");
     }
 }

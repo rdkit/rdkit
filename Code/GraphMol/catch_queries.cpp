@@ -13,6 +13,8 @@
 #include <catch2/catch_all.hpp>
 
 #include <GraphMol/RDKitBase.h>
+#include <GraphMol/QueryAtom.h>
+#include <GraphMol/QueryBond.h>
 #include <GraphMol/QueryOps.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 
@@ -260,3 +262,37 @@ TEST_CASE("replaceAtomWithQueryAtom works in place") {
   CHECK(at->hasQuery());
   CHECK(at->getAtomicNum() == 8);
 }
+
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996)
+#elif defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
+TEST_CASE("deprecated QueryAtom and QueryBond aliases") {
+  static_assert(std::is_same_v<QueryAtom, Atom>);
+  static_assert(std::is_same_v<QueryBond, Bond>);
+  auto m = "CC=N"_smiles;
+  REQUIRE(m);
+
+  QueryAtom qa(makeQueryAtom(6));
+  const QueryAtom::QUERYATOM_QUERY *aq = qa.getQuery();
+  REQUIRE(aq);
+  qa.expandQuery(makeAtomNumQuery(7), Queries::COMPOSITE_OR);
+  CHECK(static_cast<const QueryAtom &>(qa).Match(m->getAtomWithIdx(2)));
+
+  std::unique_ptr<QueryBond> qb(new QueryBond(Bond::DOUBLE));
+  // the constructor does not add a query
+  CHECK(!qb->hasQuery());
+  qb->setQuery(makeBondOrderEqualsQuery(Bond::DOUBLE));
+  const QueryBond::QUERYBOND_QUERY *bq = qb->getQuery();
+  REQUIRE(bq);
+  CHECK(qb->Match(m->getBondWithIdx(1)));
+  CHECK(!qb->Match(m->getBondWithIdx(0)));
+}
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#elif defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
