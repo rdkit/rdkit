@@ -744,7 +744,7 @@ of this is macrocycles made up of para-substituted rings:
 .. image:: images/pathological_sssr.png
 
 In these cases, the number of relevant cycles grows exponentially and is equal to 
-:math:`2^N +N`,
+:math:`2^N + N`,
 where :math:`N` is the number of para-substituted rings in the macrocycle.
 
 In order to avoid exhausting the available memory when working with these
