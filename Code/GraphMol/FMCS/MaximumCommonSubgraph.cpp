@@ -439,6 +439,12 @@ void MaximumCommonSubgraph::makeInitialSeeds() {
   }
 }
 
+// Returns whether a bond should be treated as covalent/ring-forming when
+// building an auxiliary topology graph for symmetrized SSSR perception.
+// Zero-order, hydrogen, and dative coordination bonds (for example, metal-arene
+// spokes in eta6 complexes) are excluded unless the molecule's existing
+// RingInfo already recorded that bond as part of a ring, preventing spurious
+// 3-membered metal-ligand-ligand cycles.
 bool isBondRingEligible(const Bond *b, const RingInfo *ri) {
   const auto bt = b->getBondType();
   if (bt == Bond::ZERO || bt == Bond::HYDROGEN || isDative(bt)) {
@@ -447,6 +453,14 @@ bool isBondRingEligible(const Bond *b, const RingInfo *ri) {
   return true;
 }
 
+// Populates `out` with a symmetrized SSSR (`MolOps::symmetrizeSSSR`) for `mol`
+// without mutating `mol` itself (which is passed as `const ROMol &` throughout
+// FMCS). If a caller initialized `mol` with an unsymmetrized `findSSSR()` (for
+// example, 5 of the 6 faces of cubane, dependent on atom numbering), raw
+// `mol.getRingInfo()` omits symmetry-equivalent faces and makes ring-closure
+// and ring-fusion checks depend on input atom order. We construct a lightweight
+// carbon-only graph with identical atom/bond indices (marking non-ring
+// coordination bonds as `Bond::ZERO`) and copy out its symmetrized `RingInfo`.
 void buildSymmetrizedRingInfo(const ROMol &mol, RingInfo &out) {
   const auto *origRi = mol.getRingInfo();
   RWMol topoMol;
@@ -465,6 +479,14 @@ void buildSymmetrizedRingInfo(const ROMol &mol, RingInfo &out) {
   out = *topoMol.getRingInfo();
 }
 
+// Returns a pointer to a symmetrized `RingInfo` for `mol`:
+//   1. If `mol.getRingInfo()` is already symmetrized (standard RDKit
+//      sanitization) or has no rings, returns it directly with zero copies.
+//   2. Otherwise looks up the precomputed entry in
+//      `MCSParametersInternal::SymmetrizedRingInfo` (populated once per input
+//      molecule at the start of `MaximumCommonSubgraph::find()`).
+//   3. If `p` is a plain `MCSParameters` rather than `MCSParametersInternal`,
+//      computes the symmetrized `RingInfo` into caller-owned `ownedFallback`.
 const RingInfo *getSymmetrizedRingInfo(const ROMol &mol,
                                        const MCSParameters *p,
                                        RingInfo &ownedFallback) {
@@ -485,6 +507,32 @@ const RingInfo *getSymmetrizedRingInfo(const ROMol &mol,
 
 namespace {
 
+// Implements `BondCompareParameters.CompleteRingsOnly` (and, when
+// `noLoneRingAtoms` is true, `AtomCompareParameters.CompleteRingsOnly`) for a
+// candidate seed fragment `fs`.
+//
+// Why a graph-cycle check is used instead of counting SSSR ring memberships:
+// In bridged, macrocyclic-bridged (paracyclophanes), and polycyclic cage
+// systems (bicyclo[2.2.2]octane, adamantane, cubane, coronene), every ring bond
+// can belong to two or more symmetrized-SSSR rings (`numBondRings(bi) > 1`).
+// Checking closure ring-by-ring via non-fused SSSR bonds fails when a valid
+// closed ring shares all of its bonds with adjacent rings that are only
+// partially present in the MCS (for example, benzo[ghi]perylene inside
+// coronene, or the pyridine ring of a pyridinophane).
+//
+// Algorithm:
+//   1. Form the subgraph of `fs` containing only bonds that are ring bonds in
+//      the owning molecule (`ri->numBondRings(b->getIdx()) > 0`).
+//   2. Run Tarjan's DFS bridge-finding (`disc` / `low` timestamps) in O(V + E)
+//      time to flag every cut-edge (`isBridge[ei]`, where `low[v] > disc[u]`).
+//   3. A ring bond lies on at least one closed simple cycle within `fs` if and
+//      only if it is NOT a bridge in this ring-bond subgraph. If any included
+//      ring bond is a bridge, the fragment contains an unclosed ring stub and
+//      is rejected.
+//   4. When `noLoneRingAtoms` is true, every fragment atom that is a ring atom
+//      in the owning molecule must also be incident to at least one closed
+//      cycle bond (`atomInCycle`), rejecting ring atoms attached solely through
+//      acyclic substituents.
 bool checkIfRingsAreClosed(const Seed &fs, bool noLoneRingAtoms,
                            const MCSParameters &p) {
   if (fs.MoleculeFragment.Bonds.empty() && fs.MoleculeFragment.Atoms.empty()) {
@@ -571,9 +619,24 @@ bool checkIfRingsAreClosed(const Seed &fs, bool noLoneRingAtoms,
   return true;
 }
 
+// Each inner vector stores one ring of a fragment's symmetrized SSSR as a list
+// of `(localBeginAtomIdx, localEndAtomIdx)` bond endpoint pairs (`0 .. nV-1`).
 using CycleAtomPairs =
     std::vector<std::vector<std::pair<unsigned int, unsigned int>>>;
 
+// Extracts the symmetrized-SSSR cycle basis of a candidate MCS fragment given
+// by `(atoms, bonds)`.
+//
+// Fast path: counts ring-eligible edges (`nRingEligible`) and connected
+// components (`numComps`) on the local vertex set `0 .. nV-1`. By the circuit
+// rank formula (`cyclomaticNumber = E - V + C`), if `nRingEligible + numComps
+// <= nV` the fragment is a forest with zero cycles, so we return immediately
+// without constructing an `RWMol`.
+//
+// Otherwise builds a lightweight carbon-only topological molecule for the
+// fragment, runs `MolOps::symmetrizeSSSR`, and records each basis ring as local
+// atom-index pairs so those cycles can be tested against the query and target
+// molecules' own symmetrized-SSSR ring sets.
 CycleAtomPairs extractFragmentSSSRCycles(
     const std::vector<const Atom *> &atoms,
     const std::vector<const Bond *> &bonds) {
@@ -660,6 +723,16 @@ CycleAtomPairs extractFragmentSSSRCycles(
   return cycles;
 }
 
+// Checks whether every basis cycle in `cycles` (extracted from a candidate MCS
+// fragment) maps via `fragToMolAtom` onto a genuine single ring of the exact
+// same size in `mol`'s symmetrized SSSR, rather than an "envelope" cycle
+// tracing around the perimeter of two or more fused/bridged rings.
+//
+// Example: a 6-membered cyclohexane ring embedded into cubane (six 4-membered
+// faces) or bicyclo[3.2.1]octane (bridged 6- and 5-membered rings with a 7-bond
+// outer envelope). In the 6-bond fragment, the 6-cycle is an SSSR ring, whereas
+// in cubane no 6-membered SSSR ring exists (the 6 bonds span incomplete
+// 4-membered faces), so `areCyclesSSSRRings` returns `false`.
 bool areCyclesSSSRRings(const CycleAtomPairs &cycles, const ROMol &mol,
                         const std::vector<unsigned int> &fragToMolAtom,
                         const MCSParameters *p) {
@@ -710,12 +783,19 @@ bool areCyclesSSSRRings(const CycleAtomPairs &cycles, const ROMol &mol,
   return true;
 }
 
+// Wrapper around `MCSParameters` used to chain `areCyclesSSSRRings` onto a
+// substructure search's `FinalMatchChecker` without losing the original
+// checker (`ringFusionCheck`, chirality check, or user callback).
 struct RingFusionCycleCheckParams : public MCSParameters {
   RingFusionCycleCheckParams(const MCSParameters *p) : MCSParameters(p) {}
   const CycleAtomPairs *cycles = nullptr;
   const MCSParameters *origParams = nullptr;
 };
 
+// `FinalMatchChecker` callback installed when target embeddings must reject
+// peripheral envelope cycles: first delegates to `origParams->FinalMatchChecker`
+// (such as `ringFusionCheck`), then builds the `frag -> target` atom map for
+// the current VF2 match `(c1, c2)` and verifies `areCyclesSSSRRings` in `mol2`.
 bool finalMatchWithCycleFusionCheck(const std::uint32_t c1[],
                                     const std::uint32_t c2[],
                                     const ROMol &mol1,
@@ -738,6 +818,28 @@ bool finalMatchWithCycleFusionCheck(const std::uint32_t c1[],
                             rp->origParams);
 }
 
+// Configures cycle-level ring-fusion enforcement for a candidate fragment
+// `(atoms, bonds)` drawn from `query`, complementing bond-count-based
+// `ringFusionCheck` on all-fused polycycles (where every ring bond has
+// `numBondRings > 1` so missing fused bonds alone cannot distinguish a true
+// face from a multi-face envelope such as a 6-cycle inside cubane):
+//
+//   - IgnoreRingFusion (neither `MatchFusedRings` nor `MatchFusedRingsStrict`):
+//     no cycle check is needed (`effectiveParams = &p`, returns `true`).
+//   - StrictRingFusion (`MatchFusedRingsStrict == true`):
+//     every fragment SSSR cycle must be a true SSSR ring in BOTH `query` and
+//     every matched target. If `query` itself fails (`!queryHonors`), returns
+//     `false` immediately; otherwise wraps `effectiveParams` with
+//     `finalMatchWithCycleFusionCheck` to enforce the same on targets.
+//   - PermissiveRingFusion (`MatchFusedRings && !MatchFusedRingsStrict`):
+//     a true SSSR ring in one molecule is allowed to match a multi-ring
+//     envelope in the other (for example, cyclohexane matching a 6-bond path
+//     around cubane, or cycloheptane matching bicyclo[3.2.1]octane), but two
+//     envelopes must not match each other (for example, cubane vs
+//     bicyclo[2.2.2]octane). Thus if `queryHonors` is already `true`, targets
+//     need no extra cycle filter; if `!queryHonors` (the fragment is an
+//     envelope in `query`), `finalMatchWithCycleFusionCheck` requires the
+//     matched target to supply true SSSR rings.
 bool prepareCycleFusionMatchParams(
     const std::vector<const Atom *> &atoms,
     const std::vector<const Bond *> &bonds, const ROMol &query,
@@ -772,6 +874,11 @@ bool prepareCycleFusionMatchParams(
   return true;
 }
 
+// Verifies during seed growth (`growSeeds()`) that a candidate MCS fragment `f`
+// still embeds into at least `thresholdCount` targets once cycle-level
+// ring-fusion constraints (`prepareCycleFusionMatchParams`) are applied. When
+// `effectiveParams == &p`, existing seed matching has already verified the
+// fragment so this returns `true` without redundant substructure searches.
 bool checkIfRingsHonorFusion(const FMCS::MolFragment &f, const ROMol &query,
                              const std::vector<Target> &targets,
                              unsigned int thresholdCount,

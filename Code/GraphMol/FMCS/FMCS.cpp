@@ -589,6 +589,12 @@ class RingBondCountVect {
           ringBondCount.isMCSRingBondNonFused.count();
       const auto numFusedRingBondsInMCS =
           ringBondCount.isMCSRingBondFused.count();
+      // Note: `setMCSBondBitsPass2()` clears `isMCSRingBondFused` on bonds of
+      // an incomplete ring whose bonds are all shared with other rings (for
+      // example, an adjacent incomplete face in coronene or cubane), while
+      // `isMCSRingBond` remains set for every ring bond present in the MCS.
+      // Test `!isMCSRingBond` so bonds that ARE in the MCS are not miscounted
+      // as missing fused bonds.
       const auto numMissingFusedBonds = std::count_if(
           bondRings.begin(), bondRings.end(),
           [this, &ringBondCount](const auto bi) {

@@ -35,6 +35,8 @@ bool FinalMatchCheckFunction(const std::uint32_t c1[], const std::uint32_t c2[],
                              const MCSParameters *p);
 
 namespace FMCS {
+// Helpers for building and retrieving a symmetrized-SSSR RingInfo without
+// mutating `const ROMol` inputs (see MaximumCommonSubgraph.cpp for details).
 bool isBondRingEligible(const Bond *b, const RingInfo *ri);
 void buildSymmetrizedRingInfo(const ROMol &mol, RingInfo &out);
 const RingInfo *getSymmetrizedRingInfo(const ROMol &mol,
