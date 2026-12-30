@@ -7,6 +7,7 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/test.h>
 #include "../RDKitBase.h"
 #include "../FileParsers/FileParsers.h"  //MOL single molecule !
@@ -28,62 +29,61 @@ using namespace RDKit::StructureCheck;
 
 void testFlags()  // PASSED
 {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testFlags\n";
+  ;
+  ;
 
   unsigned int flags = RDKit::StructureCheck::StructChecker::STEREO_ERROR;
   std::string str =
       RDKit::StructureCheck::StructChecker::StructureFlagsToString(flags);
   unsigned int f2 =
       RDKit::StructureCheck::StructChecker::StringToStructureFlags(str);
-  BOOST_LOG(rdInfoLog) << str << "\n";
-  TEST_ASSERT(flags == f2);
+  ;
+  CHECK(flags == f2);
 
   flags = RDKit::StructureCheck::StructChecker::STEREO_ERROR |
           RDKit::StructureCheck::StructChecker::TRANSFORMED;
   str = RDKit::StructureCheck::StructChecker::StructureFlagsToString(flags);
   f2 = RDKit::StructureCheck::StructChecker::StringToStructureFlags(str);
-  BOOST_LOG(rdInfoLog) << str << "\n";
-  TEST_ASSERT(flags == f2);
+  ;
+  CHECK(flags == f2);
 
   flags = 0xFFFF;  // &(~0x0080); // - unused bit
   str = StructChecker::StructureFlagsToString(flags);
   f2 = StructChecker::StringToStructureFlags(str);
-  BOOST_LOG(rdInfoLog) << f2 << " = " << str << "\n";
-  TEST_ASSERT((flags & (~0x0080)) == f2);
+  ;
+  CHECK((flags & (~0x0080)) == f2);
 
   str = " STEREO_ERROR ,\t TRANSFORMED [xXx}";  // 'stability test with minor
                                                 // syntax errors'
   flags = RDKit::StructureCheck::StructChecker::STEREO_ERROR |
           RDKit::StructureCheck::StructChecker::TRANSFORMED;
   f2 = StructChecker::StringToStructureFlags(str);
-  BOOST_LOG(rdInfoLog) << str << " = "
-                       << StructChecker::StructureFlagsToString(f2) << "\n";
-  TEST_ASSERT(flags == f2);
+  ;
+  CHECK(flags == f2);
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 //--------------------------------------------------------------------------
 
 void testOptionsJSON()  // PASSED
 {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testOptionsJSON\n";
+  ;
+  ;
 
   StructCheckerOptions options;
 
-  BOOST_LOG(rdInfoLog) << "str='{}'\n";
-  TEST_ASSERT(parseOptionsJSON("{}", options));
-  BOOST_LOG(rdInfoLog) << "str='{...error..}'\n";
-  TEST_ASSERT(!parseOptionsJSON("{...error..}", options));
+  ;
+  CHECK((parseOptionsJSON("{}", options)));
+  ;
+  CHECK((!parseOptionsJSON("{...error..}", options)));
   bool ok;
-  BOOST_LOG(rdInfoLog) << "str='{\"Verbose\": true, \"CheckStereo\": true}'\n";
+  ;
   ok = parseOptionsJSON("{\"Verbose\": true, \"CheckStereo\": true}", options);
-  TEST_ASSERT(ok && options.Verbose && options.CheckStereo);
-  //    BOOST_LOG(rdInfoLog) << "......... results ........\n";
-  TEST_ASSERT(ok);
+  CHECK((ok && options.Verbose && options.CheckStereo));
+  //    RDLog(rdInfoLog) << "......... results ........\n";
+  CHECK(ok);
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void doLoadOptionsFromFiles(StructCheckerOptions &options,
@@ -98,63 +98,62 @@ void doLoadOptionsFromFiles(StructCheckerOptions &options,
     testDataDir = dirBase;
   }
   if (options.Verbose) {
-    BOOST_LOG(rdInfoLog) << "testDataDir: " << testDataDir << "\n";
+    ;
   }
 
   if (options.Verbose) {
-    BOOST_LOG(rdInfoLog) << "loadGoodAugmentedAtoms checkfgs.chk\n";
+    ;
   }
   ok = options.loadGoodAugmentedAtoms(testDataDir + "checkfgs.chk");
-  TEST_ASSERT(ok);
+  CHECK(ok);
 
   if (options.Verbose) {
-    BOOST_LOG(rdInfoLog) << "loadAcidicAugmentedAtoms checkfgs.aci\n";
+    ;
   }
   ok = options.loadAcidicAugmentedAtoms(testDataDir + "checkfgs.aci");
-  TEST_ASSERT(!strict || ok);
+  CHECK((!strict || ok));
 
   if (options.Verbose) {
-    BOOST_LOG(rdInfoLog) << "loadAugmentedAtomTranslations checkfgs.trn\n";
+    ;
   }
   ok = options.loadAugmentedAtomTranslations(testDataDir + "checkfgs.trn");
-  TEST_ASSERT(ok);
+  CHECK(ok);
 
-  // BOOST_LOG(rdInfoLog) << "loadPatterns patterns.sdf\n";
+  // RDLog(rdInfoLog) << "loadPatterns patterns.sdf\n";
   // ok = options.loadPatterns("testDataDir + patterns.sdf");
-  // TEST_ASSERT(ok);
+  // CHECK(ok);
 
   //....
 
   if (options.Verbose) {
-    BOOST_LOG(rdInfoLog) << "loadTautomerData tautomer.sdf\n";
+    ;
   }
   ok = options.loadTautomerData(testDataDir + "tautomer.sdf");
-  TEST_ASSERT(!strict || ok);
+  CHECK((!strict || ok));
 
   if (options.Verbose) {
-    BOOST_LOG(rdInfoLog) << "loadTautomerData tautomer.rdf\n";
+    ;
   }
   ok = options.loadTautomerData(testDataDir + "tautomer.rdf");
-  TEST_ASSERT(!strict || ok);
+  CHECK((!strict || ok));
 
   // options.Verbose = true;
 }
 
 void testLoadOptionsFromFiles() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog)
-      << "testLoadOptionsFromFiles FROM CURRENT (.../test) DIRECTORY\n";
+  ;
+  ;
 
   StructCheckerOptions options;
   // options.Verbose = true;
   doLoadOptionsFromFiles(options);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 //--------------------------------------------------------------------------
 
 void test1() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "test1\n";
+  ;
+  ;
   const char *smols[] = {
       "CCC",  // tmp
       "OC[C@@H](O1)[C@@H](O)[C@H](O)[C@@H]2[C@@H]1c3c(O)c(OC)c(O)cc3C(=O)"
@@ -170,25 +169,24 @@ void test1() {
           "", // rotatePatternFile = "", // file with rotate patterns
           "", // stereoPatternFile = "", // file with stereo patterns
           "");// tautomerFile = "");
-      TEST_ASSERT(ok);
+      CHECK(ok);
   */
   StructChecker chk(options);
   for (auto &smol : smols) {
     RWMol *mol = SmilesToMol(smol);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned flags = chk.checkMolStructure(*mol);
-    BOOST_LOG(rdInfoLog) << StructChecker::StructureFlagsToString(flags)
-                         << "\n";
-    BOOST_LOG(rdInfoLog) << MolToSmarts(*mol) << "\n";
+    ;
+    ;
     delete mol;
-    TEST_ASSERT(true);
+    CHECK(true);
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void test2() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "test2\n";
+  ;
+  ;
   const char *smols[] = {
       "CCC",  // tmp
       "OC[C@@H](O1)[C@@H](O)[C@H](O)[C@@H]2[C@@H]1c3c(O)c(OC)c(O)cc3C(=O)"
@@ -202,15 +200,14 @@ void test2() {
   StructChecker chk(options);
   for (auto &smol : smols) {
     RWMol *mol = SmilesToMol(smol);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned flags = chk.checkMolStructure(*mol);
-    BOOST_LOG(rdInfoLog) << StructChecker::StructureFlagsToString(flags)
-                         << "\n";
-    BOOST_LOG(rdInfoLog) << MolToSmarts(*mol) << "\n";
+    ;
+    ;
     delete mol;
-    TEST_ASSERT(true);
+    CHECK(true);
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 //--------------------------------------------------------------------------
@@ -307,8 +304,8 @@ const char *Mrv1561_08171605332D =
 //------------
 void testStereo()  // stereochemistry
 {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testStereo\n";
+  ;
+  ;
   const char *smols[] = {
       "COC(=O)C(\\C)=C\\C1C(C)(C)[C@H]1C(=O)O[C@@H]2C(C)=C(C(=O)C2)CC="
       "CC=C",  // Pyrethrin II (C22H28O5)
@@ -325,35 +322,31 @@ void testStereo()  // stereochemistry
   //    doLoadOptionsFromFiles(options);
   const std::string rdbase = getenv("RDBASE") ? getenv("RDBASE") : ".";
   const std::string testDataDir = rdbase + "/Code/GraphMol/StructChecker/test/";
-  TEST_ASSERT(options.loadGoodAugmentedAtoms(testDataDir + "checkfgs.chk"));
-  TEST_ASSERT(options.loadAcidicAugmentedAtoms(testDataDir + "checkfgs.aci"));
+  CHECK(options.loadGoodAugmentedAtoms(testDataDir + "checkfgs.chk"));
+  CHECK(options.loadAcidicAugmentedAtoms(testDataDir + "checkfgs.aci"));
   //  options.Verbose = true;
   StructChecker chk(options);
   for (size_t i = 0; i < sizeof(smols) / sizeof(smols[0]); i++) {
-    BOOST_LOG(rdInfoLog) << i << " : " << smols[i] << "\n";
+    ;
     RWMol *mol = SmilesToMol(smols[i]);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned flags = chk.checkMolStructure(*mol);
     delete mol;
-    BOOST_LOG(rdInfoLog) << "FLAGS:"
-                         << StructChecker::StructureFlagsToString(flags)
-                         << "\n";
-    TEST_ASSERT(true);
+    ;
+    CHECK(true);
   }
 
   {
-    BOOST_LOG(rdInfoLog) << "substance_310975001:\n";
+    ;
     ROMOL_SPTR mol(MolBlockToMol(substance_310975001));
     //      std::cerr << (size_t) mol.get() << std::endl;
-    TEST_ASSERT(mol.get());
-    BOOST_LOG(rdInfoLog) << MolToSmarts(*mol) << "\n";
-    TEST_ASSERT(CheckStereo(*mol.get()) == false);
+    REQUIRE(mol.get());
+    ;
+    CHECK(CheckStereo(*mol.get()) == false);
     unsigned flags = chk.checkMolStructure(*static_cast<RWMol *>(mol.get()));
-    BOOST_LOG(rdInfoLog) << MolToSmarts(*mol) << "\n";
-    BOOST_LOG(rdInfoLog) << "FLAGS: "
-                         << StructChecker::StructureFlagsToString(flags)
-                         << "\n";
-    //      TEST_ASSERT(0!=(flags & StructChecker::STEREO_ERROR));
+    ;
+    ;
+    //      CHECK(0!=(flags & StructChecker::STEREO_ERROR));
   }
   {
     const char *substance_set[] = {substance_310975001, Mrv1561_08171605252D,
@@ -366,36 +359,32 @@ void testStereo()  // stereochemistry
     };
     for (size_t i = 0; i < sizeof(substance_set) / sizeof(*substance_set);
          i++) {
-      BOOST_LOG(rdInfoLog) << "substance " << i << "\n";
+      ;
       ROMOL_SPTR mol(MolBlockToMol(substance_set[i]));
-      TEST_ASSERT(mol.get());
-      BOOST_LOG(rdInfoLog) << MolToSmarts(*mol) << "\n";
+      REQUIRE(mol.get());
+      ;
       /*
                   if (0 != (res[i] & StructChecker::STEREO_ERROR)) {
-                      TEST_ASSERT(CheckStereo(*mol) == false);
+                      CHECK(CheckStereo(*mol) == false);
                   }
                   else {
-      //                TEST_ASSERT(CheckStereo(*mol) == true);
+      //                CHECK(CheckStereo(*mol) == true);
                   }
       */
       unsigned flags = chk.checkMolStructure(*static_cast<RWMol *>(mol.get()));
-      BOOST_LOG(rdInfoLog) << MolToSmarts(*mol) << "\n";
-      BOOST_LOG(rdInfoLog) << "ref: "
-                           << StructChecker::StructureFlagsToString(res[i])
-                           << "\n";
-      BOOST_LOG(rdInfoLog) << "RES: "
-                           << StructChecker::StructureFlagsToString(flags)
-                           << "\n";
-      //            TEST_ASSERT((flags == res[i]);
-      BOOST_LOG(rdInfoLog) << "-------\n";
+      ;
+      ;
+      ;
+      //            CHECK((flags == res[i]);
+      ;
     }
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testOptionsDefault() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testOptionsDefault\n";
+  ;
+  ;
   const char *smols[] = {
       "COC(=O)C",
       "COC(=O)C(\\C)=C\\C1C(C)(C)[C@H]1C(=O)O[C@@H]2C(C)=C(C(=O)C2)CC="
@@ -406,22 +395,20 @@ void testOptionsDefault() {
   //  options.Verbose = true;
   StructChecker chk(options);
   for (size_t i = 0; i < sizeof(smols) / sizeof(smols[0]); i++) {
-    BOOST_LOG(rdInfoLog) << i << " : " << smols[i] << "\n";
+    ;
     RWMol *mol = SmilesToMol(smols[i]);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned flags = chk.checkMolStructure(*mol);
     delete mol;
-    BOOST_LOG(rdInfoLog) << "RES : "
-                         << StructChecker::StructureFlagsToString(flags)
-                         << "\n";
-    TEST_ASSERT(0 == flags);
+    ;
+    CHECK(0 == flags);
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testCheckAtomWithDefaultGoodAtoms() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testCheckAtom\n";
+  ;
+  ;
   const char *smols[] = {
       "COC(=O)C",
   };
@@ -430,21 +417,20 @@ void testCheckAtomWithDefaultGoodAtoms() {
   //  options.Verbose = true;
   StructChecker chk(options);
   for (size_t i = 0; i < sizeof(smols) / sizeof(smols[0]); i++) {
-    BOOST_LOG(rdInfoLog) << i << " : " << smols[i] << "\n";
+    ;
     RWMol *mol = SmilesToMol(smols[i]);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned flags = chk.checkMolStructure(*mol);
     delete mol;
-    BOOST_LOG(rdInfoLog) << StructChecker::StructureFlagsToString(flags)
-                         << "\n";
-    TEST_ASSERT(!(flags & StructChecker::ATOM_CHECK_FAILED));
+    ;
+    CHECK(!(flags & StructChecker::ATOM_CHECK_FAILED));
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testCheckAtom() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testCheckAtom\n";
+  ;
+  ;
   const char *smols[] = {
       "COC(=O)C",
   };
@@ -454,21 +440,20 @@ void testCheckAtom() {
   //  options.Verbose = true;
   StructChecker chk(options);
   for (size_t i = 0; i < sizeof(smols) / sizeof(smols[0]); i++) {
-    BOOST_LOG(rdInfoLog) << i << " : " << smols[i] << "\n";
+    ;
     RWMol *mol = SmilesToMol(smols[i]);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned flags = chk.checkMolStructure(*mol);
     delete mol;
-    BOOST_LOG(rdInfoLog) << StructChecker::StructureFlagsToString(flags)
-                         << "\n";
-    //        TEST_ASSERT(!(flags & StructChecker::ATOM_CHECK_FAILED));
+    ;
+    //        CHECK(!(flags & StructChecker::ATOM_CHECK_FAILED));
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testCheckAtomFiles() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testCheckAtom2\n";
+  ;
+  ;
   const char *substance_set[] = {
       "Substance_310925001_310950000-003900.sdf",
       "Substance_310925001_310950000-012197.sdf",
@@ -490,38 +475,33 @@ void testCheckAtomFiles() {
   const std::string testDataDir =
       rdbase + "/Code/GraphMol/StructChecker/test/atom_check_failed/";
   for (size_t i = 0; i < sizeof(substance_set) / sizeof(*substance_set); i++) {
-    BOOST_LOG(rdInfoLog) << "substance " << substance_set[i] << "\n";
+    ;
 
     RWMOL_SPTR mol(MolFileToMol(testDataDir + substance_set[i]));
     //      std::string exp;
     //      mol->getProp("EXPECTED", exp);
-    //      BOOST_LOG(rdInfoLog) << "EXPECTED RES: " << exp;
+    //      RDLog(rdInfoLog) << "EXPECTED RES: " << exp;
 
-    TEST_ASSERT(mol.get());
-    BOOST_LOG(rdInfoLog) << MolToSmiles(*mol) << "\n";
+    REQUIRE(mol.get());
+    ;
     unsigned flags = chk.checkMolStructure(*mol.get());
-    BOOST_LOG(rdInfoLog) << MolToSmiles(*mol) << "\n";
-    BOOST_LOG(rdInfoLog) << "RES: "
-                         << StructChecker::StructureFlagsToString(flags)
-                         << "\n";
-    TEST_ASSERT(flags == ref[i]);
+    ;
+    ;
+    CHECK(flags == ref[i]);
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testCheckMatch() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testCheckMatch\n";
+  ;
+  ;
   const std::string symbol = "C";
   const std::string pattern = "C,N,O";
   bool res = AtomSymbolMatch(symbol, pattern);
-  BOOST_LOG(rdInfoLog) << "TEST AtomSymbolMatch(): " << symbol << ", "
-                       << pattern << (res ? " = TRUE" : " = FALSE")
-                       << std::endl;
-  TEST_ASSERT(res);
+  ;
+  CHECK(res);
 
-  BOOST_LOG(rdInfoLog) << "TEST AAMatch(). atom 0 in mol: CO. AugmentedAtom "
-                          "with Ligands: C(-N,O,P,S,I+1)\n";
+  ;
   std::vector<AugmentedAtom> aa;
   std::vector<unsigned> match;
   std::vector<unsigned> atom_ring_status;
@@ -533,9 +513,8 @@ void testCheckMatch() {
   aa.push_back(AugmentedAtom("", "C(-N,O,P,S,I+1)", 0, RT_NONE, TP_NONE));
   StringToAugmentedAtom("C(-N,O,P,S,I+1)", aa.back());
   res = AAMatch(*mol, 0, aa[0], atom_ring_status, nbp, true);
-  BOOST_LOG(rdInfoLog) << "AAMatch() res" << (res ? " = TRUE" : " = FALSE")
-                       << std::endl;
-  TEST_ASSERT(res);
+  ;
+  CHECK(res);
 
   StructCheckerOptions options;
   //  options.Verbose = true;
@@ -543,12 +522,12 @@ void testCheckMatch() {
 
   if (!options.GoodAtoms.empty()) {
     if (!CheckAtoms(*mol, options.GoodAtoms, options.Verbose)) {
-      BOOST_LOG(rdInfoLog) << "ATOM_CHECK_FAILED\n";
+      ;
     }
   }
 
   delete mol;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 const char *nitro =
@@ -567,29 +546,29 @@ const char *nitro =
     "M  END";
 
 void testNitro() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "checking nitro groups\n";
+  ;
+  ;
 
   const std::string rdbase = getenv("RDBASE") ? getenv("RDBASE") : ".";
   const std::string testDataDir = rdbase + "/Code/GraphMol/StructChecker/test/";
 
   StructCheckerOptions options;
-  TEST_ASSERT(options.loadGoodAugmentedAtoms(testDataDir + "checkfgs.chk"));
+  CHECK(options.loadGoodAugmentedAtoms(testDataDir + "checkfgs.chk"));
   // options.Verbose = true;
   StructChecker chk(options);
 
   ROMOL_SPTR mol(MolBlockToMol(nitro));
   RWMol *rwmol = static_cast<RWMol *>(mol.get());
-  TEST_ASSERT(rwmol != nullptr);
+  REQUIRE(rwmol != nullptr);
   unsigned flags = chk.checkMolStructure(*rwmol);
   // N+1 should match N+1(=N,O)(-N,O-1)(-C,N,S) but doesn't
   std::cerr << "flags " << flags << std::endl;
-  TEST_ASSERT(0 == (flags & StructChecker::ATOM_CHECK_FAILED));
+  CHECK(0 == (flags & StructChecker::ATOM_CHECK_FAILED));
 }
 
 void testSpecificExamples() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testSpecificExamples\n";
+  ;
+  ;
   StructCheckerOptions options;
   const std::string rdbase = getenv("RDBASE");
   const std::string testDataDir = rdbase + "/Data/struchk/";
@@ -609,17 +588,17 @@ void testSpecificExamples() {
         "OC(=O)[C@@H]1CC=CN1"};
 
     for (size_t i = 0; i < sizeof(smols) / sizeof(smols[0]); i++) {
-      BOOST_LOG(rdInfoLog) << i << " : " << smols[i] << "\n";
+      ;
       RWMol *mol = SmilesToMol(smols[i]);
-      TEST_ASSERT(mol);
+      REQUIRE(mol);
       unsigned flags = chk.checkMolStructure(*mol);
       delete mol;
-      TEST_ASSERT(flags == 0);
-      //      BOOST_LOG(rdInfoLog) <<
+      CHECK(flags == 0);
+      //      RDLog(rdInfoLog) <<
       //      StructChecker::StructureFlagsToString(flags)
       //                           << "\n";
-      //      TEST_ASSERT(!flags || flags == StructChecker::TRANSFORMED);
-      //        TEST_ASSERT(!(flags & StructChecker::ATOM_CHECK_FAILED));
+      //      CHECK(!flags || flags == StructChecker::TRANSFORMED);
+      //        CHECK(!(flags & StructChecker::ATOM_CHECK_FAILED));
     }
   }
   {
@@ -655,20 +634,20 @@ void testSpecificExamples() {
         "M  END\n";
 
     RWMol *mol = MolBlockToMol(molb);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned flags = chk.checkMolStructure(*mol);
     delete mol;
-    TEST_ASSERT(flags == 0);
-    //    BOOST_LOG(rdInfoLog) << StructChecker::StructureFlagsToString(flags)
+    CHECK(flags == 0);
+    //    RDLog(rdInfoLog) << StructChecker::StructureFlagsToString(flags)
     //                         << "\n";
-    //    TEST_ASSERT(!flags || flags == StructChecker::TRANSFORMED);
+    //    CHECK(!flags || flags == StructChecker::TRANSFORMED);
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testSpecificOrder() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testSpecificOrder\n";
+  ;
+  ;
   StructCheckerOptions options;
 
   options.RemoveMinorFragments = true;
@@ -682,19 +661,18 @@ void testSpecificOrder() {
   const char *smols[] = {"FC(F)O", "OC(F)F"};
 
   for (size_t i = 0; i < sizeof(smols) / sizeof(smols[0]); i++) {
-    BOOST_LOG(rdInfoLog) << i << " : " << smols[i] << "\n";
+    ;
     RWMol *mol = SmilesToMol(smols[i]);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned flags = chk.checkMolStructure(*mol);
     delete mol;
-    BOOST_LOG(rdInfoLog) << StructChecker::StructureFlagsToString(flags)
-                         << "\n";
-    //      TEST_ASSERT(flags == 0);
+    ;
+    //      CHECK(flags == 0);
   }
 }
 void testTransformTau() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testTransformAtoms\n";
+  ;
+  ;
   StructCheckerOptions options;
 
   options.RemoveMinorFragments = true;
@@ -711,22 +689,21 @@ void testTransformTau() {
   const char *smols[] = {"FC=C(F)O"};
 
   for (size_t i = 0; i < sizeof(smols) / sizeof(smols[0]); i++) {
-    BOOST_LOG(rdInfoLog) << i << " : " << smols[i] << "\n";
+    ;
     RWMol *mol = SmilesToMol(smols[i]);
-    //      TEST_ASSERT(mol);
+    //      CHECK(mol);
     unsigned flags = chk.checkMolStructure(*mol);
-    BOOST_LOG(rdInfoLog) << MolToSmiles(*mol) << "\n";
-    TEST_ASSERT(MolToSmiles(*mol) == "OC(F)CF");
+    ;
+    CHECK(MolToSmiles(*mol) == "OC(F)CF");
     delete mol;
-    BOOST_LOG(rdInfoLog) << StructChecker::StructureFlagsToString(flags)
-                         << "\n";
-    TEST_ASSERT(flags == StructChecker::TAUTOMER_TRANSFORMED);
+    ;
+    CHECK(flags == StructChecker::TAUTOMER_TRANSFORMED);
   }
 }
 
 void testTransformAtoms() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testTransformAtoms\n";
+  ;
+  ;
   StructCheckerOptions options;
 
   options.RemoveMinorFragments = false;
@@ -755,23 +732,22 @@ void testTransformAtoms() {
   const char *smols[] = {"C(=O)C", "FC=CO"};
 
   for (size_t i = 0; i < sizeof(smols) / sizeof(smols[0]); i++) {
-    BOOST_LOG(rdInfoLog) << i << " : " << smols[i] << "\n";
+    ;
     RWMol *mol = SmilesToMol(smols[i]);
-    TEST_ASSERT(mol);
-    BOOST_LOG(rdInfoLog) << "before: " << MolToSmiles(*mol) << "\n";
+    REQUIRE(mol);
+    ;
     unsigned flags = chk.checkMolStructure(*mol);
-    BOOST_LOG(rdInfoLog) << "after:  " << MolToSmiles(*mol) << "\n";
+    ;
     delete mol;
-    BOOST_LOG(rdInfoLog) << StructChecker::StructureFlagsToString(flags)
-                         << "\n";
-    TEST_ASSERT(flags & StructChecker::TRANSFORMED);
-    TEST_ASSERT(!(flags & StructChecker::FRAGMENTS_FOUND));
+    ;
+    CHECK(flags & StructChecker::TRANSFORMED);
+    CHECK(!(flags & StructChecker::FRAGMENTS_FOUND));
   }
 }
 
 void testAugmentedAtomTranslationsToAtomListQuery() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testAugmentedAtomTranslationsToAtomListQuery\n";
+  ;
+  ;
   StructCheckerOptions options;
   options.RemoveMinorFragments = false;
   options.CheckCollisions = false;
@@ -794,22 +770,19 @@ void testAugmentedAtomTranslationsToAtomListQuery() {
   StructChecker chk(options);
   for (auto &smol : smols) {
     RWMol *mol = SmilesToMol(smol);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned flags = chk.checkMolStructure(*mol);
-    BOOST_LOG(rdInfoLog) << "FLAGs: "
-                         << StructChecker::StructureFlagsToString(flags)
-                         << "\n";
-    BOOST_LOG(rdInfoLog) << "RES  : " << MolToSmarts(*mol) << "\n";
+    ;
+    ;
     delete mol;
-    TEST_ASSERT(flags & StructChecker::TRANSFORMED);
+    CHECK(flags & StructChecker::TRANSFORMED);
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testCarboxylicAcids() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------\n";
-  BOOST_LOG(rdInfoLog) << "testCarboxylicAcids. "
-                          "Substance_310925001_310950000-000075-000075\n";
+  ;
+  ;
   const std::string rdbase = getenv("RDBASE") ? getenv("RDBASE") : ".";
   const std::string testDataDir = rdbase + "/Code/GraphMol/StructChecker/test/";
   const std::string sdf =
@@ -828,30 +801,27 @@ void testCarboxylicAcids() {
 
   try {
     RWMOL_SPTR mol(MolFileToMol(sdf));
-    TEST_ASSERT(mol.get());  // never
+    REQUIRE(mol.get());  // never
     std::string smiles = RDKit::MolToSmiles(*mol);
-    BOOST_LOG(rdInfoLog) << smiles << "\n";
+    ;
     // C=CC(C1=CC(=O)C=CC1=O)c1ccccc1.Cc1ccc(Cl)c(Nc2ccccc2C(=O)[O-])c1Cl.[Na+]
     unsigned flags = chk.checkMolStructure(*mol.get());
-    BOOST_LOG(rdInfoLog) << smiles << "\n";
-    BOOST_LOG(rdInfoLog) << MolToSmiles(*mol) << "\n";
-    BOOST_LOG(rdInfoLog) << "RES: "
-                         << StructChecker::StructureFlagsToString(flags)
-                         << "\n";
-    TEST_ASSERT(0 == (flags & StructChecker::ATOM_CHECK_FAILED));
-    BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+    ;
+    ;
+    ;
+    CHECK(0 == (flags & StructChecker::ATOM_CHECK_FAILED));
+    ;
   } catch (RDKit::BadFileException &e) {
-    BOOST_LOG(rdInfoLog) << "caught RDKit::BadFileException" << e.what() << "\n"
-                         << sdf << "\n";
+    ;
   }
 }
 
 //==============================================================================
 
-int main() {
-  BOOST_LOG(rdInfoLog)
-      << "*******************************************************\n";
-  BOOST_LOG(rdInfoLog) << "StructChecker Unit Test \n";
+TEST_CASE("StructChecker testStructChecker") {
+
+  ;
+  ;
 
 #if 1
   testFlags();
@@ -880,7 +850,5 @@ int main() {
   testTransformAtoms();
   testAugmentedAtomTranslationsToAtomListQuery();
   testCarboxylicAcids();
-  BOOST_LOG(rdInfoLog)
-      << "*******************************************************\n";
-  return 0;
+  ;
 }

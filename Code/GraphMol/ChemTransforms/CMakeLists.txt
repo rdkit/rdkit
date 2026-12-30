@@ -11,7 +11,7 @@ rdkit_headers(ChemTransforms.h
 # there's no Wrap subdirectory on the main trunk (but in "minimal" there is)..
 #add_subdirectory(Wrap)
 
-rdkit_test(testChemTransforms testChemTransforms.cpp 
+rdkit_catch_test(testChemTransforms testChemTransforms.cpp
            LINK_LIBRARIES ChemTransforms FileParsers)
 
 rdkit_catch_test(chemTransformsTestCatch catch_tests.cpp LINK_LIBRARIES ChemTransforms FileParsers)

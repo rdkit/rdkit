@@ -8,19 +8,18 @@
 //  of the RDKit source tree.
 //
 
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
 #include <GraphMol/FileParsers/FileParsers.h>
-#include <RDGeneral/RDLog.h>
 #include <vector>
 #include <algorithm>
 #include <fstream>
 
 #include <GraphMol/Descriptors/MORSE.h>
 
-void testMORSE() {
+TEST_CASE("testMORSE", "[Descriptors]") {
   std::cout << "=>start test MORSE\n";
 
   std::string pathName = getenv("RDBASE");
@@ -53,7 +52,7 @@ void testMORSE() {
   int nDone = 0;
   while (!reader.atEnd()) {
     RDKit::ROMol *m = reader.next();
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string nm;
     m->getProp("_Name", nm);
 
@@ -63,7 +62,7 @@ void testMORSE() {
 
     std::vector<std::string> myrow = data[nDone];
     std::string inm = myrow[0];
-    TEST_ASSERT(inm == nm);
+    CHECK(inm == nm);
 
     for (size_t i = 0; i < dmorse.size(); i++) {
       double ref = atof(myrow[i + 1].c_str());
@@ -87,18 +86,10 @@ void testMORSE() {
       }
       // we're testing reasonably sized values and want to be sure that we're
       // within 2% of the reference.
-      TEST_ASSERT(ref < 1 || fabs(ref - dmorse[i]) / ref < 0.02);
+      CHECK((ref < 1 || fabs(ref - dmorse[i]) / ref < 0.02));
     }
 
     delete m;
     ++nDone;
   }
-
-  BOOST_LOG(rdErrorLog) << "test on : " << nDone << " molecules done"
-                        << std::endl;
-}
-
-int main() {
-  RDLog::InitLogs();
-  testMORSE();
 }

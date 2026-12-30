@@ -9,6 +9,7 @@
 //
 
 #include <RDGeneral/RDLog.h>
+#include <catch2/catch_all.hpp>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/FileParsers/FileParsers.h>
 #include <GraphMol/FileParsers/SequenceParsers.h>
@@ -95,7 +96,6 @@ class MolAtropTest {
   }
 
   void testMolFiles(const MolTest *molFileTest) {
-    BOOST_LOG(rdInfoLog) << "testing mol files with atropisomers" << std::endl;
 
     std::string rdbase = getenv("RDBASE");
     std::string fName = rdbase +
@@ -108,9 +108,9 @@ class MolAtropTest {
       std::unique_ptr<RWMol> mol(MolFileToMol(fName, false, false, false));
       RDKit::Chirality::removeNonExplicit3DChirality(*mol);
 
-      TEST_ASSERT(mol != nullptr);
-      TEST_ASSERT(mol->getNumAtoms() == molFileTest->atomCount)
-      TEST_ASSERT(mol->getNumBonds() == molFileTest->bondCount)
+      REQUIRE(mol != nullptr);
+      CHECK(mol->getNumAtoms() == molFileTest->atomCount);
+      CHECK(mol->getNumBonds() == molFileTest->bondCount);
 
       {
         MolOps::Kekulize(*mol);
@@ -119,7 +119,7 @@ class MolAtropTest {
 
         generateNewExpectedFilesIfSoSpecified(fName + ".NEW.sdf", outMolStr);
 
-        TEST_ASSERT(GetExpectedValue(fName + ".expected.sdf") == outMolStr);
+        CHECK(GetExpectedValue(fName + ".expected.sdf") == outMolStr);
       }
 
       // 2nd pass without reapplying the mol block wedging -
@@ -135,7 +135,7 @@ class MolAtropTest {
 
         generateNewExpectedFilesIfSoSpecified(fName + ".NEW2.sdf", outMolStr);
 
-        TEST_ASSERT(GetExpectedValue(fName + ".expected2.sdf") == outMolStr);
+        CHECK(GetExpectedValue(fName + ".expected2.sdf") == outMolStr);
       }
 
       // CXSMILES
@@ -162,24 +162,21 @@ class MolAtropTest {
 
         generateNewExpectedFilesIfSoSpecified(fName + ".NEW.cxsmi", smilesOut);
 
-        TEST_ASSERT(GetExpectedValue(fName + ".expected.cxsmi") == smilesOut);
+        CHECK(GetExpectedValue(fName + ".expected.cxsmi") == smilesOut);
       }
 
-      BOOST_LOG(rdInfoLog) << "done" << std::endl;
     } catch (const std::exception &e) {
       if (molFileTest->expectedResult != false) {
         throw;
       }
       return;
     }
-    TEST_ASSERT(molFileTest->expectedResult == true);
+    CHECK(molFileTest->expectedResult == true);
 
     return;
   }
 
   void testAromAtropMolFile(const MolTest *molFileTest) {
-    BOOST_LOG(rdInfoLog) << "testing aromtizing mol files with atropisomers"
-                         << std::endl;
 
     std::string rdbase = getenv("RDBASE");
     std::string fName = rdbase +
@@ -191,8 +188,8 @@ class MolAtropTest {
     std::unique_ptr<RWMol> mol =
         std::unique_ptr<RWMol>(MolFileToMol(fName, false, false, false));
 
-    TEST_ASSERT(mol->getNumAtoms() == molFileTest->atomCount)
-    TEST_ASSERT(mol->getNumBonds() == molFileTest->bondCount)
+    CHECK(mol->getNumAtoms() == molFileTest->atomCount);
+    CHECK(mol->getNumBonds() == molFileTest->bondCount);
 
     testAromAtropMol(mol.get(), molFileTest->expectedResult, fName);
   }
@@ -209,12 +206,10 @@ class MolAtropTest {
       RDKit::MolOps::sanitizeMol(*mol, operationThatFailed, sanitizeOps);
       for (const auto &atom : mol->atoms()) {
         if (atom->getChiralTag() != Atom::CHI_UNSPECIFIED) {
-          BOOST_LOG(rdInfoLog) << "atom with stereo" << std::endl;
         }
       }
       for (const auto &bond : mol->bonds()) {
         if (bond->getBondDir() != Bond::BondDir::NONE) {
-          BOOST_LOG(rdInfoLog) << "bond with wedging" << std::endl;
         }
       }
       {
@@ -241,28 +236,26 @@ class MolAtropTest {
         generateNewExpectedFilesIfSoSpecified(fName + ".NEWArom.cxsmi",
                                               smilesOut);
 
-        TEST_ASSERT(GetExpectedValue(fName + ".expectedArom.cxsmi") ==
+        CHECK(GetExpectedValue(fName + ".expectedArom.cxsmi") ==
                     smilesOut);
       }
 
-      BOOST_LOG(rdInfoLog) << "done" << std::endl;
     } catch (const std::exception &e) {
       if (expectedResult != false) {
         throw;
       }
       return;
     }
-    TEST_ASSERT(expectedResult == true);
+    CHECK(expectedResult == true);
   }
 
   void testKekuleWedgeError(RWMol *mol, std::string expectedSmi,
                             bool expectedResult, unsigned int expectedAtomCount,
                             unsigned int expectedBondCount) {
-    BOOST_LOG(rdInfoLog) << "testing aromatic atropisomers" << std::endl;
 
-    TEST_ASSERT(mol != nullptr);
-    TEST_ASSERT(mol->getNumAtoms() == expectedAtomCount)
-    TEST_ASSERT(mol->getNumBonds() == expectedBondCount)
+    REQUIRE(mol != nullptr);
+    CHECK(mol->getNumAtoms() == expectedAtomCount);
+    CHECK(mol->getNumBonds() == expectedBondCount);
 
     try {
       SmilesWriteParams ps;
@@ -281,7 +274,7 @@ class MolAtropTest {
 
       std::string smilesOut =
           MolToCXSmiles(*mol, ps, flags, RestoreBondDirOptionClear);
-      TEST_ASSERT(expectedSmi == smilesOut);
+      CHECK(expectedSmi == smilesOut);
 
     } catch (const std::exception &e) {
       if (expectedResult != false) {
@@ -289,13 +282,12 @@ class MolAtropTest {
       }
       return;
     }
-    TEST_ASSERT(expectedResult == true);
+    CHECK(expectedResult == true);
 
     return;
   }
 
   void testKekuleWedgeErrorSmiles(const KekuleTest *kekuleTest) {
-    BOOST_LOG(rdInfoLog) << "testing aromatic atropisomers" << std::endl;
 
     UseLegacyStereoPerceptionFixture useLegacy(false);
 
@@ -320,7 +312,6 @@ class MolAtropTest {
   }
 
   void testKekuleWedgeErrorMol(const MolTest *kekuleTest) {
-    BOOST_LOG(rdInfoLog) << "testing aromatic atropisomers" << std::endl;
 
     UseLegacyStereoPerceptionFixture useLegacy(false);
     std::string rdbase = getenv("RDBASE");
@@ -455,7 +446,6 @@ class MolAtropTest {
       };
 
       for (auto sdfTest : sdfTests) {
-        BOOST_LOG(rdInfoLog) << "Test: " << sdfTest.fileName << std::endl;
 
         testMolFiles(&sdfTest);
       }
@@ -469,7 +459,6 @@ class MolAtropTest {
       };
 
       for (auto sdfTest : sdfTests) {
-        BOOST_LOG(rdInfoLog) << "Test: " << sdfTest.fileName << std::endl;
 
         testAromAtropMolFile(&sdfTest);
       }
@@ -490,7 +479,6 @@ class MolAtropTest {
       };
 
       for (auto kekuleTest : kekuleTests) {
-        BOOST_LOG(rdInfoLog) << "Test: " << kekuleTest.smiles << std::endl;
 
         testKekuleWedgeErrorSmiles(&kekuleTest);
       }
@@ -503,7 +491,6 @@ class MolAtropTest {
       };
 
       for (auto kekuleTest : kekuleTests) {
-        BOOST_LOG(rdInfoLog) << "Test: " << kekuleTest.fileName << std::endl;
 
         testKekuleWedgeErrorMol(&kekuleTest);
       }
@@ -514,8 +501,6 @@ class MolAtropTest {
 void testLookForAtropisomersInSDdfFiles(std::string fileName,
                                         unsigned int expectedHits,
                                         unsigned int expectedMisses) {
-  BOOST_LOG(rdInfoLog) << "Looking for atropisomers in " << fileName
-                       << std::endl;
 
   std::string rdbase = getenv("RDBASE");
   std::string fName =
@@ -541,12 +526,11 @@ void testLookForAtropisomersInSDdfFiles(std::string fileName,
     }
 
     std::unique_ptr<RWMol> mol(MolBlockToMol(molBlock, false, false, false));
-    TEST_ASSERT(mol != nullptr);
+    REQUIRE(mol != nullptr);
 
     auto hasAtropisomers = RDKit::Atropisomers::doesMolHaveAtropisomers(*mol);
 
     if (hasAtropisomers) {
-      BOOST_LOG(rdInfoLog) << "Found atropisomers in " << fileName << std::endl;
       foundCount++;
       printf("Atropisomers- %d hits   %d misses\r", foundCount, notFoundCount);
       std::flush(std::cout);
@@ -565,8 +549,8 @@ void testLookForAtropisomersInSDdfFiles(std::string fileName,
   printf("\nFinal results:\nFound atropisomers in %s - %d hits   %d misses\n",
          fileName.c_str(), foundCount, notFoundCount);
 
-  TEST_ASSERT(foundCount == expectedHits);
-  TEST_ASSERT(notFoundCount == expectedMisses);
+  CHECK(foundCount == expectedHits);
+  CHECK(notFoundCount == expectedMisses);
 }
 
 void testSulfinamideExamplesHaveNoAtropisomers() {
@@ -582,39 +566,21 @@ void testSulfinamideExamplesHaveNoAtropisomers() {
     auto fName = rdbase +
                  "/Code/GraphMol/FileParsers/test_data/atropisomers/" +
                  file;
-    BOOST_LOG(rdInfoLog) << "Validating absence of atropisomers in " << file
-                         << std::endl;
     auto mol = std::unique_ptr<RWMol>(MolFileToMol(fName, true, false, false));
-    TEST_ASSERT(mol);
-    TEST_ASSERT(!Atropisomers::doesMolHaveAtropisomers(*mol));
+    REQUIRE(mol);
+    CHECK(!Atropisomers::doesMolHaveAtropisomers(*mol));
   }
   rdWarningLog->ClearTee();
-  TEST_ASSERT(warningCapture.str().empty());
+  CHECK(warningCapture.str().empty());
 }
 
-int main(int argc, char *argv[]) {
-  (void)argc;
-  (void)argv;
+TEST_CASE("Atropisomer parsing") {
   RDLog::InitLogs();
-  boost::logging::enable_logs("rdApp.info");
-  BOOST_LOG(rdInfoLog) << " ---- Running with POSIX locale ----- " << std::endl;
 
   MolAtropTest molAtropTest;
-
-  if (argc > 1) {
-    molAtropTest.testToRun = argv[1];
-  }
-
-  if (argc > 2 && std::string(argv[2]) == "generate") {
-    molAtropTest.generateExpectedFiles = true;
-  }
-
-  RDLog::InitLogs();
-  BOOST_LOG(rdInfoLog) << " ---- Running with POSIX locale ----- " << std::endl;
+RDLog::InitLogs();
 
   molAtropTest.RunTests();
   testLookForAtropisomersInSDdfFiles("TestMultInSDF.sdf", 1, 4);
   testSulfinamideExamplesHaveNoAtropisomers();
-
-  return 0;
 }

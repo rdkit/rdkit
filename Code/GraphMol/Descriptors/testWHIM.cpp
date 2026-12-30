@@ -7,13 +7,12 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
 #include <GraphMol/FileParsers/FileParsers.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
-#include <RDGeneral/RDLog.h>
 #include <vector>
 #include <algorithm>
 #include <fstream>
@@ -32,7 +31,7 @@ void testWHIM2() {
 
   while (!reader.atEnd()) {
     RDKit::ROMol *m = reader.next();
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string nm;
     m->getProp("_Name", nm);
 
@@ -46,8 +45,6 @@ void testWHIM2() {
 
     delete m;
   }
-
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testWHIM3() {
@@ -61,7 +58,7 @@ void testWHIM3() {
 
   while (!reader.atEnd()) {
     RDKit::ROMol *m = reader.next();
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string nm;
     m->getProp("_Name", nm);
 
@@ -75,8 +72,6 @@ void testWHIM3() {
 
     delete m;
   }
-
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
 void testWHIM1() {
@@ -93,7 +88,7 @@ void testWHIM1() {
     ++nDone;
 
     RDKit::ROMol *m = reader.next();
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string nm;
     m->getProp("_Name", nm);
 
@@ -112,11 +107,9 @@ void testWHIM1() {
 
     delete m;
   }
-
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
-void testWHIM() {
+TEST_CASE("testWHIM", "[Descriptors]") {
   std::cout << "=>start test WHIM\n";
   std::string pathName = getenv("RDBASE");
   std::string sdfName =
@@ -147,14 +140,14 @@ void testWHIM() {
   int nDone = 0;
   while (!reader.atEnd()) {
     RDKit::ROMol *m = reader.next();
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string nm;
     m->getProp("_Name", nm);
     std::vector<double> dwhim;
     RDKit::Descriptors::WHIM(*m, dwhim, -1, 0.01);
     std::vector<std::string> myrow = data[nDone];
     std::string inm = myrow[0];
-    TEST_ASSERT(inm == nm);
+    CHECK(inm == nm);
     // outstrm << nm;
     for (int i = 0; i < 114; i++) {
       double ref = atof(myrow[i + 1].c_str());
@@ -163,23 +156,12 @@ void testWHIM() {
                   << " " << dwhim[i] << std::endl;
       }
       // outstrm << "\t" << dwhim[i];
-      // TEST_ASSERT((ref < 1e-3 && dwhim[i] < 1e-3) ||
+      // CHECK((ref < 1e-3 && dwhim[i] < 1e-3) ||
       //             fabs(ref - dwhim[i]) / ref < 0.01);
-      TEST_ASSERT(fabs(ref - dwhim[i]) < 0.01);
+      CHECK(fabs(ref - dwhim[i]) < 0.01);
     }
     // outstrm << std::endl;
     delete m;
     ++nDone;
   }
-
-  BOOST_LOG(rdErrorLog) << "test on : " << nDone << " molecules done"
-                        << std::endl;
-}
-
-int main() {
-  RDLog::InitLogs();
-  testWHIM();
-  // testWHIM3();
-
-  //  testWHIM();
 }

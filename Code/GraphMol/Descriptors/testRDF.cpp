@@ -7,12 +7,11 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
 #include <GraphMol/FileParsers/FileParsers.h>
-#include <RDGeneral/RDLog.h>
 #include <vector>
 #include <algorithm>
 #include <fstream>
@@ -20,7 +19,7 @@
 
 #include <GraphMol/Descriptors/RDF.h>
 
-void testRDF() {
+TEST_CASE("testRDF", "[Descriptors]") {
   std::cout << "=>start test rdf\n";
 
   std::string pathName = getenv("RDBASE");
@@ -49,7 +48,7 @@ void testRDF() {
   int nDone = 0;
   while (!reader.atEnd()) {
     RDKit::ROMol *m = reader.next();
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string nm;
     m->getProp("_Name", nm);
 
@@ -59,7 +58,7 @@ void testRDF() {
 
     std::vector<std::string> myrow = data[nDone];
     std::string inm = myrow[0];
-    TEST_ASSERT(inm == nm);
+    CHECK(inm == nm);
 
     for (size_t i = 0; i < drdf.size(); i++) {
       double ref = atof(myrow[i + 1].c_str());
@@ -83,18 +82,10 @@ void testRDF() {
                   << " dragon: " << ref << " rdkit: " << drdf[i] << " "
                   << fabs(ref - drdf[i]) / ref << std::endl;
       }
-      TEST_ASSERT(ref < 0.5 || fabs(ref - drdf[i]) / ref < 0.02);
+      CHECK((ref < 0.5 || fabs(ref - drdf[i]) / ref < 0.02));
     }
 
     delete m;
     ++nDone;
   }
-
-  BOOST_LOG(rdErrorLog) << "test on : " << nDone << " molecules done"
-                        << std::endl;
-}
-
-int main() {
-  RDLog::InitLogs();
-  testRDF();
 }

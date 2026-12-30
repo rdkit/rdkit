@@ -8,12 +8,11 @@
 //  of the RDKit source tree.
 //
 
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
 #include <GraphMol/FileParsers/FileParsers.h>
-#include <RDGeneral/RDLog.h>
 #include <vector>
 #include <algorithm>
 #include <fstream>
@@ -22,10 +21,7 @@
 
 #include <GraphMol/Descriptors/PBF.h>
 
-void test1() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    Basic PBF tests." << std::endl;
-
+TEST_CASE("test1", "[Descriptors]") {
   std::string pathName = getenv("RDBASE");
   std::string sdfName =
       pathName + "/Code/GraphMol/Descriptors/test_data/PBF_egfr.sdf";
@@ -35,7 +31,7 @@ void test1() {
   std::ifstream instrm(fName.c_str());
   while (!reader.atEnd()) {
     RDKit::ROMol *m = reader.next();
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string nm;
     m->getProp("_Name", nm);
     double dpbf = RDKit::Descriptors::PBF(*m);
@@ -44,30 +40,26 @@ void test1() {
     double ref;
     instrm >> inm;
     instrm >> ref;
-    TEST_ASSERT(inm == nm);
+    CHECK(inm == nm);
     if (fabs(ref - dpbf) > .001) {
       std::cerr << "value mismatch: " << inm << " " << ref << " " << dpbf
                 << std::endl;
     }
-    TEST_ASSERT(fabs(ref - dpbf) < 0.001);
+    CHECK(fabs(ref - dpbf) < 0.001);
     delete m;
   }
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
-void testPBFEdges() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    PBF edge cases." << std::endl;
-
+TEST_CASE("testPBFEdges", "[Descriptors]") {
   {
     std::string pathName = getenv("RDBASE");
     std::string sdfName =
         pathName + "/Code/GraphMol/Descriptors/test_data/linear.mol";
 
     RDKit::ROMol *m = RDKit::MolFileToMol(sdfName);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     double dpbf = RDKit::Descriptors::PBF(*m);
-    TEST_ASSERT(dpbf <= 1e-4);
+    CHECK(dpbf <= 1e-4);
     delete m;
   }
   {
@@ -76,9 +68,9 @@ void testPBFEdges() {
         pathName + "/Code/GraphMol/Descriptors/test_data/linear_2atom.mol";
 
     RDKit::ROMol *m = RDKit::MolFileToMol(sdfName);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     double dpbf = RDKit::Descriptors::PBF(*m);
-    TEST_ASSERT(dpbf <= 1e-4);
+    CHECK(dpbf <= 1e-4);
     delete m;
   }
   {
@@ -87,9 +79,9 @@ void testPBFEdges() {
         pathName + "/Code/GraphMol/Descriptors/test_data/planar.mol";
 
     RDKit::ROMol *m = RDKit::MolFileToMol(sdfName);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     double dpbf = RDKit::Descriptors::PBF(*m);
-    TEST_ASSERT(dpbf <= 1e-4);
+    CHECK(dpbf <= 1e-4);
     delete m;
   }
   {
@@ -98,9 +90,9 @@ void testPBFEdges() {
         pathName + "/Code/GraphMol/Descriptors/test_data/planar_3atom.mol";
 
     RDKit::ROMol *m = RDKit::MolFileToMol(sdfName);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     double dpbf = RDKit::Descriptors::PBF(*m);
-    TEST_ASSERT(dpbf <= 1e-4);
+    CHECK(dpbf <= 1e-4);
     delete m;
   }
   {
@@ -115,25 +107,20 @@ void testPBFEdges() {
     m.addAtom(new RDKit::Atom(6), updateLabel, takeOwnership);
     m.addConformer(new RDKit::Conformer(m.getNumAtoms()));
     double dpbf = RDKit::Descriptors::PBF(m);
-    TEST_ASSERT(dpbf <= 1e-4);
+    CHECK(dpbf <= 1e-4);
   }
-
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
 }
 
-void testPBFMultipleConformers() {
-  BOOST_LOG(rdErrorLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdErrorLog) << "    PBF with multiple conformers." << std::endl;
-
+TEST_CASE("testPBFMultipleConformers", "[Descriptors]") {
   std::string pathName = getenv("RDBASE");
   std::string sdfName =
       pathName + "/Code/GraphMol/Descriptors/test_data/PBF_egfr.sdf";
   RDKit::SDMolSupplier reader(sdfName, true, false);
   std::unique_ptr<RDKit::ROMol> m(reader.next());
-  TEST_ASSERT(m);
-  TEST_ASSERT(m->getNumConformers() == 1);
+  REQUIRE(m);
+  CHECK(m->getNumConformers() == 1);
   double refPBF = RDKit::Descriptors::PBF(*m);
-  TEST_ASSERT(refPBF > 0.1);
+  CHECK(refPBF > 0.1);
 
   // add rotated copies of the conformer: PBF is rotation-invariant, so each
   // must give the same value as the original. The principal axes from the
@@ -154,14 +141,6 @@ void testPBFMultipleConformers() {
   m->clearComputedProps();
   for (auto cid : {0, static_cast<int>(cid1), static_cast<int>(cid2)}) {
     double dpbf = RDKit::Descriptors::PBF(*m, cid);
-    TEST_ASSERT(fabs(dpbf - refPBF) < 1e-4);
+    CHECK(fabs(dpbf - refPBF) < 1e-4);
   }
-  BOOST_LOG(rdErrorLog) << "  done" << std::endl;
-}
-
-int main() {
-  RDLog::InitLogs();
-  test1();
-  testPBFEdges();
-  testPBFMultipleConformers();
 }

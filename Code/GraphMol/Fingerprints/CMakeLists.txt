@@ -21,13 +21,13 @@ rdkit_headers(AtomPairs.h
               FingerprintUtil.h
               DEST GraphMol/Fingerprints)
 
-rdkit_test(testFingerprints test1.cpp LINK_LIBRARIES 
+rdkit_catch_test(testFingerprints test1.cpp LINK_LIBRARIES
            Fingerprints FileParsers )
 
-rdkit_test(testMHFPFingerprint testMHFPFingerprint.cpp LINK_LIBRARIES 
+rdkit_catch_test(testMHFPFingerprint testMHFPFingerprint.cpp LINK_LIBRARIES
            Fingerprints FileParsers )
 
-rdkit_test(testFingerprintGenerators testFingerprintGenerators.cpp LINK_LIBRARIES 
+rdkit_catch_test(testFingerprintGenerators testFingerprintGenerators.cpp LINK_LIBRARIES
            Fingerprints FileParsers )
 
 rdkit_catch_test(fpTestCatch catch_tests.cpp LINK_LIBRARIES Fingerprints FileParsers)

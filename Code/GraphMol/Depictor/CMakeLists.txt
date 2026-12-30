@@ -22,7 +22,7 @@ rdkit_headers(DepictUtils.h
               EmbeddedFrag.h
               RDDepictor.h DEST GraphMol/Depictor)
 
-rdkit_test(testDepictor testDepictor.cpp
+rdkit_catch_test(testDepictor testDepictor.cpp
            LINK_LIBRARIES Depictor ChemTransforms FileParsers SmilesParse MolAlign)
 
 FILE(GLOB TEST_OUTPUT_FILES "${CMAKE_CURRENT_SOURCE_DIR}/test_data/*.out.sdf")

@@ -56,7 +56,7 @@ rdkit_headers(SLNAttribs.h
               SLNParse.h
               SLNParseOps.h DEST GraphMol/SLNParse)
 
-rdkit_test(testSLNParse test.cpp
+rdkit_catch_test(testSLNParse test.cpp
            LINK_LIBRARIES SLNParse SmilesParse SubstructMatch )
 
 if(RDK_BUILD_BOOST_PYTHON_WRAPPERS)

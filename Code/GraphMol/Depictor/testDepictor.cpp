@@ -7,9 +7,8 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/Invariant.h>
-#include <RDGeneral/RDLog.h>
 #include <GraphMol/RDKitBase.h>
 #include <string>
 #include <GraphMol/FileParsers/MolWriters.h>
@@ -38,15 +37,24 @@ using namespace RDKit;
 
 auto defaultRDKitBondLen = RDDepict::BOND_LEN;
 
+struct ScopedBondLength {
+  explicit ScopedBondLength(double value) : previous(RDDepict::BOND_LEN) {
+    RDDepict::BOND_LEN = value;
+  }
+  ~ScopedBondLength() { RDDepict::BOND_LEN = previous; }
+  double previous;
+};
+
 void _compareCoords(const ROMol *mol1, unsigned int cid1, const ROMol *mol2,
                     unsigned int cid2, double tol = 0.01) {
   unsigned int nat = mol1->getNumAtoms();
-  CHECK_INVARIANT(nat == mol2->getNumAtoms(), "");
+  REQUIRE(nat == mol2->getNumAtoms());
 
   const RDKit::Conformer &conf1 = mol1->getConformer(cid1);
   const RDKit::Conformer &conf2 = mol2->getConformer(cid2);
 
   for (unsigned int i = 0; i < nat; i++) {
+    CAPTURE(i);
     RDGeom::Point3D pt1 = conf1.getAtomPos(i);
     RDGeom::Point3D pt2 = conf2.getAtomPos(i);
     pt2 -= pt1;
@@ -56,12 +64,12 @@ void _compareCoords(const ROMol *mol1, unsigned int cid1, const ROMol *mol2,
       std::cerr << MolToMolBlock(*mol2, cid2) << std::endl;
       break;
     }
-    CHECK_INVARIANT(fabs(pt2.x) < tol, "");
-    CHECK_INVARIANT(fabs(pt2.y) < tol, "");
+    CHECK(fabs(pt2.x) < tol);
+    CHECK(fabs(pt2.y) < tol);
   }
 }
 
-void test1() {
+TEST_CASE("test1", "[Depictor]") {
   // std::string smiString = "OCC(F)(F)C(F)(F)C(F)(F)C(F)F";
 
   std::string smiString =
@@ -126,15 +134,16 @@ void test1() {
        ++token) {
     std::string smi = *token;
     std::unique_ptr<RWMol> m{SmilesToMol(smi)};
-    TEST_ASSERT(m)
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     writer.write(*m);
     std::unique_ptr<ROMol> ref{suppl.next()};
+    REQUIRE(ref);
     _compareCoords(m.get(), 0, ref.get(), 0);
   }
 }
 
-void testCollisions() {
+TEST_CASE("testCollisions", "[Depictor]") {
   std::string smiString =
       "CN([CH](Cc3ccc(OS(c2cccc1c2ccnc1)(=O)=O)cc3)C(=O)N5CCN(c4ccccc4)CC5)S(c7cccc6c7ccnc6)(=O)=O \
                            CC(C)C12CCC(C)(CC1)CC2 \
@@ -159,7 +168,7 @@ void testCollisions() {
        ++token) {
     std::string smi = *token;
     RWMol *m = SmilesToMol(smi, 0, 1);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     unsigned int confId = RDDepict::compute2DCoords(*m);
     // check that there are no collisions in the molecules
     const Conformer &conf = m->getConformer(confId);
@@ -171,14 +180,14 @@ void testCollisions() {
       for (int j = i + 1; j < natms; j++) {
         RDGeom::Point3D locj = conf.getAtomPos(j);
         locj -= loci;
-        CHECK_INVARIANT(locj.length() > 0.35, "");
+        CHECK(locj.length() > 0.35);
       }
     }
     delete m;
   }
 }
 
-void testAddHs() {
+TEST_CASE("testAddHs", "[Depictor]") {
   // test for issue 193
   std::string smi = "F[C@H](Cl)Br";
   RWMol *m = SmilesToMol(smi, 0, 1);
@@ -187,7 +196,7 @@ void testAddHs() {
   delete m;
 }
 
-void testIssue198() {
+TEST_CASE("testIssue198", "[Depictor]") {
   std::string smi = "Cl.C[N+](C)(C)CCO";
   RWMol *m = SmilesToMol(smi, 0, 1);
   unsigned int confId = RDDepict::compute2DCoords(*m);
@@ -195,14 +204,14 @@ void testIssue198() {
   const Conformer &conf = m->getConformer(confId);
   for (ai = m->beginAtoms(); ai != m->endAtoms(); ai++) {
     RDGeom::Point3D loc = conf.getAtomPos((*ai)->getIdx());
-    CHECK_INVARIANT(loc.x < 100.0, "");
-    CHECK_INVARIANT(loc.y < 100.0, "");
-    CHECK_INVARIANT(loc.z < 100.0, "");
+    CHECK(loc.x < 100.0);
+    CHECK(loc.y < 100.0);
+    CHECK(loc.z < 100.0);
   }
   delete m;
 }
 
-void test2() {
+TEST_CASE("test2", "[Depictor]") {
   std::string rdbase = getenv("RDBASE");
   std::string smifile =
       rdbase + "/Code/GraphMol/Depictor/test_data/first_200.tpsa.csv";
@@ -226,7 +235,7 @@ void test2() {
   }
 }
 
-void test3() {
+TEST_CASE("test3", "[Depictor]") {
   std::string rdbase = getenv("RDBASE");
   std::string smifile =
       rdbase + "/Code/GraphMol/Depictor/test_data/cis_trans_cases.csv";
@@ -250,7 +259,7 @@ void test3() {
   }
 }
 
-void test4() {
+TEST_CASE("test4", "[Depictor]") {
   // test prespecified coordinates for various smiles
   RDGeom::INT_POINT2D_MAP crdMap;
   crdMap[0] = RDGeom::Point2D(3.52, 1.30);
@@ -333,7 +342,7 @@ void test4() {
   delete mref;
 }
 
-void tempTest() {
+TEST_CASE("tempTest", "[Depictor]") {
   int i;
   RDGeom::Point3D pt1, pt2, pt3;
   double cosT, sinT;
@@ -359,14 +368,12 @@ void tempTest() {
     pt3 = pt2;
     trans.TransformPoint(pt3);
     dt = pt1.dotProduct(pt3);
-    if (fabs(dt + 1.0) > 1.0e-3) {
-      BOOST_LOG(rdInfoLog) << i << " (" << pt1 << ") (" << pt2 << ") (" << pt3
-                           << ") (" << rotnAxis << ") " << dt << "\n";
-    }
+    CAPTURE(i);
+    CHECK(dt == Catch::Approx(-1.0).margin(1.0e-3));
   }
 }
 
-void testIssue248() {
+TEST_CASE("testIssue248", "[Depictor]") {
   std::string smiString =
       "OCC(=O)C1(O)[CH](O)C[CH]2[CH]3CCC4=CC(=O)C=CC4(C)C3(F)[CH](O)CC21C \
    CC(C)[CH](OC(C)=O)c1nc2ccccc2c(=O)n1[CH]1CC2(OC1=O)c1c(cccc1)N1C(=O)C(C)(C)N(O)[CH]12 \
@@ -402,14 +409,14 @@ void testIssue248() {
           std::cout << "\t" << smi << std::endl;
           std::cout << MolToMolBlock(*m, true, confId) << std::endl;
         }
-        CHECK_INVARIANT(locj.length() > 0.30, "");
+        CHECK(locj.length() > 0.30);
       }
     }
     delete m;
   }
 }
 
-void testQueries() {
+TEST_CASE("testQueries", "[Depictor]") {
   std::string smaString = "C[C,N] c1cc[c,n]cc1C";
 
   boost::char_separator<char> spaceSep(" ");
@@ -434,26 +441,26 @@ void testQueries() {
           std::cout << "\t" << sma << std::endl;
           std::cout << MolToMolBlock(*m, true, confId) << std::endl;
         }
-        CHECK_INVARIANT(locj.length() > 0.30, "");
+        CHECK(locj.length() > 0.30);
       }
     }
     delete m;
   }
 }
 
-void testRemoveHsCrash() {
+TEST_CASE("testRemoveHsCrash", "[Depictor]") {
   std::string rdbase = getenv("RDBASE");
   std::string molfile =
       rdbase + "/Code/GraphMol/Depictor/test_data/hs_crash.mol";
   RWMol *m = MolFileToMol(molfile, true, false);
-  TEST_ASSERT(m);
+  REQUIRE(m);
   ROMol *newM = MolOps::removeHs(*static_cast<ROMol *>(m));
   delete m;
   RDDepict::compute2DCoords(*newM);
   delete newM;
 }
 
-void testIssue2091304() {
+TEST_CASE("testIssue2091304", "[Depictor]") {
   // the problem here was a crash, so just finishing is success.
   RDGeom::INT_POINT2D_MAP crdMap;
   crdMap[0] = RDGeom::Point2D(0., 1.50);
@@ -464,7 +471,7 @@ void testIssue2091304() {
   delete m1;
 }
 
-void testIssue2303566() {
+TEST_CASE("testIssue2303566", "[Depictor]") {
   RDGeom::INT_POINT2D_MAP crdMap;
   crdMap[0] = RDGeom::Point2D(0.0781827, -0.112109);
   crdMap[1] = RDGeom::Point2D(1.13205, -0.415657);
@@ -497,11 +504,11 @@ M  END\n";
   // means the test passed.
   unsigned int cid1 = RDDepict::compute2DCoords(*m1, &crdMap, false);
   (void)cid1;
-  // TEST_ASSERT(cid1>=0);
+  // CHECK(cid1>=0);
   delete m1;
 }
 
-void testIssue2821647() {
+TEST_CASE("testIssue2821647", "[Depictor]") {
   {
     std::string smi = "CCCCC";
     RWMol *m1 = SmilesToMol(smi);
@@ -513,7 +520,7 @@ void testIssue2821647() {
       xx += loci.x * loci.x;
       yy += loci.y * loci.y;
     }
-    TEST_ASSERT(xx > yy);
+    CHECK(xx > yy);
     delete m1;
   }
   {
@@ -527,7 +534,7 @@ void testIssue2821647() {
       xx += loci.x * loci.x;
       yy += loci.y * loci.y;
     }
-    TEST_ASSERT(xx > yy);
+    CHECK(xx > yy);
     delete m1;
   }
   {
@@ -541,7 +548,7 @@ void testIssue2821647() {
       xx += loci.x * loci.x;
       yy += loci.y * loci.y;
     }
-    TEST_ASSERT(xx > yy);
+    CHECK(xx > yy);
     delete m1;
   }
   {
@@ -555,23 +562,23 @@ void testIssue2821647() {
       xx += loci.x * loci.x;
       yy += loci.y * loci.y;
     }
-    TEST_ASSERT(xx > yy);
+    CHECK(xx > yy);
     delete m1;
   }
 }
 
-void testIssue2948402() {
+TEST_CASE("testIssue2948402", "[Depictor]") {
   {
     std::string smi = "C1C2CC3=CC=CC(C2)CC(O3)C1";
     RWMol *m1 = SmilesToMol(smi);
     unsigned int cid1 = RDDepict::compute2DCoords(*m1, nullptr, true);
     (void)cid1;
-    // TEST_ASSERT(cid1>=0);
+    // CHECK(cid1>=0);
     delete m1;
   }
 }
 
-void testIssue2995724() {
+TEST_CASE("testIssue2995724", "[Depictor]") {
   {
     // the original problem from Thomas Heller:
     std::string smi = "OC(=O)[C@@H]1CCCN1";
@@ -582,10 +589,10 @@ void testIssue2995724() {
     for (unsigned int i = 0; i < m1->getNumAtoms(); i++) {
       RDGeom::Point3D loci = conf.getAtomPos(i);
       // we're testing for NaNs here:
-      TEST_ASSERT(loci.x > -5.0);
-      TEST_ASSERT(loci.x < 5.0);
-      TEST_ASSERT(loci.y > -5.0);
-      TEST_ASSERT(loci.y < 5.0);
+      CHECK(loci.x > -5.0);
+      CHECK(loci.x < 5.0);
+      CHECK(loci.y > -5.0);
+      CHECK(loci.y < 5.0);
     }
     delete m1;
   }
@@ -602,43 +609,43 @@ void testIssue2995724() {
       const Conformer &conf = m1->getConformer(cid1);
       for (unsigned int i = 0; i < m1->getNumAtoms(); i++) {
         RDGeom::Point3D loci = conf.getAtomPos(i);
-        TEST_ASSERT(loci.x > -8.0);
-        TEST_ASSERT(loci.x < 8.0);
-        TEST_ASSERT(loci.y > -6.0);
-        TEST_ASSERT(loci.y < 6.0);
+        CHECK(loci.x > -8.0);
+        CHECK(loci.x < 8.0);
+        CHECK(loci.y > -6.0);
+        CHECK(loci.y < 6.0);
       }
       delete m1;
     }
   }
 }
 
-void testBondLengthChange() {
+TEST_CASE("testBondLengthChange", "[Depictor]") {
   {
     std::string smi = "CC";
     RWMol *m1 = SmilesToMol(smi);
     unsigned int cid1 = RDDepict::compute2DCoords(*m1, nullptr, true);
 
     const Conformer &conf = m1->getConformer(cid1);
-    TEST_ASSERT(feq(conf.getAtomPos(0).x, -0.75));
-    TEST_ASSERT(feq(conf.getAtomPos(1).x, 0.75));
+    CHECK(conf.getAtomPos(0).x == Catch::Approx(-0.75).margin(1e-4));
+    CHECK(conf.getAtomPos(1).x == Catch::Approx(0.75).margin(1e-4));
 
     delete m1;
   }
   {
     std::string smi = "CC";
     RWMol *m1 = SmilesToMol(smi);
-    RDDepict::BOND_LEN = 1.0;
+    ScopedBondLength restoreBondLength(1.0);
     unsigned int cid1 = RDDepict::compute2DCoords(*m1, nullptr, true);
 
     const Conformer &conf = m1->getConformer(cid1);
-    TEST_ASSERT(feq(conf.getAtomPos(0).x, -0.5));
-    TEST_ASSERT(feq(conf.getAtomPos(1).x, 0.5));
+    CHECK(conf.getAtomPos(0).x == Catch::Approx(-0.5).margin(1e-4));
+    CHECK(conf.getAtomPos(1).x == Catch::Approx(0.5).margin(1e-4));
 
     delete m1;
   }
 }
 
-void testIssue3122141() {
+TEST_CASE("testIssue3122141", "[Depictor]") {
   {
     std::string smi = "ClC1=C(Cl)C2(Cl)C3C(Cl)C=CC3C1(Cl)C2(Cl)Cl";
     RWMol *m1 = SmilesToMol(smi);
@@ -646,18 +653,18 @@ void testIssue3122141() {
     crdMap[1] = RDGeom::Point2D(1.0, 2.0);
     unsigned int cid1 = RDDepict::compute2DCoords(*m1, &crdMap, false);
     (void)cid1;
-    // TEST_ASSERT(cid1>=0);
+    // CHECK(cid1>=0);
     delete m1;
   }
 }
 
-void testIssue3135833() {
+TEST_CASE("testIssue3135833", "[Depictor]") {
   {
     std::string smi =
         "N#CC(/C=[N+](/c1cccnc1)c1c2cc(C(=O)c3ncsc3-c3cccnc3)ccc2ccc1)=C(/"
         "[NH3+])[S-]";
     RWMol *m1 = SmilesToMol(smi);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
 
     RDGeom::INT_POINT2D_MAP crdMap;
     crdMap[32] = RDGeom::Point2D(-2.8518, 1.0270);
@@ -675,17 +682,17 @@ void testIssue3135833() {
 
     unsigned int cid1 = RDDepict::compute2DCoords(*m1, &crdMap, false);
     (void)cid1;
-    // TEST_ASSERT(cid1>=0);
+    // CHECK(cid1>=0);
     delete m1;
   }
 }
 
-void testIssue3487469() {
+TEST_CASE("testIssue3487469", "[Depictor]") {
   {
     std::string smi = "C*C";
     RWMol *m1 = SmilesToMol(smi);
-    TEST_ASSERT(m1);
-    TEST_ASSERT(m1->getAtomWithIdx(1)->getHybridization() == Atom::UNSPECIFIED);
+    REQUIRE(m1);
+    CHECK(m1->getAtomWithIdx(1)->getHybridization() == Atom::UNSPECIFIED);
     unsigned int cid1 = RDDepict::compute2DCoords(*m1, nullptr, true);
     const Conformer &conf = m1->getConformer(cid1);
     RDGeom::Point3D p0 = conf.getAtomPos(0);
@@ -695,34 +702,34 @@ void testIssue3487469() {
     RDGeom::Point3D v1 = p0 - p1, v2 = p2 - p1;
     v1.normalize();
     v2.normalize();
-    TEST_ASSERT(feq(v1.dotProduct(v2), -0.5, .01))
+    CHECK(v1.dotProduct(v2) == Catch::Approx(-0.5).margin(.01));
     delete m1;
   }
 }
 
-void testGitHubIssue8() {
+TEST_CASE("testGitHubIssue8", "[Depictor]") {
   {
     std::string smi = "[I-].C[n+]1c(\\C=C\\2/C=CC=CN2CC=C)sc3ccccc13";
     RWMol *m1 = SmilesToMol(smi);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     RWMol *p = SmilesToMol("[I-]");
-    TEST_ASSERT(p);
+    REQUIRE(p);
     ROMol *m2 = deleteSubstructs(*m1, *p);
-    TEST_ASSERT(m2);
-    TEST_ASSERT(m2->getNumAtoms() == m1->getNumAtoms() - 1);
+    REQUIRE(m2);
+    CHECK(m2->getNumAtoms() == m1->getNumAtoms() - 1);
     unsigned int cid1 = RDDepict::compute2DCoords(*m2);
-    TEST_ASSERT(cid1 == 0);
+    CHECK(cid1 == 0);
     delete m1;
     delete m2;
     delete p;
   }
 }
 
-void testGitHubIssue78() {
+TEST_CASE("testGitHubIssue78", "[Depictor]") {
   {  // the basic test: the smallest reproducible:
     std::string smi = "C3CCCC1C3C(O2)C2CC1";
     RWMol *m1 = SmilesToMol(smi);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     unsigned int cid1 = RDDepict::compute2DCoords(*m1);
     const Conformer &conf = m1->getConformer(cid1);
     RDGeom::Point3D p5 = conf.getAtomPos(5);
@@ -734,12 +741,12 @@ void testGitHubIssue78() {
     RDGeom::Point3D p87 = p8 - p7;
     RDGeom::Point3D p86 = p8 - p6;
     RDGeom::Point3D p89 = p8 - p9;
-    TEST_ASSERT(p87.dotProduct(p86) * p87.dotProduct(p89) < 0);
+    CHECK(p87.dotProduct(p86) * p87.dotProduct(p89) < 0);
 
     RDGeom::Point3D p67 = p6 - p7;
     RDGeom::Point3D p68 = p6 - p8;
     RDGeom::Point3D p65 = p6 - p5;
-    TEST_ASSERT(p67.dotProduct(p68) * p67.dotProduct(p65) < 0);
+    CHECK(p67.dotProduct(p68) * p67.dotProduct(p65) < 0);
 
     delete m1;
   }
@@ -749,13 +756,13 @@ void testGitHubIssue78() {
                            "CC1=C2C=CC3=C(C2=CC4=CC=CC=C14)C5C(O5)C(C3O)O",
                            "C1=CC=C2C(=C1)C=C3C=CC4=C5C3=C2C6C(C5=CC=C4)O6"};
     RWMol *p = SmartsToMol("[#6]~[#6]~1-[#8]-[#6]~1~[#6]");
-    TEST_ASSERT(p);
+    REQUIRE(p);
     for (const auto &smi : smis) {
       RWMol *m = SmilesToMol(smi);
-      TEST_ASSERT(m);
+      REQUIRE(m);
       MatchVectType mv;
-      TEST_ASSERT(SubstructMatch(*m, *p, mv));
-      TEST_ASSERT(mv.size() == 5);
+      CHECK(SubstructMatch(*m, *p, mv));
+      REQUIRE(mv.size() == 5);
 
       unsigned int cid1 = RDDepict::compute2DCoords(*m);
       const Conformer &conf = m->getConformer(cid1);
@@ -765,7 +772,7 @@ void testGitHubIssue78() {
           conf.getAtomPos(mv[1].second) - conf.getAtomPos(mv[2].second);
       RDGeom::Point3D v13 =
           conf.getAtomPos(mv[1].second) - conf.getAtomPos(mv[3].second);
-      TEST_ASSERT(v12.dotProduct(v10) * v12.dotProduct(v13) < 0);
+      CHECK(v12.dotProduct(v10) * v12.dotProduct(v13) < 0);
 
       RDGeom::Point3D v31 =
           conf.getAtomPos(mv[3].second) - conf.getAtomPos(mv[1].second);
@@ -773,7 +780,7 @@ void testGitHubIssue78() {
           conf.getAtomPos(mv[3].second) - conf.getAtomPos(mv[2].second);
       RDGeom::Point3D v34 =
           conf.getAtomPos(mv[3].second) - conf.getAtomPos(mv[4].second);
-      TEST_ASSERT(v32.dotProduct(v32) * v32.dotProduct(v34) < 0);
+      CHECK(v32.dotProduct(v32) * v32.dotProduct(v34) < 0);
 
       delete m;
     }
@@ -781,14 +788,14 @@ void testGitHubIssue78() {
   }
 }
 
-void testGitHubIssue910() {
+TEST_CASE("testGitHubIssue910", "[Depictor]") {
   {
     // this is a ChEMBL molecule
     std::string smiles =
         "CSCC[C@H](NC(=O)[C@@H](CCC(N)=O)NC(=O)[C@@H](N)Cc1c[nH]c2ccccc12)C(=O)"
         "NCC(=O)N[C@@H](Cc1c[nH]cn1)C(=O)N[C@@H](CO)C(=O)O";
     RWMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
     // add chiral Hs, they were part of the problem
     std::vector<unsigned int> chiralAts;
@@ -806,7 +813,7 @@ void testGitHubIssue910() {
     for (unsigned int i = 0; i < conf.getNumAtoms(); ++i) {
       for (unsigned int j = i + 1; j < conf.getNumAtoms(); ++j) {
         double l = (conf.getAtomPos(i) - conf.getAtomPos(j)).length();
-        TEST_ASSERT(l > 0.5);
+        CHECK(l > 0.5);
       }
     }
 
@@ -814,26 +821,26 @@ void testGitHubIssue910() {
   }
 }
 
-void testGitHubIssue1073() {
+TEST_CASE("testGitHubIssue1073", "[Depictor]") {
   // computeInitialCoords() should call the SSSR code before it calls
   // assignStereochemistry()
   {
     std::string smarts = "[a]12[a][a][a][a][a]1[a][a][a]2";
     RWMol *m = SmartsToMol(smarts);
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
     // compute2DCoords does ring finding internally, so there's no error
     RDDepict::compute2DCoords(*m);
 
     // but the molecule itself is not modified
     RingInfo *ri = m->getRingInfo();
-    TEST_ASSERT(!ri->isInitialized());
+    CHECK(!ri->isInitialized());
 
     delete m;
   }
 }
 
-void testConstrainedCoords() {
+TEST_CASE("testConstrainedCoords", "[Depictor]") {
   std::string rdbase = getenv("RDBASE");
   std::string ofile =
       rdbase + "/Code/GraphMol/Depictor/test_data/constrainedCoords.out.sdf";
@@ -841,11 +848,11 @@ void testConstrainedCoords() {
 
   std::string templ_smiles = "c1nccc2n1ccc2";
   ROMol *templ = SmilesToMol(templ_smiles);
-  TEST_ASSERT(templ);
+  REQUIRE(templ);
   RDDepict::compute2DCoords(*templ);
   std::string smiles = "c1cccc2ncn3cccc3c21";
   ROMol *m = SmilesToMol(smiles);
-  TEST_ASSERT(m);
+  REQUIRE(m);
   RDDepict::generateDepictionMatching2DStructure(*m, *templ);
   writer.write(*m);
 
@@ -870,44 +877,45 @@ void testConstrainedCoords() {
   delete xp0_lig;
   delete xp0_lig_2d;
 }
-void testGitHubIssue1112() {
+TEST_CASE("testGitHubIssue1112", "[Depictor]") {
   // Bad coordinate generation for H2
   {
     std::string smiles = "[H][H]";
     RWMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getNumAtoms() == 2);
+    REQUIRE(m);
+    CHECK(m->getNumAtoms() == 2);
 
     RDDepict::compute2DCoords(*m);
-    TEST_ASSERT(m->getNumConformers() == 1);
-    TEST_ASSERT(feq(m->getConformer().getAtomPos(0).x, 0));
-    TEST_ASSERT(feq(m->getConformer().getAtomPos(0).y, 0));
-    TEST_ASSERT(feq(m->getConformer().getAtomPos(0).z, 0));
-    TEST_ASSERT(feq(m->getConformer().getAtomPos(1).x, 0));
-    TEST_ASSERT(feq(m->getConformer().getAtomPos(1).y, -1));
-    TEST_ASSERT(feq(m->getConformer().getAtomPos(1).z, 0));
+    CHECK(m->getNumConformers() == 1);
+    CHECK(m->getConformer().getAtomPos(0).x == Catch::Approx(0).margin(1e-4));
+    CHECK(m->getConformer().getAtomPos(0).y == Catch::Approx(0).margin(1e-4));
+    CHECK(m->getConformer().getAtomPos(0).z == Catch::Approx(0).margin(1e-4));
+    CHECK(m->getConformer().getAtomPos(1).x == Catch::Approx(0).margin(1e-4));
+    CHECK(m->getConformer().getAtomPos(1).y ==
+          Catch::Approx(-1.5).margin(1e-4));
+    CHECK(m->getConformer().getAtomPos(1).z == Catch::Approx(0).margin(1e-4));
 
     delete m;
   }
 }
 
-void testGitHubIssue1286() {
+TEST_CASE("testGitHubIssue1286", "[Depictor]") {
   // GenerateDepictionMatching2DStructure isn't matching 2D structure
   {  // the original report
     std::string smiles = "C(=O)C(C)NC=O";
     RWMol *templ = SmilesToMol(smiles);
-    TEST_ASSERT(templ);
-    TEST_ASSERT(templ->getNumAtoms() == 7);
+    REQUIRE(templ);
+    CHECK(templ->getNumAtoms() == 7);
 
     smiles = "C(=O)C(C)NC(=O)C1CC1";
     RWMol *mol = SmilesToMol(smiles);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 10);
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 10);
 
     RDDepict::compute2DCoords(*templ);
-    TEST_ASSERT(templ->getNumConformers() == 1);
+    CHECK(templ->getNumConformers() == 1);
     RDDepict::generateDepictionMatching2DStructure(*mol, *templ);
-    TEST_ASSERT(mol->getNumConformers() == 1);
+    CHECK(mol->getNumConformers() == 1);
 
     // std::cout << MolToMolBlock(*templ) << std::endl;
     // std::cout << MolToMolBlock(*mol) << std::endl;
@@ -918,8 +926,8 @@ void testGitHubIssue1286() {
       const RDGeom::Point3D &tp = tconf.getAtomPos(i);
       const RDGeom::Point3D &mp = mconf.getAtomPos(i);
       // std::cerr << i << ": " << tp << " | " << mp << std::endl;
-      TEST_ASSERT(feq(tp.x, mp.x));
-      TEST_ASSERT(feq(tp.y, mp.y));
+      CHECK(tp.x == Catch::Approx(mp.x).margin(1e-4));
+      CHECK(tp.y == Catch::Approx(mp.y).margin(1e-4));
     }
 
     delete templ;
@@ -928,24 +936,25 @@ void testGitHubIssue1286() {
   {  // extremely crowded. This one tests bond shortening and angle opening
     std::string smiles = "CC(=O)C1=CC=CC2=C1C=CC=C2";
     RWMol *templ = SmilesToMol(smiles);
-    TEST_ASSERT(templ);
-    TEST_ASSERT(templ->getNumAtoms() == 13);
+    REQUIRE(templ);
+    CHECK(templ->getNumAtoms() == 13);
 
     smiles = "O=C(N)C1=C(C=CC2=C1C(=CC=C2)C(C)=O)C(C)(C)C";
     RWMol *mol = SmilesToMol(smiles);
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 20);
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 20);
 
     RDDepict::compute2DCoords(*templ);
-    TEST_ASSERT(templ->getNumConformers() == 1);
+    CHECK(templ->getNumConformers() == 1);
     RDDepict::generateDepictionMatching2DStructure(*mol, *templ);
-    TEST_ASSERT(mol->getNumConformers() == 1);
+    CHECK(mol->getNumConformers() == 1);
 
     // std::cout << MolToMolBlock(*templ) << std::endl;
     // std::cout << MolToMolBlock(*mol) << std::endl;
 
     MatchVectType mv;
-    TEST_ASSERT(SubstructMatch(*mol, *templ, mv));
+    REQUIRE(SubstructMatch(*mol, *templ, mv));
+    REQUIRE(mv.size() == templ->getNumAtoms());
 
     const Conformer &tconf = templ->getConformer();
     const Conformer &mconf = mol->getConformer();
@@ -953,8 +962,8 @@ void testGitHubIssue1286() {
       const RDGeom::Point3D &tp = tconf.getAtomPos(mv[i].first);
       const RDGeom::Point3D &mp = mconf.getAtomPos(mv[i].second);
       // std::cerr << i << ": " << tp << " | " << mp << std::endl;
-      TEST_ASSERT(feq(tp.x, mp.x));
-      TEST_ASSERT(feq(tp.y, mp.y));
+      CHECK(tp.x == Catch::Approx(mp.x).margin(1e-4));
+      CHECK(tp.y == Catch::Approx(mp.y).margin(1e-4));
     }
 
     delete templ;
@@ -962,20 +971,16 @@ void testGitHubIssue1286() {
   }
 }
 
-void testGithub1691() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing Github issue "
-         "1691: Acetylenic hydrogens not given appropriate 2D coordinates"
-      << std::endl;
+TEST_CASE("testGithub1691", "[Depictor]") {
   {
     SmilesParserParams ps;
     ps.removeHs = false;
     std::unique_ptr<RWMol> mol(SmilesToMol("C1#C2.[F]1.[F]2", ps));
 
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 4);
-    TEST_ASSERT(mol->getBondBetweenAtoms(0, 2));
-    TEST_ASSERT(mol->getBondBetweenAtoms(1, 3));
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 4);
+    CHECK(mol->getBondBetweenAtoms(0, 2));
+    CHECK(mol->getBondBetweenAtoms(1, 3));
     RDDepict::compute2DCoords(*mol);
 
     // std::cerr << MolToMolBlock(*mol) << std::endl;
@@ -986,18 +991,18 @@ void testGithub1691() {
     RDGeom::Point3D v01 = conf.getAtomPos(0) - conf.getAtomPos(1);
     // std::cerr << v20.dotProduct(v10) << std::endl;
     // std::cerr << v31.dotProduct(v01) << std::endl;
-    TEST_ASSERT(v20.dotProduct(v10) <= -1.0);
-    TEST_ASSERT(v31.dotProduct(v01) <= -1.0);
+    CHECK(v20.dotProduct(v10) <= -1.0);
+    CHECK(v31.dotProduct(v01) <= -1.0);
   }
   {
     SmilesParserParams ps;
     ps.removeHs = false;
     std::unique_ptr<RWMol> mol(SmilesToMol("C1#C2.[H]1.[H]2", ps));
 
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 4);
-    TEST_ASSERT(mol->getBondBetweenAtoms(0, 2));
-    TEST_ASSERT(mol->getBondBetweenAtoms(1, 3));
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 4);
+    CHECK(mol->getBondBetweenAtoms(0, 2));
+    CHECK(mol->getBondBetweenAtoms(1, 3));
     RDDepict::compute2DCoords(*mol);
 
     // std::cerr << MolToMolBlock(*mol) << std::endl;
@@ -1008,18 +1013,18 @@ void testGithub1691() {
     RDGeom::Point3D v01 = conf.getAtomPos(0) - conf.getAtomPos(1);
     // std::cerr << v20.dotProduct(v10) << std::endl;
     // std::cerr << v31.dotProduct(v01) << std::endl;
-    TEST_ASSERT(v20.dotProduct(v10) <= -1.0);
-    TEST_ASSERT(v31.dotProduct(v01) <= -1.0);
+    CHECK(v20.dotProduct(v10) <= -1.0);
+    CHECK(v31.dotProduct(v01) <= -1.0);
   }
   {
     std::unique_ptr<RWMol> mol(SmilesToMol("C#C"));
 
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getNumAtoms() == 2);
+    REQUIRE(mol);
+    CHECK(mol->getNumAtoms() == 2);
     MolOps::addHs(*mol);
-    TEST_ASSERT(mol->getNumAtoms() == 4);
-    TEST_ASSERT(mol->getBondBetweenAtoms(0, 2));
-    TEST_ASSERT(mol->getBondBetweenAtoms(1, 3));
+    CHECK(mol->getNumAtoms() == 4);
+    CHECK(mol->getBondBetweenAtoms(0, 2));
+    CHECK(mol->getBondBetweenAtoms(1, 3));
     RDDepict::compute2DCoords(*mol);
 
     // std::cerr << MolToMolBlock(*mol) << std::endl;
@@ -1030,28 +1035,24 @@ void testGithub1691() {
     RDGeom::Point3D v01 = conf.getAtomPos(0) - conf.getAtomPos(1);
     // std::cerr << v20.dotProduct(v10) << std::endl;
     // std::cerr << v31.dotProduct(v01) << std::endl;
-    TEST_ASSERT(v20.dotProduct(v10) <= -1.0);
-    TEST_ASSERT(v31.dotProduct(v01) <= -1.0);
+    CHECK(v20.dotProduct(v10) <= -1.0);
+    CHECK(v31.dotProduct(v01) <= -1.0);
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
 }
 
-void testGithub2027() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing Github issue "
-                          "2027: \"linear\" fragments not canonically oriented"
-                       << std::endl;
+TEST_CASE("testGithub2027", "[Depictor]") {
   {
     std::unique_ptr<RWMol> mol(SmilesToMol("C#CC#CC#CC#CC#CC#CC#C"));
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     RDDepict::compute2DCoords(*mol, nullptr, true);
     const Conformer &conf = mol->getConformer();
-    TEST_ASSERT(feq(conf.getAtomPos(0).y, 0.0));
-    TEST_ASSERT(feq(conf.getAtomPos(1).y, 0.0));
-    TEST_ASSERT(feq(conf.getAtomPos(2).y, 0.0));
+    CHECK(conf.getAtomPos(0).y == Catch::Approx(0.0).margin(1e-4));
+    CHECK(conf.getAtomPos(1).y == Catch::Approx(0.0).margin(1e-4));
+    CHECK(conf.getAtomPos(2).y == Catch::Approx(0.0).margin(1e-4));
   }
   {
     std::unique_ptr<RWMol> mol(SmilesToMol("C1=CC=CC2=CC3=CC=CC=C3C=C12"));
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     RDDepict::compute2DCoords(*mol, nullptr, true);
 
     // a stupidly simple test to ensure that we're oriented along the x axis:
@@ -1061,17 +1062,11 @@ void testGithub2027() {
       paccum.x += fabs(pt.x);
       paccum.y += fabs(pt.y);
     }
-    TEST_ASSERT(paccum.x > paccum.y);
+    CHECK(paccum.x > paccum.y);
   }
-
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
 }
 
-void testGenerate2DDepictionRefPatternMatchVect() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Test "
-         "generateDepictionMatching2DStructure with refPattern and matchVect"
-      << std::endl;
+TEST_CASE("testGenerate2DDepictionRefPatternMatchVect", "[Depictor]") {
   auto indazoleRef = R"RES(
      RDKit          2D
 
@@ -1104,12 +1099,13 @@ M  END)RES"_ctab;
   auto refPatt = "a1aan[nH]1"_smarts;
   RDDepict::generateDepictionMatching2DStructure(
       *cycloheptylPyrazole, *indazoleRef, -1, refPatt.get());
-  TEST_ASSERT(cycloheptylPyrazole->getNumConformers() == 1);
+  CHECK(cycloheptylPyrazole->getNumConformers() == 1);
   MatchVectType molMatchVect;
-  TEST_ASSERT(SubstructMatch(*cycloheptylPyrazole, *refPatt, molMatchVect));
+  REQUIRE(SubstructMatch(*cycloheptylPyrazole, *refPatt, molMatchVect));
   MatchVectType refMatchVect;
-  TEST_ASSERT(SubstructMatch(*indazoleRef, *refPatt, refMatchVect));
-  TEST_ASSERT(molMatchVect.size() == refMatchVect.size());
+  REQUIRE(SubstructMatch(*indazoleRef, *refPatt, refMatchVect));
+  REQUIRE(!molMatchVect.empty());
+  REQUIRE(molMatchVect.size() == refMatchVect.size());
   msd = 0.0;
   for (size_t i = 0; i < molMatchVect.size(); ++i) {
     msd += (indazoleRef->getConformer().getAtomPos(refMatchVect.at(i).second) -
@@ -1118,7 +1114,7 @@ M  END)RES"_ctab;
                .lengthSq();
   }
   msd /= static_cast<double>(molMatchVect.size());
-  TEST_ASSERT(msd < 1.0e-4);
+  CHECK(msd < 1.0e-4);
   // try with a pattern larger than the reference molecule
   auto hugePatt = "CCCCCCCCCCCCCCCCCCCCCCCCCCC"_smarts;
   raised = false;
@@ -1128,7 +1124,7 @@ M  END)RES"_ctab;
   } catch (const RDDepict::DepictException &) {
     raised = true;
   }
-  TEST_ASSERT(raised);
+  CHECK(raised);
   // try with an out of range confId
   raised = false;
   try {
@@ -1147,7 +1143,7 @@ M  END)RES"_ctab;
   }
   RDDepict::generateDepictionMatching2DStructure(*cycloheptylPyrazole,
                                                  *indazoleRef, matchVect);
-  TEST_ASSERT(cycloheptylPyrazole->getNumConformers() == 1);
+  CHECK(cycloheptylPyrazole->getNumConformers() == 1);
   msd = 0.0;
   for (const auto &pair : matchVect) {
     msd += (indazoleRef->getConformer().getAtomPos(pair.first) -
@@ -1155,7 +1151,7 @@ M  END)RES"_ctab;
                .lengthSq();
   }
   msd /= static_cast<double>(matchVect.size());
-  TEST_ASSERT(msd < 1.0e-4);
+  CHECK(msd < 1.0e-4);
   // try with a matchVect larger than the reference molecule
   MatchVectType matchVectHuge(matchVect);
   for (size_t i = 0; i < indazoleRef->getNumAtoms(); ++i) {
@@ -1186,14 +1182,9 @@ M  END)RES"_ctab;
   } catch (const RDKit::ConformerException &) {
     raised = true;
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
 }
 
-void testGenerate2DDepictionAllowRGroupsOrig() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Test "
-         "generateDepictionMatching2DStructure with allowRGroups"
-      << std::endl;
+TEST_CASE("testGenerate2DDepictionAllowRGroupsOrig", "[Depictor]") {
   auto templateRef = R"RES(
      RDKit          2D
 
@@ -1225,7 +1216,7 @@ M  END)RES"_ctab;
   auto phenyl = "c1ccccc1"_smiles;
 
   RDDepict::generateDepictionMatching2DStructure(*orthoMeta, *templateRef);
-  TEST_ASSERT(orthoMeta->getNumConformers() == 1);
+  CHECK(orthoMeta->getNumConformers() == 1);
 
   for (auto mol : {ortho.get(), meta.get(), biphenyl.get(), phenyl.get()}) {
     // fails as does not match template
@@ -1235,12 +1226,12 @@ M  END)RES"_ctab;
     } catch (const RDDepict::DepictException &) {
       raised = true;
     }
-    TEST_ASSERT(raised);
+    CHECK(raised);
 
     // succeeds with allowRGroups = true
     auto matchVect = RDDepict::generateDepictionMatching2DStructure(
         *mol, *templateRef, -1, nullptr, false, false, true);
-    TEST_ASSERT(mol->getNumConformers() == 1);
+    CHECK(mol->getNumConformers() == 1);
     double msd = 0.0;
     for (const auto &pair : matchVect) {
       msd += (templateRef->getConformer().getAtomPos(pair.first) -
@@ -1248,7 +1239,7 @@ M  END)RES"_ctab;
                  .lengthSq();
     }
     msd /= static_cast<double>(matchVect.size());
-    TEST_ASSERT(msd < 1.0e-4);
+    CHECK(msd < 1.0e-4);
   }
 
   // test that using a refPattern with R groups and a reference without works
@@ -1277,7 +1268,7 @@ M  END)RES"_ctab;
     auto matchVect = RDDepict::generateDepictionMatching2DStructure(
         *mol, *pyridineRef, -1, genericRefPatternWithRGroups.get(), false,
         false, true);
-    TEST_ASSERT(mol->getNumConformers() == 1);
+    CHECK(mol->getNumConformers() == 1);
     double msd = 0.0;
     for (const auto &pair : matchVect) {
       msd += (pyridineRef->getConformer().getAtomPos(pair.first) -
@@ -1285,7 +1276,7 @@ M  END)RES"_ctab;
                  .lengthSq();
     }
     msd /= static_cast<double>(matchVect.size());
-    TEST_ASSERT(msd < 1.0e-4);
+    CHECK(msd < 1.0e-4);
   }
 
   // test that using a reference with query atoms including H works
@@ -1358,16 +1349,11 @@ M  END
 )CTAB"_ctab;
   auto matchVect = RDDepict::generateDepictionMatching2DStructure(
       *mol, *scaffold, -1, nullptr, false, false, true);
-  TEST_ASSERT(mol->getNumConformers() == 1);
-  TEST_ASSERT(matchVect.size() == 10);
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  CHECK(mol->getNumConformers() == 1);
+  CHECK(matchVect.size() == 10);
 }
 
-void testGenerate2DDepictionAllowRGroups() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Test "
-         "generateDepictionMatching2DStructure with allowRGroups"
-      << std::endl;
+TEST_CASE("testGenerate2DDepictionAllowRGroups", "[Depictor]") {
   auto templateRef = R"RES(
      RDKit          2D
 
@@ -1392,7 +1378,7 @@ void testGenerate2DDepictionAllowRGroups() {
   2  7  1  0
 M  RGP  3   7   1   8   2   9   3
 M  END)RES"_ctab;
-  TEST_ASSERT(templateRef);
+  REQUIRE(templateRef);
   auto orthoMeta = "c1ccc(-c2ccc(-c3ccccc3)c(-c3ccccc3)c2)cc1"_smiles;
   auto ortho = "c1ccc(-c2ccccc2-c2ccccc2)cc1"_smiles;
   auto meta = "c1ccc(-c2cccc(-c3ccccc3)c2)cc1"_smiles;
@@ -1403,11 +1389,11 @@ M  END)RES"_ctab;
   auto prevBondLen = RDDepict::BOND_LEN;
   RDDepict::BOND_LEN = defaultRDKitBondLen;
   RDDepict::generateDepictionMatching2DStructure(*orthoMeta, *templateRef);
-  TEST_ASSERT(orthoMeta->getNumConformers() == 1);
+  CHECK(orthoMeta->getNumConformers() == 1);
   for (bool alignOnly : {true, false}) {
     for (auto mol :
          {ortho.get(), meta.get(), para.get(), biphenyl.get(), phenyl.get()}) {
-      TEST_ASSERT(mol);
+      REQUIRE(mol);
       RDDepict::ConstrainedDepictionParams p;
       p.allowRGroups = true;
       p.alignOnly = alignOnly;
@@ -1418,13 +1404,13 @@ M  END)RES"_ctab;
       } catch (const RDDepict::DepictException &) {
         raised = true;
       }
-      TEST_ASSERT(raised);
+      CHECK(raised);
 
       // succeeds with allowRGroups = true
       auto matchVect = RDDepict::generateDepictionMatching2DStructure(
           *mol, *templateRef, -1, nullptr, p);
-      TEST_ASSERT(!matchVect.empty());
-      TEST_ASSERT(mol->getNumConformers() == 1);
+      REQUIRE(!matchVect.empty());
+      CHECK(mol->getNumConformers() == 1);
       double msd = 0.0;
       for (const auto &pair : matchVect) {
         msd += (templateRef->getConformer().getAtomPos(pair.first) -
@@ -1432,7 +1418,7 @@ M  END)RES"_ctab;
                    .lengthSq();
       }
       msd /= static_cast<double>(matchVect.size());
-      TEST_ASSERT(msd < 1.0e-4);
+      CHECK(msd < 1.0e-4);
     }
 
     // test that using a refPattern with R groups and a reference missing one
@@ -1458,9 +1444,9 @@ M  END)RES"_ctab;
   1  7  1  0
   4  8  1  0
 M  END)RES"_ctab;
-    TEST_ASSERT(pyridineRef);
+    REQUIRE(pyridineRef);
     auto genericRefPatternWithRGroups = "[*:3]a1a([*:1])aa([*:2])aa1"_smarts;
-    TEST_ASSERT(genericRefPatternWithRGroups);
+    REQUIRE(genericRefPatternWithRGroups);
     for (auto [numExpectedMatches, mol] :
          std::vector<std::pair<unsigned int, ROMol *>>{{8, orthoMeta.get()},
                                                        {7, ortho.get()},
@@ -1473,8 +1459,8 @@ M  END)RES"_ctab;
       p.alignOnly = alignOnly;
       auto matchVect = RDDepict::generateDepictionMatching2DStructure(
           *mol, *pyridineRef, -1, genericRefPatternWithRGroups.get(), p);
-      TEST_ASSERT(matchVect.size() == numExpectedMatches);
-      TEST_ASSERT(mol->getNumConformers() == 1);
+      CHECK(matchVect.size() == numExpectedMatches);
+      CHECK(mol->getNumConformers() == 1);
       double msd = 0.0;
       for (const auto &pair : matchVect) {
         msd += (pyridineRef->getConformer().getAtomPos(pair.first) -
@@ -1482,7 +1468,7 @@ M  END)RES"_ctab;
                    .lengthSq();
       }
       msd /= static_cast<double>(matchVect.size());
-      TEST_ASSERT(msd < (alignOnly ? 5.e-3 : 1.0e-4));
+      CHECK(msd < (alignOnly ? 5.e-3 : 1.0e-4));
     }
 
     // test that using a reference with query atoms including H works
@@ -1520,7 +1506,7 @@ M  ALS  11 10 F H   C   N   O   F   P   S   Cl  Br  I
 M  ALS  12 10 F H   C   N   O   F   P   S   Cl  Br  I   
 M  END
 )CTAB"_ctab;
-    TEST_ASSERT(scaffold);
+    REQUIRE(scaffold);
     auto mol = R"CTAB(
   MJ201100                      
 
@@ -1554,21 +1540,16 @@ M  END
  11 13  1  0  0  0  0
 M  END
 )CTAB"_ctab;
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     auto matchVect = RDDepict::generateDepictionMatching2DStructure(
         *mol, *scaffold, -1, nullptr, false, false, true);
-    TEST_ASSERT(mol->getNumConformers() == 1);
-    TEST_ASSERT(matchVect.size() == 10);
+    CHECK(mol->getNumConformers() == 1);
+    CHECK(matchVect.size() == 10);
   }
   RDDepict::BOND_LEN = prevBondLen;
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
 }
 
-void testNormalizeStraighten() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Test normalize and straighten depiction"
-      << std::endl;
-
+TEST_CASE("testNormalizeStraighten", "[Depictor]") {
   auto noradrenalineMJ = R"RES(
   MJ201100                      
 
@@ -1604,40 +1585,40 @@ M  END)RES"_ctab;
     const auto &conformer0 = noradrenalineMJCopy->getConformer(0);
     auto conformer1 = new Conformer(conformer0);
     noradrenalineMJCopy->addConformer(conformer1, true);
-    TEST_ASSERT(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0,
-                                  0) < 1.e-5);
-    TEST_ASSERT(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0,
-                                  1) < 1.e-5);
+    CHECK(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0, 0) <
+          1.e-5);
+    CHECK(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0, 1) <
+          1.e-5);
     auto scalingFactor = RDDepict::normalizeDepiction(*noradrenalineMJCopy, 1);
-    TEST_ASSERT(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0,
-                                  0) < 1.e-5);
-    TEST_ASSERT(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0,
-                                  1) > 1.e-5);
-    TEST_ASSERT(RDKit::feq(scalingFactor, 1.875, 1.e-3));
+    CHECK(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0, 0) <
+          1.e-5);
+    CHECK(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0, 1) >
+          1.e-5);
+    CHECK(scalingFactor == Catch::Approx(1.875).margin(1.e-3));
     auto conformer2 = new Conformer(*conformer1);
     noradrenalineMJCopy->addConformer(conformer2, true);
     auto bond10_11Conf0 = conformer0.getAtomPos(11) - conformer0.getAtomPos(10);
-    TEST_ASSERT(RDKit::feq(bond10_11Conf0.x, 0.825, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond10_11Conf0.y, 0.0, 1.e-3));
+    CHECK(bond10_11Conf0.x == Catch::Approx(0.825).margin(1.e-3));
+    CHECK(bond10_11Conf0.y == Catch::Approx(0.0).margin(1.e-3));
     auto bond10_11Conf1 =
         conformer1->getAtomPos(11) - conformer1->getAtomPos(10);
-    TEST_ASSERT(RDKit::feq(bond10_11Conf1.x, 1.513, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond10_11Conf1.y, -0.321, 1.e-3));
+    CHECK(bond10_11Conf1.x == Catch::Approx(1.513).margin(1.e-3));
+    CHECK(bond10_11Conf1.y == Catch::Approx(-0.321).margin(1.e-3));
     RDDepict::straightenDepiction(*noradrenalineMJCopy, 1);
     bond10_11Conf1 = conformer1->getAtomPos(11) - conformer1->getAtomPos(10);
-    TEST_ASSERT(RDKit::feq(bond10_11Conf1.x, 1.340, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond10_11Conf1.y, -0.773, 1.e-3));
+    CHECK(bond10_11Conf1.x == Catch::Approx(1.340).margin(1.e-3));
+    CHECK(bond10_11Conf1.y == Catch::Approx(-0.773).margin(1.e-3));
     auto bond4_11Conf1 = conformer1->getAtomPos(11) - conformer1->getAtomPos(4);
-    TEST_ASSERT(RDKit::feq(bond4_11Conf1.x, 0.0, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond4_11Conf1.y, 1.547, 1.e-3));
+    CHECK(bond4_11Conf1.x == Catch::Approx(0.0).margin(1.e-3));
+    CHECK(bond4_11Conf1.y == Catch::Approx(1.547).margin(1.e-3));
     RDDepict::straightenDepiction(*noradrenalineMJCopy, 2, true);
     auto bond10_11Conf2 =
         conformer2->getAtomPos(11) - conformer2->getAtomPos(10);
-    TEST_ASSERT(RDKit::feq(bond10_11Conf2.x, 1.547, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond10_11Conf2.y, 0.0, 1.e-3));
+    CHECK(bond10_11Conf2.x == Catch::Approx(1.547).margin(1.e-3));
+    CHECK(bond10_11Conf2.y == Catch::Approx(0.0).margin(1.e-3));
     auto bond4_11Conf2 = conformer2->getAtomPos(11) - conformer2->getAtomPos(4);
-    TEST_ASSERT(RDKit::feq(bond4_11Conf2.x, -0.773, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond4_11Conf2.y, 1.339, 1.e-3));
+    CHECK(bond4_11Conf2.x == Catch::Approx(-0.773).margin(1.e-3));
+    CHECK(bond4_11Conf2.y == Catch::Approx(1.339).margin(1.e-3));
   }
   {
     auto noradrenalineMJCopy =
@@ -1647,29 +1628,29 @@ M  END)RES"_ctab;
     noradrenalineMJCopy->addConformer(conformer1, true);
     auto scalingFactor =
         RDDepict::normalizeDepiction(*noradrenalineMJCopy, 1, -1);
-    TEST_ASSERT(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0,
-                                  0) < 1.e-5);
-    TEST_ASSERT(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0,
-                                  1) > 1.e-5);
-    TEST_ASSERT(RDKit::feq(scalingFactor, 1.875, 1.e-3));
+    CHECK(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0, 0) <
+          1.e-5);
+    CHECK(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0, 1) >
+          1.e-5);
+    CHECK(scalingFactor == Catch::Approx(1.875).margin(1.e-3));
     auto conformer2 = new Conformer(*conformer1);
     noradrenalineMJCopy->addConformer(conformer2, true);
     auto bond10_11Conf0 = conformer0.getAtomPos(11) - conformer0.getAtomPos(10);
-    TEST_ASSERT(RDKit::feq(bond10_11Conf0.x, 0.825, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond10_11Conf0.y, 0.0, 1.e-3));
+    CHECK(bond10_11Conf0.x == Catch::Approx(0.825).margin(1.e-3));
+    CHECK(bond10_11Conf0.y == Catch::Approx(0.0).margin(1.e-3));
     auto bond10_11Conf1 =
         conformer1->getAtomPos(11) - conformer1->getAtomPos(10);
-    TEST_ASSERT(RDKit::feq(bond10_11Conf1.x, 0.321, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond10_11Conf1.y, 1.513, 1.e-3));
+    CHECK(bond10_11Conf1.x == Catch::Approx(0.321).margin(1.e-3));
+    CHECK(bond10_11Conf1.y == Catch::Approx(1.513).margin(1.e-3));
     RDDepict::straightenDepiction(*noradrenalineMJCopy, 1);
     bond10_11Conf1 = conformer1->getAtomPos(11) - conformer1->getAtomPos(10);
-    TEST_ASSERT(RDKit::feq(bond10_11Conf1.x, 0.0, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond10_11Conf1.y, 1.547, 1.e-3));
+    CHECK(bond10_11Conf1.x == Catch::Approx(0.0).margin(1.e-3));
+    CHECK(bond10_11Conf1.y == Catch::Approx(1.547).margin(1.e-3));
     RDDepict::straightenDepiction(*noradrenalineMJCopy, 2, true);
     auto bond10_11Conf2 =
         conformer2->getAtomPos(11) - conformer2->getAtomPos(10);
-    TEST_ASSERT(RDKit::feq(bond10_11Conf2.x, bond10_11Conf1.x, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond10_11Conf2.y, bond10_11Conf1.y, 1.e-3));
+    CHECK(bond10_11Conf2.x == Catch::Approx(bond10_11Conf1.x).margin(1.e-3));
+    CHECK(bond10_11Conf2.y == Catch::Approx(bond10_11Conf1.y).margin(1.e-3));
   }
   {
     auto noradrenalineMJCopy =
@@ -1679,40 +1660,40 @@ M  END)RES"_ctab;
     noradrenalineMJCopy->addConformer(conformer1, true);
     auto scalingFactor =
         RDDepict::normalizeDepiction(*noradrenalineMJCopy, 1, 0, 3.0);
-    TEST_ASSERT(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0,
-                                  0) < 1.e-5);
-    TEST_ASSERT(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0,
-                                  1) > 1.e-5);
-    TEST_ASSERT(RDKit::feq(scalingFactor, 3.0, 1.e-3));
+    CHECK(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0, 0) <
+          1.e-5);
+    CHECK(MolAlign::CalcRMS(*noradrenalineMJ, *noradrenalineMJCopy, 0, 1) >
+          1.e-5);
+    CHECK(scalingFactor == Catch::Approx(3.0).margin(1.e-3));
     auto conformer2 = new Conformer(*conformer1);
     noradrenalineMJCopy->addConformer(conformer2, true);
     auto conformer3 = new Conformer(*conformer1);
     noradrenalineMJCopy->addConformer(conformer3, true);
     auto bond10_11Conf0 = conformer0.getAtomPos(11) - conformer0.getAtomPos(10);
-    TEST_ASSERT(RDKit::feq(bond10_11Conf0.x, 0.825, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond10_11Conf0.y, 0.0, 1.e-3));
+    CHECK(bond10_11Conf0.x == Catch::Approx(0.825).margin(1.e-3));
+    CHECK(bond10_11Conf0.y == Catch::Approx(0.0).margin(1.e-3));
     auto bond10_11Conf1 =
         conformer1->getAtomPos(11) - conformer1->getAtomPos(10);
-    TEST_ASSERT(RDKit::feq(bond10_11Conf1.x, 2.475, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond10_11Conf1.y, 0.0, 1.e-3));
+    CHECK(bond10_11Conf1.x == Catch::Approx(2.475).margin(1.e-3));
+    CHECK(bond10_11Conf1.y == Catch::Approx(0.0).margin(1.e-3));
     RDDepict::straightenDepiction(*noradrenalineMJCopy, 1);
     bond10_11Conf1 = conformer1->getAtomPos(11) - conformer1->getAtomPos(10);
-    TEST_ASSERT(RDKit::feq(bond10_11Conf1.x, 2.143, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond10_11Conf1.y, -1.237, 1.e-3));
+    CHECK(bond10_11Conf1.x == Catch::Approx(2.143).margin(1.e-3));
+    CHECK(bond10_11Conf1.y == Catch::Approx(-1.237).margin(1.e-3));
     auto bond4_11Conf1 = conformer1->getAtomPos(11) - conformer1->getAtomPos(4);
-    TEST_ASSERT(RDKit::feq(bond4_11Conf1.x, 0.0, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond4_11Conf1.y, 2.475, 1.e-3));
+    CHECK(bond4_11Conf1.x == Catch::Approx(0.0).margin(1.e-3));
+    CHECK(bond4_11Conf1.y == Catch::Approx(2.475).margin(1.e-3));
     RDDepict::straightenDepiction(*noradrenalineMJCopy, 2, true);
     auto bond10_11Conf2 =
         conformer2->getAtomPos(11) - conformer2->getAtomPos(10);
     auto bond10_11Conf3 =
         conformer3->getAtomPos(11) - conformer3->getAtomPos(10);
-    TEST_ASSERT(RDKit::feq(bond10_11Conf2.x, bond10_11Conf3.x, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond10_11Conf2.y, bond10_11Conf3.y, 1.e-3));
+    CHECK(bond10_11Conf2.x == Catch::Approx(bond10_11Conf3.x).margin(1.e-3));
+    CHECK(bond10_11Conf2.y == Catch::Approx(bond10_11Conf3.y).margin(1.e-3));
     auto bond4_11Conf2 = conformer2->getAtomPos(11) - conformer2->getAtomPos(4);
     auto bond4_11Conf3 = conformer3->getAtomPos(11) - conformer3->getAtomPos(4);
-    TEST_ASSERT(RDKit::feq(bond4_11Conf2.x, bond4_11Conf3.x, 1.e-3));
-    TEST_ASSERT(RDKit::feq(bond4_11Conf2.y, bond4_11Conf3.y, 1.e-3));
+    CHECK(bond4_11Conf2.x == Catch::Approx(bond4_11Conf3.x).margin(1.e-3));
+    CHECK(bond4_11Conf2.y == Catch::Approx(bond4_11Conf3.y).margin(1.e-3));
   }
   {
     auto zeroCoordCTab = R"RES(
@@ -1735,8 +1716,8 @@ M  END
 )RES";
     std::unique_ptr<RWMol> zeroCoordBenzene(MolBlockToMol(zeroCoordCTab));
     auto res = RDDepict::normalizeDepiction(*zeroCoordBenzene);
-    TEST_ASSERT(res < 0.);
-    TEST_ASSERT(MolToMolBlock(*zeroCoordBenzene) == zeroCoordCTab);
+    CHECK(res < 0.);
+    CHECK(MolToMolBlock(*zeroCoordBenzene) == zeroCoordCTab);
   }
   {
     // cyclopentadiene which is already straight should not be biased
@@ -1763,8 +1744,8 @@ M  END
     std::unique_ptr<RWMol> cpSittingOnHorizontalBondCopy(
         new RWMol(*cpSittingOnHorizontalBond));
     RDDepict::straightenDepiction(*cpSittingOnHorizontalBond);
-    TEST_ASSERT(MolAlign::CalcRMS(*cpSittingOnHorizontalBond,
-                                  *cpSittingOnHorizontalBondCopy) < 1.e-3);
+    CHECK(MolAlign::CalcRMS(*cpSittingOnHorizontalBond,
+                            *cpSittingOnHorizontalBondCopy) < 1.e-3);
     RDGeom::Transform3D trans;
     // rotate by 90 degrees
     trans.SetRotation(0.5 * M_PI, RDGeom::Z_Axis);
@@ -1772,16 +1753,12 @@ M  END
                                       trans);
     cpSittingOnHorizontalBondCopy.reset(new RWMol(*cpSittingOnHorizontalBond));
     RDDepict::straightenDepiction(*cpSittingOnHorizontalBond);
-    TEST_ASSERT(MolAlign::CalcRMS(*cpSittingOnHorizontalBond,
-                                  *cpSittingOnHorizontalBondCopy) < 1.e-3);
+    CHECK(MolAlign::CalcRMS(*cpSittingOnHorizontalBond,
+                            *cpSittingOnHorizontalBondCopy) < 1.e-3);
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
 }
 
-void testValidRingSystemTemplates() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Test that ring system templates are valid "
-      << std::endl;
+TEST_CASE("testValidRingSystemTemplates", "[Depictor]") {
   for (auto &smarts : TEMPLATE_SMARTS) {
     std::unique_ptr<ROMol> mol{SmartsToMol(smarts)};
     // Initialize ring info using symmetrizeSSSR to match depictor ring counting
@@ -1789,213 +1766,4 @@ void testValidRingSystemTemplates() {
     RDKit::MolOps::symmetrizeSSSR(*mol, arings);
     RDDepict::CoordinateTemplates::assertValidTemplate(*mol, smarts);
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
-}
-
-int main() {
-#ifdef RDK_BUILD_COORDGEN_SUPPORT
-  RDDepict::preferCoordGen = false;
-#endif
-
-  RDLog::InitLogs();
-  boost::logging::enable_logs("rdApp.info");
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   test1 \n";
-  test1();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   testCollisions \n";
-  testCollisions();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   testAddHs \n";
-  testAddHs();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   test198 \n";
-  testIssue198();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   test2 \n";
-  test2();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   test3 \n";
-  test3();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   test4 \n";
-  test4();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   tempTest \n";
-  tempTest();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Issue248 \n";
-  testIssue248();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test Queries \n";
-  testQueries();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test crashes associated with RemoveHs \n";
-  testRemoveHsCrash();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test Issue 2091304\n";
-  testIssue2091304();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test Issue 2821647\n";
-  testIssue2821647();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test Issue 2948402\n";
-  testIssue2948402();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test Issue 2995724\n";
-  testIssue2995724();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Testing a change of the depictor bond length\n";
-  testBondLengthChange();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test Issue 3122141\n";
-  testIssue3122141();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test Issue 3135833\n";
-  testIssue3135833();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test Issue 3487469\n";
-  testIssue3487469();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test GitHub Issue 8\n";
-  testGitHubIssue8();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test GitHub Issue 78\n";
-  testGitHubIssue78();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test GitHub Issue 910\n";
-  testGitHubIssue910();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test GitHub Issue 1073\n";
-  testGitHubIssue1073();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   testConstrainedCoords\n";
-  testConstrainedCoords();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog)
-      << "   Test GitHub Issue 1112: Bad coordinate generation for H2\n";
-  testGitHubIssue1112();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test Issue 2303566\n";
-  testIssue2303566();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  BOOST_LOG(rdInfoLog) << "   Test GitHub Issue 1286: "
-                          "GenerateDepictionMatching2DStructure isn't matching "
-                          "2D structure\n";
-  testGitHubIssue1286();
-  BOOST_LOG(rdInfoLog)
-      << "***********************************************************\n";
-  testGithub1691();
-  testGithub2027();
-  testGenerate2DDepictionRefPatternMatchVect();
-  testGenerate2DDepictionAllowRGroupsOrig();
-  testGenerate2DDepictionAllowRGroups();
-  testNormalizeStraighten();
-  testValidRingSystemTemplates();
-
-  return (0);
 }

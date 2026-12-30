@@ -8,6 +8,7 @@
 //  of the RDKit source tree.
 //
 
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/test.h>
 #include <RDGeneral/utils.h>
 #include <RDGeneral/Invariant.h>
@@ -37,9 +38,9 @@
 
 #include <regex>
 
-// if 0, turns off a lot of the FREETYPE TEST_ASSERT checks
+// if 0, turns off a lot of the FREETYPE CHECK checks
 // because sometimes you want to look at all the pictures first.
-#define DO_TEST_ASSERT 1
+#define DO_CHECK 1
 
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
 static const std::map<std::string, std::hash_result_t> SVG_HASHES = {
@@ -394,7 +395,7 @@ void test1() {
   std::cout << " ----------------- Test 1" << std::endl;
   {
     auto m = "CO[C@@H](O)C1=C(O[C@H](F)Cl)C(C#N)=C1ONNC[NH3+]"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     std::ofstream outs("test1_1.svg");
@@ -409,21 +410,21 @@ void test1() {
     // make sure this works with the stringstream too:
     std::string smiles = "CO[C@@H](O)C1=C(O[C@H](F)Cl)C=C1ONNC[NH3+]";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     MolDraw2DSVG drawer(300, 300);
     drawer.drawMolecule(*m);
     drawer.finishDrawing();
     std::string text = drawer.getDrawingText();
-    TEST_ASSERT(text.find("<svg") != std::string::npos);
-    TEST_ASSERT(text.find("</svg>") != std::string::npos);
+    CHECK(text.find("<svg") != std::string::npos);
+    CHECK(text.find("</svg>") != std::string::npos);
     delete m;
   }
   {
     std::string smiles = "Cc1c(C(=O)NCCO)[n+](=O)c2ccccc2n1[O-]";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     std::ofstream outs("test1_2.svg");
@@ -438,7 +439,7 @@ void test1() {
   {
     std::string smiles = "Cc1c(C(=O)NCCO)[n+](=O)c2ccccc2n1[O-]";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     std::ofstream outs("test1_3.svg");
@@ -457,7 +458,7 @@ void test1() {
   {
     std::string smiles = "CO[C@@H](O)C1=C(O[C@H](F)Cl)C(C#N)=C1ONNC[NH3+]";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     std::ofstream outs("test1_4.svg");
@@ -477,7 +478,7 @@ void test1() {
     std::string smiles =
         "CN1CC[C@]23c4c5ccc(O)c4O[C@H]2[C@@H](O)C=C[C@H]3[C@H]1C5";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::unique_ptr<ROMol> romol(MolOps::removeAllHs(*m));
     RDDepict::compute2DCoords(*romol);
     Chirality::wedgeMolBonds(*romol, &(romol->getConformer()));
@@ -498,7 +499,7 @@ void test1() {
     std::string smiles = "C[NH+](C)CCC";
     std::string nameBase = "test1_6";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     MolDraw2DSVG drawer(300, 300);
@@ -515,7 +516,7 @@ void test1() {
   {
     // check that splitBonds is working
     auto m = "c1ccncc1COC"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     std::ofstream outs("test1_7.svg");
@@ -543,10 +544,10 @@ void test1() {
       return count;
     };
     // this is a double bond
-    TEST_ASSERT(countSubstring(txt, "class='bond-1 atom-1'") == 2);
-    TEST_ASSERT(countSubstring(txt, "class='bond-1 atom-2'") == 2);
+    CHECK((countSubstring(txt, "class='bond-1 atom-1'") == 2));
+    CHECK((countSubstring(txt, "class='bond-1 atom-2'") == 2));
     // this is how it would be if splitBonds wasn't working.
-    TEST_ASSERT(countSubstring(txt, "class='bond-1 atom-1 atom-2'") == 0);
+    CHECK((countSubstring(txt, "class='bond-1 atom-1 atom-2'") == 0));
     check_file_hash("test1_7.svg");
   }
   std::cout << " Done" << std::endl;
@@ -560,7 +561,7 @@ void test2() {
   {
     std::string smiles = "CO[C@@H](O)C1=C(O[C@H](F)Cl)C(C#N)=C1ONNC[NH3+]";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     WedgeMolBonds(*m, &(m->getConformer()));
 
@@ -575,7 +576,7 @@ void test2() {
   {
     std::string smiles = "Cc1c(C(=O)NCCO)[n+](=O)c2ccccc2n1[O-]";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     WedgeMolBonds(*m, &(m->getConformer()));
 
@@ -584,7 +585,7 @@ void test2() {
     drawer.finishDrawing();
 
     std::string drawing = drawer.getDrawingText();
-    TEST_ASSERT(drawing.size() > 0);
+    CHECK(drawing.size() > 0);
     std::ofstream ofs("test2_2.png");
     ofs.write(drawing.c_str(), drawing.size());
     check_file_hash("test2_2.png");
@@ -594,7 +595,7 @@ void test2() {
     // ensure we still work with a client-provided drawing context
     std::string smiles = "Cc1c(C(=O)NCCO)[n+](=O)c2ccccc2n1[O-]";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     WedgeMolBonds(*m, &(m->getConformer()));
 
@@ -629,7 +630,7 @@ void test3() {
     std::string smiles = "C1CC1CC1ON1";
     std::string nameBase = "test3_1";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     static const int ha[] = {0, 3, 4, 5};
@@ -668,7 +669,7 @@ void test3() {
     std::string smiles = "C1CC1CC1ON1";
     std::string nameBase = "test3_2";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     static const int ha[] = {0, 3, 4, 5};
@@ -700,7 +701,7 @@ void test3() {
     std::string smiles = "Cc1c(C(=O)NCCO)[n+](=O)c2ccccc2n1[O-]";
     std::string nameBase = "test3_3";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     static const int ha[] = {11, 12, 13, 14, 15, 16};
@@ -735,7 +736,7 @@ void test3() {
     std::string smiles = "Cc1c(C(=O)NCCO)[n+](=O)c2ccccc2n1[O-]";
     std::string nameBase = "test3_4";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     static const int ha[] = {11, 12, 13, 14, 15, 16, 3};
@@ -775,7 +776,7 @@ void test3() {
         "CCOC(=O)Nc1ccc(SCC2COC(Cn3ccnc3)(c3ccc(Cl)cc3Cl)O2)cc1";
     std::string nameBase = "test3_5";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
 
@@ -815,7 +816,7 @@ void test3() {
         "CCOC(=O)Nc1ccc(SCC2COC(Cn3ccnc3)(c3ccc(Cl)cc3Cl)O2)cc1";
     std::string nameBase = "test3_6";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
 
@@ -855,7 +856,7 @@ void test3() {
         "CCOC(=O)Nc1ccc(SCC2COC(Cn3ccnc3)(c3ccc(Cl)cc3Cl)O2)cc1";
     std::string nameBase = "test3_7";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
 
@@ -904,7 +905,7 @@ void test4() {
     fName += "/clash.mol";
     ROMol *m = MolFileToMol(fName);
     std::string nameBase = "test4_1";
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
 #ifdef RDK_BUILD_CAIRO_SUPPORT
     {
@@ -936,7 +937,7 @@ void test5() {
     std::string smiles = "*c1cc(*)cc(*)c1";
     std::string nameBase = "test5_1";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     MolDrawOptions options;
@@ -968,7 +969,7 @@ void test5() {
     std::string smiles = "*C";
     std::string nameBase = "test5_2";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m, nullptr, true);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     MolDrawOptions options;
@@ -999,7 +1000,7 @@ void test5() {
     std::string smiles = "CC(F)(Cl)Br";
     std::string nameBase = "test5_3";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     m->getBondBetweenAtoms(1, 2)->setBondDir(Bond::UNKNOWN);
     RDDepict::compute2DCoords(*m, nullptr, true);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
@@ -1047,7 +1048,7 @@ void runblock(const std::vector<ROMol *> &mols,
       drawer.drawMolecule(*mol);
       drawer.finishDrawing();
       std::string text = drawer.getDrawingText();
-      TEST_ASSERT(text == refData[i]);
+      CHECK(text == refData[i]);
     }
   }
 }
@@ -1080,8 +1081,8 @@ void testMultiThreaded() {
     drawer.drawMolecule(*(mols[i]));
     drawer.finishDrawing();
     refData[i] = drawer.getDrawingText();
-    TEST_ASSERT(refData[i].find("<svg") != std::string::npos);
-    TEST_ASSERT(refData[i].find("</svg>") != std::string::npos);
+    CHECK(refData[i].find("<svg") != std::string::npos);
+    CHECK(refData[i].find("</svg>") != std::string::npos);
   }
 
   std::vector<std::future<void>> tg;
@@ -1111,7 +1112,7 @@ void test6() {
     std::string smiles = "CC[13CH2][CH2:7][CH-]C[15NH2+]C";
     std::string nameBase = "test6_1";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     MolDraw2DSVG drawer(300, 300);
@@ -1120,7 +1121,7 @@ void test6() {
     std::string txt = drawer.getDrawingText();
     std::ofstream outs(nameBase + ".svg");
     outs << txt;
-    // TEST_ASSERT(txt.find("<svg")!=std::string::npos);
+    // CHECK(txt.find("<svg")!=std::string::npos);
     outs.flush();
     outs.close();
     outs.close();
@@ -1130,54 +1131,50 @@ void test6() {
   {
     auto m = "[C]1[C][C][CH][CH][CH]1"_smiles;
     std::string nameBase = "test6_2";
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     MolDraw2DSVG drawer(300, 300);
     drawer.drawMolecule(*m);
     drawer.finishDrawing();
     std::string txt = drawer.getDrawingText();
-    TEST_ASSERT(txt.find("<svg") != std::string::npos);
+    CHECK(txt.find("<svg") != std::string::npos);
     std::ofstream outs(nameBase + ".svg");
     outs << txt;
     outs.close();
     // start of bond-0
-#if DO_TEST_ASSERT
-    TEST_ASSERT(
-        txt.find("<path class='bond-0 atom-0 atom-1' d='M 268.9,152.0") !=
-        std::string::npos);
+#if DO_CHECK
+    CHECK((txt.find("<path class='bond-0 atom-0 atom-1' d='M 268.9,152.0") !=
+        std::string::npos));
     // start of first radical spot
-    TEST_ASSERT(
-        txt.find("<path class='atom-0' d='M 282.9,156.0 L 282.9,156.2") !=
-        std::string::npos);
+    CHECK((txt.find("<path class='atom-0' d='M 282.9,156.0 L 282.9,156.2") !=
+        std::string::npos));
 #endif
     check_file_hash(nameBase + ".svg");
   }
   {
     auto m = "N[C]"_smiles;
     std::string nameBase = "test6_3";
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     MolDraw2DSVG drawer(300, 300);
     drawer.drawMolecule(*m);
     drawer.finishDrawing();
     std::string txt = drawer.getDrawingText();
-    TEST_ASSERT(txt.find("<svg") != std::string::npos);
+    CHECK(txt.find("<svg") != std::string::npos);
     std::ofstream outs(nameBase + ".svg");
     outs << txt;
     outs.close();
     // start of bond-0
-#if DO_TEST_ASSERT
+#if DO_CHECK
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-    TEST_ASSERT(
-        txt.find("<path class='bond-0 atom-0 atom-1' d='M 186.8,118.4") !=
-        std::string::npos);
+    CHECK((txt.find("<path class='bond-0 atom-0 atom-1' d='M 186.8,118.4") !=
+        std::string::npos));
     // start of first radical spot
-    TEST_ASSERT(txt.find("<path class='atom-1' d='M 43.8,190.3 L 43.8,190.4") !=
-                std::string::npos);
+    CHECK((txt.find("<path class='atom-1' d='M 43.8,190.3 L 43.8,190.4") !=
+                std::string::npos));
 #else
-    TEST_ASSERT(
-        txt.find("<path class='bond-0 atom-0 atom-1' d='M 186.5,117.8") !=
-        std::string::npos);
+    CHECK((txt.find("<path class='bond-0 atom-0 atom-1' d='M 186.5,117.8") !=
+        std::string::npos));
     // start of first radical spot
 
 #endif
@@ -1192,7 +1189,7 @@ void test7() {
   std::cout << " ----------------- Test 7 (backgrounds)" << std::endl;
   std::string smiles = "CCC";
   ROMol *m = SmilesToMol(smiles);
-  TEST_ASSERT(m);
+  REQUIRE(m);
   RDDepict::compute2DCoords(*m);
   {
     std::string nameBase = "test7_1";
@@ -1206,8 +1203,8 @@ void test7() {
     outs.flush();
     outs.close();
     check_file_hash(nameBase + ".svg");
-    TEST_ASSERT(txt.find("<svg") != std::string::npos);
-    TEST_ASSERT(txt.find("<rect") == std::string::npos);
+    CHECK(txt.find("<svg") != std::string::npos);
+    CHECK(txt.find("<rect") == std::string::npos);
   }
 #ifdef RDK_BUILD_CAIRO_SUPPORT
   {
@@ -1232,9 +1229,9 @@ void test7() {
     outs.flush();
     outs.close();
     check_file_hash(nameBase + ".svg");
-    TEST_ASSERT(txt.find("<svg") != std::string::npos);
-    TEST_ASSERT(txt.find("<rect") != std::string::npos);
-    TEST_ASSERT(txt.find("fill:#CCCCCC") != std::string::npos);
+    CHECK(txt.find("<svg") != std::string::npos);
+    CHECK(txt.find("<rect") != std::string::npos);
+    CHECK(txt.find("fill:#CCCCCC") != std::string::npos);
   }
 #ifdef RDK_BUILD_CAIRO_SUPPORT
   {
@@ -1256,71 +1253,71 @@ void test8PrepareMolForDrawing() {
   {
     std::string smiles = "c1ccccc1[C@H](F)Cl";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     {
       RWMol nm(*m);
-      TEST_ASSERT(nm.getNumAtoms() == 9)
+      CHECK(nm.getNumAtoms() == 9);
       MolDraw2DUtils::prepareMolForDrawing(nm);
-      TEST_ASSERT(nm.getNumAtoms() == 9);  // this is a test for github #982
-      TEST_ASSERT(nm.getNumConformers() == 1);
-      TEST_ASSERT(!nm.getConformer().is3D());
-      TEST_ASSERT(nm.getBondBetweenAtoms(0, 1)->getBondType() !=
-                  Bond::AROMATIC);
-      TEST_ASSERT(nm.getBondBetweenAtoms(0, 1)->getIsAromatic());
-      TEST_ASSERT(nm.getBondBetweenAtoms(6, 7)->getBondType() == Bond::SINGLE);
-      TEST_ASSERT(nm.getBondBetweenAtoms(6, 7)->getBondDir() ==
-                  Bond::BEGINWEDGE);
+      CHECK(nm.getNumAtoms() == 9);  // this is a test for github #982
+      CHECK(nm.getNumConformers() == 1);
+      CHECK(!nm.getConformer().is3D());
+      CHECK((nm.getBondBetweenAtoms(0, 1)->getBondType() !=
+                  Bond::AROMATIC));
+      CHECK((nm.getBondBetweenAtoms(0, 1)->getIsAromatic()));
+      CHECK((nm.getBondBetweenAtoms(6, 7)->getBondType() == Bond::SINGLE));
+      CHECK((nm.getBondBetweenAtoms(6, 7)->getBondDir() ==
+                  Bond::BEGINWEDGE));
 
       // make sure we can do it again:
       MolDraw2DUtils::prepareMolForDrawing(nm);
-      TEST_ASSERT(nm.getNumAtoms() == 9);
-      TEST_ASSERT(nm.getNumConformers() == 1);
-      TEST_ASSERT(nm.getBondBetweenAtoms(0, 1)->getBondType() !=
-                  Bond::AROMATIC);
-      TEST_ASSERT(nm.getBondBetweenAtoms(0, 1)->getIsAromatic());
+      CHECK(nm.getNumAtoms() == 9);
+      CHECK(nm.getNumConformers() == 1);
+      CHECK((nm.getBondBetweenAtoms(0, 1)->getBondType() !=
+                  Bond::AROMATIC));
+      CHECK((nm.getBondBetweenAtoms(0, 1)->getIsAromatic()));
     }
     {
       RWMol nm(*m);
-      TEST_ASSERT(nm.getNumAtoms() == 9)
+      CHECK(nm.getNumAtoms() == 9);
       MolDraw2DUtils::prepareMolForDrawing(nm, false);
-      TEST_ASSERT(nm.getNumAtoms() == 9);
-      TEST_ASSERT(nm.getNumConformers() == 1);
-      TEST_ASSERT(nm.getBondBetweenAtoms(0, 1)->getBondType() ==
-                  Bond::AROMATIC);
-      TEST_ASSERT(nm.getBondBetweenAtoms(0, 1)->getIsAromatic());
+      CHECK(nm.getNumAtoms() == 9);
+      CHECK(nm.getNumConformers() == 1);
+      CHECK((nm.getBondBetweenAtoms(0, 1)->getBondType() ==
+                  Bond::AROMATIC));
+      CHECK((nm.getBondBetweenAtoms(0, 1)->getIsAromatic()));
     }
     {
       RWMol nm(*m);
-      TEST_ASSERT(nm.getNumAtoms() == 9)
+      CHECK(nm.getNumAtoms() == 9);
       MolDraw2DUtils::prepareMolForDrawing(nm, false, false);
-      TEST_ASSERT(nm.getNumAtoms() == 9);
-      TEST_ASSERT(nm.getNumConformers() == 1);
-      TEST_ASSERT(nm.getBondBetweenAtoms(0, 1)->getBondType() ==
-                  Bond::AROMATIC);
-      TEST_ASSERT(nm.getBondBetweenAtoms(0, 1)->getIsAromatic());
+      CHECK(nm.getNumAtoms() == 9);
+      CHECK(nm.getNumConformers() == 1);
+      CHECK((nm.getBondBetweenAtoms(0, 1)->getBondType() ==
+                  Bond::AROMATIC));
+      CHECK((nm.getBondBetweenAtoms(0, 1)->getIsAromatic()));
     }
     {
       RWMol nm(*m);
-      TEST_ASSERT(nm.getNumAtoms() == 9)
+      CHECK(nm.getNumAtoms() == 9);
       MolDraw2DUtils::prepareMolForDrawing(nm, false, true);
-      TEST_ASSERT(nm.getNumAtoms() == 9);
-      TEST_ASSERT(nm.getNumConformers() == 1);
-      TEST_ASSERT(nm.getBondBetweenAtoms(0, 1)->getBondType() ==
-                  Bond::AROMATIC);
-      TEST_ASSERT(nm.getBondBetweenAtoms(0, 1)->getIsAromatic());
+      CHECK(nm.getNumAtoms() == 9);
+      CHECK(nm.getNumConformers() == 1);
+      CHECK((nm.getBondBetweenAtoms(0, 1)->getBondType() ==
+                  Bond::AROMATIC));
+      CHECK((nm.getBondBetweenAtoms(0, 1)->getIsAromatic()));
     }
 
     {
       RWMol nm(*m);
-      TEST_ASSERT(nm.getNumAtoms() == 9)
+      CHECK(nm.getNumAtoms() == 9);
       MolDraw2DUtils::prepareMolForDrawing(nm, true, true, false);
-      TEST_ASSERT(nm.getNumAtoms() == 9);
-      TEST_ASSERT(nm.getNumConformers() == 1);
-      TEST_ASSERT(nm.getBondBetweenAtoms(0, 1)->getBondType() !=
-                  Bond::AROMATIC);
-      TEST_ASSERT(nm.getBondBetweenAtoms(0, 1)->getIsAromatic());
-      TEST_ASSERT(nm.getBondBetweenAtoms(6, 7)->getBondType() == Bond::SINGLE);
-      TEST_ASSERT(nm.getBondBetweenAtoms(6, 7)->getBondDir() == Bond::NONE);
+      CHECK(nm.getNumAtoms() == 9);
+      CHECK(nm.getNumConformers() == 1);
+      CHECK((nm.getBondBetweenAtoms(0, 1)->getBondType() !=
+                  Bond::AROMATIC));
+      CHECK((nm.getBondBetweenAtoms(0, 1)->getIsAromatic()));
+      CHECK((nm.getBondBetweenAtoms(6, 7)->getBondType() == Bond::SINGLE));
+      CHECK((nm.getBondBetweenAtoms(6, 7)->getBondDir() == Bond::NONE));
     }
 
     {
@@ -1328,15 +1325,15 @@ void test8PrepareMolForDrawing() {
       RWMol nm(*m);
       RDDepict::compute2DCoords(nm);
       nm.getConformer().set3D(true);  // it's not really, we're cheating
-      TEST_ASSERT(nm.getNumAtoms() == 9)
+      CHECK(nm.getNumAtoms() == 9);
       MolDraw2DUtils::prepareMolForDrawing(nm);
-      TEST_ASSERT(nm.getNumAtoms() == 9);
-      TEST_ASSERT(nm.getNumConformers() == 1);  // we have a conformer anyway
-      TEST_ASSERT(nm.getConformer().is3D());
+      CHECK(nm.getNumAtoms() == 9);
+      CHECK(nm.getNumConformers() == 1);  // we have a conformer anyway
+      CHECK(nm.getConformer().is3D());
 
       // but if we do force, it blows out that conformer:
       MolDraw2DUtils::prepareMolForDrawing(nm, true, true, true, true);
-      TEST_ASSERT(!nm.getConformer().is3D());
+      CHECK(!nm.getConformer().is3D());
     }
 
     delete m;
@@ -1344,35 +1341,35 @@ void test8PrepareMolForDrawing() {
   {
     std::string smiles = "C1CC[C@H]2NCCCC2C1";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     {
       RWMol nm(*m);
-      TEST_ASSERT(nm.getNumAtoms() == 10)
+      CHECK(nm.getNumAtoms() == 10);
       MolDraw2DUtils::prepareMolForDrawing(nm);
-      TEST_ASSERT(nm.getNumAtoms() == 11);
-      TEST_ASSERT(nm.getNumConformers() == 1);
-      TEST_ASSERT(!nm.getConformer().is3D());
-      TEST_ASSERT(nm.getBondBetweenAtoms(3, 10)->getBondType() == Bond::SINGLE);
-      TEST_ASSERT(nm.getBondBetweenAtoms(3, 10)->getBondDir() ==
-                  Bond::BEGINWEDGE);
+      CHECK(nm.getNumAtoms() == 11);
+      CHECK(nm.getNumConformers() == 1);
+      CHECK(!nm.getConformer().is3D());
+      CHECK((nm.getBondBetweenAtoms(3, 10)->getBondType() == Bond::SINGLE));
+      CHECK((nm.getBondBetweenAtoms(3, 10)->getBondDir() ==
+                  Bond::BEGINWEDGE));
 
       // make sure we can do it again:
       MolDraw2DUtils::prepareMolForDrawing(nm);
-      TEST_ASSERT(nm.getNumAtoms() == 11);
-      TEST_ASSERT(nm.getNumConformers() == 1);
-      TEST_ASSERT(nm.getBondBetweenAtoms(3, 10)->getBondType() == Bond::SINGLE);
-      TEST_ASSERT(nm.getBondBetweenAtoms(3, 10)->getBondDir() ==
-                  Bond::BEGINWEDGE);
+      CHECK(nm.getNumAtoms() == 11);
+      CHECK(nm.getNumConformers() == 1);
+      CHECK((nm.getBondBetweenAtoms(3, 10)->getBondType() == Bond::SINGLE));
+      CHECK((nm.getBondBetweenAtoms(3, 10)->getBondDir() ==
+                  Bond::BEGINWEDGE));
     }
     {
       RWMol nm(*m);
-      TEST_ASSERT(nm.getNumAtoms() == 10)
+      CHECK(nm.getNumAtoms() == 10);
       MolDraw2DUtils::prepareMolForDrawing(nm, false, false);
-      TEST_ASSERT(nm.getNumAtoms() == 10);
-      TEST_ASSERT(nm.getNumConformers() == 1);
-      TEST_ASSERT(nm.getBondBetweenAtoms(3, 2)->getBondType() == Bond::SINGLE);
-      TEST_ASSERT(nm.getBondBetweenAtoms(3, 2)->getBondDir() ==
-                  Bond::BEGINDASH);
+      CHECK(nm.getNumAtoms() == 10);
+      CHECK(nm.getNumConformers() == 1);
+      CHECK((nm.getBondBetweenAtoms(3, 2)->getBondType() == Bond::SINGLE));
+      CHECK((nm.getBondBetweenAtoms(3, 2)->getBondDir() ==
+                  Bond::BEGINDASH));
     }
     delete m;
   }
@@ -1385,137 +1382,135 @@ void testGithub781() {
             << std::endl;
   {
     auto m = "C"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     MolDraw2DSVG drawer(300, 300);
     drawer.drawMolecule(*m);
     drawer.finishDrawing();
     std::string txt = drawer.getDrawingText();
-    TEST_ASSERT(txt.find("<svg") != std::string::npos);
+    CHECK(txt.find("<svg") != std::string::npos);
     // write the file so we can update the coords below more easily
     // if the font changes, for example.
     std::ofstream outs("testGithub781_1.svg");
     outs << txt;
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // the start of the C
-    TEST_ASSERT(txt.find("<path class='atom-0' d='M 116.1 143.0") !=
-                std::string::npos)
+    CHECK(txt.find("<path class='atom-0' d='M 116.1 143.0") !=
+                std::string::npos);
     // the start of the H
-    TEST_ASSERT(txt.find("<path class='atom-0' d='M 141.7 128.9") !=
-                std::string::npos)
+    CHECK(txt.find("<path class='atom-0' d='M 141.7 128.9") !=
+                std::string::npos);
 #endif
 #else
-    TEST_ASSERT(txt.find(">C</text>") != std::string::npos);
-    TEST_ASSERT(txt.find(">H</text>") != std::string::npos);
-    TEST_ASSERT(txt.find(">4</text>") != std::string::npos);
-    TEST_ASSERT(txt.find("font-size:40px") != std::string::npos);
-    TEST_ASSERT(txt.find("font-size:26px") != std::string::npos);
+    CHECK(txt.find(">C</text>") != std::string::npos);
+    CHECK(txt.find(">H</text>") != std::string::npos);
+    CHECK(txt.find(">4</text>") != std::string::npos);
+    CHECK(txt.find("font-size:40px") != std::string::npos);
+    CHECK(txt.find("font-size:26px") != std::string::npos);
 #endif
     check_file_hash("testGithub781_1.svg");
   }
   {
     auto m = "O"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     MolDraw2DSVG drawer(300, 300);
     drawer.drawMolecule(*m);
     drawer.finishDrawing();
     std::string txt = drawer.getDrawingText();
-    TEST_ASSERT(txt.find("<svg") != std::string::npos);
+    CHECK(txt.find("<svg") != std::string::npos);
     std::ofstream outs("testGithub781_2.svg");
     outs << txt;
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // start of the H
-    TEST_ASSERT(txt.find("<path class='atom-0' d='M 114.9 128.9") !=
+    CHECK(txt.find("<path class='atom-0' d='M 114.9 128.9") !=
                 std::string::npos);
     // start of the O
-    TEST_ASSERT(txt.find("<path class='atom-0' d='M 142.7 156.2") !=
+    CHECK(txt.find("<path class='atom-0' d='M 142.7 156.2") !=
                 std::string::npos);
 #endif
 #else
-    TEST_ASSERT(txt.find("<tspan>OH</tspan>") == std::string::npos);
+    CHECK(txt.find("<tspan>OH</tspan>") == std::string::npos);
 #endif
     check_file_hash("testGithub781_2.svg");
   }
   {
     auto m = "[C]"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     MolDraw2DSVG drawer(600, 600);
     drawer.drawMolecule(*m);
     drawer.finishDrawing();
     std::string txt = drawer.getDrawingText();
-    TEST_ASSERT(txt.find("<svg") != std::string::npos);
+    CHECK(txt.find("<svg") != std::string::npos);
     std::ofstream outs("testGithub781_3.svg");
     outs << txt;
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // The C
-    TEST_ASSERT(txt.find("<path class='atom-0' d='M 285.3 299.9") !=
+    CHECK(txt.find("<path class='atom-0' d='M 285.3 299.9") !=
                 std::string::npos);
     // the first radical marker
-    TEST_ASSERT(
-        txt.find("<path class='atom-0' d='M 315.2,311.8 L 315.2,312.0") !=
-        std::string::npos);
+    CHECK((txt.find("<path class='atom-0' d='M 315.2,311.8 L 315.2,312.0") !=
+        std::string::npos));
 #endif
 #else
-    TEST_ASSERT(txt.find(">C</text>") != std::string::npos);
+    CHECK(txt.find(">C</text>") != std::string::npos);
     // the first radical marker
-    TEST_ASSERT(
-        txt.find("<path class='atom-0' d='M 316.2,309.0 L 316.2,309.2") !=
-        std::string::npos);
+    CHECK((txt.find("<path class='atom-0' d='M 316.2,309.0 L 316.2,309.2") !=
+        std::string::npos));
 #endif
     check_file_hash("testGithub781_3.svg");
   }
   {
     auto m = "C.CC.[Cl-]"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     MolDraw2DSVG drawer(300, 300);
     drawer.drawMolecule(*m);
     drawer.finishDrawing();
     std::string txt = drawer.getDrawingText();
-    TEST_ASSERT(txt.find("<svg") != std::string::npos);
+    CHECK(txt.find("<svg") != std::string::npos);
     std::ofstream outs("testGithub781_4.svg");
     outs << txt;
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // start of C
-    TEST_ASSERT(txt.find("<path class='atom-0' d='M 37.4 193.5") !=
+    CHECK(txt.find("<path class='atom-0' d='M 37.4 193.5") !=
                 std::string::npos);
     // start of l
-    TEST_ASSERT(txt.find("<path class='atom-3' d='M 46.4 78.1") !=
+    CHECK(txt.find("<path class='atom-3' d='M 46.4 78.1") !=
                 std::string::npos);
 #endif
 #else
-    TEST_ASSERT(txt.find(">C</text>") != std::string::npos);
-    TEST_ASSERT(txt.find(">H</text>") != std::string::npos);
-    TEST_ASSERT(txt.find(">l</text>") != std::string::npos);
+    CHECK(txt.find(">C</text>") != std::string::npos);
+    CHECK(txt.find(">H</text>") != std::string::npos);
+    CHECK(txt.find(">l</text>") != std::string::npos);
 #endif
     check_file_hash("testGithub781_4.svg");
   }
   {  // empty molecule
     auto *m = new ROMol();
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     MolDraw2DSVG drawer(300, 300);
     drawer.drawMolecule(*m);
     drawer.finishDrawing();
     std::string txt = drawer.getDrawingText();
-    TEST_ASSERT(txt.find("<svg") != std::string::npos);
+    CHECK(txt.find("<svg") != std::string::npos);
     // the Freetype version just draws the white canvas.
     std::ofstream outs("testGithub781_5.svg");
     outs << txt;
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
 #else
-    TEST_ASSERT(txt.find("<tspan>") == std::string::npos);
+    CHECK(txt.find("<tspan>") == std::string::npos);
 #endif
     check_file_hash("testGithub781_5.svg");
     delete m;
@@ -1524,34 +1519,34 @@ void testGithub781() {
     // Make sure it also centres correctly with a maxFontSize, which it
     // didn't always do.
     auto m = "C"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     MolDraw2DSVG drawer(200, 200);
     drawer.drawOptions().maxFontSize = 14;
     drawer.drawMolecule(*m);
     drawer.finishDrawing();
     std::string txt = drawer.getDrawingText();
-    TEST_ASSERT(txt.find("<svg") != std::string::npos);
+    CHECK(txt.find("<svg") != std::string::npos);
     // write the file so we can update the coords below more easily
     // if the font changes, for example.
     std::ofstream outs("testGithub781_6.svg");
     outs << txt;
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // the start of the C
-    TEST_ASSERT(txt.find("<path class='atom-0' d='M 88.1 97.6") !=
-                std::string::npos)
+    CHECK(txt.find("<path class='atom-0' d='M 88.1 97.6") !=
+                std::string::npos);
     // the start of the H
-    TEST_ASSERT(txt.find("<path class='atom-0' d='M 97.1 92.6") !=
-                std::string::npos)
+    CHECK(txt.find("<path class='atom-0' d='M 97.1 92.6") !=
+                std::string::npos);
 #endif
 #else
-    TEST_ASSERT(txt.find(">C</text>") != std::string::npos);
-    TEST_ASSERT(txt.find(">H</text>") != std::string::npos);
-    TEST_ASSERT(txt.find(">4</text>") != std::string::npos);
-    TEST_ASSERT(txt.find("font-size:14px") != std::string::npos);
-    TEST_ASSERT(txt.find("font-size:9px") != std::string::npos);
+    CHECK(txt.find(">C</text>") != std::string::npos);
+    CHECK(txt.find(">H</text>") != std::string::npos);
+    CHECK(txt.find(">4</text>") != std::string::npos);
+    CHECK(txt.find("font-size:14px") != std::string::npos);
+    CHECK(txt.find("font-size:9px") != std::string::npos);
 #endif
     check_file_hash("testGithub781_6.svg");
   }
@@ -1566,7 +1561,7 @@ void testGithub774() {
         "Cc1c(C(=O)NCC[NH3+])[n+](=O)c2cc(CC[C@](F)(Cl)Br)ccc2n1[O-]";
     std::string nameBase = "test774_1";
     RWMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     MolOps::Kekulize(*m);
@@ -1591,8 +1586,8 @@ void testGithub774() {
       Point2D dcoords =
           drawer.getAtomCoords(std::make_pair(ocoords.x, ocoords.y));
       Point2D acoords = drawer.getDrawCoords(dcoords);
-      TEST_ASSERT(feq(acoords.x, 1.0));
-      TEST_ASSERT(feq(acoords.y, 2.0));
+      CHECK((((acoords.x) == Catch::Approx(1.0).margin(1e-4))));
+      CHECK((((acoords.y) == Catch::Approx(2.0).margin(1e-4))));
       check_file_hash(nameBase + ".svg");
     }
     // m->setProp("_Name","mol");
@@ -1604,7 +1599,7 @@ void testGithub774() {
         "CC(=O)\\C=C\\CC1[C@H]2N([C@@H](C(=O)O)C(C)(C)S2(=O)=O)C1=O";
     std::string nameBase = "test774_2";
     RWMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     MolOps::Kekulize(*m);
@@ -1638,7 +1633,7 @@ void test9MolLegends() {
   std::cout << " ----------------- Test 9 (molecule legends)" << std::endl;
   {
     auto m = "CC[13CH2][CH2:7][CH-]C[15NH2+]C"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     MolDraw2DSVG drawer(300, 300);
@@ -1663,7 +1658,7 @@ void testGithub852() {
         "COc1cccc(NC(=O)[C@H](Cl)Sc2nc(ns2)c3ccccc3Cl)c1";  // made up
     std::string nameBase = "test852_1";
     RWMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
 
 #ifdef RDK_BUILD_CAIRO_SUPPORT
@@ -1691,7 +1686,7 @@ void testGithub852() {
         "C[C@]12CC[C@@H]3c4ccc(cc4CC[C@H]3[C@@H]1CC[C@@H]2O)O";  // estradiol
     std::string nameBase = "test852_2";
     RWMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
 
 #ifdef RDK_BUILD_CAIRO_SUPPORT
@@ -1718,7 +1713,7 @@ void testGithub852() {
     std::string smiles =
         "C[C@]12CC[C@@H]3c4ccc(cc4CC[C@H]3[C@@H]1CC[C@@H]2O)O";  // estradiol
     RWMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
     {
       std::cerr << "----------------" << std::endl;
@@ -1777,7 +1772,7 @@ void testGithub860() {
   {
     auto m = "[15NH3+:1]-C#C-[15NH3+:2]"_smiles;
     std::string nameBase = "test860_1";
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
 
 #ifdef RDK_BUILD_CAIRO_SUPPORT
@@ -1802,7 +1797,7 @@ void testGithub860() {
   {
     auto m = "[15NH3+:1]-C#C-C([15NH3+:2])([15NH3+:3])-C#C-[15NH3+:4]"_smiles;
     std::string nameBase = "test860_2";
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
 
 #ifdef RDK_BUILD_CAIRO_SUPPORT
@@ -1827,7 +1822,7 @@ void testGithub860() {
   {
     auto m = "[15NH3+:1]-CCCCCCCC-[15NH3+:4]"_smiles;
     std::string nameBase = "test860_3";
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
 
 #ifdef RDK_BUILD_CAIRO_SUPPORT
@@ -1865,7 +1860,7 @@ void testGithub910() {
         "O)"
         "NCC(=O)N[C@@H](Cc1c[nH]cn1)C(=O)N[C@@H](CO)C(=O)O";
     ROMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     std::ofstream outs("test910_1.svg");
@@ -1884,7 +1879,7 @@ void testGithub910() {
         "O)"
         "NCC(=O)N[C@@H](Cc1c[nH]cn1)C(=O)N[C@@H](CO)C(=O)O";
     RWMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
     std::ofstream outs("test910_2.svg");
     MolDraw2DSVG drawer(600, 300, outs);
@@ -1905,14 +1900,14 @@ void testGithub932() {
   {
     std::string smiles = "CC[C@](F)(Cl)Br";
     RWMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
     MolDraw2DSVG drawer(200, 200);
     drawer.drawMolecule(*m);
     drawer.finishDrawing();
 
     std::string text = drawer.getDrawingText();
-    TEST_ASSERT(text.find("evenoddstroke") == std::string::npos);
+    CHECK(text.find("evenoddstroke") == std::string::npos);
     delete m;
   }
   std::cerr << " Done" << std::endl;
@@ -1925,14 +1920,14 @@ void testGithub953() {
   {
     std::string smiles = "[Nb]";
     RWMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
     MolDraw2DSVG drawer(200, 200);
     drawer.drawMolecule(*m);
     drawer.finishDrawing();
 
     std::string text = drawer.getDrawingText();
-    TEST_ASSERT(text.find("#00FFFF") == std::string::npos);
+    CHECK(text.find("#00FFFF") == std::string::npos);
     delete m;
   }
   std::cerr << " Done" << std::endl;
@@ -1963,7 +1958,7 @@ void testGithub983() {
   3  6  1  0  0  0  0\n\
 M  END";
     RWMol *m = MolBlockToMol(mb, false, false);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolOps::sanitizeMol(*m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
 
@@ -1976,16 +1971,15 @@ M  END";
     outs.flush();
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-    TEST_ASSERT(
-        text.find(
+#if DO_CHECK
+    CHECK((text.find(
             "<path class='bond-0 atom-1 atom-0' d='M 74.3,85.7 L 25.1,119.2 "
-            "L 20.7,111.5 Z' style='fill:#000000;") != std::string::npos);
+            "L 20.7,111.5 Z' style='fill:#000000;") != std::string::npos));
 #endif
 #else
-    TEST_ASSERT(text.find("<path class='bond-1 atom-2 atom-4' d='M 125.3,110.6 "
+    CHECK((text.find("<path class='bond-1 atom-2 atom-4' d='M 125.3,110.6 "
                           "L 173.7,77.6 L 178.1,85.2 Z' style='fill:#000000") !=
-                std::string::npos);
+                std::string::npos));
 #endif
     check_file_hash("test983_1.svg");
     delete m;
@@ -2022,12 +2016,12 @@ M  END";
   8  4  1  0  0  0  0\n\
 M  END";
     RWMol *m = MolBlockToMol(mb);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
-    TEST_ASSERT(m->getBondBetweenAtoms(2, 1)->getBondType() == Bond::SINGLE);
-    TEST_ASSERT(m->getBondBetweenAtoms(2, 1)->getBondDir() == Bond::NONE);
-    TEST_ASSERT(m->getBondBetweenAtoms(2, 4)->getBondType() == Bond::SINGLE);
-    TEST_ASSERT(m->getBondBetweenAtoms(2, 4)->getBondDir() == Bond::BEGINWEDGE);
+    CHECK((m->getBondBetweenAtoms(2, 1)->getBondType() == Bond::SINGLE));
+    CHECK((m->getBondBetweenAtoms(2, 1)->getBondDir() == Bond::NONE));
+    CHECK((m->getBondBetweenAtoms(2, 4)->getBondType() == Bond::SINGLE));
+    CHECK((m->getBondBetweenAtoms(2, 4)->getBondDir() == Bond::BEGINWEDGE));
 
     MolDraw2DSVG drawer(200, 200);
     drawer.drawMolecule(*m);
@@ -2038,30 +2032,30 @@ M  END";
     outs.flush();
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-    TEST_ASSERT(text.find("<path class='bond-3 atom-2 atom-4' d='M 103.4,117.3"
+#if DO_CHECK
+    CHECK((text.find("<path class='bond-3 atom-2 atom-4' d='M 103.4,117.3"
                           " L 72.1,98.5 L 77.0,95.0 Z' style='fill:#000000;") !=
-                std::string::npos);
+                std::string::npos));
 #endif
 #else
-    TEST_ASSERT(text.find("<path class='bond-3 atom-2 atom-4' d='M 105.0,114.6 "
+    CHECK((text.find("<path class='bond-3 atom-2 atom-4' d='M 105.0,114.6 "
                           "L 74.0,95.9 L 78.8,92.5 Z' style='fill:#000000;") !=
-                std::string::npos);
+                std::string::npos));
 #endif
     check_file_hash("test983_2.svg");
 
     MolDraw2DUtils::prepareMolForDrawing(*m);
-    TEST_ASSERT(m->getBondBetweenAtoms(2, 1)->getBondType() == Bond::SINGLE);
-    TEST_ASSERT(m->getBondBetweenAtoms(2, 1)->getBondDir() == Bond::NONE);
-    TEST_ASSERT(m->getBondBetweenAtoms(2, 4)->getBondType() == Bond::SINGLE);
-    TEST_ASSERT(m->getBondBetweenAtoms(2, 4)->getBondDir() == Bond::BEGINWEDGE);
+    CHECK((m->getBondBetweenAtoms(2, 1)->getBondType() == Bond::SINGLE));
+    CHECK((m->getBondBetweenAtoms(2, 1)->getBondDir() == Bond::NONE));
+    CHECK((m->getBondBetweenAtoms(2, 4)->getBondType() == Bond::SINGLE));
+    CHECK((m->getBondBetweenAtoms(2, 4)->getBondDir() == Bond::BEGINWEDGE));
 
     RWMol nm(*m);
     MolDraw2DUtils::prepareMolForDrawing(nm);
-    TEST_ASSERT(nm.getBondBetweenAtoms(2, 1)->getBondType() == Bond::SINGLE);
-    TEST_ASSERT(nm.getBondBetweenAtoms(2, 1)->getBondDir() == Bond::NONE);
-    TEST_ASSERT(nm.getBondBetweenAtoms(2, 4)->getBondType() == Bond::SINGLE);
-    TEST_ASSERT(nm.getBondBetweenAtoms(2, 4)->getBondDir() == Bond::BEGINWEDGE);
+    CHECK((nm.getBondBetweenAtoms(2, 1)->getBondType() == Bond::SINGLE));
+    CHECK((nm.getBondBetweenAtoms(2, 1)->getBondDir() == Bond::NONE));
+    CHECK((nm.getBondBetweenAtoms(2, 4)->getBondType() == Bond::SINGLE));
+    CHECK((nm.getBondBetweenAtoms(2, 4)->getBondDir() == Bond::BEGINWEDGE));
 
     delete m;
   }
@@ -2092,7 +2086,7 @@ void testDeuteriumTritium() {
         continue;
       }
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
       // there are no characters to look for, but each atom should
       // be made of 2 glyphs, the superscript 2 and the H.
       if ((line.find("atom-") != std::string::npos)) {
@@ -2113,12 +2107,12 @@ void testDeuteriumTritium() {
 #endif
     }
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-    TEST_ASSERT(count == 8);
+#if DO_CHECK
+    CHECK(count == 8);
 #endif
 #else
     // the first superscript 2
-    TEST_ASSERT(count == 1);
+    CHECK(count == 1);
 #endif
     check_file_hash(nameBase + ".svg");
   }
@@ -2143,7 +2137,7 @@ void testDeuteriumTritium() {
         continue;
       }
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
       // there are no characters to look for, but each atom should
       // be made of 2 glyphs, the superscript 3 and the H.
       if ((line.find("atom-") != std::string::npos)) {
@@ -2163,11 +2157,11 @@ void testDeuteriumTritium() {
 #endif
     }
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-    TEST_ASSERT(count == 8);
+#if DO_CHECK
+    CHECK(count == 8);
 #endif
 #else
-    TEST_ASSERT(count == 1);
+    CHECK(count == 1);
 #endif
     check_file_hash(nameBase + ".svg");
   }
@@ -2206,8 +2200,8 @@ void testDeuteriumTritium() {
       }
 #endif
     }
-#if DO_TEST_ASSERT
-    TEST_ASSERT(count == 4);
+#if DO_CHECK
+    CHECK(count == 4);
 #endif
     check_file_hash(nameBase + ".svg");
   }
@@ -2246,8 +2240,8 @@ void testDeuteriumTritium() {
       }
 #endif
     }
-#if DO_TEST_ASSERT
-    TEST_ASSERT(count == 4);
+#if DO_CHECK
+    CHECK(count == 4);
 #endif
     check_file_hash(nameBase + ".svg");
   }
@@ -2259,7 +2253,7 @@ void testCrossedBonds() {
   {
     std::string smiles = "CC=CC";
     RWMol *m = SmilesToMol(smiles);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     m->getBondWithIdx(1)->setBondDir(Bond::EITHERDOUBLE);
     MolDraw2DUtils::prepareMolForDrawing(*m);
 
@@ -2290,7 +2284,7 @@ void test10DrawSecondMol() {
 M  END";
 
   RWMol *m1 = MolBlockToMol(mb1);
-  TEST_ASSERT(m1);
+  REQUIRE(m1);
   MolOps::sanitizeMol(*m1);
   MolDraw2DUtils::prepareMolForDrawing(*m1);
   RDGeom::Point3D c1 = MolTransforms::computeCentroid(m1->getConformer());
@@ -2310,7 +2304,7 @@ M  END";
   2  3  1  0  0  0  0\n\
 M  END";
   RWMol *m2 = MolBlockToMol(mb2);
-  TEST_ASSERT(m2);
+  REQUIRE(m2);
   MolOps::sanitizeMol(*m2);
   MolDraw2DUtils::prepareMolForDrawing(*m2);
   RDGeom::Point3D c2 = MolTransforms::computeCentroid(m2->getConformer());
@@ -2430,7 +2424,7 @@ void test11DrawMolGrid() {
             << std::endl;
 
   auto m1 = "COc1cccc(NC(=O)[C@H](Cl)Sc2nc(ns2)c3ccccc3Cl)c1"_smiles;
-  TEST_ASSERT(m1);
+  REQUIRE(m1);
   MolDraw2DUtils::prepareMolForDrawing(*m1);
   RDGeom::Point3D c1 = MolTransforms::computeCentroid(m1->getConformer());
   for (unsigned int i = 0; i < m1->getNumAtoms(); ++i) {
@@ -2438,7 +2432,7 @@ void test11DrawMolGrid() {
     p -= c1;
   }
   auto m2 = "NC(=O)[C@H](Cl)Sc1ncns1"_smiles;
-  TEST_ASSERT(m2);
+  REQUIRE(m2);
   MolDraw2DUtils::prepareMolForDrawing(*m2);
   RDGeom::Point3D c2 = MolTransforms::computeCentroid(m2->getConformer());
   for (unsigned int i = 0; i < m2->getNumAtoms(); ++i) {
@@ -2446,7 +2440,7 @@ void test11DrawMolGrid() {
     p -= c2;
   }
   auto m3 = "BrCNC(=O)[C@H](Cl)Sc1ncns1"_smiles;
-  TEST_ASSERT(m3);
+  REQUIRE(m3);
   MolDraw2DUtils::prepareMolForDrawing(*m3);
   RDGeom::Point3D c3 = MolTransforms::computeCentroid(m3->getConformer());
   for (unsigned int i = 0; i < m3->getNumAtoms(); ++i) {
@@ -2506,7 +2500,7 @@ void test12DrawMols() {
                       std::vector<ROMol *> &mols,
                       std::vector<std::string> &legends) {
     mols.push_back(SmilesToMol(smi));
-    TEST_ASSERT(mols.back());
+    CHECK(mols.back());
     legends.push_back(leg);
   };
   std::vector<ROMol *> mols;
@@ -2594,7 +2588,7 @@ void test12DrawMols() {
 void test13JSONConfig() {
   std::cerr << " ----------------- Test JSON Configuration" << std::endl;
   auto m = "CCO"_smiles;
-  TEST_ASSERT(m);
+  REQUIRE(m);
   const char *json =
       "{\"legendColour\":[1.0,0.5,1.0], \"rotate\": 90, "
       "\"bondLineWidth\": 5}";
@@ -2609,21 +2603,21 @@ void test13JSONConfig() {
     outs << text;
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // we'll just have to assume that this pink is for the legend
-    TEST_ASSERT(text.find("' fill='#FF7FFF") != std::string::npos);
-    TEST_ASSERT(text.find("<path class='bond-0 atom-0 atom-1' d='M 121.1,10.0"
-                          " L 164.2,84.6'") != std::string::npos);
+    CHECK(text.find("' fill='#FF7FFF") != std::string::npos);
+    CHECK((text.find("<path class='bond-0 atom-0 atom-1' d='M 121.1,10.0"
+                          " L 164.2,84.6'") != std::string::npos));
 #endif
 #else
-    TEST_ASSERT(text.find("sans-serif;text-anchor:start;fill:#FF7FFF") !=
+    CHECK(text.find("sans-serif;text-anchor:start;fill:#FF7FFF") !=
                 std::string::npos);
-    TEST_ASSERT(text.find("<path class='bond-0 atom-0 atom-1' d='M 119.8,10.0"
-                          " L 161.7,82.6'") != std::string::npos);
+    CHECK((text.find("<path class='bond-0 atom-0 atom-1' d='M 119.8,10.0"
+                          " L 161.7,82.6'") != std::string::npos));
 #endif
     // these days the bond line width scales with the rest of the
     // drawing, and at this size this comes out as 5px.
-    TEST_ASSERT(text.find("stroke-width:5.0px") != std::string::npos);
+    CHECK(text.find("stroke-width:5.0px") != std::string::npos);
     check_file_hash("test13_1.svg");
   }
   {
@@ -2635,23 +2629,22 @@ void test13JSONConfig() {
     drawer.finishDrawing();
     std::string text = drawer.getDrawingText();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // we'll just have to assume that this pink is for the legend
-    TEST_ASSERT(text.find("' fill='#FF7FFF") != std::string::npos);
-    TEST_ASSERT(text.find("<path class='bond-0 atom-0 atom-1' d='M 121.1,10.0"
-                          " L 164.2,84.6'") != std::string::npos);
+    CHECK(text.find("' fill='#FF7FFF") != std::string::npos);
+    CHECK((text.find("<path class='bond-0 atom-0 atom-1' d='M 121.1,10.0"
+                          " L 164.2,84.6'") != std::string::npos));
 #endif
 #else
-    TEST_ASSERT(text.find("sans-serif;text-anchor:start;fill:#FF7FFF") !=
+    CHECK(text.find("sans-serif;text-anchor:start;fill:#FF7FFF") !=
                 std::string::npos);
-    TEST_ASSERT(
-        text.find(
+    CHECK((text.find(
             "<path class='bond-0 atom-0 atom-1' d='M 119.8,10.0 L 161.7,82.6'") !=
-        std::string::npos);
+        std::string::npos));
 #endif
     // these days the bond line width scales with the rest of the
     // drawing, and at this size this comes out as 5px.
-    TEST_ASSERT(text.find("stroke-width:5.0px") != std::string::npos);
+    CHECK(text.find("stroke-width:5.0px") != std::string::npos);
   }
   std::cerr << " Done" << std::endl;
 }
@@ -2663,7 +2656,7 @@ void testGithub1090() {
 
   std::string smiles = "CCOC";  // made up
   RWMol *m1 = SmilesToMol(smiles);
-  TEST_ASSERT(m1);
+  REQUIRE(m1);
   MolDraw2DUtils::prepareMolForDrawing(*m1);
   {
     ROMol lm(*m1);
@@ -2679,10 +2672,10 @@ void testGithub1090() {
     outs.flush();
     outs.close();
     check_file_hash("testGithub1090_1.svg");
-    TEST_ASSERT(text.find("C&1") == std::string::npos);
-    TEST_ASSERT(text.find("<<") == std::string::npos);
-    TEST_ASSERT(text.find(">>") == std::string::npos);
-    TEST_ASSERT(text.find("d&l") == std::string::npos);
+    CHECK(text.find("C&1") == std::string::npos);
+    CHECK(text.find("<<") == std::string::npos);
+    CHECK(text.find(">>") == std::string::npos);
+    CHECK(text.find("d&l") == std::string::npos);
   }
   delete m1;
   std::cerr << " Done" << std::endl;
@@ -2695,7 +2688,7 @@ void testGithub1035() {
 
   std::string smiles = "CCOC";  // made up
   RWMol *m1 = SmilesToMol(smiles);
-  TEST_ASSERT(m1);
+  REQUIRE(m1);
   MolDraw2DUtils::prepareMolForDrawing(*m1);
   std::vector<int> highlights;
   highlights.push_back(0);
@@ -2709,7 +2702,7 @@ void testGithub1035() {
     } catch (const ValueErrorException &) {
       ok = true;
     }
-    TEST_ASSERT(ok);
+    CHECK(ok);
   }
   {
     MolDraw2DSVG drawer(250, 200);
@@ -2720,7 +2713,7 @@ void testGithub1035() {
     } catch (const ValueErrorException &) {
       ok = true;
     }
-    TEST_ASSERT(ok);
+    CHECK(ok);
   }
   {
     MolDraw2DSVG drawer(250, 200);
@@ -2731,7 +2724,7 @@ void testGithub1035() {
     } catch (const ValueErrorException &) {
       ok = true;
     }
-    TEST_ASSERT(ok);
+    CHECK(ok);
   }
 
   delete m1;
@@ -2753,7 +2746,7 @@ void testGithub1271() {
   1  2  1  0\n\
 M  END";
     RWMol *m = MolBlockToMol(mb);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
 
     MolDraw2DSVG drawer(200, 200);
@@ -2765,7 +2758,7 @@ M  END";
     outs.flush();
     outs.close();
     check_file_hash("test1271_1.svg");
-    TEST_ASSERT(text.find("d='M 0,200 0,200") == std::string::npos);
+    CHECK((text.find("d='M 0,200 0,200") == std::string::npos));
     delete m;
   }
   {
@@ -2779,7 +2772,7 @@ M  END";
   1  2  1  0\n\
 M  END";
     RWMol *m = MolBlockToMol(mb);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
 
     MolDraw2DSVG drawer(200, 200);
@@ -2791,7 +2784,7 @@ M  END";
     outs.flush();
     outs.close();
     check_file_hash("test1271_2.svg");
-    TEST_ASSERT(text.find("d='M 0,200 0,200") == std::string::npos);
+    CHECK((text.find("d='M 0,200 0,200") == std::string::npos));
     delete m;
   }
   {
@@ -2803,7 +2796,7 @@ M  END";
    -0.0000    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0\n\
 M  END";
     RWMol *m = MolBlockToMol(mb);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
 
     MolDraw2DSVG drawer(200, 200);
@@ -2815,7 +2808,7 @@ M  END";
     outs.flush();
     outs.close();
     check_file_hash("test1271_3.svg");
-    TEST_ASSERT(text.find("d='M 0,200 0,200") == std::string::npos);
+    CHECK((text.find("d='M 0,200 0,200") == std::string::npos));
     delete m;
   }
   {
@@ -2827,7 +2820,7 @@ M  END";
    -0.0000    0.5000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0\n\
 M  END";
     RWMol *m = MolBlockToMol(mb);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
 
     MolDraw2DSVG drawer(200, 200);
@@ -2839,17 +2832,17 @@ M  END";
     outs.flush();
     outs.close();
     check_file_hash("test1271_4.svg");
-    TEST_ASSERT(text.find("d='M 0,200 0,200") == std::string::npos);
+    CHECK((text.find("d='M 0,200 0,200") == std::string::npos));
     delete m;
   }
   {
     std::string smiles = "C=C(O)C(O)";  // made up
     RWMol *m1 = SmilesToMol(smiles);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     MolDraw2DUtils::prepareMolForDrawing(*m1);
     smiles = "O";
     RWMol *m2 = SmilesToMol(smiles);
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
     MolDraw2DUtils::prepareMolForDrawing(*m2);
 
     MolDraw2DSVG drawer(500, 200, 250, 200);
@@ -2875,7 +2868,7 @@ void testGithub1322() {
             << std::endl;
   {
     auto m1 = "CCC[Se]"_smiles;  // made up
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     MolDraw2DUtils::prepareMolForDrawing(*m1);
 
     {
@@ -2889,7 +2882,7 @@ void testGithub1322() {
       outs.close();
       check_file_hash("test1322_1.svg");
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
       // there should be 2 paths of class atom-3, one for the S,
       // one for the e, one for the radical and one bond = 4.
       size_t start_pos = 0;
@@ -2902,11 +2895,11 @@ void testGithub1322() {
         ++count;
         ++start_pos;
       }
-      TEST_ASSERT(count == 4);
+      CHECK(count == 4);
 #endif
 #else
-      TEST_ASSERT(text.find(">S</text>") != std::string::npos);
-      TEST_ASSERT(text.find(">e</text>") != std::string::npos);
+      CHECK(text.find(">S</text>") != std::string::npos);
+      CHECK(text.find(">e</text>") != std::string::npos);
 #endif
     }
     {
@@ -2922,7 +2915,7 @@ void testGithub1322() {
       outs.close();
       check_file_hash("test1322_2.svg");
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
       // there should be 11 paths of class atom-3, one for each letter
       // of customlabel, one for the radical and one bond = 13.
       size_t start_pos = 0;
@@ -2935,12 +2928,12 @@ void testGithub1322() {
         ++count;
         ++start_pos;
       }
-      TEST_ASSERT(count == 13);
+      CHECK(count == 13);
 #endif
 #else
-      TEST_ASSERT(text.find(">S</text>") == std::string::npos);
-      TEST_ASSERT(text.find(">s</text>") != std::string::npos);
-      TEST_ASSERT(text.find(">b</text>") != std::string::npos);
+      CHECK(text.find(">S</text>") == std::string::npos);
+      CHECK(text.find(">s</text>") != std::string::npos);
+      CHECK(text.find(">b</text>") != std::string::npos);
 #endif
     }
   }
@@ -2953,7 +2946,7 @@ void test14BWPalette() {
   {
     std::string smiles = "CNC(Cl)C(=O)O";
     RWMol *m1 = SmilesToMol(smiles);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     MolDraw2DUtils::prepareMolForDrawing(*m1);
 
     {  // start with color
@@ -2962,7 +2955,7 @@ void test14BWPalette() {
       drawer.finishDrawing();
       std::string text = drawer.getDrawingText();
 
-      TEST_ASSERT(text.find("stroke:#00CC00") != std::string::npos);
+      CHECK(text.find("stroke:#00CC00") != std::string::npos);
 
       std::ofstream outs("test14_1.svg");
       outs << text;
@@ -2977,7 +2970,7 @@ void test14BWPalette() {
       drawer.finishDrawing();
       std::string text = drawer.getDrawingText();
 
-      TEST_ASSERT(text.find("stroke:#00CC00") == std::string::npos);
+      CHECK(text.find("stroke:#00CC00") == std::string::npos);
 
       std::ofstream outs("test14_2.svg");
       outs << text;
@@ -2999,10 +2992,10 @@ void test15ContinuousHighlightingWithGrid() {
     std::string smiles =
         "COc1cccc(NC(=O)[C@H](Cl)Sc2nc(ns2)c3ccccc3Cl)c1";  // made up
     RWMol *m1 = SmilesToMol(smiles);
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     smiles = "NC(=O)[C@H](Cl)Sc1ncns1";  // made up
     RWMol *m2 = SmilesToMol(smiles);
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
     std::vector<ROMol *> mols;
     mols.push_back(m1);
     mols.push_back(m2);
@@ -3027,8 +3020,8 @@ void test15ContinuousHighlightingWithGrid() {
       outs.flush();
       outs.close();
       check_file_hash("test15_1.svg");
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("stroke:#FF7F7F;stroke-width:0.0px;") ==
+#if DO_CHECK
+      CHECK(text.find("stroke:#FF7F7F;stroke-width:0.0px;") ==
                   std::string::npos);
 #endif
     }
@@ -3044,8 +3037,8 @@ void test15ContinuousHighlightingWithGrid() {
       outs.flush();
       outs.close();
       check_file_hash("test15_2.svg");
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("stroke:#FF7F7F;stroke-width:0.0px") !=
+#if DO_CHECK
+      CHECK(text.find("stroke:#FF7F7F;stroke-width:0.0px") !=
                   std::string::npos);
 #endif
     }
@@ -3078,7 +3071,7 @@ void test16MoleculeMetadata() {
   {
     std::string smiles = "CN[C@H](Cl)C(=O)O";
     std::unique_ptr<RWMol> m1(SmilesToMol(smiles));
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     MolDraw2DUtils::prepareMolForDrawing(*m1);
 
     {  // one molecule
@@ -3091,10 +3084,10 @@ void test16MoleculeMetadata() {
       outs << text;
       outs.flush();
       outs.close();
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("idx=\"2\" atom-smiles=\"[NH]\" drawing-x=\"55.") !=
+#if DO_CHECK
+      CHECK(text.find("idx=\"2\" atom-smiles=\"[NH]\" drawing-x=\"55.") !=
                   std::string::npos);
-      TEST_ASSERT(text.find("idx=\"2\" begin-atom-idx=\"2\" end-atom-idx=\"3\" "
+      CHECK(text.find("idx=\"2\" begin-atom-idx=\"2\" end-atom-idx=\"3\" "
                             "bond-smiles=\"-\"") != std::string::npos);
 #endif
       check_file_hash("test16_1.svg");
@@ -3113,11 +3106,10 @@ void test16MoleculeMetadata() {
       outs << text;
       outs.flush();
       outs.close();
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("idx=\"2\" atom-smiles=\"[NH]\" drawing-x=\"55.") !=
+#if DO_CHECK
+      CHECK(text.find("idx=\"2\" atom-smiles=\"[NH]\" drawing-x=\"55.") !=
                   std::string::npos);
-      TEST_ASSERT(
-          text.find("idx=\"2\" atom-smiles=\"[NH]\" drawing-x=\"255.") !=
+      CHECK(text.find("idx=\"2\" atom-smiles=\"[NH]\" drawing-x=\"255.") !=
           std::string::npos);
 #endif
       check_file_hash("test16_2.svg");
@@ -3159,7 +3151,7 @@ M  V30 END BOND
 M  V30 END CTAB
 M  END
 )CTAB"_ctab;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string nameBase = "test17_";
 #if 1
     {
@@ -3172,14 +3164,14 @@ M  END
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
       // where it starts drawing the N is a poor surrogate for checking
       // the font size, but all we have.
-      TEST_ASSERT(text.find("<path class='atom-4' d='M 255.3 203.3") !=
+      CHECK(text.find("<path class='atom-4' d='M 255.3 203.3") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("font-size:40px") != std::string::npos);
+      CHECK(text.find("font-size:40px") != std::string::npos);
 #endif
       check_file_hash(nameBase + "1.svg");
     }
@@ -3194,13 +3186,13 @@ M  END
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
       // where it starts drawing the N
-      TEST_ASSERT(text.find("<path class='atom-4' d='M 251.6 198.9") !=
+      CHECK(text.find("<path class='atom-4' d='M 251.6 198.9") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("font-size:52px") != std::string::npos);
+      CHECK(text.find("font-size:52px") != std::string::npos);
 #endif
       check_file_hash(nameBase + "2.svg");
     }
@@ -3216,13 +3208,13 @@ M  END
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
       // where it starts drawing the N
-      TEST_ASSERT(text.find("<path class='atom-4' d='M 261.1 210.4") !=
+      CHECK(text.find("<path class='atom-4' d='M 261.1 210.4") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("font-size:20px") != std::string::npos);
+      CHECK(text.find("font-size:20px") != std::string::npos);
 #endif
       check_file_hash(nameBase + "3.svg");
     }
@@ -3243,12 +3235,12 @@ M  END
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("<path class='atom-8' d='M 29.4 115.0") !=
+#if DO_CHECK
+      CHECK(text.find("<path class='atom-8' d='M 29.4 115.0") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("font-size:12px") != std::string::npos);
+      CHECK(text.find("font-size:12px") != std::string::npos);
 #endif
       check_file_hash(nameBase + "4.svg");
     }
@@ -3266,7 +3258,7 @@ void test18FixedScales() {
   std::string nameBase = "test18_";
   {
     auto m = "Clc1ccccc1"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     {
       MolDraw2DSVG drawer(300, 300);
       drawer.drawMolecule(*m, "default");
@@ -3277,14 +3269,14 @@ void test18FixedScales() {
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
       // where it starts drawing the l is a poor surrogate for checking
       // the font size, but all we have.
-      TEST_ASSERT(text.find("<path class='atom-0' d='M 260.9 137.3") !=
+      CHECK(text.find("<path class='atom-0' d='M 260.9 137.3") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("font-size:33px") != std::string::npos);
+      CHECK(text.find("font-size:33px") != std::string::npos);
 #endif
       check_file_hash(nameBase + "1.svg");
     }
@@ -3300,13 +3292,13 @@ void test18FixedScales() {
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
       // where it starts drawing the l.
-      TEST_ASSERT(text.find("<path class='atom-0' d='M 176.4 136.7") !=
+      CHECK(text.find("<path class='atom-0' d='M 176.4 136.7") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("font-size:8px") != std::string::npos);
+      CHECK(text.find("font-size:8px") != std::string::npos);
 #endif
       check_file_hash(nameBase + "2.svg");
     }
@@ -3316,7 +3308,7 @@ void test18FixedScales() {
         "C[C@@H](N[C@@H]1CC[C@@H](C(=O)N2CCC(C(=O)N3CCCC3)"
         "(c3ccccc3)CC2)C(C)(C)C1)c1ccc(Cl)cc1";
     std::unique_ptr<ROMol> m(SmilesToMol(smi));
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
     {
       MolDraw2DSVG drawer(300, 300);
@@ -3328,13 +3320,13 @@ void test18FixedScales() {
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
 
-      TEST_ASSERT(text.find("<path class='atom-2' d='M 74.1 170.0") !=
+      CHECK(text.find("<path class='atom-2' d='M 74.1 170.0") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("font-size:9px") != std::string::npos);
+      CHECK(text.find("font-size:9px") != std::string::npos);
 #endif
       check_file_hash(nameBase + "3.svg");
     }
@@ -3350,12 +3342,12 @@ void test18FixedScales() {
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("<path class='atom-2' d='M 104.0 156.8") !=
+#if DO_CHECK
+      CHECK(text.find("<path class='atom-2' d='M 104.0 156.8") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("font-size:6px") != std::string::npos);
+      CHECK(text.find("font-size:6px") != std::string::npos);
 #endif
       check_file_hash(nameBase + "4.svg");
     }
@@ -3370,12 +3362,12 @@ void test18FixedScales() {
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("<path class='atom-2' d='M 74.1 170.0") !=
+#if DO_CHECK
+      CHECK(text.find("<path class='atom-2' d='M 74.1 170.0") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("font-size:9px") != std::string::npos);
+      CHECK(text.find("font-size:9px") != std::string::npos);
 #endif
       check_file_hash(nameBase + "5.svg");
     }
@@ -3387,19 +3379,19 @@ void test18FixedScales() {
       drawer.drawOptions().maxFontSize = 20;
       drawer.drawMolecule(*m, "fontSize 24");
       drawer.finishDrawing();
-      TEST_ASSERT(drawer.fontSize() == 24);
+      CHECK(drawer.fontSize() == 24);
       std::string text = drawer.getDrawingText();
       std::ofstream outs((nameBase + "6.svg").c_str());
       outs << text;
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("<path class='atom-2' d='M 71.9 167.7") !=
+#if DO_CHECK
+      CHECK(text.find("<path class='atom-2' d='M 71.9 167.7") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("font-size:24px") != std::string::npos);
+      CHECK(text.find("font-size:24px") != std::string::npos);
 #endif
       check_file_hash(nameBase + "6.svg");
     }
@@ -3409,19 +3401,19 @@ void test18FixedScales() {
       drawer.drawOptions().fixedFontSize = 4;
       drawer.drawMolecule(*m, "fontSize 4");
       drawer.finishDrawing();
-      TEST_ASSERT(drawer.fontSize() == 4);
+      CHECK(drawer.fontSize() == 4);
       std::string text = drawer.getDrawingText();
       std::ofstream outs((nameBase + "7.svg").c_str());
       outs << text;
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("<path class='atom-2' d='M 75.0 171.0") !=
+#if DO_CHECK
+      CHECK(text.find("<path class='atom-2' d='M 75.0 171.0") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("font-size:4px") != std::string::npos);
+      CHECK(text.find("font-size:4px") != std::string::npos);
 #endif
       check_file_hash(nameBase + "7.svg");
     }
@@ -3436,7 +3428,7 @@ void test19RotateDrawing() {
   {
     std::string smi = "Clc1ccccc1";
     std::unique_ptr<ROMol> m(SmilesToMol(smi));
-    TEST_ASSERT(m);
+    REQUIRE(m);
     {
       MolDraw2DSVG drawer(300, 300);
       drawer.drawMolecule(*m);
@@ -3447,12 +3439,12 @@ void test19RotateDrawing() {
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("<path class='atom-0' d='M 260.9 150.8") !=
+#if DO_CHECK
+      CHECK(text.find("<path class='atom-0' d='M 260.9 150.8") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("<text x='255.8' y='166.7' class='atom-0'") !=
+      CHECK(text.find("<text x='255.8' y='166.7' class='atom-0'") !=
                   std::string::npos);
 #endif
       check_file_hash(nameBase + "1.svg");
@@ -3468,12 +3460,12 @@ void test19RotateDrawing() {
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("<path class='atom-0' d='M 140.7 272.5") !=
+#if DO_CHECK
+      CHECK(text.find("<path class='atom-0' d='M 140.7 272.5") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("<text x='139.9' y='285.0' class='atom-0'") !=
+      CHECK(text.find("<text x='139.9' y='285.0' class='atom-0'") !=
                   std::string::npos);
 #endif
       check_file_hash(nameBase + "2.svg");
@@ -3500,7 +3492,7 @@ void testGithub2063() {
   2  4  1  4  0  0  0
 M  END)molb";
     std::unique_ptr<RWMol> m1(MolBlockToMol(molb));
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     MolDraw2DUtils::prepareMolForDrawing(*m1);
 
     MolDraw2DSVG drawer(200, 200);
@@ -3512,11 +3504,11 @@ M  END)molb";
     outs << text;
     outs.flush();
     outs.close();
-#if DO_TEST_ASSERT
-    TEST_ASSERT(text.find("<path class='bond-0 atom-0 atom-1' d='M 70.0,100.8 L"
-                          " 130.0,78.2'") != std::string::npos);
-    TEST_ASSERT(text.find("<path class='bond-1 atom-0 atom-2' d='M 70.0,112.8"
-                          " L 10.0,78.2'") != std::string::npos);
+#if DO_CHECK
+    CHECK((text.find("<path class='bond-0 atom-0 atom-1' d='M 70.0,100.8 L"
+                          " 130.0,78.2'") != std::string::npos));
+    CHECK((text.find("<path class='bond-1 atom-0 atom-2' d='M 70.0,112.8"
+                          " L 10.0,78.2'") != std::string::npos));
 #endif
     check_file_hash("testGithub2063_1.svg");
   }
@@ -3534,7 +3526,7 @@ M  END)molb";
   2  4  1  0  0  0  0
 M  END)molb";
     std::unique_ptr<RWMol> m1(MolBlockToMol(molb));
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     MolDraw2DUtils::prepareMolForDrawing(*m1);
 
     MolDraw2DSVG drawer(200, 200);
@@ -3546,11 +3538,11 @@ M  END)molb";
     outs << text;
     outs.flush();
     outs.close();
-#if DO_TEST_ASSERT
-    TEST_ASSERT(text.find("<path class='bond-0 atom-0 atom-1' d='M 70.0,100.8"
-                          " L 130.0,78.2'") != std::string::npos);
-    TEST_ASSERT(text.find("<path class='bond-1 atom-0 atom-2' d='M 70.0,112.8 "
-                          "L 10.0,78.2'") != std::string::npos);
+#if DO_CHECK
+    CHECK((text.find("<path class='bond-0 atom-0 atom-1' d='M 70.0,100.8"
+                          " L 130.0,78.2'") != std::string::npos));
+    CHECK((text.find("<path class='bond-1 atom-0 atom-2' d='M 70.0,112.8 "
+                          "L 10.0,78.2'") != std::string::npos));
 #endif
     check_file_hash("testGithub2063_2.svg");
   }
@@ -3563,7 +3555,7 @@ void testGithub2151() {
             << std::endl;
   {
     auto m1 = "C[C@H](F)c1ccc(C#N)cc1"_smiles;
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     MolDraw2DUtils::prepareMolForDrawing(*m1);
     {
       MolDraw2DSVG drawer(200, 200);
@@ -3575,9 +3567,9 @@ void testGithub2151() {
       outs << text;
       outs.flush();
       outs.close();
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("stroke-width:2.0px") != std::string::npos);
-      TEST_ASSERT(text.find("stroke-width:3.0px") == std::string::npos);
+#if DO_CHECK
+      CHECK(text.find("stroke-width:2.0px") != std::string::npos);
+      CHECK(text.find("stroke-width:3.0px") == std::string::npos);
 #endif
       check_file_hash("testGithub2151_1.svg");
     }
@@ -3592,8 +3584,8 @@ void testGithub2151() {
       outs << text;
       outs.flush();
       outs.close();
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("stroke-width:8.0px") != std::string::npos);
+#if DO_CHECK
+      CHECK(text.find("stroke-width:8.0px") != std::string::npos);
 #endif
       check_file_hash("testGithub2151_2.svg");
     }
@@ -3607,9 +3599,9 @@ void testGithub2762() {
             << std::endl;
   {
     auto m1 = "Cl"_smiles;
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     auto m2 = "CC"_smiles;
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
     MolDraw2DUtils::prepareMolForDrawing(*m1);
     MolDraw2DUtils::prepareMolForDrawing(*m2);
     std::vector<ROMol *> mols;
@@ -3623,10 +3615,10 @@ void testGithub2762() {
     outs << text;
     outs.flush();
     outs.close();
-#if DO_TEST_ASSERT
-    TEST_ASSERT(text.find("font-size:0px") == std::string::npos);
-    TEST_ASSERT(text.find("'bond-0' d='M 0.0,200.0 L 0.0,200.0'") ==
-                std::string::npos);
+#if DO_CHECK
+    CHECK(text.find("font-size:0px") == std::string::npos);
+    CHECK((text.find("'bond-0' d='M 0.0,200.0 L 0.0,200.0'") ==
+                std::string::npos));
 #endif
     check_file_hash("testGithub2762.svg");
   }
@@ -3722,23 +3714,23 @@ void testGithub2931() {
       std::smatch match = *std::sregex_iterator(text.begin(), text.end(), r1);
 
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("stroke:#FF8C00;stroke-width:8.0px") !=
+#if DO_CHECK
+      CHECK(text.find("stroke:#FF8C00;stroke-width:8.0px") !=
                   std::string::npos);
       // it's an ellipse, so different radii
       // significant variability with freetype version here
-      TEST_ASSERT(fabs(stod(match[1]) - 243.4) < 1.0);
-      TEST_ASSERT(fabs(stod(match[2]) - 103.7) < 1.0);
-      TEST_ASSERT(fabs(stod(match[3]) - 11.8) < 0.2);
-      TEST_ASSERT(fabs(stod(match[4]) - 12.1) < 0.2);
+      CHECK(fabs(stod(match[1]) - 243.4) < 1.0);
+      CHECK(fabs(stod(match[2]) - 103.7) < 1.0);
+      CHECK(fabs(stod(match[3]) - 11.8) < 0.2);
+      CHECK(fabs(stod(match[4]) - 12.1) < 0.2);
 #endif
 #else
-      TEST_ASSERT(text.find("stroke:#FF8C00;stroke-width:8.0px") !=
+      CHECK(text.find("stroke:#FF8C00;stroke-width:8.0px") !=
                   std::string::npos);
-      TEST_ASSERT(fabs(stod(match[1]) - 243.4) < 0.1);
-      TEST_ASSERT(fabs(stod(match[2]) - 103.7) < 0.1);
-      TEST_ASSERT(fabs(stod(match[3]) - 9.5) < 0.1);
-      TEST_ASSERT(fabs(stod(match[4]) - 10.7) < 0.1);
+      CHECK(fabs(stod(match[1]) - 243.4) < 0.1);
+      CHECK(fabs(stod(match[2]) - 103.7) < 0.1);
+      CHECK(fabs(stod(match[3]) - 9.5) < 0.1);
+      CHECK(fabs(stod(match[4]) - 10.7) < 0.1);
 #endif
       check_file_hash("testGithub2931_1.svg");
     }
@@ -3760,22 +3752,22 @@ void testGithub2931() {
           " rx='(\\d+\\.\\d+)' ry='(\\d+\\.\\d+)' class='atom-6'");
       std::smatch match = *std::sregex_iterator(text.begin(), text.end(), r1);
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("stroke:#FF8C00;stroke-width:8.0px") !=
+#if DO_CHECK
+      CHECK(text.find("stroke:#FF8C00;stroke-width:8.0px") !=
                   std::string::npos);
       // it's a circle
-      TEST_ASSERT(fabs(stod(match[1]) - 243.9) < 0.1);
-      TEST_ASSERT(fabs(stod(match[2]) - 104.7) < 0.1);
-      TEST_ASSERT(fabs(stod(match[3]) - 12.1) < 0.1);
-      TEST_ASSERT(fabs(stod(match[4]) - 12.1) < 0.1);
+      CHECK(fabs(stod(match[1]) - 243.9) < 0.1);
+      CHECK(fabs(stod(match[2]) - 104.7) < 0.1);
+      CHECK(fabs(stod(match[3]) - 12.1) < 0.1);
+      CHECK(fabs(stod(match[4]) - 12.1) < 0.1);
 #endif
 #else
-      TEST_ASSERT(text.find("stroke:#FF8C00;stroke-width:8.0px") !=
+      CHECK(text.find("stroke:#FF8C00;stroke-width:8.0px") !=
                   std::string::npos);
-      TEST_ASSERT(fabs(stod(match[1]) - 243.9) < 0.1);
-      TEST_ASSERT(fabs(stod(match[2]) - 103.2) < 0.1);
-      TEST_ASSERT(fabs(stod(match[3]) - 12.1) < 0.1);
-      TEST_ASSERT(fabs(stod(match[4]) - 12.1) < 0.1);
+      CHECK(fabs(stod(match[1]) - 243.9) < 0.1);
+      CHECK(fabs(stod(match[2]) - 103.2) < 0.1);
+      CHECK(fabs(stod(match[3]) - 12.1) < 0.1);
+      CHECK(fabs(stod(match[4]) - 12.1) < 0.1);
 #endif
       check_file_hash("testGithub2931_2.svg");
     }
@@ -3795,12 +3787,12 @@ void testGithub2931() {
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("stroke:#FF8C00;stroke-width:40.0px") !=
+#if DO_CHECK
+      CHECK(text.find("stroke:#FF8C00;stroke-width:40.0px") !=
                   std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("stroke:#FF8C00;stroke-width:40.0px") !=
+      CHECK(text.find("stroke:#FF8C00;stroke-width:40.0px") !=
                   std::string::npos);
 #endif
       check_file_hash("testGithub2931_3.svg");
@@ -3821,19 +3813,17 @@ void testGithub2931() {
       outs.flush();
       outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("stroke:#FF8C00;stroke-width:8.0px") !=
+#if DO_CHECK
+      CHECK(text.find("stroke:#FF8C00;stroke-width:8.0px") !=
                   std::string::npos);
-      TEST_ASSERT(
-          text.find("<ellipse cx='246.7' cy='113.5' rx='9.3' ry='9.3' "
+      CHECK(text.find("<ellipse cx='246.7' cy='113.5' rx='9.3' ry='9.3' "
                     "class='atom-6'  style='fill:none;stroke:#00FF00;") !=
           std::string::npos);
 #endif
 #else
-      TEST_ASSERT(text.find("stroke:#FF8C00;stroke-width:8.0px") !=
+      CHECK(text.find("stroke:#FF8C00;stroke-width:8.0px") !=
                   std::string::npos);
-      TEST_ASSERT(
-          text.find("<ellipse cx='247.8' cy='159.9' rx='11.5' ry='11.5' "
+      CHECK(text.find("<ellipse cx='247.8' cy='159.9' rx='11.5' ry='11.5' "
                     "class='atom-5'  style='fill:none;stroke:#00FF00") !=
           std::string::npos);
 #endif
@@ -3847,7 +3837,7 @@ void testGithub3112() {
   std::cout << " ----------------- Testing drawing of legends." << std::endl;
   {
     auto m = "CCCC"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
     MolDraw2DSVG drawer(250, 200);
     drawer.drawMolecule(*m, "foobar");
@@ -3857,13 +3847,13 @@ void testGithub3112() {
     outs << text;
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // this is the b (4th character)
-    TEST_ASSERT(text.find("<path class='legend' d='M 130.1 179.1") !=
+    CHECK(text.find("<path class='legend' d='M 130.1 179.1") !=
                 std::string::npos);
 #endif
 #else
-    TEST_ASSERT(text.find("<text x='121.0' y='190.0' class='legend' "
+    CHECK(text.find("<text x='121.0' y='190.0' class='legend' "
                           "style='font-size:16px;font-style:normal;font-weight:"
                           "normal;fill-opacity:1;stroke:none;font-family:sans-"
                           "serif;text-anchor:start;fill:#000000' >b</text>") !=
@@ -3873,7 +3863,7 @@ void testGithub3112() {
   }
   {
     auto m = "CCCC"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
     MolDraw2DSVG drawer(250, 200);
     drawer.drawMolecule(*m, "foo\nbar");
@@ -3883,13 +3873,13 @@ void testGithub3112() {
     outs << text;
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // this is the b on the 2nd line.
-    TEST_ASSERT(text.find("<path class='legend' d='M 120.2 184.3") !=
+    CHECK(text.find("<path class='legend' d='M 120.2 184.3") !=
                 std::string::npos);
 #endif
 #else
-    TEST_ASSERT(text.find("<text x='111.6' y='190.0' class='legend' "
+    CHECK(text.find("<text x='111.6' y='190.0' class='legend' "
                           "style='font-size:11px;font-style:normal;font-weight:"
                           "normal;fill-opacity:1;stroke:none;font-family:sans-"
                           "serif;text-anchor:start;fill:#000000' >b</text>") !=
@@ -3899,7 +3889,7 @@ void testGithub3112() {
   }
   {
     auto m = "CCCC"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
     MolDraw2DSVG drawer(250, 200);
     drawer.drawMolecule(
@@ -3911,13 +3901,13 @@ void testGithub3112() {
     outs << text;
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // The first letter, N.
-    TEST_ASSERT(text.find("<path class='legend' d='M 13.4 182.6") !=
+    CHECK(text.find("<path class='legend' d='M 13.4 182.6") !=
                 std::string::npos);
 #endif
 #else
-    TEST_ASSERT(text.find("<text x='10.2' y='190.0' class='legend' "
+    CHECK(text.find("<text x='10.2' y='190.0' class='legend' "
                           "style='font-size:9px;font-style:normal;font-weight:"
                           "normal;fill-opacity:1;stroke:none;font-family:sans-"
                           "serif;text-anchor:start;fill:#000000' >N</text>") !=
@@ -3927,7 +3917,7 @@ void testGithub3112() {
   }
   {
     auto m = "CCCC"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
     MolDraw2DSVG drawer(250, 200);
     drawer.drawMolecule(
@@ -3939,13 +3929,13 @@ void testGithub3112() {
     outs << text;
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // The first letter, N
-    TEST_ASSERT(text.find("<path class='legend' d='M 60.4 172.5") !=
+    CHECK(text.find("<path class='legend' d='M 60.4 172.5") !=
                 std::string::npos);
 #endif
 #else
-    TEST_ASSERT(text.find("<text x='57.7' y='181.0' class='legend' "
+    CHECK(text.find("<text x='57.7' y='181.0' class='legend' "
                           "style='font-size:11px;font-style:normal;font-weight:"
                           "normal;fill-opacity:1;stroke:none;font-family:sans-"
                           "serif;text-anchor:start;fill:#000000' >N</text>") !=
@@ -3996,14 +3986,14 @@ void test20Annotate() {
     outs.flush();
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // first note (atom 0)
-    TEST_ASSERT(text.find("<path class='note' d='M 332.1 160.7") !=
+    CHECK(text.find("<path class='note' d='M 332.1 160.7") !=
                 std::string::npos);
 #endif
 #else
     // first one of atom note 11
-    TEST_ASSERT(text.find("<text x='73.5' y='312.9' class='note' "
+    CHECK(text.find("<text x='73.5' y='312.9' class='note' "
                           "style='font-size:10px;font-style:normal;font-weight:"
                           "normal;fill-opacity:1;stroke:none;font-family:sans-"
                           "serif;text-anchor:start;fill:#000000' >1</text>") !=
@@ -4035,14 +4025,14 @@ void test20Annotate() {
     outs.flush();
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // last note
-    TEST_ASSERT(text.find("<path class='CIP_Code' d='M 273.9 236.3") !=
+    CHECK(text.find("<path class='CIP_Code' d='M 273.9 236.3") !=
                 std::string::npos);
 #endif
 #else
     // this is the (E)
-    TEST_ASSERT(text.find("<text x='260.3' y='232.0' class='CIP_Code' "
+    CHECK(text.find("<text x='260.3' y='232.0' class='CIP_Code' "
                           "style='font-size:20px;font-style:normal;font-weight:"
                           "normal;fill-opacity:1;stroke:none;font-family:sans-"
                           "serif;text-anchor:start;fill:#7F7FFF' >E</text>") !=
@@ -4076,14 +4066,14 @@ void test20Annotate() {
     outs.flush();
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // first note
-    TEST_ASSERT(text.find("<path class='note' d='M 216.9 296.7") !=
+    CHECK(text.find("<path class='note' d='M 216.9 296.7") !=
                 std::string::npos);
 #endif
 #else
     // f of foolish
-    TEST_ASSERT(text.find("<text x='206.2' y='299.6' class='note' "
+    CHECK(text.find("<text x='206.2' y='299.6' class='note' "
                           "style='font-size:11px;font-style:normal;font-weight:"
                           "normal;fill-opacity:1;stroke:none;font-family:sans-"
                           "serif;text-anchor:start;fill:#000000' >f</text>") !=
@@ -4114,14 +4104,14 @@ void test20Annotate() {
     outs.flush();
     outs.close();
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-#if DO_TEST_ASSERT
+#if DO_CHECK
     // first note (atom 0)
-    TEST_ASSERT(text.find("<path class='note' d='M 132.9 64.3") !=
+    CHECK(text.find("<path class='note' d='M 132.9 64.3") !=
                 std::string::npos);
 #endif
 #else
     // first one of atom note 11
-    TEST_ASSERT(text.find("<text x='32.4' y='125.2' class='note' "
+    CHECK(text.find("<text x='32.4' y='125.2' class='note' "
                           "style='font-size:4px;font-style:normal;font-weight:"
                           "normal;fill-opacity:1;stroke:none;font-family:sans-"
                           "serif;text-anchor:start;fill:#000000' >1</text>") !=
@@ -4138,7 +4128,7 @@ void test21FontFile() {
   // You have to look at this one, there's no algorithmic check.
   {
     auto m = "CO[C@@H](O)C1=C(O[C@H](F)Cl)C(C#N)=C1ONNC[NH3+]"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     std::ofstream outs("test21_1.svg");
@@ -4154,7 +4144,7 @@ void test21FontFile() {
   }
   {
     auto m = "CO[C@@H](O)C1=C(O[C@H](F)Cl)C(C#N)=C1ONNC[NH3+]"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
     std::ofstream outs("test21_2.svg");
@@ -4176,7 +4166,7 @@ void test22ExplicitMethyl() {
   std::cout << " ----------------- Test 22 - draw explicit methyls."
             << std::endl;
   auto m = "CCC(C#C)C=C"_smiles;
-  TEST_ASSERT(m);
+  REQUIRE(m);
   RDDepict::compute2DCoords(*m);
   {
     MolDraw2DSVG drawer(300, 300);
@@ -4187,7 +4177,7 @@ void test22ExplicitMethyl() {
     outs << text;
     outs.flush();
     outs.close();
-    TEST_ASSERT(text.find("class='atom-") == std::string::npos);
+    CHECK(text.find("class='atom-") == std::string::npos);
     check_file_hash("test22_1.svg");
   }
   {
@@ -4200,7 +4190,7 @@ void test22ExplicitMethyl() {
     outs << text;
     outs.flush();
     outs.close();
-    TEST_ASSERT(text.find("class='atom-") != std::string::npos);
+    CHECK(text.find("class='atom-") != std::string::npos);
     check_file_hash("test22_2.svg");
   }
   std::cerr << "Done" << std::endl;
@@ -4211,7 +4201,7 @@ void testGithub3305() {
       << " ----------------- Test Github 3305 - change and scale line widths."
       << std::endl;
   auto m = "CCC(C#C)C=C"_smiles;
-  TEST_ASSERT(m);
+  REQUIRE(m);
   RDDepict::compute2DCoords(*m);
   std::string nameBase = "testGithub3305_";
   {
@@ -4223,7 +4213,7 @@ void testGithub3305() {
     outs << text;
     outs.flush();
     outs.close();
-    TEST_ASSERT(text.find("stroke-width:2.0px") != std::string::npos);
+    CHECK(text.find("stroke-width:2.0px") != std::string::npos);
     check_file_hash(nameBase + "1.svg");
   }
   {
@@ -4236,7 +4226,7 @@ void testGithub3305() {
     outs << text;
     outs.flush();
     outs.close();
-    TEST_ASSERT(text.find("stroke-width:2.0px") != std::string::npos);
+    CHECK(text.find("stroke-width:2.0px") != std::string::npos);
     check_file_hash(nameBase + "2.svg");
   }
   {
@@ -4250,8 +4240,8 @@ void testGithub3305() {
     outs << text;
     outs.flush();
     outs.close();
-#if DO_TEST_ASSERT
-    TEST_ASSERT(text.find("stroke-width:4.2px") != std::string::npos);
+#if DO_CHECK
+    CHECK(text.find("stroke-width:4.2px") != std::string::npos);
 #endif
     check_file_hash(nameBase + "3.svg");
   }
@@ -4283,7 +4273,7 @@ void testGithub3305() {
 #endif
   {
     auto m = "CCOC(=O)Nc1ccc(SCC2COC(Cn3ccnc3)(c3ccc(Cl)cc3Cl)O2)cc1"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     RDDepict::compute2DCoords(*m);
     Chirality::wedgeMolBonds(*m, &(m->getConformer()));
 
@@ -4326,7 +4316,7 @@ void testGithub3305() {
           }
         }
       }
-      TEST_ASSERT(num_matched == 4);
+      CHECK(num_matched == 4);
     };
 
     {
@@ -4340,7 +4330,7 @@ void testGithub3305() {
       outs << text;
       outs.flush();
       outs.close();
-#if DO_TEST_ASSERT
+#if DO_CHECK
       // as seen in Github5899, we don't always get the rectangle corners
       // in the same order.  Make sure they all turn up, within a tolerance.
       // This seems to work for Freetype and non-Freetype builds.
@@ -4378,7 +4368,7 @@ void testGithub3305() {
       outs << text;
       outs.flush();
       outs.close();
-#if DO_TEST_ASSERT
+#if DO_CHECK
       std::regex regex(
           R"(class='bond-6 atom-6 atom-7' d='M ([\d.]*),([\d.]*) L ([\d.]*),([\d.]*) L ([\d.]*),([\d.]*) L ([\d.]*),([\d.]*) Z' style='fill:#FF7F7F;)");
       std::vector<Point2D> expected{Point2D(133.8, 79.5), Point2D(145.5, 99.8),
@@ -4410,10 +4400,10 @@ void testGithub3305() {
       outs << text;
       outs.flush();
       outs.close();
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("stroke:#FF7F7F;stroke-width:0.8") !=
+#if DO_CHECK
+      CHECK(text.find("stroke:#FF7F7F;stroke-width:0.8") !=
                   std::string::npos);
-      TEST_ASSERT(text.find("stroke:#FF7F7F;stroke-width:4.0px") ==
+      CHECK(text.find("stroke:#FF7F7F;stroke-width:4.0px") ==
                   std::string::npos);
 #endif
       check_file_hash(nameBase + "6.svg");
@@ -4440,10 +4430,10 @@ void testGithub3305() {
       outs << text;
       outs.flush();
       outs.close();
-#if DO_TEST_ASSERT
-      TEST_ASSERT(text.find("stroke:#FF7F7F;stroke-width:0.7") ==
+#if DO_CHECK
+      CHECK(text.find("stroke:#FF7F7F;stroke-width:0.7") ==
                   std::string::npos);
-      TEST_ASSERT(text.find("stroke:#FF7F7F;stroke-width:4.0px") !=
+      CHECK(text.find("stroke:#FF7F7F;stroke-width:4.0px") !=
                   std::string::npos);
 #endif
       check_file_hash(nameBase + "7.svg");
@@ -4550,8 +4540,8 @@ void testGithub4156() {
     // this is the start of the radical spot.
     std::regex qry(
         "<path class='atom-1' d='M 23.[0-9]*,76.[0-9]* L 23.[0-9]*,76.[0-9]*");
-#if DO_TEST_ASSERT
-    TEST_ASSERT(std::regex_search(text, qry));
+#if DO_CHECK
+    CHECK((std::regex_search(text, qry)));
 #endif
     check_file_hash("testGithub4156_1.svg");
   }
@@ -4571,8 +4561,8 @@ void testGithub4156() {
     std::regex qry(
         "<path class='atom-1' d='M 273.[0-9]*,76.[0-9]* L "
         "273.[0-9]*,76.[0-9]*");
-#if DO_TEST_ASSERT
-    TEST_ASSERT(std::regex_search(text, qry));
+#if DO_CHECK
+    CHECK((std::regex_search(text, qry)));
 #endif
     check_file_hash("testGithub4156_2.svg");
   }
@@ -4584,7 +4574,7 @@ void test23JSONAtomColourPalette() {
   std::cerr << " ----------------- Test JSON atomColourPalette" << std::endl;
   {
     auto m = "c1cncs1"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
     MolDraw2DUtils::prepareMolForDrawing(*m);
     MolDraw2DSVG drawer(250, 200);
     const char *json =
@@ -4597,20 +4587,20 @@ void test23JSONAtomColourPalette() {
     std::ofstream outs("test23_1.svg");
     outs << text;
     outs.close();
-#if DO_TEST_ASSERT
+#if DO_CHECK
 #ifdef RDK_BUILD_FREETYPE_SUPPORT
-    TEST_ASSERT(text.find("' fill='#3366E5") != std::string::npos);
-    TEST_ASSERT(text.find("' fill='#E59900") != std::string::npos);
+    CHECK(text.find("' fill='#3366E5") != std::string::npos);
+    CHECK(text.find("' fill='#E59900") != std::string::npos);
 #else
-    TEST_ASSERT(text.find("fill:#3366E5") != std::string::npos);
-    TEST_ASSERT(text.find("fill:#E59900") != std::string::npos);
+    CHECK(text.find("fill:#3366E5") != std::string::npos);
+    CHECK(text.find("fill:#E59900") != std::string::npos);
 #endif
     std::regex regex(
         R"regex(path d='M \d+.\d+,\d+.\d+ L \d+.\d+,\d+.\d+ L \d+.\d+,\d+.\d+)regex");
     auto match_count(
         std::distance(std::sregex_iterator(text.begin(), text.end(), regex),
                       std::sregex_iterator()));
-    TEST_ASSERT(match_count == 3);
+    CHECK(match_count == 3);
 #endif
     check_file_hash("test23_1.svg");
   }
@@ -4645,7 +4635,7 @@ void testGithub5006() {
   std::ofstream outs("testGithub5006_1.svg");
   std::string text = drawer.getDrawingText();
 #ifndef RDK_BUILD_FREETYPE_SUPPORT
-  TEST_ASSERT(text.find(">?</text>") != std::string::npos);
+  CHECK(text.find(">?</text>") != std::string::npos);
 #endif
   outs << text;
   outs.flush();
@@ -4654,7 +4644,8 @@ void testGithub5006() {
   std::cerr << " Done" << std::endl;
 }
 
-int main() {
+TEST_CASE("MolDraw2D test1") {
+
 #ifdef RDK_BUILD_COORDGEN_SUPPORT
   RDDepict::preferCoordGen = false;
 #endif

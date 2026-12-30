@@ -8,7 +8,7 @@ target_compile_definitions(MolInterchange PRIVATE BOOST_JSON_STATIC_LINK)
 rdkit_headers(MolInterchange.h details.h
               DEST GraphMol/MolInterchange)
 
-rdkit_test(molInterchangeTest1 test1.cpp
+rdkit_catch_test(molInterchangeTest1 test1.cpp
            LINK_LIBRARIES MolInterchange FileParsers SmilesParse)
 
 rdkit_catch_test(molInterchangeCatchTest molinterchange_catch.cpp 

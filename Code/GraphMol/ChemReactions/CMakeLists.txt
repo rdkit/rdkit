@@ -41,13 +41,13 @@ rdkit_headers(Enumerate/Enumerate.h
               Enumerate/RandomSampleAllBBs.h
               DEST GraphMol/ChemReactions/Enumerate)
 
-rdkit_test(testReaction testReaction.cpp LINK_LIBRARIES
+rdkit_catch_test(testReaction testReaction.cpp LINK_LIBRARIES
  ChemReactions )
 
-rdkit_test(testReactionFingerprints testReactionFingerprints.cpp LINK_LIBRARIES
+rdkit_catch_test(testReactionFingerprints testReactionFingerprints.cpp LINK_LIBRARIES
 ChemReactions )
 
-rdkit_test(testEnumeration Enumerate/testEnumerate.cpp LINK_LIBRARIES
+rdkit_catch_test(testEnumeration Enumerate/testEnumerate.cpp LINK_LIBRARIES
 ChemReactions  )
 
 rdkit_catch_test(rxnTestCatch catch_tests.cpp LINK_LIBRARIES ChemReactions )

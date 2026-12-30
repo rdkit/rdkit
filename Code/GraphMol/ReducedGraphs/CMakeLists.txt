@@ -7,7 +7,7 @@ target_compile_definitions(ReducedGraphs PRIVATE RDKIT_REDUCEDGRAPHS_BUILD)
 rdkit_headers(ReducedGraphs.h
               DEST GraphMol/ReducedGraphs)
 
-rdkit_test(testReducedGraphs test1.cpp LINK_LIBRARIES
+rdkit_catch_test(testReducedGraphs test1.cpp LINK_LIBRARIES
            ReducedGraphs )
 
 if(RDK_BUILD_BOOST_PYTHON_WRAPPERS)

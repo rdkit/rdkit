@@ -42,5 +42,5 @@ if(RDK_BUILD_NANOBIND_WRAPPERS)
   add_subdirectory(nbWrap)
 endif()
 
-rdkit_test(filterCatalogTest filtercatalogtest.cpp
+rdkit_catch_test(filterCatalogTest filtercatalogtest.cpp
            LINK_LIBRARIES FilterCatalog SmilesParse FileParsers )

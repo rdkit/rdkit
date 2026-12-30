@@ -7,6 +7,7 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
+#include <catch2/catch_all.hpp>
 #include "Tautomer.h"
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/test_fixtures.h>
@@ -21,8 +22,7 @@ using namespace RDKit;
 using namespace MolStandardize;
 
 void testEnumerator() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing tautomer enumeration" << std::endl;
+  ;
 
   std::string rdbase = getenv("RDBASE");
   std::string tautomerFile =
@@ -31,7 +31,7 @@ void testEnumerator() {
       new TautomerCatalogParams(tautomerFile));
 
   unsigned int ntransforms = tautparams->getTransforms().size();
-  TEST_ASSERT(ntransforms == 36);
+  CHECK(ntransforms == 36);
 
   TautomerEnumerator te(new TautomerCatalog(tautparams.get()));
 
@@ -40,7 +40,7 @@ void testEnumerator() {
                     const std::vector<std::string> &ans) {
         ROMOL_SPTR m(SmilesToMol(smi));
         TautomerEnumeratorResult res = te.enumerate(*m);
-        TEST_ASSERT(res.status() == TautomerEnumeratorStatus::Completed);
+        CHECK(res.status() == TautomerEnumeratorStatus::Completed);
         std::vector<std::string> tautSmiles;
         tautSmiles.reserve(res.size());
         for (size_t i = 0; i < res.size(); ++i) {
@@ -62,7 +62,7 @@ void testEnumerator() {
           }
           std::cerr << std::endl;
         }
-        TEST_ASSERT(tautSmiles == ansSmiles);
+        CHECK(tautSmiles == ansSmiles);
       });
 
   // Enumerate 1,3 keto/enol tautomer.
@@ -336,8 +336,8 @@ void testEnumerator() {
   TautomerEnumeratorResult res66 = te.enumerate(*m66);
   std::vector<std::string> ans66 = {"C=C(O)C=CC", "C=CC=C(C)O", "C=CCC(=C)O",
                                     "C=CCC(C)=O", "CC=CC(C)=O"};
-  TEST_ASSERT(res66.size() == ans66.size());
-  TEST_ASSERT(res66.status() == TautomerEnumeratorStatus::Completed);
+  CHECK(res66.size() == ans66.size());
+  CHECK(res66.status() == TautomerEnumeratorStatus::Completed);
 
   std::vector<std::string> sm66;
   for (const auto &r : res66) {
@@ -346,7 +346,7 @@ void testEnumerator() {
   // sort both for alphabetical order
   std::sort(sm66.begin(), sm66.end());
   std::sort(ans66.begin(), ans66.end());
-  TEST_ASSERT(sm66 == ans66);
+  CHECK(sm66 == ans66);
 
   // Guanine tautomers
   std::string smi67 = "N1C(N)=NC=2N=CNC2C1=O";
@@ -361,8 +361,8 @@ void testEnumerator() {
       "Nc1nc(O)c2nc[nH]c2n1",         "Nc1nc(O)c2ncnc-2[nH]1",
       "Nc1nc2[nH]cnc2c(=O)[nH]1",     "Nc1nc2nc[nH]c2c(=O)[nH]1",
       "Nc1nc2ncnc-2c(O)[nH]1"};
-  TEST_ASSERT(res67.size() == ans67.size());
-  TEST_ASSERT(res67.status() == TautomerEnumeratorStatus::Completed);
+  CHECK(res67.size() == ans67.size());
+  CHECK(res67.status() == TautomerEnumeratorStatus::Completed);
   std::vector<std::string> sm67;
   for (const auto &r : res67) {
     sm67.push_back(MolToSmiles(*r));
@@ -370,22 +370,20 @@ void testEnumerator() {
   // sort both by alphabetical order
   std::sort(sm67.begin(), sm67.end());
   std::sort(ans67.begin(), ans67.end());
-  TEST_ASSERT(sm67 == ans67);
+  CHECK(sm67 == ans67);
 
   // Test a structure with hundreds of tautomers.
   std::string smi68 = "[H][C](CO)(NC(=O)C1=C(O)C(O)=CC=C1)C(O)=O";
   ROMOL_SPTR m68(SmilesToMol(smi68));
   TautomerEnumeratorResult res68 = te.enumerate(*m68);
   // the maxTransforms limit is hit before the maxTautomers one
-  TEST_ASSERT(res68.size() == 295);
-  TEST_ASSERT(res68.status() == TautomerEnumeratorStatus::MaxTransformsReached);
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  CHECK(res68.size() == 295);
+  CHECK(res68.status() == TautomerEnumeratorStatus::MaxTransformsReached);
+  ;
 }
 
 void testEnumeratorParams() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing TautomerEnumerator params"
-      << std::endl;
+  ;
 
   // Test a structure with hundreds of tautomers.
   std::string smi68 = "C(CO)(NC(=O)C1=C(O)C(O)=CC=C1)C(O)=O";
@@ -394,23 +392,23 @@ void testEnumeratorParams() {
   {
     TautomerEnumerator te;
     TautomerEnumeratorResult res68 = te.enumerate(*m68);
-    TEST_ASSERT(res68.status() == TautomerEnumeratorStatus::Completed);
-    TEST_ASSERT(res68.size() == 72);
+    CHECK(res68.status() == TautomerEnumeratorStatus::Completed);
+    CHECK(res68.size() == 72);
   }
   {  // test v1 of the tautomerization parameters
     std::unique_ptr<TautomerEnumerator> te(getV1TautomerEnumerator());
     TautomerEnumeratorResult res68 = te->enumerate(*m68);
-    TEST_ASSERT(res68.status() ==
+    CHECK(res68.status() ==
                 TautomerEnumeratorStatus::MaxTransformsReached);
-    TEST_ASSERT(res68.size() == 295);
+    CHECK(res68.size() == 295);
   }
   {
     CleanupParameters params;
     params.maxTautomers = 50;
     TautomerEnumerator te(params);
     TautomerEnumeratorResult res68 = te.enumerate(*m68);
-    TEST_ASSERT(res68.size() == 50);
-    TEST_ASSERT(res68.status() ==
+    CHECK(res68.size() == 50);
+    CHECK(res68.status() ==
                 TautomerEnumeratorStatus::MaxTautomersReached);
   }
   std::string sAlaSmi = "C[C@H](N)C(=O)O";
@@ -418,26 +416,25 @@ void testEnumeratorParams() {
   CIPLabeler::assignCIPLabels(*sAla);
   {
     // test remove (S)-Ala stereochemistry
-    TEST_ASSERT(sAla->getAtomWithIdx(1)->getChiralTag() ==
+    CHECK(sAla->getAtomWithIdx(1)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CCW);
-    TEST_ASSERT(sAla->getAtomWithIdx(1)->getProp<std::string>(
+    CHECK(sAla->getAtomWithIdx(1)->getProp<std::string>(
                     common_properties::_CIPCode) == "S");
     CleanupParameters params;
     params.tautomerRemoveSp3Stereo = true;
     TautomerEnumerator te(params);
     TautomerEnumeratorResult res = te.enumerate(*sAla);
     for (const auto &taut : res) {
-      TEST_ASSERT(taut->getAtomWithIdx(1)->getChiralTag() ==
+      CHECK(taut->getAtomWithIdx(1)->getChiralTag() ==
                   Atom::CHI_UNSPECIFIED);
-      TEST_ASSERT(
-          !taut->getAtomWithIdx(1)->hasProp(common_properties::_CIPCode));
+      CHECK(!taut->getAtomWithIdx(1)->hasProp(common_properties::_CIPCode));
     }
   }
   {
     // test retain (S)-Ala stereochemistry
-    TEST_ASSERT(sAla->getAtomWithIdx(1)->getChiralTag() ==
+    CHECK(sAla->getAtomWithIdx(1)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CCW);
-    TEST_ASSERT(sAla->getAtomWithIdx(1)->getProp<std::string>(
+    CHECK(sAla->getAtomWithIdx(1)->getProp<std::string>(
                     common_properties::_CIPCode) == "S");
     CleanupParameters params;
     params.tautomerRemoveSp3Stereo = false;
@@ -447,13 +444,12 @@ void testEnumeratorParams() {
       CIPLabeler::assignCIPLabels(*taut);
       const auto tautAtom = taut->getAtomWithIdx(1);
       if (tautAtom->getHybridization() == Atom::SP3) {
-        TEST_ASSERT(tautAtom->hasProp(common_properties::_CIPCode));
-        TEST_ASSERT(
-            tautAtom->getProp<std::string>(common_properties::_CIPCode) == "S");
-        TEST_ASSERT(tautAtom->getChiralTag() == Atom::CHI_TETRAHEDRAL_CCW);
+        CHECK(tautAtom->hasProp(common_properties::_CIPCode));
+        CHECK(tautAtom->getProp<std::string>(common_properties::_CIPCode) == "S");
+        CHECK(tautAtom->getChiralTag() == Atom::CHI_TETRAHEDRAL_CCW);
       } else {
-        TEST_ASSERT(!tautAtom->hasProp(common_properties::_CIPCode));
-        TEST_ASSERT(tautAtom->getChiralTag() == Atom::CHI_UNSPECIFIED);
+        CHECK(!tautAtom->hasProp(common_properties::_CIPCode));
+        CHECK(tautAtom->getChiralTag() == Atom::CHI_UNSPECIFIED);
       }
     }
   }
@@ -475,10 +471,10 @@ void testEnumeratorParams() {
           stereoBond = b;
         }
       }
-      TEST_ASSERT(numStereoBonds == 1);
-      TEST_ASSERT(stereoBond);
-      TEST_ASSERT(stereoBond->getBondType() == Bond::DOUBLE);
-      TEST_ASSERT(stereoBond->getStereo() ==
+      CHECK(numStereoBonds == 1);
+      REQUIRE(stereoBond);
+      CHECK(stereoBond->getBondType() == Bond::DOUBLE);
+      CHECK(stereoBond->getStereo() ==
                   (useLegacy ? Bond::STEREOE : Bond::STEREOTRANS));
       stereoBondA1 = stereoBond->getBeginAtomIdx();
       stereoBondA2 = stereoBond->getEndAtomIdx();
@@ -494,11 +490,11 @@ void testEnumeratorParams() {
       for (const auto &taut : res) {
         // Avoid fixed bond indices: tautomerization can shift bond orders.
         const auto bond = taut->getBondBetweenAtoms(stereoBondA1, stereoBondA2);
-        TEST_ASSERT(bond);
-        TEST_ASSERT((bond->getBondType() == Bond::DOUBLE &&
+        REQUIRE(bond);
+        CHECK(((bond->getBondType() == Bond::DOUBLE &&
                      bond->getStereo() == Bond::STEREOANY) ||
                     (bond->getBondType() != Bond::DOUBLE &&
-                     bond->getStereo() == Bond::STEREONONE));
+                     bond->getStereo() == Bond::STEREONONE)));
 
         // STEREOANY should only appear on non-ring DOUBLE bonds.
         // (Ring DOUBLE bonds can appear due to kekulization.)
@@ -506,17 +502,17 @@ void testEnumeratorParams() {
         for (const auto b : taut->bonds()) {
           // Enum-order check: require no defined bond stereo remains anywhere
           // (i.e. nothing that compares > STEREOANY).
-          TEST_ASSERT(b->getStereo() <= Bond::STEREOANY);
+          CHECK(b->getStereo() <= Bond::STEREOANY);
           const bool inRing = ringInfo && ringInfo->numBondRings(b->getIdx());
 
           // tautomerism-involved non-ring double bonds must be explicitly undefined (STEREOANY).
           if (b->getBondType() == Bond::DOUBLE && !inRing &&
               modifiedBonds.test(b->getIdx())) {
-            TEST_ASSERT(b->getStereo() == Bond::STEREOANY);
+            CHECK(b->getStereo() == Bond::STEREOANY);
           }
           if (b->getStereo() == Bond::STEREOANY) {
-            TEST_ASSERT(b->getBondType() == Bond::DOUBLE);
-            TEST_ASSERT(!inRing);
+            CHECK(b->getBondType() == Bond::DOUBLE);
+            CHECK(!inRing);
           }
         }
       }
@@ -529,12 +525,12 @@ void testEnumeratorParams() {
       TautomerEnumeratorResult res = te.enumerate(*eEnol);
       for (const auto &taut : res) {
         const auto bond = taut->getBondBetweenAtoms(stereoBondA1, stereoBondA2);
-        TEST_ASSERT(bond);
+        REQUIRE(bond);
         if (bond->getBondType() == Bond::DOUBLE) {
           if (useLegacy) {
-            TEST_ASSERT(bond->getStereo() == Bond::STEREOE);
+            CHECK(bond->getStereo() == Bond::STEREOE);
           } else {
-            TEST_ASSERT(bond->getStereo() == Bond::STEREOTRANS);
+            CHECK(bond->getStereo() == Bond::STEREOTRANS);
           }
         }
       }
@@ -553,10 +549,10 @@ void testEnumeratorParams() {
           stereoBond = b;
         }
       }
-      TEST_ASSERT(numStereoBonds == 1);
-      TEST_ASSERT(stereoBond);
-      TEST_ASSERT(stereoBond->getBondType() == Bond::DOUBLE);
-      TEST_ASSERT(stereoBond->getStereo() ==
+      CHECK(numStereoBonds == 1);
+      REQUIRE(stereoBond);
+      CHECK(stereoBond->getBondType() == Bond::DOUBLE);
+      CHECK(stereoBond->getStereo() ==
                   (useLegacy ? Bond::STEREOZ : Bond::STEREOCIS));
       zStereoBondA1 = stereoBond->getBeginAtomIdx();
       zStereoBondA2 = stereoBond->getEndAtomIdx();
@@ -571,26 +567,26 @@ void testEnumeratorParams() {
       const auto &modifiedBonds = res.modifiedBonds();
       for (const auto &taut : res) {
         const auto bond = taut->getBondBetweenAtoms(zStereoBondA1, zStereoBondA2);
-        TEST_ASSERT(bond);
-        TEST_ASSERT((bond->getBondType() == Bond::DOUBLE &&
+        REQUIRE(bond);
+        CHECK(((bond->getBondType() == Bond::DOUBLE &&
                      bond->getStereo() == Bond::STEREOANY) ||
                     (bond->getBondType() != Bond::DOUBLE &&
-                     bond->getStereo() == Bond::STEREONONE));
+                     bond->getStereo() == Bond::STEREONONE)));
 
         const auto ringInfo = taut->getRingInfo();
         for (const auto b : taut->bonds()) {
           // Enum-order check: ensure we didn't leave any defined bond stereo.
-          TEST_ASSERT(b->getStereo() <= Bond::STEREOANY);
+          CHECK(b->getStereo() <= Bond::STEREOANY);
           const bool inRing = ringInfo && ringInfo->numBondRings(b->getIdx());
 
           // tautomerism-involved non-ring double bonds must be explicitly undefined (STEREOANY).
           if (b->getBondType() == Bond::DOUBLE && !inRing &&
               modifiedBonds.test(b->getIdx())) {
-            TEST_ASSERT(b->getStereo() == Bond::STEREOANY);
+            CHECK(b->getStereo() == Bond::STEREOANY);
           }
           if (b->getStereo() == Bond::STEREOANY) {
-            TEST_ASSERT(b->getBondType() == Bond::DOUBLE);
-            TEST_ASSERT(!inRing);
+            CHECK(b->getBondType() == Bond::DOUBLE);
+            CHECK(!inRing);
           }
         }
       }
@@ -603,12 +599,12 @@ void testEnumeratorParams() {
       TautomerEnumeratorResult res = te.enumerate(*zEnol);
       for (const auto &taut : res) {
         const auto bond = taut->getBondBetweenAtoms(zStereoBondA1, zStereoBondA2);
-        TEST_ASSERT(bond);
+        REQUIRE(bond);
         if (bond->getBondType() == Bond::DOUBLE) {
           if (useLegacy) {
-            TEST_ASSERT(bond->getStereo() == Bond::STEREOZ);
+            CHECK(bond->getStereo() == Bond::STEREOZ);
           } else {
-            TEST_ASSERT(bond->getStereo() == Bond::STEREOCIS);
+            CHECK(bond->getStereo() == Bond::STEREOCIS);
           }
         }
       }
@@ -626,10 +622,10 @@ void testEnumeratorParams() {
           stereoBond = b;
         }
       }
-      TEST_ASSERT(numStereoBonds == 1);
-      TEST_ASSERT(stereoBond);
-      TEST_ASSERT(stereoBond->getBondType() == Bond::DOUBLE);
-      TEST_ASSERT(stereoBond->getStereo() ==
+      CHECK(numStereoBonds == 1);
+      REQUIRE(stereoBond);
+      CHECK(stereoBond->getBondType() == Bond::DOUBLE);
+      CHECK(stereoBond->getStereo() ==
                   (useLegacy ? Bond::STEREOE : Bond::STEREOTRANS));
     }
     {
@@ -644,19 +640,19 @@ void testEnumeratorParams() {
         // oxime double bond (e.g. C=N vs N=O) and therefore its bond index.
         const auto ringInfo = taut->getRingInfo();
         for (const auto b : taut->bonds()) {
-          TEST_ASSERT(b->getStereo() == Bond::STEREONONE ||
-                      b->getStereo() == Bond::STEREOANY);
+          CHECK((b->getStereo() == Bond::STEREONONE ||
+                      b->getStereo() == Bond::STEREOANY));
           const bool inRing = ringInfo && ringInfo->numBondRings(b->getIdx());
 
           // Forward-direction check (scoped): tautomerism-involved non-ring
           // DOUBLE bonds must be explicitly undefined (STEREOANY).
           if (b->getBondType() == Bond::DOUBLE && !inRing &&
               modifiedBonds.test(b->getIdx())) {
-            TEST_ASSERT(b->getStereo() == Bond::STEREOANY);
+            CHECK(b->getStereo() == Bond::STEREOANY);
           }
           if (b->getStereo() == Bond::STEREOANY) {
-            TEST_ASSERT(b->getBondType() == Bond::DOUBLE);
-            TEST_ASSERT(!inRing);
+            CHECK(b->getBondType() == Bond::DOUBLE);
+            CHECK(!inRing);
           }
         }
       }
@@ -677,11 +673,11 @@ void testEnumeratorParams() {
             stereoBond = b;
           }
         }
-        TEST_ASSERT(numStereoBonds <= 1);
+        CHECK(numStereoBonds <= 1);
         const auto expectedStereo = useLegacy ? Bond::STEREOE : Bond::STEREOTRANS;
-        TEST_ASSERT(numStereoBonds == 0 ||
+        CHECK((numStereoBonds == 0 ||
                     (stereoBond && stereoBond->getBondType() == Bond::DOUBLE &&
-                     stereoBond->getStereo() == expectedStereo));
+                     stereoBond->getStereo() == expectedStereo)));
       }
     }
 
@@ -696,10 +692,10 @@ void testEnumeratorParams() {
           stereoBond = b;
         }
       }
-      TEST_ASSERT(numStereoBonds == 1);
-      TEST_ASSERT(stereoBond);
-      TEST_ASSERT(stereoBond->getBondType() == Bond::DOUBLE);
-      TEST_ASSERT(stereoBond->getStereo() ==
+      CHECK(numStereoBonds == 1);
+      REQUIRE(stereoBond);
+      CHECK(stereoBond->getBondType() == Bond::DOUBLE);
+      CHECK(stereoBond->getStereo() ==
                   (useLegacy ? Bond::STEREOZ : Bond::STEREOCIS));
     }
     {
@@ -714,19 +710,19 @@ void testEnumeratorParams() {
         // oxime double bond (e.g. C=N vs N=O) and therefore its bond index.
         const auto ringInfo = taut->getRingInfo();
         for (const auto b : taut->bonds()) {
-          TEST_ASSERT(b->getStereo() == Bond::STEREONONE ||
-                      b->getStereo() == Bond::STEREOANY);
+          CHECK((b->getStereo() == Bond::STEREONONE ||
+                      b->getStereo() == Bond::STEREOANY));
           const bool inRing = ringInfo && ringInfo->numBondRings(b->getIdx());
 
           // Forward-direction check (scoped): tautomerism-involved non-ring
           // DOUBLE bonds must be explicitly undefined (STEREOANY).
           if (b->getBondType() == Bond::DOUBLE && !inRing &&
               modifiedBonds.test(b->getIdx())) {
-            TEST_ASSERT(b->getStereo() == Bond::STEREOANY);
+            CHECK(b->getStereo() == Bond::STEREOANY);
           }
           if (b->getStereo() == Bond::STEREOANY) {
-            TEST_ASSERT(b->getBondType() == Bond::DOUBLE);
-            TEST_ASSERT(!inRing);
+            CHECK(b->getBondType() == Bond::DOUBLE);
+            CHECK(!inRing);
           }
         }
       }
@@ -747,11 +743,11 @@ void testEnumeratorParams() {
             stereoBond = b;
           }
         }
-        TEST_ASSERT(numStereoBonds <= 1);
+        CHECK(numStereoBonds <= 1);
         const auto expectedStereo = useLegacy ? Bond::STEREOZ : Bond::STEREOCIS;
-        TEST_ASSERT(numStereoBonds == 0 ||
+        CHECK((numStereoBonds == 0 ||
                     (stereoBond && stereoBond->getBondType() == Bond::DOUBLE &&
-                     stereoBond->getStereo() == expectedStereo));
+                     stereoBond->getStereo() == expectedStereo)));
       }
     }
   }
@@ -760,7 +756,7 @@ void testEnumeratorParams() {
   MolOps::RemoveHsParameters hparams;
   hparams.removeAndTrackIsotopes = true;
   chembl2024142.reset(MolOps::removeHs(*chembl2024142, hparams));
-  TEST_ASSERT(chembl2024142->getAtomWithIdx(12)->hasProp(
+  CHECK(chembl2024142->getAtomWithIdx(12)->hasProp(
       common_properties::_isotopicHs));
   {
     // test remove isotopic Hs involved in tautomerism
@@ -770,7 +766,7 @@ void testEnumeratorParams() {
     TautomerEnumeratorResult res = te.enumerate(*chembl2024142);
     for (const auto &taut : res) {
       const auto tautAtom = taut->getAtomWithIdx(12);
-      TEST_ASSERT(!tautAtom->hasProp(common_properties::_isotopicHs));
+      CHECK(!tautAtom->hasProp(common_properties::_isotopicHs));
     }
   }
   {
@@ -781,13 +777,12 @@ void testEnumeratorParams() {
     TautomerEnumeratorResult res = te.enumerate(*chembl2024142);
     for (const auto &taut : res) {
       const auto tautAtom = taut->getAtomWithIdx(12);
-      TEST_ASSERT(tautAtom->hasProp(common_properties::_isotopicHs));
+      CHECK(tautAtom->hasProp(common_properties::_isotopicHs));
     }
   }
   ROMOL_SPTR enolexample = "[2H]OC=C"_smiles;
   enolexample.reset(MolOps::removeHs(*enolexample, hparams));
-  TEST_ASSERT(
-      enolexample->getAtomWithIdx(0)->hasProp(common_properties::_isotopicHs));
+  CHECK(enolexample->getAtomWithIdx(0)->hasProp(common_properties::_isotopicHs));
   {
     CleanupParameters params;
     params.tautomerRemoveIsotopicHs = true;
@@ -795,8 +790,8 @@ void testEnumeratorParams() {
     TautomerEnumeratorResult res = te.enumerate(*enolexample);
     for (const auto &taut : res) {
       const auto tautAtom = taut->getAtomWithIdx(0);
-      TEST_ASSERT(!(tautAtom->hasProp(common_properties::_isotopicHs) &&
-                    !tautAtom->getTotalNumHs()));
+      CHECK((!(tautAtom->hasProp(common_properties::_isotopicHs) &&
+                    !tautAtom->getTotalNumHs())));
     }
   }
   {
@@ -806,11 +801,11 @@ void testEnumeratorParams() {
     TautomerEnumeratorResult res = te.enumerate(*enolexample);
     for (const auto &taut : res) {
       const auto tautAtom = taut->getAtomWithIdx(0);
-      TEST_ASSERT(!(tautAtom->hasProp(common_properties::_isotopicHs) &&
-                    !tautAtom->getTotalNumHs()));
+      CHECK((!(tautAtom->hasProp(common_properties::_isotopicHs) &&
+                    !tautAtom->getTotalNumHs())));
     }
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testEnumeratorCallback() {
@@ -830,9 +825,7 @@ void testEnumeratorCallback() {
     std::chrono::time_point<std::chrono::system_clock> d_start;
   };
 
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing TautomerEnumerator callback"
-      << std::endl;
+  ;
 
   // Test a structure with hundreds of tautomers.
   std::string smi68 = "[H][C](CO)(NC(=O)C1=C(O)C(O)=CC=C1)C(O)=O";
@@ -861,8 +854,8 @@ void testEnumeratorCallback() {
     if (hasCompleted) {
       std::cerr << "Enumeration has completed" << std::endl;
     }
-    TEST_ASSERT(hasReachedTimeout || hasCompleted);
-    TEST_ASSERT(hasReachedTimeout ^ hasCompleted);
+    CHECK((hasReachedTimeout || hasCompleted));
+    CHECK(hasReachedTimeout ^ hasCompleted);
   }
   {
     TautomerEnumerator te(params);
@@ -883,8 +876,8 @@ void testEnumeratorCallback() {
     if (hasCompleted) {
       std::cerr << "Enumeration has completed" << std::endl;
     }
-    TEST_ASSERT(hasReachedTimeout || hasCompleted);
-    TEST_ASSERT(hasReachedTimeout ^ hasCompleted);
+    CHECK((hasReachedTimeout || hasCompleted));
+    CHECK(hasReachedTimeout ^ hasCompleted);
   }
   {
     // GitHub #4736
@@ -893,10 +886,10 @@ void testEnumeratorCallback() {
     TautomerEnumeratorResult res68 = te.enumerate(*m68);
     TautomerEnumerator teCopy(te);
     TautomerEnumeratorResult res68Copy = teCopy.enumerate(*m68);
-    TEST_ASSERT(res68.status() == res68Copy.status());
+    CHECK(res68.status() == res68Copy.status());
   }
 
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 // tests from the molvs repo:
@@ -969,34 +962,30 @@ std::vector<std::pair<std::string, std::string>> canonTautomerData{
     {"P(O)(O)O", "O=[PH](O)O"}};
 
 void testCanonicalize() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing tautomer canonicalization"
-      << std::endl;
+  ;
 
   auto tautparams =
       std::unique_ptr<TautomerCatalogParams>(new TautomerCatalogParams(""));
 
   unsigned int ntransforms = tautparams->getTransforms().size();
-  TEST_ASSERT(ntransforms == 37);
+  CHECK(ntransforms == 37);
 
   TautomerEnumerator te(new TautomerCatalog(tautparams.get()));
 
   for (const auto &itm : canonTautomerData) {
     std::unique_ptr<RWMol> mol{SmilesToMol(itm.first)};
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     std::unique_ptr<ROMol> res{te.canonicalize(*mol)};
-    TEST_ASSERT(res);
-    TEST_ASSERT(MolToSmiles(*res) == itm.second);
+    REQUIRE(res);
+    CHECK(MolToSmiles(*res) == itm.second);
     te.canonicalizeInPlace(*mol);
-    TEST_ASSERT(MolToSmiles(*mol) == itm.second);
+    CHECK(MolToSmiles(*mol) == itm.second);
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testCanonicalizeInvariantAcrossInputTautomers() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing canonicalize() invariance across input tautomers"
-      << std::endl;
+  ;
 
   auto tautparams =
       std::unique_ptr<TautomerCatalogParams>(new TautomerCatalogParams(""));
@@ -1016,7 +1005,7 @@ void testCanonicalizeInvariantAcrossInputTautomers() {
       break;
     }
     std::unique_ptr<ROMol> mol{SmilesToMol(itm.first)};
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
 
     auto tautRes = te.enumerate(*mol);
     if (tautRes.status() != TautomerEnumeratorStatus::Completed) {
@@ -1033,55 +1022,52 @@ void testCanonicalizeInvariantAcrossInputTautomers() {
         break;
       }
     }
-    TEST_ASSERT(expectedPresent);
+    CHECK(expectedPresent);
 
     for (const auto &taut : tautRes) {
       std::unique_ptr<ROMol> canon{te.canonicalize(*taut)};
-      TEST_ASSERT(canon);
-      TEST_ASSERT(MolToSmiles(*canon) == itm.second);
+      REQUIRE(canon);
+      CHECK(MolToSmiles(*canon) == itm.second);
     }
     ++moleculesChecked;
   }
 
   // Make sure we actually exercised the logic.
-  TEST_ASSERT(moleculesChecked >= 10);
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  CHECK(moleculesChecked >= 10);
+  ;
 }
 
 void testPickCanonical() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing pickCanonical"
-                       << std::endl;
+  ;
 
   auto tautparams =
       std::unique_ptr<TautomerCatalogParams>(new TautomerCatalogParams(""));
 
   unsigned int ntransforms = tautparams->getTransforms().size();
-  TEST_ASSERT(ntransforms == 37);
+  CHECK(ntransforms == 37);
 
   TautomerEnumerator te(new TautomerCatalog(tautparams.get()));
 
   for (const auto &itm : canonTautomerData) {
     std::unique_ptr<ROMol> mol{SmilesToMol(itm.first)};
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     auto tautRes = te.enumerate(*mol);
     std::unique_ptr<ROMol> res{te.pickCanonical(tautRes)};
-    TEST_ASSERT(res);
+    REQUIRE(res);
     // std::cerr << itm.first<<" -> "<<MolToSmiles(*res)<<std::endl;
-    TEST_ASSERT(MolToSmiles(*res) == itm.second);
+    CHECK(MolToSmiles(*res) == itm.second);
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testCustomScoreFunc() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing custom scoring functions"
-      << std::endl;
+  ;
 
   auto tautparams =
       std::unique_ptr<TautomerCatalogParams>(new TautomerCatalogParams(""));
 
   unsigned int ntransforms = tautparams->getTransforms().size();
-  TEST_ASSERT(ntransforms == 37);
+  CHECK(ntransforms == 37);
 
   TautomerEnumerator te(new TautomerCatalog(tautparams.get()));
 
@@ -1095,15 +1081,15 @@ void testCustomScoreFunc() {
   };
   for (const auto &itm : subsetTautomerData) {
     std::unique_ptr<ROMol> mol{SmilesToMol(itm.first)};
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     {
       // this uses the non-templated pickCanonical() function
       std::unique_ptr<ROMol> res{
           te.canonicalize(*mol, [](const ROMol &m) -> int {
             return MolStandardize::TautomerScoringFunctions::scoreRings(m);
           })};
-      TEST_ASSERT(res);
-      TEST_ASSERT(MolToSmiles(*res) == itm.second);
+      REQUIRE(res);
+      CHECK(MolToSmiles(*res) == itm.second);
     }
     {
       // this uses the non-templated pickCanonical() overload
@@ -1112,8 +1098,8 @@ void testCustomScoreFunc() {
           te.pickCanonical(tautRes, [](const ROMol &m) -> int {
             return MolStandardize::TautomerScoringFunctions::scoreRings(m);
           })};
-      TEST_ASSERT(res);
-      TEST_ASSERT(MolToSmiles(*res) == itm.second);
+      REQUIRE(res);
+      CHECK(MolToSmiles(*res) == itm.second);
     }
     {
       // this tests the templated pickCanonical() overload on a std::vector
@@ -1122,8 +1108,8 @@ void testCustomScoreFunc() {
           te.pickCanonical(tautRes.tautomers(), [](const ROMol &m) -> int {
             return MolStandardize::TautomerScoringFunctions::scoreRings(m);
           })};
-      TEST_ASSERT(res);
-      TEST_ASSERT(MolToSmiles(*res) == itm.second);
+      REQUIRE(res);
+      CHECK(MolToSmiles(*res) == itm.second);
     }
     {
       // this tests the templated pickCanonical() overload
@@ -1134,60 +1120,57 @@ void testCustomScoreFunc() {
           te.pickCanonical(tautomerSet, [](const ROMol &m) -> int {
             return MolStandardize::TautomerScoringFunctions::scoreRings(m);
           })};
-      TEST_ASSERT(res);
-      TEST_ASSERT(MolToSmiles(*res) == itm.second);
+      REQUIRE(res);
+      CHECK(MolToSmiles(*res) == itm.second);
     }
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testEnumerationProblems() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing tautomer enumeration problems"
-      << std::endl;
+  ;
 
   auto tautparams =
       std::unique_ptr<TautomerCatalogParams>(new TautomerCatalogParams(""));
 
   unsigned int ntransforms = tautparams->getTransforms().size();
-  TEST_ASSERT(ntransforms == 37);
+  CHECK(ntransforms == 37);
 
   TautomerEnumerator te(new TautomerCatalog(tautparams.get()));
 #if 1
   {  // from the discussion of #2908
     auto mol = "O=C(C1=C[NH+]=CC=C1)[O-]"_smiles;
     auto tautRes = te.enumerate(*mol);
-    TEST_ASSERT(tautRes.size() == 1);
+    CHECK(tautRes.size() == 1);
   }
 #endif
   {  // one of the examples from the tautobase paper
     auto m =
         "[S:1]=[c:2]1[nH+:3][c:5]([NH2:9])[nH:8][c:7]2[c:4]1[n:6][nH:10][n:11]2"_smiles;
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
     auto tautRes = te.enumerate(*m);
     // for (auto taut : tauts) {
     //   std::cerr << MolToSmiles(*taut) << std::endl;
     // }
-    TEST_ASSERT(tautRes.size() == 12);
+    CHECK(tautRes.size() == 12);
   }
 
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testPickCanonical2() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing pickCanonical"
-                       << std::endl;
+  ;
 
   auto tautparams =
       std::unique_ptr<TautomerCatalogParams>(new TautomerCatalogParams(""));
   unsigned int ntransforms = tautparams->getTransforms().size();
-  TEST_ASSERT(ntransforms == 37);
+  CHECK(ntransforms == 37);
 
   TautomerEnumerator te(new TautomerCatalog(tautparams.get()));
   {
     auto mol = "CN=c1nc[nH]cc1"_smiles;
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     auto tautRes = te.enumerate(*mol);
     for (const auto &taut : tautRes) {
       std::cerr << MolToSmiles(*taut) << std::endl;
@@ -1197,7 +1180,7 @@ void testPickCanonical2() {
   }
   {
     auto mol = "CN=c1[nH]cccc1"_smiles;
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     auto tautRes = te.enumerate(*mol);
     for (const auto &taut : tautRes) {
       std::cerr << MolToSmiles(*taut) << std::endl;
@@ -1205,38 +1188,35 @@ void testPickCanonical2() {
     std::unique_ptr<ROMol> canon{te.pickCanonical(tautRes)};
     std::cerr << "res: " << MolToSmiles(*canon) << std::endl;
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testEnumerateDetails() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n Testing getting details back "
-         "from tautomer enumeration"
-      << std::endl;
+  ;
   auto tautparams =
       std::unique_ptr<TautomerCatalogParams>(new TautomerCatalogParams(""));
   unsigned int ntransforms = tautparams->getTransforms().size();
-  TEST_ASSERT(ntransforms == 37);
+  CHECK(ntransforms == 37);
   TautomerEnumerator te(new TautomerCatalog(tautparams.get()));
   {
     auto mol = "c1ccccc1CN=c1[nH]cccc1"_smiles;
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
 
     auto tautRes = te.enumerate(*mol);
-    TEST_ASSERT(tautRes.size() == 2);
-    TEST_ASSERT(tautRes.modifiedAtoms().count() == 2);
-    TEST_ASSERT(tautRes.modifiedBonds().count() == 7);
-    TEST_ASSERT(tautRes.modifiedAtoms().test(7));
-    TEST_ASSERT(tautRes.modifiedAtoms().test(9));
-    TEST_ASSERT(!tautRes.modifiedBonds().test(0));
-    TEST_ASSERT(tautRes.modifiedBonds().test(7));
-    TEST_ASSERT(tautRes.modifiedBonds().test(8));
-    TEST_ASSERT(tautRes.modifiedBonds().test(14));
+    CHECK(tautRes.size() == 2);
+    CHECK(tautRes.modifiedAtoms().count() == 2);
+    CHECK(tautRes.modifiedBonds().count() == 7);
+    CHECK(tautRes.modifiedAtoms().test(7));
+    CHECK(tautRes.modifiedAtoms().test(9));
+    CHECK(!tautRes.modifiedBonds().test(0));
+    CHECK(tautRes.modifiedBonds().test(7));
+    CHECK(tautRes.modifiedBonds().test(8));
+    CHECK(tautRes.modifiedBonds().test(14));
   }
   {
     // test the deprecated form
     auto mol = "c1ccccc1CN=c1[nH]cccc1"_smiles;
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     boost::dynamic_bitset<> atomsModified(mol->getNumAtoms());
     boost::dynamic_bitset<> bondsModified(mol->getNumBonds());
 
@@ -1250,98 +1230,93 @@ void testEnumerateDetails() {
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif
-    TEST_ASSERT(tauts.size() == 2);
-    TEST_ASSERT(atomsModified.count() == 2);
-    TEST_ASSERT(bondsModified.count() == 7);
-    TEST_ASSERT(atomsModified[7]);
-    TEST_ASSERT(atomsModified[9]);
-    TEST_ASSERT(!bondsModified[0]);
-    TEST_ASSERT(bondsModified[7]);
-    TEST_ASSERT(bondsModified[8]);
-    TEST_ASSERT(bondsModified[14]);
+    CHECK(tauts.size() == 2);
+    CHECK(atomsModified.count() == 2);
+    CHECK(bondsModified.count() == 7);
+    CHECK(atomsModified[7]);
+    CHECK(atomsModified[9]);
+    CHECK(!bondsModified[0]);
+    CHECK(bondsModified[7]);
+    CHECK(bondsModified[8]);
+    CHECK(bondsModified[14]);
   }
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testGithub2990() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n Testing Github #2990: "
-                          "Tautomer enumeration "
-                          "should remove stereo in all tautomers"
-                       << std::endl;
+  ;
   auto tautparams =
       std::unique_ptr<TautomerCatalogParams>(new TautomerCatalogParams(""));
 
   unsigned int ntransforms = tautparams->getTransforms().size();
-  TEST_ASSERT(ntransforms == 37);
+  CHECK(ntransforms == 37);
   TautomerEnumerator te(new TautomerCatalog(tautparams.get()));
   {
     // atom stereo
     auto mol = "COC(=O)[C@@H](N)CO"_smiles;
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     auto res = te.enumerate(*mol);
     for (const auto &taut : res) {
       auto smi = MolToSmiles(*taut);
       // std::cerr << smi << std::endl;
-      TEST_ASSERT(smi.find("@H") == std::string::npos);
+      CHECK(smi.find("@H") == std::string::npos);
     }
   }
   {
     // atom stereo, atoms not in the tautomer zone are still ok
     auto mol = "C[C@](Cl)(F)COC(=O)[C@@H](N)CO"_smiles;
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     auto res = te.enumerate(*mol);
     for (const auto &taut : res) {
       auto smi = MolToSmiles(*taut);
       // std::cerr << smi << std::endl;
-      TEST_ASSERT(smi.find("@H") == std::string::npos);
-      TEST_ASSERT(smi.find("@]") != std::string::npos);
+      CHECK(smi.find("@H") == std::string::npos);
+      CHECK(smi.find("@]") != std::string::npos);
     }
   }
   {
     // bond stereo
     auto mol = "C/C=C/C/N=c1/[nH]cccc1"_smiles;
-    TEST_ASSERT(mol);
-    TEST_ASSERT(mol->getBondBetweenAtoms(0, 1)->getBondDir() !=
-                Bond::BondDir::NONE);
-    TEST_ASSERT(mol->getBondBetweenAtoms(2, 3)->getBondDir() !=
-                Bond::BondDir::NONE);
-    TEST_ASSERT(mol->getBondBetweenAtoms(3, 4)->getBondDir() !=
-                Bond::BondDir::NONE);
-    TEST_ASSERT(mol->getBondBetweenAtoms(5, 6)->getBondDir() !=
-                Bond::BondDir::NONE);
+    REQUIRE(mol);
+    CHECK((mol->getBondBetweenAtoms(0, 1)->getBondDir() !=
+                Bond::BondDir::NONE));
+    CHECK((mol->getBondBetweenAtoms(2, 3)->getBondDir() !=
+                Bond::BondDir::NONE));
+    CHECK((mol->getBondBetweenAtoms(3, 4)->getBondDir() !=
+                Bond::BondDir::NONE));
+    CHECK((mol->getBondBetweenAtoms(5, 6)->getBondDir() !=
+                Bond::BondDir::NONE));
     // Enum-order check: bonds with defined E/Z stereo compare > STEREOANY.
-    TEST_ASSERT(mol->getBondBetweenAtoms(1, 2)->getStereo() >
-                Bond::BondStereo::STEREOANY);
-    TEST_ASSERT(mol->getBondBetweenAtoms(4, 5)->getStereo() >
-                Bond::BondStereo::STEREOANY);
+    CHECK((mol->getBondBetweenAtoms(1, 2)->getStereo() >
+                Bond::BondStereo::STEREOANY));
+    CHECK((mol->getBondBetweenAtoms(4, 5)->getStereo() >
+                Bond::BondStereo::STEREOANY));
 
     auto res = te.enumerate(*mol);
     for (const auto &taut : res) {
-      TEST_ASSERT(taut->getBondBetweenAtoms(0, 1)->getBondDir() !=
-                  Bond::BondDir::NONE);
-      TEST_ASSERT(taut->getBondBetweenAtoms(2, 3)->getBondDir() !=
-                  Bond::BondDir::NONE);
-      TEST_ASSERT(taut->getBondBetweenAtoms(3, 4)->getBondDir() ==
-                  Bond::BondDir::NONE);
-      TEST_ASSERT(taut->getBondBetweenAtoms(5, 6)->getBondDir() ==
-                  Bond::BondDir::NONE);
-      TEST_ASSERT(taut->getBondBetweenAtoms(1, 2)->getStereo() >
-                  Bond::BondStereo::STEREOANY);
+      CHECK((taut->getBondBetweenAtoms(0, 1)->getBondDir() !=
+                  Bond::BondDir::NONE));
+      CHECK((taut->getBondBetweenAtoms(2, 3)->getBondDir() !=
+                  Bond::BondDir::NONE));
+      CHECK((taut->getBondBetweenAtoms(3, 4)->getBondDir() ==
+                  Bond::BondDir::NONE));
+      CHECK((taut->getBondBetweenAtoms(5, 6)->getBondDir() ==
+                  Bond::BondDir::NONE));
+      CHECK((taut->getBondBetweenAtoms(1, 2)->getStereo() >
+                  Bond::BondStereo::STEREOANY));
       const auto bond45 = taut->getBondBetweenAtoms(4, 5);
-      TEST_ASSERT((bond45->getBondType() == Bond::DOUBLE &&
+      CHECK(((bond45->getBondType() == Bond::DOUBLE &&
                    bond45->getStereo() == Bond::BondStereo::STEREOANY) ||
                   (bond45->getBondType() != Bond::DOUBLE &&
-                   bond45->getStereo() == Bond::BondStereo::STEREONONE));
+                   bond45->getStereo() == Bond::BondStereo::STEREONONE)));
     }
   }
 
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testPickCanonicalCIPChangeOnChiralCenter() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n testPickCanonicalCIPChangeOnChiralCenter"
-      << std::endl;
+  ;
 
   struct CanonicalTaut {
     static ROMOL_SPTR get(const TautomerEnumeratorResult &res) {
@@ -1361,29 +1336,28 @@ void testPickCanonicalCIPChangeOnChiralCenter() {
                               }
                               return (a < b);
                             });
-      TEST_ASSERT(*std::max_element(scores.begin(), scores.end()) ==
-                  scores.at(bestIdx));
+      CHECK((*std::max_element(scores.begin(), scores.end()) ==
+                  scores.at(bestIdx)));
       return res.at(bestIdx);
     }
   };
 
   auto mol = "CC\\C=C(/O)[C@@H](C)C(C)=O"_smiles;
-  TEST_ASSERT(mol.get());
-  TEST_ASSERT(mol->getAtomWithIdx(5)->getChiralTag() ==
+  REQUIRE(mol.get());
+  CHECK(mol->getAtomWithIdx(5)->getChiralTag() ==
               Atom::CHI_TETRAHEDRAL_CW);
-  TEST_ASSERT(mol->getAtomWithIdx(5)->getProp<std::string>(
+  CHECK(mol->getAtomWithIdx(5)->getProp<std::string>(
                   common_properties::_CIPCode) == "R");
   {
     // here the chirality disappears as the chiral center is itself involved in
     // tautomerism
     TautomerEnumerator te;
     ROMOL_SPTR canTaut(te.canonicalize(*mol));
-    TEST_ASSERT(canTaut.get());
-    TEST_ASSERT(canTaut->getAtomWithIdx(5)->getChiralTag() ==
+    REQUIRE(canTaut.get());
+    CHECK(canTaut->getAtomWithIdx(5)->getChiralTag() ==
                 Atom::CHI_UNSPECIFIED);
-    TEST_ASSERT(
-        !canTaut->getAtomWithIdx(5)->hasProp(common_properties::_CIPCode));
-    TEST_ASSERT(MolToSmiles(*canTaut) == "CCCC(=O)C(C)C(C)=O");
+    CHECK(!canTaut->getAtomWithIdx(5)->hasProp(common_properties::_CIPCode));
+    CHECK(MolToSmiles(*canTaut) == "CCCC(=O)C(C)C(C)=O");
   }
   {
     // here the chirality stays even if the chiral center is itself involved in
@@ -1393,27 +1367,26 @@ void testPickCanonicalCIPChangeOnChiralCenter() {
     params.tautomerRemoveSp3Stereo = false;
     TautomerEnumerator te(params);
     ROMOL_SPTR canTaut(te.canonicalize(*mol));
-    TEST_ASSERT(canTaut.get());
-    TEST_ASSERT(canTaut->getAtomWithIdx(5)->getChiralTag() ==
+    REQUIRE(canTaut.get());
+    CHECK(canTaut->getAtomWithIdx(5)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CW);
-    TEST_ASSERT(canTaut->getAtomWithIdx(5)->getProp<std::string>(
+    CHECK(canTaut->getAtomWithIdx(5)->getProp<std::string>(
                     common_properties::_CIPCode) == "S");
-    TEST_ASSERT(MolToSmiles(*canTaut) == "CCCC(=O)[C@@H](C)C(C)=O");
+    CHECK(MolToSmiles(*canTaut) == "CCCC(=O)[C@@H](C)C(C)=O");
   }
   {
     // here the chirality disappears as the chiral center is itself involved in
     // tautomerism; the reassignStereo setting has no influence
     TautomerEnumerator te;
     auto res = te.enumerate(*mol);
-    TEST_ASSERT(res.status() == TautomerEnumeratorStatus::Completed);
-    TEST_ASSERT(res.size() == 8);
+    CHECK(res.status() == TautomerEnumeratorStatus::Completed);
+    CHECK(res.size() == 8);
     ROMOL_SPTR bestTaut = CanonicalTaut::get(res);
-    TEST_ASSERT(bestTaut.get());
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
+    REQUIRE(bestTaut.get());
+    CHECK(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
                 Atom::CHI_UNSPECIFIED);
-    TEST_ASSERT(
-        !bestTaut->getAtomWithIdx(5)->hasProp(common_properties::_CIPCode));
-    TEST_ASSERT(MolToSmiles(*bestTaut) == "CCCC(=O)C(C)C(C)=O");
+    CHECK(!bestTaut->getAtomWithIdx(5)->hasProp(common_properties::_CIPCode));
+    CHECK(MolToSmiles(*bestTaut) == "CCCC(=O)C(C)C(C)=O");
   }
   {
     // here the chirality disappears as the chiral center is itself involved in
@@ -1422,15 +1395,14 @@ void testPickCanonicalCIPChangeOnChiralCenter() {
     params.tautomerReassignStereo = false;
     TautomerEnumerator te(params);
     auto res = te.enumerate(*mol);
-    TEST_ASSERT(res.status() == TautomerEnumeratorStatus::Completed);
-    TEST_ASSERT(res.size() == 8);
+    CHECK(res.status() == TautomerEnumeratorStatus::Completed);
+    CHECK(res.size() == 8);
     ROMOL_SPTR bestTaut = CanonicalTaut::get(res);
-    TEST_ASSERT(bestTaut.get());
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
+    REQUIRE(bestTaut.get());
+    CHECK(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
                 Atom::CHI_UNSPECIFIED);
-    TEST_ASSERT(
-        !bestTaut->getAtomWithIdx(5)->hasProp(common_properties::_CIPCode));
-    TEST_ASSERT(MolToSmiles(*bestTaut) == "CCCC(=O)C(C)C(C)=O");
+    CHECK(!bestTaut->getAtomWithIdx(5)->hasProp(common_properties::_CIPCode));
+    CHECK(MolToSmiles(*bestTaut) == "CCCC(=O)C(C)C(C)=O");
   }
   {
     // here the chirality stays even if the chiral center is itself involved in
@@ -1441,15 +1413,15 @@ void testPickCanonicalCIPChangeOnChiralCenter() {
     params.tautomerRemoveSp3Stereo = false;
     TautomerEnumerator te(params);
     auto res = te.enumerate(*mol);
-    TEST_ASSERT(res.status() == TautomerEnumeratorStatus::Completed);
-    TEST_ASSERT(res.size() == 8);
+    CHECK(res.status() == TautomerEnumeratorStatus::Completed);
+    CHECK(res.size() == 8);
     ROMOL_SPTR bestTaut = CanonicalTaut::get(res);
-    TEST_ASSERT(bestTaut.get());
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
+    REQUIRE(bestTaut.get());
+    CHECK(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CW);
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getProp<std::string>(
+    CHECK(bestTaut->getAtomWithIdx(5)->getProp<std::string>(
                     common_properties::_CIPCode) == "S");
-    TEST_ASSERT(MolToSmiles(*bestTaut) == "CCCC(=O)[C@@H](C)C(C)=O");
+    CHECK(MolToSmiles(*bestTaut) == "CCCC(=O)[C@@H](C)C(C)=O");
   }
   {
     // here the chirality stays even if the chiral center is itself involved in
@@ -1461,61 +1433,61 @@ void testPickCanonicalCIPChangeOnChiralCenter() {
     params.tautomerReassignStereo = false;
     TautomerEnumerator te(params);
     auto res = te.enumerate(*mol);
-    TEST_ASSERT(res.status() == TautomerEnumeratorStatus::Completed);
-    TEST_ASSERT(res.size() == 8);
+    CHECK(res.status() == TautomerEnumeratorStatus::Completed);
+    CHECK(res.size() == 8);
     ROMOL_SPTR bestTaut = CanonicalTaut::get(res);
-    TEST_ASSERT(bestTaut.get());
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
+    REQUIRE(bestTaut.get());
+    CHECK(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CW);
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getProp<std::string>(
+    CHECK(bestTaut->getAtomWithIdx(5)->getProp<std::string>(
                     common_properties::_CIPCode) == "R");
-    TEST_ASSERT(MolToSmiles(*bestTaut) == "CCCC(=O)[C@@H](C)C(C)=O");
+    CHECK(MolToSmiles(*bestTaut) == "CCCC(=O)[C@@H](C)C(C)=O");
   }
 
   mol = "CC\\C=C(/O)[C@@](CC)(C)C(C)=O"_smiles;
-  TEST_ASSERT(mol.get());
-  TEST_ASSERT(mol->getAtomWithIdx(5)->getChiralTag() ==
+  REQUIRE(mol.get());
+  CHECK(mol->getAtomWithIdx(5)->getChiralTag() ==
               Atom::CHI_TETRAHEDRAL_CW);
-  TEST_ASSERT(mol->getAtomWithIdx(5)->getProp<std::string>(
+  CHECK(mol->getAtomWithIdx(5)->getProp<std::string>(
                   common_properties::_CIPCode) == "S");
   // here the chirality stays no matter how tautomerRemoveSp3Stereo
   // is set as the chiral center is not involved in tautomerism
   {
     TautomerEnumerator te;
     ROMOL_SPTR canTaut(te.canonicalize(*mol));
-    TEST_ASSERT(canTaut.get());
-    TEST_ASSERT(canTaut->getAtomWithIdx(5)->getChiralTag() ==
+    REQUIRE(canTaut.get());
+    CHECK(canTaut->getAtomWithIdx(5)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CW);
-    TEST_ASSERT(canTaut->getAtomWithIdx(5)->getProp<std::string>(
+    CHECK(canTaut->getAtomWithIdx(5)->getProp<std::string>(
                     common_properties::_CIPCode) == "R");
-    TEST_ASSERT(MolToSmiles(*canTaut) == "CCCC(=O)[C@](C)(CC)C(C)=O");
+    CHECK(MolToSmiles(*canTaut) == "CCCC(=O)[C@](C)(CC)C(C)=O");
   }
   {
     CleanupParameters params;
     params.tautomerRemoveSp3Stereo = false;
     TautomerEnumerator te(params);
     ROMOL_SPTR canTaut(te.canonicalize(*mol));
-    TEST_ASSERT(canTaut.get());
-    TEST_ASSERT(canTaut->getAtomWithIdx(5)->getChiralTag() ==
+    REQUIRE(canTaut.get());
+    CHECK(canTaut->getAtomWithIdx(5)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CW);
-    TEST_ASSERT(canTaut->getAtomWithIdx(5)->getProp<std::string>(
+    CHECK(canTaut->getAtomWithIdx(5)->getProp<std::string>(
                     common_properties::_CIPCode) == "R");
-    TEST_ASSERT(MolToSmiles(*canTaut) == "CCCC(=O)[C@](C)(CC)C(C)=O");
+    CHECK(MolToSmiles(*canTaut) == "CCCC(=O)[C@](C)(CC)C(C)=O");
   }
   {
     // as reassignStereo by default is true, the CIP code has been recomputed
     // and therefore it is now R (correct)
     TautomerEnumerator te;
     auto res = te.enumerate(*mol);
-    TEST_ASSERT(res.status() == TautomerEnumeratorStatus::Completed);
-    TEST_ASSERT(res.size() == 4);
+    CHECK(res.status() == TautomerEnumeratorStatus::Completed);
+    CHECK(res.size() == 4);
     ROMOL_SPTR bestTaut = CanonicalTaut::get(res);
-    TEST_ASSERT(bestTaut.get());
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
+    REQUIRE(bestTaut.get());
+    CHECK(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CW);
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getProp<std::string>(
+    CHECK(bestTaut->getAtomWithIdx(5)->getProp<std::string>(
                     common_properties::_CIPCode) == "R");
-    TEST_ASSERT(MolToSmiles(*bestTaut) == "CCCC(=O)[C@](C)(CC)C(C)=O");
+    CHECK(MolToSmiles(*bestTaut) == "CCCC(=O)[C@](C)(CC)C(C)=O");
   }
   {
     // as reassignStereo is false, the CIP code has not been recomputed
@@ -1524,15 +1496,15 @@ void testPickCanonicalCIPChangeOnChiralCenter() {
     params.tautomerReassignStereo = false;
     TautomerEnumerator te(params);
     auto res = te.enumerate(*mol);
-    TEST_ASSERT(res.status() == TautomerEnumeratorStatus::Completed);
-    TEST_ASSERT(res.size() == 4);
+    CHECK(res.status() == TautomerEnumeratorStatus::Completed);
+    CHECK(res.size() == 4);
     ROMOL_SPTR bestTaut = CanonicalTaut::get(res);
-    TEST_ASSERT(bestTaut.get());
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
+    REQUIRE(bestTaut.get());
+    CHECK(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CW);
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getProp<std::string>(
+    CHECK(bestTaut->getAtomWithIdx(5)->getProp<std::string>(
                     common_properties::_CIPCode) == "S");
-    TEST_ASSERT(MolToSmiles(*bestTaut) == "CCCC(=O)[C@](C)(CC)C(C)=O");
+    CHECK(MolToSmiles(*bestTaut) == "CCCC(=O)[C@](C)(CC)C(C)=O");
   }
   {
     // as reassignStereo by default is true, the CIP code has  been recomputed
@@ -1541,15 +1513,15 @@ void testPickCanonicalCIPChangeOnChiralCenter() {
     params.tautomerRemoveSp3Stereo = false;
     TautomerEnumerator te(params);
     auto res = te.enumerate(*mol);
-    TEST_ASSERT(res.status() == TautomerEnumeratorStatus::Completed);
-    TEST_ASSERT(res.size() == 4);
+    CHECK(res.status() == TautomerEnumeratorStatus::Completed);
+    CHECK(res.size() == 4);
     ROMOL_SPTR bestTaut = CanonicalTaut::get(res);
-    TEST_ASSERT(bestTaut.get());
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
+    REQUIRE(bestTaut.get());
+    CHECK(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CW);
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getProp<std::string>(
+    CHECK(bestTaut->getAtomWithIdx(5)->getProp<std::string>(
                     common_properties::_CIPCode) == "R");
-    TEST_ASSERT(MolToSmiles(*bestTaut) == "CCCC(=O)[C@](C)(CC)C(C)=O");
+    CHECK(MolToSmiles(*bestTaut) == "CCCC(=O)[C@](C)(CC)C(C)=O");
   }
   {
     // here the chirality stays even if the tautomerRemoveSp3Stereo parameter
@@ -1561,112 +1533,109 @@ void testPickCanonicalCIPChangeOnChiralCenter() {
     params.tautomerReassignStereo = false;
     TautomerEnumerator te(params);
     auto res = te.enumerate(*mol);
-    TEST_ASSERT(res.status() == TautomerEnumeratorStatus::Completed);
-    TEST_ASSERT(res.size() == 4);
+    CHECK(res.status() == TautomerEnumeratorStatus::Completed);
+    CHECK(res.size() == 4);
     ROMOL_SPTR bestTaut = CanonicalTaut::get(res);
-    TEST_ASSERT(bestTaut.get());
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
+    REQUIRE(bestTaut.get());
+    CHECK(bestTaut->getAtomWithIdx(5)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CW);
-    TEST_ASSERT(bestTaut->getAtomWithIdx(5)->getProp<std::string>(
+    CHECK(bestTaut->getAtomWithIdx(5)->getProp<std::string>(
                     common_properties::_CIPCode) == "S");
-    TEST_ASSERT(MolToSmiles(*bestTaut) == "CCCC(=O)[C@](C)(CC)C(C)=O");
+    CHECK(MolToSmiles(*bestTaut) == "CCCC(=O)[C@](C)(CC)C(C)=O");
   }
 
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  ;
 }
 
 void testTautomerEnumeratorResult_const_iterator() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n testTautomerEnumeratorResult_const_iterator"
-      << std::endl;
+  ;
   // CHEMBL3480964
   RWMOL_SPTR mol = "Cc1nnc(NC(=O)N2CCN(Cc3ccc(F)cc3)C(=O)C2)s1"_smiles;
   TautomerEnumerator te;
   auto res = te.enumerate(*mol);
-  TEST_ASSERT(res.status() == TautomerEnumeratorStatus::Completed);
-  TEST_ASSERT(res.size() == 6);
+  CHECK(res.status() == TautomerEnumeratorStatus::Completed);
+  CHECK(res.size() == 6);
   auto it = res.begin();
   auto it2 = res.begin();
   // Test semantic requirements of bidirectional_iterator
   // https://en.cppreference.com/w/cpp/iterator/bidirectional_iterator
-  TEST_ASSERT(it == it2);
-  TEST_ASSERT(it++ == it2);
-  TEST_ASSERT(it == ++it2);
-  TEST_ASSERT(it == it2);
-  TEST_ASSERT(it-- == it2);
-  TEST_ASSERT(it == --it2);
-  TEST_ASSERT(it == it2);
+  CHECK(it == it2);
+  CHECK(it++ == it2);
+  CHECK(it == ++it2);
+  CHECK(it == it2);
+  CHECK(it-- == it2);
+  CHECK(it == --it2);
+  CHECK(it == it2);
   ++it;
   ++it2;
-  TEST_ASSERT(++(--it) == it2);
-  TEST_ASSERT(--(++it) == it2);
-  TEST_ASSERT(std::addressof(--it) == std::addressof(it));
+  CHECK(++(--it) == it2);
+  CHECK(--(++it) == it2);
+  CHECK(std::addressof(--it) == std::addressof(it));
   ++it;
-  TEST_ASSERT(it == it2);
+  CHECK(it == it2);
   it--;
   --it2;
-  TEST_ASSERT(it == it2);
-  TEST_ASSERT(*it == res[0]);
-  TEST_ASSERT(*it++ == res.at(0));
-  TEST_ASSERT(*it == res[1]);
-  TEST_ASSERT(*++it == res.at(2));
-  TEST_ASSERT(*it == res[2]);
+  CHECK(it == it2);
+  CHECK(*it == res[0]);
+  CHECK(*it++ == res.at(0));
+  CHECK(*it == res[1]);
+  CHECK(*++it == res.at(2));
+  CHECK(*it == res[2]);
   ++it;
-  TEST_ASSERT(*it == res[3]);
+  CHECK(*it == res[3]);
   ++it;
-  TEST_ASSERT(*it == res[4]);
+  CHECK(*it == res[4]);
   it++;
-  TEST_ASSERT(*it == res[5]);
-  TEST_ASSERT(*it-- == res.at(5));
-  TEST_ASSERT(*it == res[4]);
-  TEST_ASSERT(*--it == res.at(3));
-  TEST_ASSERT(*it == res[3]);
+  CHECK(*it == res[5]);
+  CHECK(*it-- == res.at(5));
+  CHECK(*it == res[4]);
+  CHECK(*--it == res.at(3));
+  CHECK(*it == res[3]);
   --it;
-  TEST_ASSERT(*it == res[2]);
+  CHECK(*it == res[2]);
   --it;
-  TEST_ASSERT(*it == res[1]);
+  CHECK(*it == res[1]);
   it--;
-  TEST_ASSERT(*it == res[0]);
+  CHECK(*it == res[0]);
   std::ptrdiff_t i = 0;
   for (auto t : res) {
-    TEST_ASSERT(t == res[i++]);
+    CHECK(t == res[i++]);
   }
   i = 0;
   for (auto it = res.begin(); it != res.end(); ++it) {
-    TEST_ASSERT(std::distance(res.begin(), it) == i);
-    TEST_ASSERT(*it == res[i]);
-    TEST_ASSERT(it->getNumAtoms() == res[i++]->getNumAtoms());
+    CHECK((std::distance(res.begin(), it) == i));
+    CHECK(*it == res[i]);
+    CHECK(it->getNumAtoms() == res[i++]->getNumAtoms());
   }
   i = res.size();
   for (auto it = res.end(); it != res.begin();) {
-    TEST_ASSERT(std::distance(res.begin(), it) == i);
-    TEST_ASSERT(*--it == res[--i]);
-    TEST_ASSERT(it->getNumAtoms() == res[i]->getNumAtoms());
+    CHECK((std::distance(res.begin(), it) == i));
+    CHECK(*--it == res[--i]);
+    CHECK(it->getNumAtoms() == res[i]->getNumAtoms());
   }
   i = 0;
   for (const auto &pair : res.smilesTautomerMap()) {
-    TEST_ASSERT(pair.first == MolToSmiles(*res[i]));
-    TEST_ASSERT(pair.second.tautomer == res[i++]);
+    CHECK(pair.first == MolToSmiles(*res[i]));
+    CHECK(pair.second.tautomer == res[i++]);
   }
   i = 0;
   for (auto it = res.smilesTautomerMap().begin();
        it != res.smilesTautomerMap().end(); ++it) {
-    TEST_ASSERT(std::distance(res.smilesTautomerMap().begin(), it) == i);
-    TEST_ASSERT(it->first == MolToSmiles(*res[i]));
-    TEST_ASSERT(it->second.tautomer == res[i++]);
+    CHECK((std::distance(res.smilesTautomerMap().begin(), it) == i));
+    CHECK(it->first == MolToSmiles(*res[i]));
+    CHECK(it->second.tautomer == res[i++]);
   }
   i = res.smilesTautomerMap().size();
   for (auto it = res.smilesTautomerMap().end();
        it != res.smilesTautomerMap().begin();) {
-    TEST_ASSERT(std::distance(res.smilesTautomerMap().begin(), it) == i);
-    TEST_ASSERT((--it)->first == MolToSmiles(*res[--i]));
-    TEST_ASSERT(it->second.tautomer == res[i]);
+    CHECK((std::distance(res.smilesTautomerMap().begin(), it) == i));
+    CHECK((--it)->first == MolToSmiles(*res[--i]));
+    CHECK(it->second.tautomer == res[i]);
   }
 }
 
 void testGithub3430() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n testGithub3430"
-                       << std::endl;
+  ;
   // The "guanidine terminal=N" rule should not apply to aromatic C
   // as this balances the "aromatic C = exocyclic N" rule with no net
   // effect on the score
@@ -1674,7 +1643,7 @@ void testGithub3430() {
                                "CCCCC(=O)N=c1nc(C)c2ncn(C)c2[nH]1"_smiles,
                                "c12ccccc1[nH]c(=N)[nH]2"_smiles};
   for (auto mol : mols) {
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     TautomerEnumerator te;
     auto res = te.enumerate(*mol);
     std::vector<int> scores;
@@ -1685,7 +1654,7 @@ void testGithub3430() {
                    });
 
     std::sort(scores.begin(), scores.end(), std::greater<int>());
-    TEST_ASSERT(scores[1] < scores[0]);
+    CHECK(scores[1] < scores[0]);
   }
 }
 
@@ -1701,23 +1670,21 @@ void testEnumeratePreservesUnmodifiedSp3Stereo() {
   // The trans-4-methylcyclohexyl stereocentre is never touched by any
   // tautomeric transform, but an exo-methylene intermediate temporarily makes
   // it look non-chiral.
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n testEnumeratePreservesUnmodifiedSp3Stereo"
-      << std::endl;
+  ;
 
   CleanupParameters params;
   params.tautomerRemoveSp3Stereo = false;
   TautomerEnumerator te(params);
 
   auto mol = "O=C1C(O)=C([C@H]2CC[C@H](C)CC2)C(=O)c2ccccc21"_smiles;
-  TEST_ASSERT(mol.get());
+  REQUIRE(mol.get());
 
   ROMOL_SPTR canonical(te.canonicalize(*mol));
-  TEST_ASSERT(canonical.get());
+  REQUIRE(canonical.get());
   const std::string canonSmi = MolToSmiles(*canonical);
 
   // Canonical SMILES must carry a stereo annotation (not stripped)
-  TEST_ASSERT(canonSmi.find('@') != std::string::npos);
+  CHECK(canonSmi.find('@') != std::string::npos);
 
   // Canonical SMILES must appear in the Enumerate result set
   const auto res = te.enumerate(*mol);
@@ -1728,12 +1695,11 @@ void testEnumeratePreservesUnmodifiedSp3Stereo() {
       break;
     }
   }
-  TEST_ASSERT(found);
+  CHECK(found);
 }
 
 void testGithub3755() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n testGithub3755"
-                       << std::endl;
+  ;
   // hydrates, aminals and hemiaminals should be scored lower than
   // carboxylic acids, amides, amidines, and guanidines
   std::vector<std::pair<std::string, std::string>> orig_vs_expected{
@@ -1743,25 +1709,22 @@ void testGithub3755() {
   TautomerEnumerator te;
   for (const auto &pair : orig_vs_expected) {
     std::unique_ptr<RWMol> orig{SmilesToMol(pair.first)};
-    TEST_ASSERT(orig);
+    REQUIRE(orig);
     ROMOL_SPTR canonical(te.canonicalize(*orig));
-    TEST_ASSERT(MolToSmiles(*canonical) == pair.second);
+    CHECK(MolToSmiles(*canonical) == pair.second);
     te.canonicalizeInPlace(*orig);
-    TEST_ASSERT(MolToSmiles(*orig) == pair.second);
+    CHECK(MolToSmiles(*orig) == pair.second);
   }
 }
 
 void testCanonicalizePreservesNonTautomericBondStereo() {
-  BOOST_LOG(rdInfoLog)
-      << "-----------------------\n "
-         "testCanonicalizePreservesNonTautomericBondStereo"
-      << std::endl;
+  ;
   // Molecule with E double-bond stereo on a C=C that is NOT part of
   // any tautomeric path, plus a tautomerizable keto group.
   // The E/Z must survive canonicalize() and canonicalizeInPlace().
   {
     std::unique_ptr<RWMol> mol(SmilesToMol("O=CC/C=C/c1ccccc1"));
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     bool foundStereo = false;
     for (const auto bond : mol->bonds()) {
       if (bond->getBondType() == Bond::DOUBLE &&
@@ -1770,7 +1733,7 @@ void testCanonicalizePreservesNonTautomericBondStereo() {
         break;
       }
     }
-    TEST_ASSERT(foundStereo);
+    CHECK(foundStereo);
 
     CleanupParameters params;
     params.tautomerRemoveBondStereo = false;
@@ -1780,7 +1743,7 @@ void testCanonicalizePreservesNonTautomericBondStereo() {
     // canonicalize()
     {
       ROMOL_SPTR canon(te.canonicalize(*mol));
-      TEST_ASSERT(canon);
+      REQUIRE(canon);
       bool hasStereo = false;
       for (const auto bond : canon->bonds()) {
         if (bond->getBondType() == Bond::DOUBLE &&
@@ -1789,7 +1752,7 @@ void testCanonicalizePreservesNonTautomericBondStereo() {
           break;
         }
       }
-      TEST_ASSERT(hasStereo);
+      CHECK(hasStereo);
     }
     // canonicalizeInPlace()
     {
@@ -1803,12 +1766,13 @@ void testCanonicalizePreservesNonTautomericBondStereo() {
           break;
         }
       }
-      TEST_ASSERT(hasStereo);
+      CHECK(hasStereo);
     }
   }
 }
 
-int main() {
+TEST_CASE("MolStandardize testTautomer") {
+
   RDLog::InitLogs();
 #if 1
   testEnumerator();
@@ -1829,5 +1793,4 @@ int main() {
   testGithub3755();
   testEnumeratePreservesUnmodifiedSp3Stereo();
   testCanonicalizePreservesNonTautomericBondStereo();
-  return 0;
 }

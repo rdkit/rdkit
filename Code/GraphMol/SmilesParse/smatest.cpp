@@ -7,6 +7,7 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/test.h>
 
 #include <fstream>
@@ -27,8 +28,8 @@ typedef ROMol Mol;
 void testPass() {
   int i = 0;
   Mol *mol;
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing patterns which should parse." << std::endl;
+  ;
+  ;
   string smis[] = {
       "C", "CC", "C-C", "C=C", "[CH2+]C[CH+2]", "C1CC=1", "C=1CC1", "Ccc",
       "C=C-O", "C1CC1", "C1NC1", "C1=CC1", "C1CCC1", "CC(C)CC", "CC(=O)O",
@@ -75,39 +76,38 @@ void testPass() {
   while (smis[i] != "EOS") {
     string smi = smis[i];
     mol = SmartsToMol(smi);
-    CHECK_INVARIANT(mol, smi);
+    CHECK(mol);
     int nAts = mol->getNumAtoms();
-    CHECK_INVARIANT(nAts != 0, smi.c_str());
+    CHECK(nAts != 0);
     {  // make sure that we can pickle and de-pickle it (this is the test for
       // github #1710):
       std::string pkl;
       MolPickler::pickleMol(*mol, pkl);
       auto mol2 = new Mol(pkl);
-      TEST_ASSERT(mol2);
+      REQUIRE(mol2);
       delete mol2;
     }
     {
       // finally make sure that we can create parsable SMARTS from it:
       auto outSmarts = MolToSmarts(*mol);
       auto mol2 = SmartsToMol(outSmarts);
-      TEST_ASSERT(mol2);
+      REQUIRE(mol2);
       delete mol2;
     }
     delete mol;
 
     i++;
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testFail() {
   int i = 0;
   Mol *mol;
 
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing patterns which should fail to parse."
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tExpect Parse error messages" << std::endl;
+  ;
+  ;
+  ;
 
   // alternate good and bad smiles here to ensure that the parser can resume
   // parsing
@@ -129,14 +129,14 @@ void testFail() {
     mol = SmartsToMol(smi);
     boost::logging::enable_logs("rdApp.error");
     if (!(i % 2)) {
-      CHECK_INVARIANT(!mol, smi);
+      CHECK(!mol);
     } else {
-      CHECK_INVARIANT(mol, smi);
+      CHECK(mol);
     }
     delete mol;
     i++;
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 std::vector<MatchVectType> _checkMatches(std::string smarts, std::string smiles,
@@ -159,18 +159,18 @@ std::vector<MatchVectType> _checkMatches(std::string smarts, std::string smiles,
   std::vector<MatchVectType> mVV;
 
   matcher = SmartsToMol(smarts);
-  CHECK_INVARIANT(matcher, smarts);
+  CHECK(matcher);
   // we will at the same time test the serialization:
   MolPickler::pickleMol(matcher, pickle);
   matcher2 = new ROMol();
   MolPickler::molFromPickle(pickle, matcher2);
-  CHECK_INVARIANT(matcher2, smarts);
+  CHECK(matcher2);
 
   // std::cerr << "\tSMA: " << smarts << " -> " << MolToSmarts(*matcher) <<
   // std::endl;;
 
   mol = SmilesToMol(smiles);
-  CHECK_INVARIANT(mol, smiles);
+  CHECK(mol);
   if (addHs) {
     mol2 = MolOps::addHs(*mol);
     delete mol;
@@ -179,20 +179,20 @@ std::vector<MatchVectType> _checkMatches(std::string smarts, std::string smiles,
   MolOps::findSSSR(*mol);
 
   matches = SubstructMatch(*mol, *matcher, mV);
-  CHECK_INVARIANT(matches, smarts + " " + smiles);
-  CHECK_INVARIANT(mV.size() == lenFirst, smarts + " " + smiles);
+  CHECK(matches);
+  CHECK(mV.size() == lenFirst);
   matchCount = SubstructMatch(*mol, *matcher, mVV, true);
-  CHECK_INVARIANT(matchCount == nMatches, smarts + " " + smiles);
-  CHECK_INVARIANT(mVV[0].size() == lenFirst, smarts + " " + smiles);
+  CHECK(matchCount == nMatches);
+  CHECK(mVV[0].size() == lenFirst);
   delete matcher;
   matcher = nullptr;
 
   matches = SubstructMatch(*mol, *matcher2, mV);
-  CHECK_INVARIANT(matches, smarts + " " + smiles);
-  CHECK_INVARIANT(mV.size() == lenFirst, smarts + " " + smiles);
+  CHECK(matches);
+  CHECK(mV.size() == lenFirst);
   matchCount = SubstructMatch(*mol, *matcher2, mVV, true);
-  CHECK_INVARIANT(matchCount == nMatches, smarts + " " + smiles);
-  CHECK_INVARIANT(mVV[0].size() == lenFirst, smarts + " " + smiles);
+  CHECK(matchCount == nMatches);
+  CHECK(mVV[0].size() == lenFirst);
   delete matcher2;
   matcher2 = nullptr;
 
@@ -209,15 +209,15 @@ void _checkNoMatches(std::string smarts, std::string smiles,
   MatchVectType mV;
 
   matcher = SmartsToMol(smarts);
-  CHECK_INVARIANT(matcher, smarts);
+  CHECK(matcher);
   // we will at the same time test the serialization:
   MolPickler::pickleMol(matcher, pickle);
   matcher2 = new ROMol();
   MolPickler::molFromPickle(pickle, matcher2);
-  CHECK_INVARIANT(matcher2, smarts);
+  CHECK(matcher2);
 
   mol = SmilesToMol(smiles);
-  CHECK_INVARIANT(mol, smiles);
+  CHECK(mol);
   if (addHs) {
     ROMol *mol2 = MolOps::addHs(*mol);
     delete mol;
@@ -226,27 +226,27 @@ void _checkNoMatches(std::string smarts, std::string smiles,
   MolOps::findSSSR(*mol);
 
   matches = SubstructMatch(*mol, *matcher, mV);
-  CHECK_INVARIANT(!matches, smarts + "|" + smiles);
+  CHECK(!matches);
   matches = SubstructMatch(*mol, *matcher2, mV);
-  CHECK_INVARIANT(!matches, smarts + "|" + smiles);
+  CHECK(!matches);
   delete mol;
   delete matcher;
   delete matcher2;
 }
 
 void testMatches() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing matching" << std::endl;
+  ;
+  ;
 
   _checkMatches("C#,=O", "CC(=O)O", 1, 2);
   _checkNoMatches("C#,=O", "CC(O)O");
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testMatches2() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing matching2" << std::endl;
+  ;
+  ;
 
   _checkMatches("C#*", "C#CO", 1, 2);
 
@@ -281,12 +281,12 @@ void testMatches2() {
   _checkNoMatches("[x0]", "C1CCC1");
   _checkMatches("[x0]", "CC1CCC1", 1, 1);
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testMatches3() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing matching3" << std::endl;
+  ;
+  ;
 
   _checkMatches("[#6]!@[!#6]", "C1CC1CO", 1, 2);
 
@@ -368,12 +368,12 @@ void testMatches3() {
   _checkMatches("[#7h1]", "c1cnc[nH]1", 1, 1);
   _checkNoMatches("[#7h1]", "c1cnc[nH]1", true);
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testMatches4() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing matching4" << std::endl;
+  ;
+  ;
 
   _checkMatches("[X3]", "C(C)(C)=CC(C)(C)N", 3, 1);
 
@@ -381,12 +381,12 @@ void testMatches4() {
 
   _checkMatches("[v3]", "C(C)(C)=CC(C)(C)N", 1, 1);
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testMatches5() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing matching 5" << std::endl;
+  ;
+  ;
 
   _checkMatches("[$(CO)]", "COCCC", 2, 1);
 
@@ -394,42 +394,42 @@ void testMatches5() {
 
   std::vector<MatchVectType> mVV =
       _checkMatches("[C;D3](C)C", "CC(C)CCOC(C)C", 4, 3);
-  CHECK_INVARIANT(mVV[0][0].second == 1, "");
-  CHECK_INVARIANT(mVV[0][1].second == 0 || mVV[0][2].second == 0, "");
-  CHECK_INVARIANT(mVV[0][1].second == 2 || mVV[0][2].second == 2, "");
+  CHECK(mVV[0][0].second == 1);
+  CHECK((mVV[0][1].second == 0 || mVV[0][2].second == 0));
+  CHECK((mVV[0][1].second == 2 || mVV[0][2].second == 2));
 
   mVV = _checkMatches("[$(C(C)C)]O", "CC(C)CCOC(C)C", 1, 2);
-  CHECK_INVARIANT(mVV[0][0].second == 6, "");
-  CHECK_INVARIANT(mVV[0][1].second == 5, "");
+  CHECK(mVV[0][0].second == 6);
+  CHECK(mVV[0][1].second == 5);
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 void testMatches6() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing matching 6" << std::endl;
+  ;
+  ;
 
   _checkMatches("[C^3]", "CCC", 3, 1);
   _checkMatches("[C^3]", "CC=C", 1, 1);
   _checkMatches("[C^2]", "CC=C", 2, 1);
   _checkNoMatches("[C^2]", "CCC");
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testTransuranic() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Transuranic matching" << std::endl;
+  ;
+  ;
 
   _checkMatches("[Db][Sg][Bh][Hs][Mt][Ds][Rg][Cn][Uut][Fl][Uup][Lv]",
                 "[Db][Sg][Bh][Hs][Mt][Ds][Rg][Cn][Uut][Fl][Uup][Lv]", 1, 12);
   _checkNoMatches("[Db]", "[Sg][Bh][Hs][Mt][Ds][Rg][Cn][Uut][Fl][Uup][Lv]");
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testProblems() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing former problems" << std::endl;
+  ;
+  ;
 
   _checkMatches("[$(C(=O)O)]", "CC(=O)OC", 1, 1);
 
@@ -474,7 +474,7 @@ void testProblems() {
   // nested recursion (yick!)
   _checkNoMatches("[O]-[!$(*=O)]", "CC(=O)O");
 
-  // BOOST_LOG(rdInfoLog) << "-*-*-*-*-*-*-*-*-" << std::endl;
+  // RDLog(rdInfoLog) << "-*-*-*-*-*-*-*-*-" << std::endl;
   _checkNoMatches("[$([O]-[!$(*=O)])]", "CC(=O)O");
 
   // ISSUE 78
@@ -486,7 +486,7 @@ void testProblems() {
   // Issue 99:
   std::string sma = "[r10,r11]";
   ROMol *matcher = SmartsToMol(sma);
-  CHECK_INVARIANT(matcher, sma);
+  CHECK(matcher);
 
   // Issue 65:
   _checkMatches("C[C;H]", "FC(F)(F)C(O)O", 1, 2);
@@ -508,14 +508,14 @@ void testProblems() {
   _checkNoMatches("*-[N;H2,H1&-1,-2]", "CC(NC)C");
 
   delete matcher;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testFrags() {
   int i = 0;
   Mol *mol;
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing fragment patterns." << std::endl;
+  ;
+  ;
   string smis[] = {"C=O",
                    "[C!$(C-[OH])]=O",
                    "[C!$(C=O)]-[OH]",
@@ -576,22 +576,22 @@ void testFrags() {
   while (smis[i] != "EOS") {
     string smi = smis[i];
     mol = SmartsToMol(smi);
-    CHECK_INVARIANT(mol, smi);
+    CHECK(mol);
     if (mol) {
       int nAts = mol->getNumAtoms();
-      CHECK_INVARIANT(nAts != 0, smi.c_str());
+      CHECK(nAts != 0);
       delete mol;
     }
     i++;
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testSmartsWrite() {
   int i = 0;
   Mol *mol;
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Smarts Writer." << std::endl;
+  ;
+  ;
   string smis[] = {"[v3]",
                    "n1cncc1",
                    "c[OH]",
@@ -666,7 +666,7 @@ void testSmartsWrite() {
   while (smis[i] != "EOS") {
     std::string smi = smis[i];
     mol = SmartsToMol(smi);
-    CHECK_INVARIANT(mol, smi);
+    CHECK(mol);
     std::string nsma = MolToSmarts(*mol);
     if (smi != nsma) {
       diffSmi.push_back(smi);
@@ -722,19 +722,19 @@ void testSmartsWrite() {
   bool mts1, mts2;
   while (smiles[i] != "EOS") {
     ROMol *nmol = SmilesToMol(smiles[i]);
-    TEST_ASSERT(nmol);
+    REQUIRE(nmol);
     for (dsmi = diffSmi.begin(); dsmi != diffSmi.end(); dsmi++) {
       ROMol *m1 = SmartsToMol(*dsmi);
-      TEST_ASSERT(m1)
+      REQUIRE(m1);
       std::string wsma = MolToSmarts(*m1);
       ROMol *m2 = SmartsToMol(wsma);
-      TEST_ASSERT(m2)
+      REQUIRE(m2);
 
       mts1 = SubstructMatch(*nmol, *m1, mV1);
       mts2 = SubstructMatch(*nmol, *m2, mV2);
 
-      CHECK_INVARIANT(mts1 == mts2, (*dsmi) + std::string(" ") + wsma);
-      CHECK_INVARIANT(mV1.size() == mV2.size(), "");
+      CHECK(mts1 == mts2);
+      CHECK(mV1.size() == mV2.size());
 
       delete m1;
       delete m2;
@@ -742,33 +742,32 @@ void testSmartsWrite() {
     delete nmol;
     i++;
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testIssue196() {
   ROMol *mol1 = nullptr, *matcher1 = nullptr;
   std::string smi, sma;
 
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Issue 196: Smarts handling of 'aa' incorrect"
-                       << std::endl;
+  ;
+  ;
 
   smi = "c1ccccc1";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   sma = "aa";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
 
   MatchVectType mV1;
   bool mts1;
   mts1 = SubstructMatch(*mol1, *matcher1, mV1);
-  TEST_ASSERT(mts1);
-  TEST_ASSERT(mV1.size() == 2);
+  CHECK(mts1);
+  CHECK(mV1.size() == 2);
 
   delete mol1;
   delete matcher1;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testIssue254() {
@@ -778,390 +777,380 @@ void testIssue254() {
   MatchVectType mV;
   bool mts;
 
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing Issue 254: Bad handling of unspecified bonds in SMARTS"
-      << std::endl;
+  ;
+  ;
 
   smi = "n1nnnnc1c1nnnnn1";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   smi = "c1ccccc1";
   mol2 = SmilesToMol(smi);
-  TEST_ASSERT(mol2);
+  REQUIRE(mol2);
 
   sma = "cc";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   sma = "[#6][#6]";
   matcher2 = SmartsToMol(sma);
-  TEST_ASSERT(matcher2);
+  REQUIRE(matcher2);
 
   mts = SubstructMatch(*mol1, *matcher1, mV);
-  TEST_ASSERT(mts);
+  CHECK(mts);
   mts = SubstructMatch(*mol2, *matcher1, mV);
-  TEST_ASSERT(mts);
+  CHECK(mts);
 
   mts = SubstructMatch(*mol1, *matcher2, mV);
-  TEST_ASSERT(mts);
+  CHECK(mts);
   mts = SubstructMatch(*mol2, *matcher2, mV);
-  TEST_ASSERT(mts);
+  CHECK(mts);
 
   delete mol1;
 
   smi = "C1CCCCC1";
   mol1 = SmilesToMol(smi);
-  TEST_ASSERT(mol1);
+  REQUIRE(mol1);
   mts = SubstructMatch(*mol1, *matcher1, mV);
-  TEST_ASSERT(!mts);
+  CHECK(!mts);
   mts = SubstructMatch(*mol1, *matcher2, mV);
-  TEST_ASSERT(mts);
+  CHECK(mts);
 
   delete matcher1;
   sma = "[#6]1[#6][#6][#6][#6][#6]1";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   mts = SubstructMatch(*mol1, *matcher1, mV);
-  TEST_ASSERT(mts);
+  CHECK(mts);
   mts = SubstructMatch(*mol2, *matcher1, mV);
-  TEST_ASSERT(mts);
+  CHECK(mts);
 
   delete mol1;
   delete mol2;
   delete matcher1;
   delete matcher2;
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testIssue330() {
   ROMol *matcher1;
   std::string sma, wsma;
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing Issue 330: problems writing some recursive smarts."
-      << std::endl;
+  ;
+  ;
   sma = "[$(C=O)]";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   wsma = MolToSmarts(*matcher1);
-  // BOOST_LOG(rdInfoLog) << "sma: " << wsma << std::endl;
+  // RDLog(rdInfoLog) << "sma: " << wsma << std::endl;
 
   delete matcher1;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 #endif
 void testIssue351() {
   ROMol *matcher1;
   std::string sma;
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Issue 351:" << std::endl;
+  ;
+  ;
 
   sma = "[$(C),S&v2]";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   delete matcher1;
 
   // this was failing:
   // std::cerr << "-*-*-*-*-*-*-*-*-*-*-*-*-*-*-" << std::endl;
   sma = "[$([C]),S&v2]";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   delete matcher1;
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testAtomMap() {
   ROMol *matcher1;
   std::string sma;
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing atom map assignment:" << std::endl;
+  ;
+  ;
 
   int mapNum;
 
   sma = "[C:10]CC";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
-  TEST_ASSERT(matcher1->getAtomWithIdx(0)->hasProp(
+  REQUIRE(matcher1);
+  CHECK(matcher1->getAtomWithIdx(0)->hasProp(
       common_properties::molAtomMapNumber));
   matcher1->getAtomWithIdx(0)->getProp(common_properties::molAtomMapNumber,
                                        mapNum);
-  TEST_ASSERT(mapNum == 10);
+  CHECK(mapNum == 10);
   delete matcher1;
 
   sma = "[CH3:10]CC";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
-  TEST_ASSERT(matcher1->getAtomWithIdx(0)->hasProp(
+  REQUIRE(matcher1);
+  CHECK(matcher1->getAtomWithIdx(0)->hasProp(
       common_properties::molAtomMapNumber));
   matcher1->getAtomWithIdx(0)->getProp(common_properties::molAtomMapNumber,
                                        mapNum);
-  TEST_ASSERT(mapNum == 10);
+  CHECK(mapNum == 10);
   delete matcher1;
 
   sma = "[C:10H3]CC";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(!matcher1);
+  CHECK(!matcher1);
   delete matcher1;
 
   sma = "[C:10:3]ON";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(!matcher1);
+  CHECK(!matcher1);
   delete matcher1;
 
   sma = "C-C";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   sma = MolToSmiles(*matcher1);
-  TEST_ASSERT(sma == "CC");
+  CHECK(sma == "CC");
 
   // test writing the atom map numbers:
   delete matcher1;
   sma = "[C:4]";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   sma = MolToSmarts(*matcher1);
-  TEST_ASSERT(sma == "[C:4]");
+  CHECK(sma == "[C:4]");
 
   delete matcher1;
   sma = "[C;$(C=O):2]-[O:3]";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
+  REQUIRE(matcher1);
   sma = MolToSmarts(*matcher1);
-  TEST_ASSERT(sma == "[C&$(C=O):2]-[O:3]");
+  CHECK(sma == "[C&$(C=O):2]-[O:3]");
 
   delete matcher1;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testIssue1804420() {
   ROMol *matcher1;
   std::string sma;
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing issue 1804420, missing assignment of atoms maps" << std::endl;
+  ;
+  ;
 
   sma = "[N;D3:1]";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
-  TEST_ASSERT(matcher1->getAtomWithIdx(0)->hasProp(
+  REQUIRE(matcher1);
+  CHECK(matcher1->getAtomWithIdx(0)->hasProp(
       common_properties::molAtomMapNumber));
   delete matcher1;
 
   sma = "[N,O;D3:1]";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
-  TEST_ASSERT(matcher1->getAtomWithIdx(0)->hasProp(
+  REQUIRE(matcher1);
+  CHECK(matcher1->getAtomWithIdx(0)->hasProp(
       common_properties::molAtomMapNumber));
   delete matcher1;
 
   sma = "[N&R;X3:1]";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
-  TEST_ASSERT(matcher1->getAtomWithIdx(0)->hasProp(
+  REQUIRE(matcher1);
+  CHECK(matcher1->getAtomWithIdx(0)->hasProp(
       common_properties::molAtomMapNumber));
   delete matcher1;
 
   sma = "[NH0&R;D3,X3:1]";
   matcher1 = SmartsToMol(sma);
-  TEST_ASSERT(matcher1);
-  TEST_ASSERT(matcher1->getAtomWithIdx(0)->hasProp(
+  REQUIRE(matcher1);
+  CHECK(matcher1->getAtomWithIdx(0)->hasProp(
       common_properties::molAtomMapNumber));
   delete matcher1;
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testSmartsSmiles() {
   RWMol *mol;
   std::string sma, smi;
 
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing cleaner SMARTS -> SMILES " << std::endl;
+  ;
+  ;
 
   smi = "c1ccccc1";
   mol = SmartsToMol(smi);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   smi = MolToSmiles(*mol);
-  TEST_ASSERT(smi == "c1ccccc1");
+  CHECK(smi == "c1ccccc1");
 
   delete mol;
   smi = "C1CCCCC1";
   mol = SmartsToMol(smi);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   smi = MolToSmiles(*mol);
-  TEST_ASSERT(smi == "C1CCCCC1");
+  CHECK(smi == "C1CCCCC1");
 
   delete mol;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testSmilesSmarts() {
   RWMol *mol;
   std::string sma, smi;
 
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing SMILES -> SMARTS" << std::endl;
+  ;
+  ;
 
   smi = "CC";
   mol = SmilesToMol(smi);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  TEST_ASSERT(sma == "[#6]-[#6]");
+  CHECK(sma == "[#6]-[#6]");
   delete mol;
 
   smi = "C[Si]";
   mol = SmilesToMol(smi);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  TEST_ASSERT(sma == "[#6]-[Si]");
+  CHECK(sma == "[#6]-[Si]");
   delete mol;
 
   smi = "[CH2-]C";
   mol = SmilesToMol(smi);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  TEST_ASSERT(sma == "[#6-]-[#6]");
+  CHECK(sma == "[#6-]-[#6]");
   delete mol;
 
   smi = "[CH-2]C";
   mol = SmilesToMol(smi);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  TEST_ASSERT(sma == "[#6-2]-[#6]");
+  CHECK(sma == "[#6-2]-[#6]");
   delete mol;
 
   smi = "[CH4+]C";
   auto debugParse = false;
   auto sanitize = false;
   mol = SmilesToMol(smi, debugParse, sanitize);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  TEST_ASSERT(sma == "[#6+]-[#6]");
+  CHECK(sma == "[#6+]-[#6]");
   delete mol;
 
   smi = "[CH5+2]C";
   mol = SmilesToMol(smi, debugParse, sanitize);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  TEST_ASSERT(sma == "[#6+2]-[#6]");
+  CHECK(sma == "[#6+2]-[#6]");
   delete mol;
 
   smi = "c1ccccc1";
   mol = SmilesToMol(smi);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  TEST_ASSERT(sma == "[#6]1:[#6]:[#6]:[#6]:[#6]:[#6]:1");
+  CHECK(sma == "[#6]1:[#6]:[#6]:[#6]:[#6]:[#6]:1");
   delete mol;
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testIssue1914154() {
   RWMol *mol;
   std::string sma;
 
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Issue 1914154: problems with generating "
-                          "smarts for recursive queries"
-                       << std::endl;
+  ;
+  ;
 
   sma = "[$(C);$(O)]";
   mol = SmartsToMol(sma);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  BOOST_LOG(rdInfoLog) << sma << std::endl;
-  TEST_ASSERT(sma == "[$(C)&$(O)]");
+  ;
+  CHECK(sma == "[$(C)&$(O)]");
   delete mol;
 
   sma = "[$(C),$(O)]";
   mol = SmartsToMol(sma);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  BOOST_LOG(rdInfoLog) << sma << std::endl;
-  TEST_ASSERT(sma == "[$(C),$(O)]");
+  ;
+  CHECK((sma == "[$(C),$(O)]"));
   delete mol;
 
   sma = "[!$(C);$(O)]";
   mol = SmartsToMol(sma);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  BOOST_LOG(rdInfoLog) << sma << std::endl;
-  TEST_ASSERT(sma == "[!$(C)&$(O)]");
+  ;
+  CHECK(sma == "[!$(C)&$(O)]");
   delete mol;
 
   sma = "[C;$(C-O);$(C=O)]";
   mol = SmartsToMol(sma);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  BOOST_LOG(rdInfoLog) << sma << std::endl;
-  TEST_ASSERT(sma == "[C&$(C-O)&$(C=O)]");
+  ;
+  CHECK(sma == "[C&$(C-O)&$(C=O)]");
   delete mol;
 
   sma = "[$(C=O),$(C-O);$(C-N)]";
   mol = SmartsToMol(sma);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  BOOST_LOG(rdInfoLog) << sma << std::endl;
-  TEST_ASSERT(sma == "[$(C=O),$(C-O);$(C-N)]");
+  ;
+  CHECK((sma == "[$(C=O),$(C-O);$(C-N)]"));
   delete mol;
 
   sma = "[$(C-N);$(C=O),$(C-O)]";
   mol = SmartsToMol(sma);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  BOOST_LOG(rdInfoLog) << sma << std::endl;
-  TEST_ASSERT(sma == "[$(C-N);$(C=O),$(C-O)]");
+  ;
+  CHECK((sma == "[$(C-N);$(C=O),$(C-O)]"));
   delete mol;
 
   sma = "[$(C-N)&$(C=O),$(C-O)]";
   mol = SmartsToMol(sma);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  BOOST_LOG(rdInfoLog) << sma << std::endl;
-  TEST_ASSERT(sma == "[$(C-N)&$(C=O),$(C-O)]");
+  ;
+  CHECK((sma == "[$(C-N)&$(C=O),$(C-O)]"));
   delete mol;
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testMiscSmartsWriting() {
   RWMol *mol;
   std::string sma;
 
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing miscellaneous bits of SMARTS writing"
-                       << std::endl;
+  ;
+  ;
 
   sma = "[13C]";
   mol = SmartsToMol(sma);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  TEST_ASSERT(sma == "[C&13*]");
+  CHECK(sma == "[C&13*]");
   delete mol;
 
   sma = "[C]";
   mol = SmartsToMol(sma);
-  TEST_ASSERT(mol);
+  REQUIRE(mol);
   sma = MolToSmarts(*mol);
-  TEST_ASSERT(sma == "C");
+  CHECK(sma == "C");
   delete mol;
 
   mol = new RWMol();
   sma = MolToSmarts(*mol);
-  TEST_ASSERT(sma == "");
+  CHECK(sma == "");
   delete mol;
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testSmartsStereochem() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing handling (or lack thereof) of stereochem in "
-                          "smarts (sf.net issue 2738320)"
-                       << std::endl;
+  ;
+  ;
 
   _checkMatches("C/C=C/C", "CC=CC", 1, 4);
   _checkMatches("C/C=C/C", "C/C=C/C", 1, 4);
@@ -1172,21 +1161,19 @@ void testSmartsStereochem() {
   //  and a query - SingleOrAromatic, make sure that this
   //  is their current representation
   auto m1 = "C/C=C\\C"_smarts;
-  TEST_ASSERT(m1->getBondWithIdx(0)->hasQuery());
-  TEST_ASSERT(m1->getBondWithIdx(0)->getQuery()->getDescription() ==
+  CHECK(m1->getBondWithIdx(0)->hasQuery());
+  CHECK(m1->getBondWithIdx(0)->getQuery()->getDescription() ==
               "SingleOrAromaticBond");
 
   auto m2 = "O=c1/c(=C/c2ccccc2)sc2n1-N-C-N-N=2"_smarts;
-  TEST_ASSERT(MolToSmarts(*m2) == "O=c1/c(=C/c2ccccc2)sc2n1-N-C-N-N=2");
+  CHECK(MolToSmarts(*m2) == "O=c1/c(=C/c2ccccc2)sc2n1-N-C-N-N=2");
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testIssue2884178_part1() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Issue 2884178 part1: SubstructMatch not "
-                          "returning correct number of matches"
-                       << std::endl;
+  ;
+  ;
 
   {
     // part one of the problem: number of unique matches incorrect
@@ -1194,25 +1181,23 @@ void testIssue2884178_part1() {
     std::string sma;
     sma = "*~1~*~*~*~*~*~*~*~*~*~*~*~*~*1";
     patt = SmartsToMol(sma);
-    TEST_ASSERT(patt);
+    REQUIRE(patt);
     sma = "CC1CCC3C4CCCCC4CCC3C1";
     mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     std::vector<MatchVectType> mVV;
     unsigned int count = SubstructMatch(*mol, *patt, mVV, true);
-    TEST_ASSERT(count == 1);
-    TEST_ASSERT(mVV.size() == 1);
+    CHECK(count == 1);
+    CHECK(mVV.size() == 1);
     delete patt;
     delete mol;
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testIssue2884178_part2() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Issue 2884178 part2: SubstructMatch not "
-                          "returning correct number of matches"
-                       << std::endl;
+  ;
+  ;
 
   {
     RWMol *patt, *mol;
@@ -1221,31 +1206,31 @@ void testIssue2884178_part2() {
     patt = SmartsToMol(sma);
     unsigned int count;
 
-    TEST_ASSERT(patt);
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 1));
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 1)->hasQuery());
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 1)->getQuery()->getDescription() ==
-                "BondNull");
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 2));
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 2)->hasQuery());
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 2)->getQuery()->getDescription() ==
-                "BondNull");
+    REQUIRE(patt);
+    CHECK((patt->getBondBetweenAtoms(0, 1)));
+    CHECK((patt->getBondBetweenAtoms(0, 1)->hasQuery()));
+    CHECK((patt->getBondBetweenAtoms(0, 1)->getQuery()->getDescription() ==
+                "BondNull"));
+    CHECK((patt->getBondBetweenAtoms(0, 2)));
+    CHECK((patt->getBondBetweenAtoms(0, 2)->hasQuery()));
+    CHECK((patt->getBondBetweenAtoms(0, 2)->getQuery()->getDescription() ==
+                "BondNull"));
 
     sma = "C1CC1";
     mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     std::vector<MatchVectType> mVV;
     count = SubstructMatch(*mol, *patt, mVV, false);
-    TEST_ASSERT(count == 6);
-    TEST_ASSERT(mVV.size() == 6);
+    CHECK(count == 6);
+    CHECK(mVV.size() == 6);
 
     delete mol;
     sma = "C1C=C1";
     mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     count = SubstructMatch(*mol, *patt, mVV, false);
-    TEST_ASSERT(count == 6);
-    TEST_ASSERT(mVV.size() == 6);
+    CHECK(count == 6);
+    CHECK(mVV.size() == 6);
 
     delete patt;
     delete mol;
@@ -1257,31 +1242,31 @@ void testIssue2884178_part2() {
     unsigned int count;
 
     patt = SmartsToMol(sma);
-    TEST_ASSERT(patt);
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 1));
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 1)->hasQuery());
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 1)->getQuery()->getDescription() ==
-                "BondNull");
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 2));
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 2)->hasQuery());
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 2)->getQuery()->getDescription() ==
-                "BondNull");
+    REQUIRE(patt);
+    CHECK((patt->getBondBetweenAtoms(0, 1)));
+    CHECK((patt->getBondBetweenAtoms(0, 1)->hasQuery()));
+    CHECK((patt->getBondBetweenAtoms(0, 1)->getQuery()->getDescription() ==
+                "BondNull"));
+    CHECK((patt->getBondBetweenAtoms(0, 2)));
+    CHECK((patt->getBondBetweenAtoms(0, 2)->hasQuery()));
+    CHECK((patt->getBondBetweenAtoms(0, 2)->getQuery()->getDescription() ==
+                "BondNull"));
 
     sma = "C1CC1";
     mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     std::vector<MatchVectType> mVV;
     count = SubstructMatch(*mol, *patt, mVV, false);
-    TEST_ASSERT(count == 6);
-    TEST_ASSERT(mVV.size() == 6);
+    CHECK(count == 6);
+    CHECK(mVV.size() == 6);
 
     delete mol;
     sma = "C1C=C1";
     mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     count = SubstructMatch(*mol, *patt, mVV, false);
-    TEST_ASSERT(count == 6);
-    TEST_ASSERT(mVV.size() == 6);
+    CHECK(count == 6);
+    CHECK(mVV.size() == 6);
 
     delete patt;
     delete mol;
@@ -1293,89 +1278,87 @@ void testIssue2884178_part2() {
 
     sma = "C1~C~C~1";
     patt = SmartsToMol(sma);
-    TEST_ASSERT(patt);
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 1));
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 1)->hasQuery());
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 1)->getQuery()->getDescription() ==
-                "BondNull");
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 2));
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 2)->hasQuery());
-    TEST_ASSERT(patt->getBondBetweenAtoms(0, 2)->getQuery()->getDescription() ==
-                "BondNull");
+    REQUIRE(patt);
+    CHECK((patt->getBondBetweenAtoms(0, 1)));
+    CHECK((patt->getBondBetweenAtoms(0, 1)->hasQuery()));
+    CHECK((patt->getBondBetweenAtoms(0, 1)->getQuery()->getDescription() ==
+                "BondNull"));
+    CHECK((patt->getBondBetweenAtoms(0, 2)));
+    CHECK((patt->getBondBetweenAtoms(0, 2)->hasQuery()));
+    CHECK((patt->getBondBetweenAtoms(0, 2)->getQuery()->getDescription() ==
+                "BondNull"));
 
     sma = "C1CC1";
     mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     std::vector<MatchVectType> mVV;
     count = SubstructMatch(*mol, *patt, mVV, false);
-    TEST_ASSERT(count == 6);
-    TEST_ASSERT(mVV.size() == 6);
+    CHECK(count == 6);
+    CHECK(mVV.size() == 6);
 
     delete mol;
     sma = "C1C=C1";
     mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     count = SubstructMatch(*mol, *patt, mVV, false);
-    TEST_ASSERT(count == 6);
-    TEST_ASSERT(mVV.size() == 6);
+    CHECK(count == 6);
+    CHECK(mVV.size() == 6);
 
     delete patt;
     delete mol;
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testIssue3000399() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing Issue 3000399: incorrect behavior of X queries" << std::endl;
+  ;
+  ;
 
   {
     std::vector<MatchVectType> mVV;
     std::string sma = "[C;X4]";
     RWMol *patt = SmartsToMol(sma);
-    TEST_ASSERT(patt);
+    REQUIRE(patt);
 
     sma = "C(N1C)(CCC1)C";
     RWMol *mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned int count = SubstructMatch(*mol, *patt, mVV, false);
-    TEST_ASSERT(count == 6);
-    TEST_ASSERT(mVV.size() == 6);
+    CHECK(count == 6);
+    CHECK(mVV.size() == 6);
     delete mol;
 
     sma = "[C@H](N1C)(CCC1)C";
     mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     count = SubstructMatch(*mol, *patt, mVV, false);
-    TEST_ASSERT(count == 6);
-    TEST_ASSERT(mVV.size() == 6);
+    CHECK(count == 6);
+    CHECK(mVV.size() == 6);
     delete mol;
 
     delete patt;
   }
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testRecursiveSerialNumbers() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing serial numbers in recursive SMARTS queries"
-                       << std::endl;
+  ;
+  ;
 
   {
     std::vector<MatchVectType> mVV;
     std::string sma = "[$(CO)_1]O[$(CO)_1]";
     RWMol *patt = SmartsToMol(sma);
-    TEST_ASSERT(patt);
+    REQUIRE(patt);
 
     sma = "CCOCC";
     RWMol *mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned int count = SubstructMatch(*mol, *patt, mVV, false);
-    TEST_ASSERT(count == 2);
-    TEST_ASSERT(mVV.size() == 2);
-    TEST_ASSERT(mVV[0].size() == 3);
+    CHECK(count == 2);
+    CHECK(mVV.size() == 2);
+    CHECK(mVV[0].size() == 3);
     delete mol;
 
     delete patt;
@@ -1385,27 +1368,26 @@ void testRecursiveSerialNumbers() {
     std::vector<MatchVectType> mVV;
     std::string sma = "[$(C(C)O)]O[$(C(C)O)]";
     RWMol *patt = SmartsToMol(sma);
-    TEST_ASSERT(patt);
+    REQUIRE(patt);
 
     sma = "CCOCC";
     RWMol *mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned int count = SubstructMatch(*mol, *patt, mVV, false);
-    TEST_ASSERT(count == 2);
-    TEST_ASSERT(mVV.size() == 2);
-    TEST_ASSERT(mVV[0].size() == 3);
+    CHECK(count == 2);
+    CHECK(mVV.size() == 2);
+    CHECK(mVV[0].size() == 3);
     delete mol;
 
     delete patt;
   }
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testReplacementPatterns() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing use of replacement patterns in input"
-                       << std::endl;
+  ;
+  ;
 
   {
     std::vector<MatchVectType> mVV;
@@ -1413,15 +1395,15 @@ void testReplacementPatterns() {
     std::map<std::string, std::string> repls;
     repls["{CO}"] = "$(CO)";
     RWMol *patt = SmartsToMol(sma, 0, true, &repls);
-    TEST_ASSERT(patt);
+    REQUIRE(patt);
 
     sma = "CCOCC";
     RWMol *mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned int count = SubstructMatch(*mol, *patt, mVV, false);
-    TEST_ASSERT(count == 2);
-    TEST_ASSERT(mVV.size() == 2);
-    TEST_ASSERT(mVV[0].size() == 3);
+    CHECK(count == 2);
+    CHECK(mVV.size() == 2);
+    CHECK(mVV[0].size() == 3);
     delete mol;
     delete patt;
   }
@@ -1432,15 +1414,15 @@ void testReplacementPatterns() {
     std::map<std::string, std::string> repls;
     repls["{Q}"] = "$(C(C)O)";
     RWMol *patt = SmartsToMol(sma, 0, true, &repls);
-    TEST_ASSERT(patt);
+    REQUIRE(patt);
 
     sma = "CCOCC";
     RWMol *mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned int count = SubstructMatch(*mol, *patt, mVV, false);
-    TEST_ASSERT(count == 2);
-    TEST_ASSERT(mVV.size() == 2);
-    TEST_ASSERT(mVV[0].size() == 3);
+    CHECK(count == 2);
+    CHECK(mVV.size() == 2);
+    CHECK(mVV[0].size() == 3);
     delete mol;
     delete patt;
   }
@@ -1453,26 +1435,25 @@ void testReplacementPatterns() {
     repls["{C.4}"] = "$([C;D4])";
     repls["{MyC}"] = "$([{C.4};{CO}])";
     RWMol *patt = SmartsToMol(sma, 0, true, &repls);
-    TEST_ASSERT(patt);
+    REQUIRE(patt);
 
     sma = "COC(C)(F)(Cl)";
     RWMol *mol = SmilesToMol(sma);
-    TEST_ASSERT(mol);
+    REQUIRE(mol);
     unsigned int count = SubstructMatch(*mol, *patt, mVV, false);
-    TEST_ASSERT(count == 1);
-    TEST_ASSERT(mVV.size() == 1);
-    TEST_ASSERT(mVV[0].size() == 2);
+    CHECK(count == 1);
+    CHECK(mVV.size() == 1);
+    CHECK(mVV[0].size() == 2);
     delete mol;
     delete patt;
   }
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testGithub313() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing github #313: problems with 'h' in SMARTS"
-                       << std::endl;
+  ;
+  ;
 
   {
     // basics: does it parse correctly and generate the right results?
@@ -1487,26 +1468,25 @@ void testGithub313() {
     // next: can we write it?
     std::string sma = "[h]";
     ROMol *matcher = SmartsToMol(sma);
-    TEST_ASSERT(matcher);
+    REQUIRE(matcher);
     sma = MolToSmarts(*matcher);
-    TEST_ASSERT(sma == "[h]");
+    CHECK(sma == "[h]");
     delete matcher;
 
     sma = "[h1]";
     matcher = SmartsToMol(sma);
-    TEST_ASSERT(matcher);
+    REQUIRE(matcher);
     sma = MolToSmarts(*matcher);
-    TEST_ASSERT(sma == "[h1]");
+    CHECK(sma == "[h1]");
     delete matcher;
   }
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testGithub314() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing github #314: problems with 'x' in SMARTS"
-                       << std::endl;
+  ;
+  ;
 
   {
     // basics: does it parse correctly and generate the right results?
@@ -1521,71 +1501,67 @@ void testGithub314() {
     // next: can we write it?
     std::string sma = "[x]";
     ROMol *matcher = SmartsToMol(sma);
-    TEST_ASSERT(matcher);
+    REQUIRE(matcher);
     sma = MolToSmarts(*matcher);
-    TEST_ASSERT(sma == "[x]");
+    CHECK(sma == "[x]");
     delete matcher;
 
     sma = "[x1]";
     matcher = SmartsToMol(sma);
-    TEST_ASSERT(matcher);
+    REQUIRE(matcher);
     sma = MolToSmarts(*matcher);
-    TEST_ASSERT(sma == "[x1]");
+    CHECK(sma == "[x1]");
     delete matcher;
   }
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  ;
 }
 
 void testGithub378() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github 378: SMILES parser doing the wrong "
-                          "thing for odd dot-disconnected construct"
-                       << std::endl;
+  ;
+  ;
   {
     RWMol *m;
     std::string smiles = "C1.C1CO1.N1";
     m = SmartsToMol(smiles);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getBondBetweenAtoms(0, 1));
-    TEST_ASSERT(m->getBondBetweenAtoms(3, 4));
-    TEST_ASSERT(!m->getBondBetweenAtoms(1, 3));
+    REQUIRE(m);
+    CHECK((m->getBondBetweenAtoms(0, 1)));
+    CHECK((m->getBondBetweenAtoms(3, 4)));
+    CHECK((!m->getBondBetweenAtoms(1, 3)));
     delete m;
   }
   {
     RWMol *m;
     std::string smiles = "C1(O.C1)CO1.N1";
     m = SmartsToMol(smiles);
-    TEST_ASSERT(m);
-    TEST_ASSERT(m->getBondBetweenAtoms(0, 2));
-    TEST_ASSERT(m->getBondBetweenAtoms(0, 3));
-    TEST_ASSERT(m->getBondBetweenAtoms(5, 4));
-    TEST_ASSERT(!m->getBondBetweenAtoms(2, 3));
+    REQUIRE(m);
+    CHECK((m->getBondBetweenAtoms(0, 2)));
+    CHECK((m->getBondBetweenAtoms(0, 3)));
+    CHECK((m->getBondBetweenAtoms(5, 4)));
+    CHECK((!m->getBondBetweenAtoms(2, 3)));
     delete m;
   }
 
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testGithub544() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing Github 544: merging query Hs failing on recursive SMARTS"
-      << std::endl;
+  ;
+  ;
   {
     RWMol *p;
     std::string smiles = "O[H]";
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
+    REQUIRE(p);
 
     smiles = "CO";
     RWMol *m = SmilesToMol(smiles);
 
     MatchVectType mV;
-    TEST_ASSERT(!SubstructMatch(*m, *p, mV));
+    CHECK((!SubstructMatch(*m, *p, mV)));
     MolOps::mergeQueryHs(*p);
-    TEST_ASSERT(p->getNumAtoms() == 1);
-    TEST_ASSERT(SubstructMatch(*m, *p, mV));
+    CHECK(p->getNumAtoms() == 1);
+    CHECK((SubstructMatch(*m, *p, mV)));
 
     delete p;
     delete m;
@@ -1594,16 +1570,16 @@ void testGithub544() {
     RWMol *p;
     std::string smiles = "[O;$(O[H])]";
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
+    REQUIRE(p);
 
     smiles = "CO";
     RWMol *m = SmilesToMol(smiles);
 
     MatchVectType mV;
-    TEST_ASSERT(!SubstructMatch(*m, *p, mV));
+    CHECK((!SubstructMatch(*m, *p, mV)));
     MolOps::mergeQueryHs(*p);
 
-    TEST_ASSERT(SubstructMatch(*m, *p, mV));
+    CHECK((SubstructMatch(*m, *p, mV)));
 
     delete p;
     delete m;
@@ -1612,13 +1588,13 @@ void testGithub544() {
     RWMol *p;
     std::string smiles = "[O;$(O[H])]";
     p = SmartsToMol(smiles, false, true);
-    TEST_ASSERT(p);
+    REQUIRE(p);
 
     smiles = "CO";
     RWMol *m = SmilesToMol(smiles);
 
     MatchVectType mV;
-    TEST_ASSERT(SubstructMatch(*m, *p, mV));
+    CHECK((SubstructMatch(*m, *p, mV)));
 
     delete p;
     delete m;
@@ -1627,15 +1603,15 @@ void testGithub544() {
     RWMol *p;
     std::string smiles = "C[O;$([O;$(O[H])])]";  // test nesting
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
+    REQUIRE(p);
 
     smiles = "CO";
     RWMol *m = SmilesToMol(smiles);
 
     MatchVectType mV;
-    TEST_ASSERT(!SubstructMatch(*m, *p, mV));
+    CHECK((!SubstructMatch(*m, *p, mV)));
     MolOps::mergeQueryHs(*p);
-    TEST_ASSERT(SubstructMatch(*m, *p, mV));
+    CHECK((SubstructMatch(*m, *p, mV)));
 
     delete p;
     delete m;
@@ -1644,15 +1620,15 @@ void testGithub544() {
     RWMol *p;
     std::string smiles = "[$([#6]-[#1])]";
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
+    REQUIRE(p);
 
     smiles = "O=C=C=O";
     RWMol *m = SmilesToMol(smiles);
 
     MatchVectType mV;
-    TEST_ASSERT(!SubstructMatch(*m, *p, mV));
+    CHECK((!SubstructMatch(*m, *p, mV)));
     MolOps::mergeQueryHs(*p);
-    TEST_ASSERT(!SubstructMatch(*m, *p, mV));
+    CHECK((!SubstructMatch(*m, *p, mV)));
 
     delete m;
     delete p;
@@ -1661,31 +1637,31 @@ void testGithub544() {
     RWMol *p;
     std::string smiles = "[$([#6]-[#1])]";
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
+    REQUIRE(p);
 
     smiles = "O=CC=O";
     RWMol *m = SmilesToMol(smiles);
 
     MatchVectType mV;
-    TEST_ASSERT(!SubstructMatch(*m, *p, mV));
+    CHECK((!SubstructMatch(*m, *p, mV)));
     MolOps::mergeQueryHs(*p);
-    TEST_ASSERT(SubstructMatch(*m, *p, mV));
+    CHECK((SubstructMatch(*m, *p, mV)));
 
     delete p;
     smiles = "[#6;$([#6]-[#1])]";
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
-    TEST_ASSERT(!SubstructMatch(*m, *p, mV));
+    REQUIRE(p);
+    CHECK((!SubstructMatch(*m, *p, mV)));
     MolOps::mergeQueryHs(*p);
-    TEST_ASSERT(SubstructMatch(*m, *p, mV));
+    CHECK((SubstructMatch(*m, *p, mV)));
 
     delete p;
     smiles = "[$([#6]-[#1]);#6]";
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
-    TEST_ASSERT(!SubstructMatch(*m, *p, mV));
+    REQUIRE(p);
+    CHECK((!SubstructMatch(*m, *p, mV)));
     MolOps::mergeQueryHs(*p);
-    TEST_ASSERT(SubstructMatch(*m, *p, mV));
+    CHECK((SubstructMatch(*m, *p, mV)));
 
     delete m;
     delete p;
@@ -1695,10 +1671,10 @@ void testGithub544() {
     RWMol *p;
     std::string smiles = "C(-[!#1])-[!#1]";
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getNumAtoms() == 3);
+    REQUIRE(p);
+    CHECK(p->getNumAtoms() == 3);
     MolOps::mergeQueryHs(*p);
-    TEST_ASSERT(p->getNumAtoms() == 3);
+    CHECK(p->getNumAtoms() == 3);
 
     delete p;
   }
@@ -1707,10 +1683,10 @@ void testGithub544() {
     RWMol *p;
     std::string smiles = "[!#1]-[#1]";
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getNumAtoms() == 2);
+    REQUIRE(p);
+    CHECK(p->getNumAtoms() == 2);
     MolOps::mergeQueryHs(*p);
-    TEST_ASSERT(p->getNumAtoms() == 1);
+    CHECK(p->getNumAtoms() == 1);
 
     delete p;
   }
@@ -1719,30 +1695,30 @@ void testGithub544() {
     RWMol *p;
     std::string smiles = "[#6]-[#1,#6]";
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getNumAtoms() == 2);
+    REQUIRE(p);
+    CHECK(p->getNumAtoms() == 2);
     MolOps::mergeQueryHs(*p);
-    TEST_ASSERT(p->getNumAtoms() == 2);
+    CHECK(p->getNumAtoms() == 2);
     delete p;
   }
   {
     RWMol *p;
     std::string smiles = "[#6]-[#6,#1]";
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getNumAtoms() == 2);
+    REQUIRE(p);
+    CHECK(p->getNumAtoms() == 2);
     MolOps::mergeQueryHs(*p);
-    TEST_ASSERT(p->getNumAtoms() == 2);
+    CHECK(p->getNumAtoms() == 2);
     delete p;
   }
   {
     RWMol *p;
     std::string smiles = "[#6]-[#6;H1]";
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getNumAtoms() == 2);
+    REQUIRE(p);
+    CHECK(p->getNumAtoms() == 2);
     MolOps::mergeQueryHs(*p);
-    TEST_ASSERT(p->getNumAtoms() == 2);
+    CHECK(p->getNumAtoms() == 2);
     delete p;
   }
 
@@ -1753,23 +1729,23 @@ void testGithub544() {
     RWMol *p;
     std::string smiles = "[$([#6]-[#7]),$([#6]-[#1])]";
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getNumAtoms() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(0)->hasQuery());
+    REQUIRE(p);
+    CHECK(p->getNumAtoms() == 1);
+    CHECK(p->getAtomWithIdx(0)->hasQuery());
 
-    TEST_ASSERT(p->getNumAtoms() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(0)->hasQuery());
+    CHECK(p->getNumAtoms() == 1);
+    CHECK(p->getAtomWithIdx(0)->hasQuery());
     smiles = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-    TEST_ASSERT(smiles == "[$([#6]-[#7]),$([#6]-[#1])]");
+    CHECK((smiles == "[$([#6]-[#7]),$([#6]-[#1])]"));
 
     // std::cerr<<"--------------------------"<<std::endl;
     MolOps::mergeQueryHs(*p);
-    TEST_ASSERT(p->getNumAtoms() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(0)->hasQuery());
+    CHECK(p->getNumAtoms() == 1);
+    CHECK(p->getAtomWithIdx(0)->hasQuery());
     smiles = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-    TEST_ASSERT(smiles == "[$([#6]-[#7]),$([#6&!H0])]");
+    CHECK((smiles == "[$([#6]-[#7]),$([#6&!H0])]"));
 
     delete p;
   }
@@ -1777,183 +1753,176 @@ void testGithub544() {
     RWMol *p;
     std::string smiles = "[$([#6]-[#7]),$([#6]-[#1]),$([#6])]";
     p = SmartsToMol(smiles);
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getNumAtoms() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(0)->hasQuery());
+    REQUIRE(p);
+    CHECK(p->getNumAtoms() == 1);
+    CHECK(p->getAtomWithIdx(0)->hasQuery());
 
-    TEST_ASSERT(p->getNumAtoms() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(0)->hasQuery());
+    CHECK(p->getNumAtoms() == 1);
+    CHECK(p->getAtomWithIdx(0)->hasQuery());
     smiles = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
     // std::cerr<<smiles<<std::endl;
-    TEST_ASSERT(smiles == "[$([#6]-[#7]),$([#6]-[#1]),$([#6])]");
+    CHECK((smiles == "[$([#6]-[#7]),$([#6]-[#1]),$([#6])]"));
 
     // std::cerr<<"--------------------------"<<std::endl;
     MolOps::mergeQueryHs(*p);
-    TEST_ASSERT(p->getNumAtoms() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(0)->hasQuery());
+    CHECK(p->getNumAtoms() == 1);
+    CHECK(p->getAtomWithIdx(0)->hasQuery());
     smiles = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
     // std::cerr<<smiles<<std::endl;
-    TEST_ASSERT(smiles == "[$([#6]-[#7]),$([#6&!H0]),$([#6])]");
+    CHECK((smiles == "[$([#6]-[#7]),$([#6&!H0]),$([#6])]"));
 
     delete p;
   }
 
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testGithub766() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github 766: AnyBond specification treated "
-                          "as single when joining rings in SMARTS"
-                       << std::endl;
+  ;
+  ;
   {
     RWMol *p;
     std::string sma = "C~1~C~C~1";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     for (RWMol::BondIterator cbi = p->beginBonds(); cbi != p->endBonds();
          ++cbi) {
-      TEST_ASSERT((*cbi)->getBondType() == Bond::UNSPECIFIED);
+      CHECK((*cbi)->getBondType() == Bond::UNSPECIFIED);
     }
     delete p;
   }
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testGithub893() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github 893: invalid handling of negation of "
-                          "aromaticity when writing SMARTS"
-                       << std::endl;
+  ;
+  ;
   {
     RWMol *p;
     std::string sma = "[#6&!a]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string nsma = MolToSmarts(*p);
-    TEST_ASSERT(nsma == "[#6&!a]")
+    CHECK(nsma == "[#6&!a]");
     delete p;
     sma = "[!a&#6]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     nsma = MolToSmarts(*p);
-    TEST_ASSERT(nsma == "[!a&#6]")
+    CHECK(nsma == "[!a&#6]");
     delete p;
   }
   {
     RWMol *p;
     std::string sma = "[#6&!A]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string nsma = MolToSmarts(*p);
-    TEST_ASSERT(nsma == "[#6&!A]")
+    CHECK(nsma == "[#6&!A]");
     delete p;
     sma = "[!A&#6]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     nsma = MolToSmarts(*p);
-    TEST_ASSERT(nsma == "[!A&#6]")
+    CHECK(nsma == "[!A&#6]");
     delete p;
   }
   {
     RWMol *p;
     std::string sma = "[!#6&!a]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string nsma = MolToSmarts(*p);
-    TEST_ASSERT(nsma == "[!#6&!a]")
+    CHECK(nsma == "[!#6&!a]");
     delete p;
   }
   {
     RWMol *p;
     std::string sma = "[!#6&a]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string nsma = MolToSmarts(*p);
-    TEST_ASSERT(nsma == "[!#6&a]")
+    CHECK(nsma == "[!#6&a]");
     delete p;
     sma = "[!#6;a]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     nsma = MolToSmarts(*p);
-    TEST_ASSERT(nsma == "[!#6&a]")
+    CHECK(nsma == "[!#6&a]");
     delete p;
   }
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testGithub1338() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing Github 1338: SMARTS proton query parsed incorrectly"
-      << std::endl;
+  ;
+  ;
   {  // this worked all along
     RWMol *p;
     std::string sma = "[#1+]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getAtomicNum() == 1);
+    REQUIRE(p);
+    CHECK(p->getAtomWithIdx(0)->getAtomicNum() == 1);
     delete p;
   }
   {  // make sure we aren't breaking anything else
     RWMol *p;
     std::string sma = "[H2]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getAtomicNum() == 0);
+    REQUIRE(p);
+    CHECK(p->getAtomWithIdx(0)->getAtomicNum() == 0);
     delete p;
   }
   {  // this was the problem
     RWMol *p;
     std::string sma = "[H+]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
 
-    TEST_ASSERT(p->getAtomWithIdx(0)->getAtomicNum() == 1);
+    CHECK(p->getAtomWithIdx(0)->getAtomicNum() == 1);
     delete p;
   }
   {  // this was the problem
     RWMol *p;
     std::string sma = "[H]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
 
-    TEST_ASSERT(p->getAtomWithIdx(0)->getAtomicNum() == 1);
+    CHECK(p->getAtomWithIdx(0)->getAtomicNum() == 1);
     delete p;
   }
   {
     RWMol *p;
     std::string sma = "[2H]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
 
-    TEST_ASSERT(p->getAtomWithIdx(0)->getAtomicNum() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getIsotope() == 2);
+    CHECK(p->getAtomWithIdx(0)->getAtomicNum() == 1);
+    CHECK(p->getAtomWithIdx(0)->getIsotope() == 2);
     delete p;
   }
   {
     RWMol *p;
     std::string sma = "[2H+]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
 
-    TEST_ASSERT(p->getAtomWithIdx(0)->getAtomicNum() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getIsotope() == 2);
+    CHECK(p->getAtomWithIdx(0)->getAtomicNum() == 1);
+    CHECK(p->getAtomWithIdx(0)->getIsotope() == 2);
     delete p;
   }
   {
     RWMol *p;
     std::string sma = "[2H:3]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
 
-    TEST_ASSERT(p->getAtomWithIdx(0)->getAtomicNum() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getIsotope() == 2);
-    TEST_ASSERT(
-        p->getAtomWithIdx(0)->hasProp(common_properties::molAtomMapNumber));
-    TEST_ASSERT(p->getAtomWithIdx(0)->getProp<int>(
+    CHECK(p->getAtomWithIdx(0)->getAtomicNum() == 1);
+    CHECK(p->getAtomWithIdx(0)->getIsotope() == 2);
+    CHECK(p->getAtomWithIdx(0)->hasProp(common_properties::molAtomMapNumber));
+    CHECK(p->getAtomWithIdx(0)->getProp<int>(
                     common_properties::molAtomMapNumber) == 3);
     delete p;
   }
@@ -1961,18 +1930,18 @@ void testGithub1338() {
     RWMol *p;
     std::string sma = "[H:3]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
 
-    TEST_ASSERT(p->getAtomWithIdx(0)->getAtomicNum() == 1);
+    CHECK(p->getAtomWithIdx(0)->getAtomicNum() == 1);
     delete p;
   }
   {
     RWMol *p;
     std::string sma = "[H+:3]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
 
-    TEST_ASSERT(p->getAtomWithIdx(0)->getAtomicNum() == 1);
+    CHECK(p->getAtomWithIdx(0)->getAtomicNum() == 1);
     delete p;
   }
 
@@ -1981,84 +1950,82 @@ void testGithub1338() {
     RWMol *p;
     std::string sma = "[NH1+]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string asma = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
     // std::cerr << "  SMA: " << asma << std::endl;
-    TEST_ASSERT(asma == "[N&H1&+]");
+    CHECK(asma == "[N&H1&+]");
     delete p;
   }
   {
     RWMol *p;
     std::string sma = "[N;H+]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string asma = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
     // std::cerr << "  SMA: " << asma << std::endl;
-    TEST_ASSERT(asma == "[N&H1&+]");
+    CHECK(asma == "[N&H1&+]");
     delete p;
   }
   {
     RWMol *p;
     std::string sma = "[N;H]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string asma = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
     // std::cerr << "  SMA: " << asma << std::endl;
-    TEST_ASSERT(asma == "[N&H1]");
+    CHECK(asma == "[N&H1]");
     delete p;
   }
   {
     RWMol *p;
     std::string sma = "[NH+]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string asma = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
     // std::cerr << "  SMA: " << asma << std::endl;
-    TEST_ASSERT(asma == "[N&H1&+]");
+    CHECK(asma == "[N&H1&+]");
     delete p;
   }
   {
     RWMol *p;
     std::string sma = "[NH]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string asma = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
     // std::cerr << "  SMA: " << asma << std::endl;
-    TEST_ASSERT(asma == "[N&H1]");
+    CHECK(asma == "[N&H1]");
     delete p;
   }
   {
     RWMol *p;
     std::string sma = "[N;2H+]";
     p = SmartsToMol(sma);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string asma = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
     // std::cerr << "  SMA: " << asma << std::endl;
-    TEST_ASSERT(asma == "[N&2*&H1&+]");
+    CHECK(asma == "[N&2*&H1&+]");
     delete p;
   }
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testGithub1472() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github 1472: MolToSmarts does not include "
-                          "atom map info for molecules built from SMILES"
-                       << std::endl;
+  ;
+  ;
   {  // worked all along
     ROMol *p;
     std::string smi = "[*:1]";
     p = SmartsToMol(smi);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string asma = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-    TEST_ASSERT(asma == "[*:1]");
+    CHECK(asma == "[*:1]");
 
     delete p;
   }
@@ -2066,10 +2033,10 @@ void testGithub1472() {
     ROMol *p;
     std::string smi = "[*:1]";
     p = SmilesToMol(smi);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string asma = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-    TEST_ASSERT(asma == "[*:1]");
+    CHECK(asma == "[*:1]");
 
     delete p;
   }
@@ -2077,10 +2044,10 @@ void testGithub1472() {
     ROMol *p;
     std::string smi = "[3*]";
     p = SmilesToMol(smi);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string asma = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-    TEST_ASSERT(asma == "[3*]");
+    CHECK(asma == "[3*]");
 
     delete p;
   }
@@ -2088,131 +2055,131 @@ void testGithub1472() {
     ROMol *p;
     std::string smi = "[13CH3-:1]";
     p = SmilesToMol(smi);
-    TEST_ASSERT(p);
+    REQUIRE(p);
     std::string asma = SmartsWrite::GetAtomSmarts(
         static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-    TEST_ASSERT(asma == "[13#6H3-:1]");
+    CHECK(asma == "[13#6H3-:1]");
 
     delete p;
   }
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testCactvsExtensions() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing cactvs SMARTS extensions" << std::endl;
+  ;
+  ;
   {
     ROMol *m = SmilesToMol("COC(C)N");
-    TEST_ASSERT(m);
+    REQUIRE(m);
     {
       ROMol *p = SmartsToMol("[z2]");
-      TEST_ASSERT(p);
+      REQUIRE(p);
       std::string asma = SmartsWrite::GetAtomSmarts(
           static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-      TEST_ASSERT(asma == "[z2]");
+      CHECK(asma == "[z2]");
 
       std::vector<MatchVectType> mVV;
       int matchCount = SubstructMatch(*m, *p, mVV);
-      TEST_ASSERT(matchCount == 1);
-      TEST_ASSERT(mVV[0].size() == 1);
-      TEST_ASSERT(mVV[0][0].second == 2);
+      CHECK(matchCount == 1);
+      CHECK(mVV[0].size() == 1);
+      CHECK(mVV[0][0].second == 2);
 
       delete p;
     }
     {
       ROMol *p = SmartsToMol("[z]");
-      TEST_ASSERT(p);
+      REQUIRE(p);
       std::string asma = SmartsWrite::GetAtomSmarts(
           static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-      TEST_ASSERT(asma == "[z]");
+      CHECK(asma == "[z]");
 
       std::vector<MatchVectType> mVV;
       int matchCount = SubstructMatch(*m, *p, mVV);
-      TEST_ASSERT(matchCount == 2);
-      TEST_ASSERT(mVV[0].size() == 1);
-      TEST_ASSERT(mVV[0][0].second == 0);
-      TEST_ASSERT(mVV[1][0].second == 2);
+      CHECK(matchCount == 2);
+      CHECK(mVV[0].size() == 1);
+      CHECK(mVV[0][0].second == 0);
+      CHECK(mVV[1][0].second == 2);
 
       delete p;
     }
     {
       ROMol *p = SmartsToMol("[z{1-2}]");
-      TEST_ASSERT(p);
+      REQUIRE(p);
       std::string asma = SmartsWrite::GetAtomSmarts(
           static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-      TEST_ASSERT(asma == "[z{1-2}]");
+      CHECK(asma == "[z{1-2}]");
 
       std::vector<MatchVectType> mVV;
       int matchCount = SubstructMatch(*m, *p, mVV);
-      TEST_ASSERT(matchCount == 2);
-      TEST_ASSERT(mVV[0].size() == 1);
-      TEST_ASSERT(mVV[0][0].second == 0);
-      TEST_ASSERT(mVV[1][0].second == 2);
+      CHECK(matchCount == 2);
+      CHECK(mVV[0].size() == 1);
+      CHECK(mVV[0][0].second == 0);
+      CHECK(mVV[1][0].second == 2);
 
       delete p;
     }
     {
       ROMol *p = SmartsToMol("[z{2-}]");
-      TEST_ASSERT(p);
+      REQUIRE(p);
       std::string asma = SmartsWrite::GetAtomSmarts(
           static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-      TEST_ASSERT(asma == "[z{2-}]");
+      CHECK(asma == "[z{2-}]");
 
       std::vector<MatchVectType> mVV;
       int matchCount = SubstructMatch(*m, *p, mVV);
-      TEST_ASSERT(matchCount == 1);
-      TEST_ASSERT(mVV[0].size() == 1);
-      TEST_ASSERT(mVV[0][0].second == 2);
+      CHECK(matchCount == 1);
+      CHECK(mVV[0].size() == 1);
+      CHECK(mVV[0][0].second == 2);
 
       delete p;
     }
     {
       ROMol *p = SmartsToMol("[D{2-3}]");
-      TEST_ASSERT(p);
+      REQUIRE(p);
       std::string asma = SmartsWrite::GetAtomSmarts(
           static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-      TEST_ASSERT(asma == "[D{2-3}]");
+      CHECK(asma == "[D{2-3}]");
 
       std::vector<MatchVectType> mVV;
       int matchCount = SubstructMatch(*m, *p, mVV);
-      TEST_ASSERT(matchCount == 2);
-      TEST_ASSERT(mVV[0].size() == 1);
-      TEST_ASSERT(mVV[0][0].second == 1);
-      TEST_ASSERT(mVV[1][0].second == 2);
+      CHECK(matchCount == 2);
+      CHECK(mVV[0].size() == 1);
+      CHECK(mVV[0][0].second == 1);
+      CHECK(mVV[1][0].second == 2);
 
       delete p;
     }
     {
       ROMol *p = SmartsToMol("[D{2-}]");
-      TEST_ASSERT(p);
+      REQUIRE(p);
       std::string asma = SmartsWrite::GetAtomSmarts(
           static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-      TEST_ASSERT(asma == "[D{2-}]");
+      CHECK(asma == "[D{2-}]");
 
       std::vector<MatchVectType> mVV;
       int matchCount = SubstructMatch(*m, *p, mVV);
-      TEST_ASSERT(matchCount == 2);
-      TEST_ASSERT(mVV[0].size() == 1);
-      TEST_ASSERT(mVV[0][0].second == 1);
-      TEST_ASSERT(mVV[1][0].second == 2);
+      CHECK(matchCount == 2);
+      CHECK(mVV[0].size() == 1);
+      CHECK(mVV[0][0].second == 1);
+      CHECK(mVV[1][0].second == 2);
 
       delete p;
     }
     {
       ROMol *p = SmartsToMol("[D{-2}]");
-      TEST_ASSERT(p);
+      REQUIRE(p);
       std::string asma = SmartsWrite::GetAtomSmarts(
           static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-      TEST_ASSERT(asma == "[D{-2}]");
+      CHECK(asma == "[D{-2}]");
 
       std::vector<MatchVectType> mVV;
       int matchCount = SubstructMatch(*m, *p, mVV);
-      TEST_ASSERT(matchCount == 4);
-      TEST_ASSERT(mVV[0].size() == 1);
-      TEST_ASSERT(mVV[0][0].second == 0);
-      TEST_ASSERT(mVV[1][0].second == 1);
-      TEST_ASSERT(mVV[2][0].second == 3);
-      TEST_ASSERT(mVV[3][0].second == 4);
+      CHECK(matchCount == 4);
+      CHECK(mVV[0].size() == 1);
+      CHECK(mVV[0][0].second == 0);
+      CHECK(mVV[1][0].second == 1);
+      CHECK(mVV[2][0].second == 3);
+      CHECK(mVV[3][0].second == 4);
 
       delete p;
     }
@@ -2222,56 +2189,56 @@ void testCactvsExtensions() {
 
   {
     ROMol *m = SmilesToMol("C1C2CCCC12");
-    TEST_ASSERT(m);
+    REQUIRE(m);
     {
       ROMol *p = SmartsToMol("[r{3-5}]");
-      TEST_ASSERT(p);
+      REQUIRE(p);
       std::string asma = SmartsWrite::GetAtomSmarts(
           static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-      TEST_ASSERT(asma == "[r{3-5}]");
+      CHECK(asma == "[r{3-5}]");
 
       std::vector<MatchVectType> mVV;
       int matchCount = SubstructMatch(*m, *p, mVV);
-      TEST_ASSERT(matchCount == 6);
+      CHECK(matchCount == 6);
 
       delete p;
     }
     {
       ROMol *p = SmartsToMol("[r{4-5}]");
-      TEST_ASSERT(p);
+      REQUIRE(p);
       std::string asma = SmartsWrite::GetAtomSmarts(
           static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-      TEST_ASSERT(asma == "[r{4-5}]");
+      CHECK(asma == "[r{4-5}]");
 
       std::vector<MatchVectType> mVV;
       int matchCount = SubstructMatch(*m, *p, mVV);
-      TEST_ASSERT(matchCount == 3);
+      CHECK(matchCount == 3);
 
       delete p;
     }
     {
       ROMol *p = SmartsToMol("[r{3-}]");
-      TEST_ASSERT(p);
+      REQUIRE(p);
       std::string asma = SmartsWrite::GetAtomSmarts(
           static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-      TEST_ASSERT(asma == "[r{3-}]");
+      CHECK(asma == "[r{3-}]");
 
       std::vector<MatchVectType> mVV;
       int matchCount = SubstructMatch(*m, *p, mVV);
-      TEST_ASSERT(matchCount == 6);
+      CHECK(matchCount == 6);
 
       delete p;
     }
     {
       ROMol *p = SmartsToMol("[r{-5}]");
-      TEST_ASSERT(p);
+      REQUIRE(p);
       std::string asma = SmartsWrite::GetAtomSmarts(
           static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-      TEST_ASSERT(asma == "[r{-5}]");
+      CHECK(asma == "[r{-5}]");
 
       std::vector<MatchVectType> mVV;
       int matchCount = SubstructMatch(*m, *p, mVV);
-      TEST_ASSERT(matchCount == 6);
+      CHECK(matchCount == 6);
 
       delete p;
     }
@@ -2280,212 +2247,206 @@ void testCactvsExtensions() {
 
   {
     ROMol *m = SmilesToMol("NCOc1ncccc1");
-    TEST_ASSERT(m);
+    REQUIRE(m);
     {
       ROMol *p = SmartsToMol("[Z2]");
-      TEST_ASSERT(p);
+      REQUIRE(p);
       std::string asma = SmartsWrite::GetAtomSmarts(
           static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-      TEST_ASSERT(asma == "[Z2]");
+      CHECK(asma == "[Z2]");
 
       std::vector<MatchVectType> mVV;
       int matchCount = SubstructMatch(*m, *p, mVV);
-      TEST_ASSERT(matchCount == 1);
-      TEST_ASSERT(mVV[0].size() == 1);
-      TEST_ASSERT(mVV[0][0].second == 1);
+      CHECK(matchCount == 1);
+      CHECK(mVV[0].size() == 1);
+      CHECK(mVV[0][0].second == 1);
 
       delete p;
     }
     {
       ROMol *p = SmartsToMol("[Z]");
-      TEST_ASSERT(p);
+      REQUIRE(p);
       std::string asma = SmartsWrite::GetAtomSmarts(
           static_cast<QueryAtom *>(p->getAtomWithIdx(0)));
-      TEST_ASSERT(asma == "[Z]");
+      CHECK(asma == "[Z]");
 
       std::vector<MatchVectType> mVV;
       int matchCount = SubstructMatch(*m, *p, mVV);
-      TEST_ASSERT(matchCount == 2);
-      TEST_ASSERT(mVV[0].size() == 1);
-      TEST_ASSERT(mVV[0][0].second == 1);
-      TEST_ASSERT(mVV[1][0].second == 3);
+      CHECK(matchCount == 2);
+      CHECK(mVV[0].size() == 1);
+      CHECK(mVV[0][0].second == 1);
+      CHECK(mVV[1][0].second == 3);
 
       delete p;
     }
     delete m;
   }  // end of NCOc1ncccc1 examples
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testChargesAndIsotopes() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing transfer of charge and isotope query info to the atoms"
-      << std::endl;
+  ;
+  ;
   {
     std::unique_ptr<ROMol> p(SmartsToMol("[14N@H+]"));  //, true));
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getIsotope() == 14);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getNumExplicitHs() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getChiralTag() ==
+    REQUIRE(p);
+    CHECK(p->getAtomWithIdx(0)->getIsotope() == 14);
+    CHECK(p->getAtomWithIdx(0)->getNumExplicitHs() == 1);
+    CHECK(p->getAtomWithIdx(0)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(0)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CCW);
   }
   {
     std::unique_ptr<ROMol> p(SmartsToMol("[!12C+]"));  //, true));
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getFormalCharge() == 1);
+    REQUIRE(p);
+    CHECK(p->getAtomWithIdx(0)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(0)->getFormalCharge() == 1);
   }
   {
     std::unique_ptr<ROMol> p(
         SmartsToMol("[12C][12#6][12C+][12C+1][C+][C+1][12][+][C][#6][12CH2]["
                     "12CH3+][CH4+][14N@H+][C&+][12C&+]"));
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(1)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(2)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(3)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(4)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(5)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(6)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(7)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(8)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(9)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(10)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(11)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(12)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(13)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(14)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(15)->getFormalCharge() == 1);
+    REQUIRE(p);
+    CHECK(p->getAtomWithIdx(0)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(1)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(2)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(3)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(4)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(5)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(6)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(7)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(8)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(9)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(10)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(11)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(12)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(13)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(14)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(15)->getFormalCharge() == 1);
 
-    TEST_ASSERT(p->getAtomWithIdx(0)->getIsotope() == 12);
-    TEST_ASSERT(p->getAtomWithIdx(1)->getIsotope() == 12);
-    TEST_ASSERT(p->getAtomWithIdx(2)->getIsotope() == 12);
-    TEST_ASSERT(p->getAtomWithIdx(3)->getIsotope() == 12);
-    TEST_ASSERT(p->getAtomWithIdx(4)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(5)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(6)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(7)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(8)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(9)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(10)->getIsotope() == 12);
-    TEST_ASSERT(p->getAtomWithIdx(11)->getIsotope() == 12);
-    TEST_ASSERT(p->getAtomWithIdx(12)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(13)->getIsotope() == 14);
-    TEST_ASSERT(p->getAtomWithIdx(14)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(15)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(0)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(1)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(2)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(3)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(4)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(5)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(6)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(7)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(8)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(9)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(10)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(11)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(12)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(13)->getIsotope() == 14);
+    CHECK(p->getAtomWithIdx(14)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(15)->getIsotope() == 12);
 
-    TEST_ASSERT(p->getAtomWithIdx(9)->getNumExplicitHs() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(10)->getNumExplicitHs() == 2);
-    TEST_ASSERT(p->getAtomWithIdx(11)->getNumExplicitHs() == 3);
-    TEST_ASSERT(p->getAtomWithIdx(12)->getNumExplicitHs() == 4);
-    TEST_ASSERT(p->getAtomWithIdx(13)->getNumExplicitHs() == 1);
+    CHECK(p->getAtomWithIdx(9)->getNumExplicitHs() == 0);
+    CHECK(p->getAtomWithIdx(10)->getNumExplicitHs() == 2);
+    CHECK(p->getAtomWithIdx(11)->getNumExplicitHs() == 3);
+    CHECK(p->getAtomWithIdx(12)->getNumExplicitHs() == 4);
+    CHECK(p->getAtomWithIdx(13)->getNumExplicitHs() == 1);
 
-    TEST_ASSERT(p->getAtomWithIdx(13)->getChiralTag() ==
+    CHECK(p->getAtomWithIdx(13)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CCW);
 
     std::string pkl;
     MolPickler::pickleMol(*p, pkl);
     p.reset(new Mol(pkl));
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(1)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(2)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(3)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(4)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(5)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(6)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(7)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(8)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(9)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(10)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(11)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(12)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(13)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(14)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(15)->getFormalCharge() == 1);
+    REQUIRE(p);
+    CHECK(p->getAtomWithIdx(0)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(1)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(2)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(3)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(4)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(5)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(6)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(7)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(8)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(9)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(10)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(11)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(12)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(13)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(14)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(15)->getFormalCharge() == 1);
 
-    TEST_ASSERT(p->getAtomWithIdx(0)->getIsotope() == 12);
-    TEST_ASSERT(p->getAtomWithIdx(1)->getIsotope() == 12);
-    TEST_ASSERT(p->getAtomWithIdx(2)->getIsotope() == 12);
-    TEST_ASSERT(p->getAtomWithIdx(3)->getIsotope() == 12);
-    TEST_ASSERT(p->getAtomWithIdx(4)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(5)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(6)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(7)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(8)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(9)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(10)->getIsotope() == 12);
-    TEST_ASSERT(p->getAtomWithIdx(11)->getIsotope() == 12);
-    TEST_ASSERT(p->getAtomWithIdx(12)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(13)->getIsotope() == 14);
-    TEST_ASSERT(p->getAtomWithIdx(14)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(15)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(0)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(1)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(2)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(3)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(4)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(5)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(6)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(7)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(8)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(9)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(10)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(11)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(12)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(13)->getIsotope() == 14);
+    CHECK(p->getAtomWithIdx(14)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(15)->getIsotope() == 12);
 
     // p->debugMol(std::cerr);
-    TEST_ASSERT(p->getAtomWithIdx(9)->getNumExplicitHs() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(10)->getNumExplicitHs() == 2);
-    TEST_ASSERT(p->getAtomWithIdx(11)->getNumExplicitHs() == 3);
-    TEST_ASSERT(p->getAtomWithIdx(12)->getNumExplicitHs() == 4);
-    TEST_ASSERT(p->getAtomWithIdx(13)->getNumExplicitHs() == 1);
+    CHECK(p->getAtomWithIdx(9)->getNumExplicitHs() == 0);
+    CHECK(p->getAtomWithIdx(10)->getNumExplicitHs() == 2);
+    CHECK(p->getAtomWithIdx(11)->getNumExplicitHs() == 3);
+    CHECK(p->getAtomWithIdx(12)->getNumExplicitHs() == 4);
+    CHECK(p->getAtomWithIdx(13)->getNumExplicitHs() == 1);
 
-    TEST_ASSERT(p->getAtomWithIdx(13)->getChiralTag() ==
+    CHECK(p->getAtomWithIdx(13)->getChiralTag() ==
                 Atom::CHI_TETRAHEDRAL_CCW);
   }
 
   {  // make sure it gets cleared with more complex queries
     std::unique_ptr<ROMol> p(SmartsToMol(
         "[12CH3,C][C,12C][12C;+][12C&+][C+,C][C,C+][C+&H][C+;H][!12CH+]"));
-    TEST_ASSERT(p);
-    TEST_ASSERT(p->getAtomWithIdx(0)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(1)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(2)->getIsotope() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(3)->getIsotope() == 12);
-    TEST_ASSERT(p->getAtomWithIdx(8)->getIsotope() == 0);
+    REQUIRE(p);
+    CHECK(p->getAtomWithIdx(0)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(1)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(2)->getIsotope() == 0);
+    CHECK(p->getAtomWithIdx(3)->getIsotope() == 12);
+    CHECK(p->getAtomWithIdx(8)->getIsotope() == 0);
 
-    TEST_ASSERT(p->getAtomWithIdx(3)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(4)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(5)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(6)->getFormalCharge() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(7)->getFormalCharge() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(8)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(3)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(4)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(5)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(6)->getFormalCharge() == 1);
+    CHECK(p->getAtomWithIdx(7)->getFormalCharge() == 0);
+    CHECK(p->getAtomWithIdx(8)->getFormalCharge() == 1);
 
-    TEST_ASSERT(p->getAtomWithIdx(0)->getNumExplicitHs() == 0);
-    TEST_ASSERT(p->getAtomWithIdx(6)->getNumExplicitHs() == 1);
-    TEST_ASSERT(p->getAtomWithIdx(8)->getNumExplicitHs() == 1);
+    CHECK(p->getAtomWithIdx(0)->getNumExplicitHs() == 0);
+    CHECK(p->getAtomWithIdx(6)->getNumExplicitHs() == 1);
+    CHECK(p->getAtomWithIdx(8)->getNumExplicitHs() == 1);
   }
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testGithub1756() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github #1756: Generated SMARTS does not "
-                          "contain atomic chiral tags"
-                       << std::endl;
+  ;
+  ;
   {
     std::unique_ptr<ROMol> m(SmilesToMol("C[C@](Cl)(Br)F"));
-    TEST_ASSERT(m);
+    REQUIRE(m);
     auto sma = MolToSmarts(*m);
     // std::cerr << sma << std::endl;
-    TEST_ASSERT(sma == "[#6]-[#6@](-[#17])(-[#35])-[#9]");
+    CHECK(sma == "[#6]-[#6@](-[#17])(-[#35])-[#9]");
   }
   {
     std::unique_ptr<ROMol> m(SmartsToMol("C-[C@H0](-Cl)-F"));
-    TEST_ASSERT(m);
+    REQUIRE(m);
     m->updatePropertyCache(false);
     auto sma = MolToSmarts(*m);
     // std::cerr << sma << std::endl;
-    TEST_ASSERT(sma == "C-[C@&H0](-Cl)-F");  // FIX: this seems odd...
+    CHECK(sma == "C-[C@&H0](-Cl)-F");  // FIX: this seems odd...
   }
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testGithub1719() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github #1719: SMARTS parse failure for some "
-                          "queries involving Hs"
-                       << std::endl;
+  ;
+  ;
   _checkMatches("[2H]", "C[2H]", 1, 1);
   _checkNoMatches("[2H,12C]", "C[2H]");
   _checkNoMatches("[2H,12C]", "C[2Li]");
@@ -2493,78 +2454,69 @@ void testGithub1719() {
   _checkNoMatches("[2H,12C]", "[2LiH2-]");
   _checkNoMatches("[2H,12C]", "[2MgH2]");
 
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testGithub1920() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github #1920: Negated atom number queries "
-                          "in SMARTS should not set atomic number of query atom"
-                       << std::endl;
+  ;
+  ;
   std::unique_ptr<ROMol> m(SmartsToMol("[#6][#6;!#1][!#6][!#6;H1]"));
-  TEST_ASSERT(m);
-  TEST_ASSERT(m->getAtomWithIdx(0)->getAtomicNum() == 6);
-  TEST_ASSERT(m->getAtomWithIdx(1)->getAtomicNum() == 6);
-  TEST_ASSERT(m->getAtomWithIdx(2)->getAtomicNum() == 0);
-  TEST_ASSERT(m->getAtomWithIdx(3)->getAtomicNum() == 0);
+  REQUIRE(m);
+  CHECK(m->getAtomWithIdx(0)->getAtomicNum() == 6);
+  CHECK(m->getAtomWithIdx(1)->getAtomicNum() == 6);
+  CHECK(m->getAtomWithIdx(2)->getAtomicNum() == 0);
+  CHECK(m->getAtomWithIdx(3)->getAtomicNum() == 0);
   _checkMatches("[!#6;!#1]", "CO", 1, 1);
   _checkNoMatches("[!#6;!#1]", "CC");
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testCombinedQueries() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing combined SMARTS queries for atoms and bonds"
-                       << std::endl;
+  ;
+  ;
   std::unique_ptr<ROMol> m(SmartsToMol("Oc1ccccc1"));
-  TEST_ASSERT(m);
+  REQUIRE(m);
   std::string sma = MolToSmarts(*m);
   // std::cerr << " SMA: " << sma << std::endl;
-  TEST_ASSERT(sma == "Oc1ccccc1");
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  CHECK(sma == "Oc1ccccc1");
+  ;
 }
 
 void testGithub1906() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing github #1906: Bond stereo information not output to SMARTS"
-      << std::endl;
+  ;
+  ;
   {
     std::unique_ptr<ROMol> m(SmartsToMol("C/C=C/C"));
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string sma = MolToSmarts(*m);
-    TEST_ASSERT(sma == "C/C=C/C");
+    CHECK(sma == "C/C=C/C");
   }
   {
     std::unique_ptr<ROMol> m(SmilesToMol("C/C=C\\C"));
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string sma = MolToSmarts(*m);
-    TEST_ASSERT(sma == "[#6]/[#6]=[#6]\\[#6]");
+    CHECK(sma == "[#6]/[#6]=[#6]\\[#6]");
   }
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testGithub1988() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing github #1988: QueryAtoms with atom list "
-                          "queries should not have the atomic number set"
-                       << std::endl;
+  ;
+  ;
   {
     std::unique_ptr<ROMol> m(SmartsToMol("[Li,Na]"));
-    TEST_ASSERT(m->getAtomWithIdx(0)->getAtomicNum() == 0);
+    CHECK(m->getAtomWithIdx(0)->getAtomicNum() == 0);
   }
   // {
   //   std::unique_ptr<ROMol> m(SmartsToMol("C-,=C`"));
-  //   TEST_ASSERT(m->getBondWithIdx(0)->getBondType()==Bond::UNSPECIFIED);
+  //   CHECK(m->getBondWithIdx(0)->getBondType()==Bond::UNSPECIFIED);
   // }
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testGithub1985() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github #1985: MolFromSmarts/MolToSmarts "
-                          "fails to round trip on patterns with chirality"
-                       << std::endl;
+  ;
+  ;
   {
     std::vector<std::string> smarts = {
         "[C@]",
@@ -2573,27 +2525,26 @@ void testGithub1985() {
         "14](=[O:23])[CH2:15][CH2:16]1)[CH:11]=[CH:10]3)#[CH:2]"};
     for (const auto &pr : smarts) {
       std::unique_ptr<ROMol> m1(SmartsToMol(pr));
-      TEST_ASSERT(m1);
+      REQUIRE(m1);
       auto csma1 = MolToSmarts(*m1);
-      TEST_ASSERT(csma1.find("C@") != std::string::npos);
+      CHECK(csma1.find("C@") != std::string::npos);
     }
   }
 
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testGithub2142() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github #2142: SMARTS roundtrip failure"
-                       << std::endl;
+  ;
+  ;
   // make sure we actually do throw in the problematic case:
   {
     std::string sma1 = "[C,N;a]";
     std::unique_ptr<ROMol> m1(SmartsToMol(sma1));
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     std::string sma2 = "[C]";
     std::unique_ptr<ROMol> m2(SmartsToMol(sma2));
-    TEST_ASSERT(m2);
+    REQUIRE(m2);
     auto *qa = static_cast<QueryAtom *>(m2->getAtomWithIdx(0));
     const auto q1 = static_cast<QueryAtom *>(m1->getAtomWithIdx(0))->getQuery();
     qa->expandQuery(q1->copy(), Queries::COMPOSITE_OR);
@@ -2603,32 +2554,30 @@ void testGithub2142() {
       ok = false;
     } catch (const ValueErrorException &) {
     }
-    TEST_ASSERT(ok);
+    CHECK(ok);
   }
   {  // the original problem report
     std::string smarts = "[C;H1&$(C([#6])[#6]),H2&$(C[#6])]";
     std::unique_ptr<ROMol> m1(SmartsToMol(smarts));
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     auto csma1 = MolToSmarts(*m1);
-    TEST_ASSERT(csma1 == "[C;H1&$(C([#6])[#6]),H2&$(C[#6])]");
+    CHECK((csma1 == "[C;H1&$(C([#6])[#6]),H2&$(C[#6])]"));
   }
 
   {  // a second one from the issue
     std::string smarts = "[N;$(NC),H2&$(NC[C,N])]";
     std::unique_ptr<ROMol> m1(SmartsToMol(smarts));
-    TEST_ASSERT(m1);
+    REQUIRE(m1);
     auto csma1 = MolToSmarts(*m1);
-    TEST_ASSERT(csma1 == "[N;$(NC),H2&$(NC[C,N])]");
+    CHECK((csma1 == "[N;$(NC),H2&$(NC[C,N])]"));
   }
 
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testGithub2565() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing Github #2565: Chirality reversed on SMARTS generation."
-      << std::endl;
+  ;
+  ;
 
   std::vector<std::string> smiles(
       {R"(O=C1C[C@]([H])1F)", R"(Cl[C@@H]1CCC1=O)",
@@ -2649,78 +2598,77 @@ void testGithub2565() {
     bool useChirality = true;
     std::vector<MatchVectType> matches;
     std::cerr << "Testing SMILES: " << smi << " " << smarts << std::endl;
-    TEST_ASSERT(SubstructMatch(*mol, *query, matches, uniquify,
-                               recursionPossible, useChirality));
+    CHECK((SubstructMatch(*mol, *query, matches, uniquify,
+                               recursionPossible, useChirality)));
   }
 
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testSmartsStereoBonds() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing stereo bond labels in mols parsed from SMARTS" << std::endl;
+  ;
+  ;
   {
     const auto mol = R"(C/C=C/C)"_smarts;
     const Bond *bnd = mol->getBondWithIdx(1);
-    TEST_ASSERT(bnd->getStereoAtoms() == INT_VECT({0, 3}));
-    TEST_ASSERT(bnd->getStereo() == Bond::STEREOTRANS);
+    CHECK((bnd->getStereoAtoms() == INT_VECT({0, 3})));
+    CHECK(bnd->getStereo() == Bond::STEREOTRANS);
   }
   {
     const auto mol = R"(C/C(F)=C(Cl)\C)"_smarts;
     const Bond *bnd = mol->getBondWithIdx(2);
-    TEST_ASSERT(bnd->getStereoAtoms() == INT_VECT({0, 5}));
-    TEST_ASSERT(bnd->getStereo() == Bond::STEREOCIS);
+    CHECK((bnd->getStereoAtoms() == INT_VECT({0, 5})));
+    CHECK(bnd->getStereo() == Bond::STEREOCIS);
   }
   {
     const auto mol = R"(F/C=C/C=C/C)"_smarts;
     {
       const Bond *bnd = mol->getBondWithIdx(1);
-      TEST_ASSERT(bnd->getStereoAtoms() == INT_VECT({0, 3}));
-      TEST_ASSERT(bnd->getStereo() == Bond::STEREOTRANS);
+      CHECK((bnd->getStereoAtoms() == INT_VECT({0, 3})));
+      CHECK(bnd->getStereo() == Bond::STEREOTRANS);
     }
     {
       const Bond *bnd = mol->getBondWithIdx(3);
-      TEST_ASSERT(bnd->getStereoAtoms() == INT_VECT({2, 5}));
-      TEST_ASSERT(bnd->getStereo() == Bond::STEREOTRANS);
+      CHECK((bnd->getStereoAtoms() == INT_VECT({2, 5})));
+      CHECK(bnd->getStereo() == Bond::STEREOTRANS);
     }
   }
   {
     const auto mol = R"(F\C=C/C=C/C)"_smarts;
     {
       const Bond *bnd = mol->getBondWithIdx(1);
-      TEST_ASSERT(bnd->getStereoAtoms() == INT_VECT({0, 3}));
-      TEST_ASSERT(bnd->getStereo() == Bond::STEREOCIS);
+      CHECK((bnd->getStereoAtoms() == INT_VECT({0, 3})));
+      CHECK(bnd->getStereo() == Bond::STEREOCIS);
     }
     {
       const Bond *bnd = mol->getBondWithIdx(3);
-      TEST_ASSERT(bnd->getStereoAtoms() == INT_VECT({2, 5}));
-      TEST_ASSERT(bnd->getStereo() == Bond::STEREOTRANS);
+      CHECK((bnd->getStereoAtoms() == INT_VECT({2, 5})));
+      CHECK(bnd->getStereo() == Bond::STEREOTRANS);
     }
   }
   {
     const auto mol = R"(F\C=C\C=C/C)"_smarts;
     {
       const Bond *bnd = mol->getBondWithIdx(1);
-      TEST_ASSERT(bnd->getStereoAtoms() == INT_VECT({0, 3}));
-      TEST_ASSERT(bnd->getStereo() == Bond::STEREOTRANS);
+      CHECK((bnd->getStereoAtoms() == INT_VECT({0, 3})));
+      CHECK(bnd->getStereo() == Bond::STEREOTRANS);
     }
     {
       const Bond *bnd = mol->getBondWithIdx(3);
-      TEST_ASSERT(bnd->getStereoAtoms() == INT_VECT({2, 5}));
-      TEST_ASSERT(bnd->getStereo() == Bond::STEREOCIS);
+      CHECK((bnd->getStereoAtoms() == INT_VECT({2, 5})));
+      CHECK(bnd->getStereo() == Bond::STEREOCIS);
     }
   }
   {
     const auto mol = R"(F/C=C/C=CC)"_smarts;
     {
       const Bond *bnd = mol->getBondWithIdx(1);
-      TEST_ASSERT(bnd->getStereoAtoms() == INT_VECT({0, 3}));
-      TEST_ASSERT(bnd->getStereo() == Bond::STEREOTRANS);
+      CHECK((bnd->getStereoAtoms() == INT_VECT({0, 3})));
+      CHECK(bnd->getStereo() == Bond::STEREOTRANS);
     }
     {
       const Bond *bnd = mol->getBondWithIdx(3);
-      TEST_ASSERT(bnd->getStereo() == Bond::STEREONONE);
+      CHECK(bnd->getStereo() == Bond::STEREONONE);
     }
   }
   {
@@ -2728,43 +2676,39 @@ void testSmartsStereoBonds() {
     const auto mol = R"([#6](=[#6]/[#8])\[#6])"_smarts;
     const Bond *bnd = mol->getBondWithIdx(0);
 
-    TEST_ASSERT(bnd->getStereoAtoms() == INT_VECT({3, 2}));
-    TEST_ASSERT(bnd->getStereo() == Bond::STEREOTRANS);
+    CHECK((bnd->getStereoAtoms() == INT_VECT({3, 2})));
+    CHECK(bnd->getStereo() == Bond::STEREOTRANS);
   }
 
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testRingBondCrash() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing a crash arising from negated ring bond queries" << std::endl;
+  ;
+  ;
   {
     auto m2 = "CC"_smiles;
     auto q = "[C]@[Cl]"_smarts;
     auto matches0 = SubstructMatch(*m2, *q);
   }
 
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
 void testGithub6730() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing stereo inverts on first atom of SMARTS"
-                       << std::endl;
+  ;
+  ;
   {
     auto input = "[C@H](F)(Cl)O"_smarts;
     auto expected = "F[C@@&H1](Cl)O";
     auto actual = MolToSmarts(*input, true, 1);  // doChiral,root=F(1)
-    TEST_ASSERT(expected == actual);
+    CHECK(expected == actual);
   }
 
-  BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  ;
 }
 
-int main(int argc, char *argv[]) {
-  (void)argc;
-  (void)argv;
+TEST_CASE("SmilesParse smatest") {
   RDLog::InitLogs();
   testPass();
   testFail();
@@ -2815,5 +2759,4 @@ int main(int argc, char *argv[]) {
   testSmartsStereoBonds();
   testGithub6730();
   testRingBondCrash();
-  return 0;
 }

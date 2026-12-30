@@ -29,9 +29,9 @@
 // (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 // OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 //
-#ifdef _WIN32
-#include <RDGeneral/test.h>
-#else
+#include <catch2/catch_all.hpp>
+
+#ifndef _WIN32
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/time.h>
@@ -86,8 +86,6 @@ std::string getSmilesOnly(
 //=========================================================================
 
 void test1Basics() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "FMCS test1Basics()" << std::endl;
 
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -103,13 +101,10 @@ void test1Basics() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 7 && res.NumBonds == 7);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 7 && res.NumBonds == 7));
 }
 
 void test32() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS test32" << std::endl;
   std::cout << "\n test32()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -142,13 +137,10 @@ void test32() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 31 && res.NumBonds == 33);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 31 && res.NumBonds == 33));
 }
 
 void test190() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS test190" << std::endl;
   std::cout << "\n test190()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -174,13 +166,10 @@ void test190() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 19 && res.NumBonds == 21);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 19 && res.NumBonds == 21));
 }
 
 void test3() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS test3" << std::endl;
   std::cout << "\n test3()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -205,13 +194,10 @@ void test3() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 14 && res.NumBonds == 14);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 14 && res.NumBonds == 14));
 }
 
 void testRing1() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testRing1" << std::endl;
   std::cout << "\ntestRing1()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -233,7 +219,7 @@ void testRing1() {
     std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms
               << " atoms, " << res.NumBonds << " bonds\n";
     printTime();
-    TEST_ASSERT(res.NumAtoms == 16 && res.NumBonds == 17);
+    CHECK((res.NumAtoms == 16 && res.NumBonds == 17));
   }
   {
     MCSParameters p;
@@ -244,7 +230,7 @@ void testRing1() {
     std::cout << "MCS MatchFusedRings: " << res.SmartsString << " "
               << res.NumAtoms << " atoms, " << res.NumBonds << " bonds\n";
     printTime();
-    TEST_ASSERT(res.NumAtoms == 16 && res.NumBonds == 17);
+    CHECK((res.NumAtoms == 16 && res.NumBonds == 17));
   }
   {
     MCSParameters p;
@@ -255,14 +241,11 @@ void testRing1() {
     std::cout << "MCS MatchFusedRingsStrict: " << res.SmartsString << " "
               << res.NumAtoms << " atoms, " << res.NumBonds << " bonds\n";
     printTime();
-    TEST_ASSERT(res.NumAtoms == 12 && res.NumBonds == 12);
+    CHECK((res.NumAtoms == 12 && res.NumBonds == 12));
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void test504() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS test504" << std::endl;
   std::cout << "\ntest504()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -305,13 +288,10 @@ void test504() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 34 && res.NumBonds == 36);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 34 && res.NumBonds == 36));
 }
 
 void test18() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS test18" << std::endl;
   std::cout << "\ntest18()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -344,13 +324,10 @@ void test18() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 21 && res.NumBonds == 21);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 21 && res.NumBonds == 21));
 }
 
 void testThreshold() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testThreshold" << std::endl;
   std::cout << "\ntestThreshold()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -369,13 +346,10 @@ void testThreshold() {
             << res.NumBonds << " bonds\n";
   printTime();
   p.Threshold = 1.0;  // restore default value
-  TEST_ASSERT(res.NumAtoms == 3 && res.NumBonds == 2);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 3 && res.NumBonds == 2));
 }
 
 void testTarget_no_10188_30149() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testTarget_no_10188_30149" << std::endl;
   std::cout << "\ntestTarget_no_10188_30149()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -400,13 +374,10 @@ void testTarget_no_10188_30149() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 15 && res.NumBonds == 14);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 15 && res.NumBonds == 14));
 }
 
 void testTarget_no_10188_49064() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testTarget_no_10188_49064" << std::endl;
   std::cout << "\ntestTarget_no_10188_49064()\n";
   std::vector<ROMOL_SPTR> mols;
   // clang-format off
@@ -441,8 +412,7 @@ void testTarget_no_10188_49064() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 15 && res.NumBonds == 14);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 15 && res.NumBonds == 14));
 }
 
 #define MCSTESTREPEATS 0  // To run MCS repeatedly to measure performance
@@ -467,15 +437,13 @@ MCSResult checkMCS(const std::vector<ROMOL_SPTR> mols, const MCSParameters p,
               << " atoms, " << expectedBonds << " bonds"
               << " but got " << res.NumAtoms << " atoms and " << res.NumBonds
               << " bonds" << std::endl;
-    TEST_ASSERT(res.NumAtoms == expectedAtoms && res.NumBonds == expectedBonds);
+    CHECK((res.NumAtoms == expectedAtoms && res.NumBonds == expectedBonds));
   }
   return res;
 }
 
 /* TODO: best practice on where to put a test data file into the repo? */
 void testJnk1LigandsDistance() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testJnk1LigandsDistance" << std::endl;
   std::cout << "\ntestJnk1LigandsDistance()\n";
   std::vector<ROMOL_SPTR> mols;
   std::string rdbase = getenv("RDBASE");
@@ -487,7 +455,7 @@ void testJnk1LigandsDistance() {
     suppl.reset(new RDKit::SDMolSupplier(fn));
   } catch (...) {
     std::cerr << "ERROR: RDKit could not load input file" << std::endl;
-    TEST_ASSERT(false);
+    CHECK(false);
   }
   ROMol *m1 = nullptr;
   ROMol *m2 = nullptr;
@@ -520,8 +488,8 @@ void testJnk1LigandsDistance() {
   if (mvt1.size() != 2 || mvt2.size() != 2) {
     std::cerr << "jnk match atoms expected 2, 2: " << mvt1.size() << ","
               << mvt2.size() << std::endl;
-    TEST_ASSERT(mvt1.size() == 2);
-    TEST_ASSERT(mvt2.size() == 2);
+    CHECK(mvt1.size() == 2);
+    CHECK(mvt2.size() == 2);
   }
 
   std::list<int> forbidden1 = {18, 19, 25, 26};
@@ -532,7 +500,7 @@ void testJnk1LigandsDistance() {
           std::find(forbidden1.begin(), forbidden1.end(), matchPair.second);
       if (isPresent != forbidden1.end()) {
         std::cerr << "mol1 index forbidden: " << matchPair.second << std::endl;
-        TEST_ASSERT(isPresent == forbidden1.end());
+        CHECK(isPresent == forbidden1.end());
       }
     }
   }
@@ -542,19 +510,16 @@ void testJnk1LigandsDistance() {
           std::find(forbidden2.begin(), forbidden2.end(), matchPair.second);
       if (isPresent != forbidden2.end()) {
         std::cerr << "mol2 index forbidden: " << matchPair.second << std::endl;
-        TEST_ASSERT(isPresent == forbidden2.end());
+        CHECK(isPresent == forbidden2.end());
       }
     }
   }
   p.AtomCompareParameters.MaxDistance = -1.0;
   // Should match the flipped N if we don't filter on max distance
   checkMCS(mols, p, 23, 24);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testSegFault() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testSegFault" << std::endl;
   std::cout << "\ntestSegFault()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -583,7 +548,7 @@ void testSegFault() {
     std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms
               << " atoms, " << res.NumBonds << " bonds\n";
     printTime();
-    TEST_ASSERT(res.NumAtoms == 6 && res.NumBonds == 6);
+    CHECK((res.NumAtoms == 6 && res.NumBonds == 6));
   }
   {
     MCSParameters p;
@@ -594,7 +559,7 @@ void testSegFault() {
     std::cout << "MCS MatchFusedRings: " << res.SmartsString << " "
               << res.NumAtoms << " atoms, " << res.NumBonds << " bonds\n";
     printTime();
-    TEST_ASSERT(res.NumAtoms == 6 && res.NumBonds == 6);
+    CHECK((res.NumAtoms == 6 && res.NumBonds == 6));
   }
   {
     MCSParameters p;
@@ -605,14 +570,11 @@ void testSegFault() {
     std::cout << "MCS MatchFusedRingsStrict: " << res.SmartsString << " "
               << res.NumAtoms << " atoms, " << res.NumBonds << " bonds\n";
     printTime();
-    TEST_ASSERT(res.NumAtoms == 6 && res.NumBonds == 6);
+    CHECK((res.NumAtoms == 6 && res.NumBonds == 6));
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testAtomCompareIsotopes() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testAtomCompareIsotopes" << std::endl;
   std::cout << "\ntestAtomCompareIsotopes()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -629,13 +591,10 @@ void testAtomCompareIsotopes() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 3 && res.NumBonds == 2);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 3 && res.NumBonds == 2));
 }
 
 void testAtomCompareAnyAtom() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testAtomCompareAnyAtom" << std::endl;
   std::cout << "\ntestAtomCompareAnyAtom()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -653,14 +612,10 @@ void testAtomCompareAnyAtom() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 7 && res.NumBonds == 7);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 7 && res.NumBonds == 7));
 }
 
 void testAtomCompareAnyAtomBond() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testAtomCompareAnyAtomBond"
-                       << std::endl;
   std::cout << "\ntestAtomCompareAnyAtom()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -679,13 +634,10 @@ void testAtomCompareAnyAtomBond() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 7 && res.NumBonds == 7);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 7 && res.NumBonds == 7));
 }
 
 void testAtomCompareAnyHeavyAtom() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testAtomCompareAnyAtom" << std::endl;
   std::cout << "\ntestAtomCompareAnyAtom()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -701,13 +653,10 @@ void testAtomCompareAnyHeavyAtom() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 8 && res.NumBonds == 8);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 8 && res.NumBonds == 8));
 }
 
 void testAtomCompareAnyHeavyAtom1() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testAtomCompareAnyAtom" << std::endl;
   std::cout << "\ntestAtomCompareAnyAtom()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -723,13 +672,10 @@ void testAtomCompareAnyHeavyAtom1() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 7 && res.NumBonds == 7);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 7 && res.NumBonds == 7));
 }
 
 void testSimple() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testSimple" << std::endl;
   std::cout << "\ntestSimple()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -776,7 +722,7 @@ void testSimple() {
     std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms
               << " atoms, " << res.NumBonds << " bonds\n";
     printTime();
-    TEST_ASSERT(res.NumAtoms == 15 && res.NumBonds == 14);
+    CHECK((res.NumAtoms == 15 && res.NumBonds == 14));
   }
   {
     MCSParameters p;
@@ -787,7 +733,7 @@ void testSimple() {
     std::cout << "MCS MatchFusedRings: " << res.SmartsString << " "
               << res.NumAtoms << " atoms, " << res.NumBonds << " bonds\n";
     printTime();
-    TEST_ASSERT(res.NumAtoms == 15 && res.NumBonds == 14);
+    CHECK((res.NumAtoms == 15 && res.NumBonds == 14));
   }
   {
     MCSParameters p;
@@ -798,14 +744,11 @@ void testSimple() {
     std::cout << "MCS MatchFusedRingsStrict: " << res.SmartsString << " "
               << res.NumAtoms << " atoms, " << res.NumBonds << " bonds\n";
     printTime();
-    TEST_ASSERT(res.NumAtoms == 15 && res.NumBonds == 14);
+    CHECK((res.NumAtoms == 15 && res.NumBonds == 14));
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testSimpleFast() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testSimpleFast" << std::endl;
   std::cout << "\ntestSimpleFast()\n";
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -828,13 +771,11 @@ void testSimpleFast() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 24 && res.NumBonds == 26);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 24 && res.NumBonds == 26));
 }
 
 void compareChirality(const char *target, const char *query,
                       bool useChirality) {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
   std::cout << "test target = " << target << " query = " << query
             << " useChirality = " << useChirality << std::endl;
   ROMOL_SPTR target_ptr(SmilesToMol(target));
@@ -860,10 +801,8 @@ void compareChirality(const char *target, const char *query,
 
   bool mcs_resb = query_ptr->getNumAtoms() == mcs_res.NumAtoms &&
                   query_ptr->getNumBonds() == mcs_res.NumBonds;
-  TEST_ASSERT(sub_res == mcs_resb);
+  CHECK(sub_res == mcs_resb);
   if (sub_res != mcs_resb) {  // || vect.size() != mcs_res.NumAtoms) {
-    BOOST_LOG(rdInfoLog) << "mcs_resb=" << mcs_resb
-                         << "\t*** TEST FAILED ***\n";  // exit(1);
   }
 }
 
@@ -873,9 +812,6 @@ void testSubMcsChirality(const char *target, const char *query) {
 }
 
 void testChirality() {
-  BOOST_LOG(rdInfoLog) << "\n-------------------------------------"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testChirality" << std::endl;
 
   testSubMcsChirality("O[C@H](F)CCl", "C(F)C");  // MCS = CCF
   testSubMcsChirality("CC[C@H](F)Cl", "CCC");    // MCS = CCC
@@ -927,8 +863,6 @@ void testChirality() {
 }
 
 void testJSONParameters() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing FMCS testJSONParameters" << std::endl;
   MCSParameters pj;
 
   parseMCSParametersJSON(nullptr, &pj);
@@ -936,14 +870,14 @@ void testJSONParameters() {
 
   pj = MCSParameters();  // parsing of empty string keeps default values
   parseMCSParametersJSON("", &pj);
-  TEST_ASSERT(pj.MaximizeBonds && pj.Threshold == 1.0 && pj.Timeout == 0 &&
+  CHECK((pj.MaximizeBonds && pj.Threshold == 1.0 && pj.Timeout == 0 &&
               !pj.AtomCompareParameters.MatchValences &&
               !pj.AtomCompareParameters.MatchChiralTag &&
               !pj.BondCompareParameters.MatchStereo &&
               !pj.BondCompareParameters.RingMatchesRingOnly &&
               !pj.BondCompareParameters.CompleteRingsOnly &&
               !pj.BondCompareParameters.MatchFusedRings &&
-              !pj.BondCompareParameters.MatchFusedRingsStrict);
+              !pj.BondCompareParameters.MatchFusedRingsStrict));
 
   {
     pj = MCSParameters();
@@ -959,7 +893,7 @@ void testJSONParameters() {
         ", \"BondCompare\": \"OrderExact\""
         "}";
     parseMCSParametersJSON(json, &pj);
-    TEST_ASSERT(!pj.MaximizeBonds && pj.Threshold == 0.7 && pj.Timeout == 3 &&
+    CHECK((!pj.MaximizeBonds && pj.Threshold == 0.7 && pj.Timeout == 3 &&
                 pj.AtomCompareParameters.MatchValences &&
                 pj.AtomCompareParameters.MatchChiralTag &&
                 pj.AtomCompareParameters.RingMatchesRingOnly &&
@@ -971,7 +905,7 @@ void testJSONParameters() {
                 pj.BondCompareParameters.MatchFusedRingsStrict &&
                 pj.AtomTyper == MCSAtomCompareIsotopes &&
                 pj.BondTyper == MCSBondCompareOrderExact &&
-                0 == strcmp(pj.InitialSeed.c_str(), "CNC"));
+                0 == strcmp(pj.InitialSeed.c_str(), "CNC")));
   }
   {
     // Atom* and Bond* versions override simple
@@ -991,7 +925,7 @@ void testJSONParameters() {
         ", \"InitialSeed\": \"CNC\""
         "}";
     parseMCSParametersJSON(json, &pj);
-    TEST_ASSERT(!pj.MaximizeBonds && pj.Threshold == 0.7 && pj.Timeout == 3 &&
+    CHECK((!pj.MaximizeBonds && pj.Threshold == 0.7 && pj.Timeout == 3 &&
                 pj.AtomCompareParameters.MatchValences &&
                 pj.AtomCompareParameters.MatchChiralTag &&
                 pj.AtomCompareParameters.RingMatchesRingOnly &&
@@ -1001,18 +935,12 @@ void testJSONParameters() {
                 pj.BondCompareParameters.CompleteRingsOnly &&
                 pj.BondCompareParameters.MatchFusedRings &&
                 pj.BondCompareParameters.MatchFusedRingsStrict &&
-                0 == strcmp(pj.InitialSeed.c_str(), "CNC"));
+                0 == strcmp(pj.InitialSeed.c_str(), "CNC")));
   }
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testGithubIssue481() {
-  BOOST_LOG(rdInfoLog) << "\n-------------------------------------"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "Testing github #481 : order dependence in FMCS with chirality"
-      << std::endl;
 
   {
     std::string s1 = "O[C@H](C)Cl";
@@ -1023,7 +951,6 @@ void testGithubIssue481() {
     mols.push_back(ptr1);
     mols.push_back(ptr2);
 
-    BOOST_LOG(rdInfoLog) << "**** mols:" << s1 << "   " << s2 << "\n";
     // #688:
     std::vector<std::pair<int, int>> vect;
     ROMOL_SPTR mcs_mol(SmilesToMol("OCCl"));
@@ -1041,23 +968,16 @@ void testGithubIssue481() {
       p.AtomCompareParameters.MatchChiralTag = false;
       p.BondCompareParameters.MatchStereo = false;
       MCSResult mcs_res = findMCS(mols, &p);
-      BOOST_LOG(rdInfoLog) << "MCS: " << mcs_res.SmartsString << " "
-                           << mcs_res.NumAtoms << " atoms, " << mcs_res.NumBonds
-                           << " bonds\n";
-      TEST_ASSERT(mcs_res.NumAtoms == 4);
-      TEST_ASSERT(mcs_res.NumBonds == 3);
+      CHECK(mcs_res.NumAtoms == 4);
+      CHECK(mcs_res.NumBonds == 3);
 
       p.AtomCompareParameters.MatchChiralTag = true;
       p.BondCompareParameters.MatchStereo = true;
       mcs_res = findMCS(mols, &p);
-      BOOST_LOG(rdInfoLog) << "MCS: " << mcs_res.SmartsString << " "
-                           << mcs_res.NumAtoms << " atoms, " << mcs_res.NumBonds
-                           << " bonds\n";
-      TEST_ASSERT(mcs_res.NumAtoms == 3);  // #688 was 2);
-      TEST_ASSERT(mcs_res.NumBonds == 2);  // #688 was 1);
+      CHECK(mcs_res.NumAtoms == 3);  // #688 was 2);
+      CHECK(mcs_res.NumBonds == 2);  // #688 was 1);
     }
 
-    BOOST_LOG(rdInfoLog) << "------ REVERSE mols -------- \n";
 
     mols.clear();
     mols.push_back(ptr2);
@@ -1067,20 +987,14 @@ void testGithubIssue481() {
       p.AtomCompareParameters.MatchChiralTag = false;
       p.BondCompareParameters.MatchStereo = false;
       MCSResult mcs_res = findMCS(mols, &p);
-      BOOST_LOG(rdInfoLog) << "MCS: " << mcs_res.SmartsString << " "
-                           << mcs_res.NumAtoms << " atoms, " << mcs_res.NumBonds
-                           << " bonds\n";
-      TEST_ASSERT(mcs_res.NumAtoms == 4);
-      TEST_ASSERT(mcs_res.NumBonds == 3);
+      CHECK(mcs_res.NumAtoms == 4);
+      CHECK(mcs_res.NumBonds == 3);
 
       p.AtomCompareParameters.MatchChiralTag = true;
       p.BondCompareParameters.MatchStereo = true;
       mcs_res = findMCS(mols, &p);
-      BOOST_LOG(rdInfoLog) << "MCS: " << mcs_res.SmartsString << " "
-                           << mcs_res.NumAtoms << " atoms, " << mcs_res.NumBonds
-                           << " bonds\n";
-      TEST_ASSERT(mcs_res.NumAtoms == 3);  // #688 was 2);
-      TEST_ASSERT(mcs_res.NumBonds == 2);  // #688 was 1);
+      CHECK(mcs_res.NumAtoms == 3);  // #688 was 2);
+      CHECK(mcs_res.NumBonds == 2);  // #688 was 1);
     }
   }
 
@@ -1093,35 +1007,27 @@ void testGithubIssue481() {
     mols.push_back(ptr1);
     mols.push_back(ptr2);
 
-    BOOST_LOG(rdInfoLog) << "**** mols:" << s1 << "   " << s2 << "\n";
 
     {
       MCSParameters p;
       p.AtomCompareParameters.MatchChiralTag = false;
       p.BondCompareParameters.MatchStereo = false;
       MCSResult mcs_res = findMCS(mols, &p);
-      BOOST_LOG(rdInfoLog) << "MCS: " << mcs_res.SmartsString << " "
-                           << mcs_res.NumAtoms << " atoms, " << mcs_res.NumBonds
-                           << " bonds\n";
-      TEST_ASSERT(mcs_res.NumAtoms == 4);
-      TEST_ASSERT(mcs_res.NumBonds == 3);
+      CHECK(mcs_res.NumAtoms == 4);
+      CHECK(mcs_res.NumBonds == 3);
 
       p.AtomCompareParameters.MatchChiralTag = true;
       p.BondCompareParameters.MatchStereo = true;
       mcs_res = findMCS(mols, &p);
-      BOOST_LOG(rdInfoLog) << "MCS: " << mcs_res.SmartsString << " "
-                           << mcs_res.NumAtoms << " atoms, " << mcs_res.NumBonds
-                           << " bonds\n";
       std::vector<std::pair<int, int>> vect;
       bool sub_res =
           SubstructMatch(*mols[1].get(), *mols[0].get(), vect, true, true);
       if (!sub_res) {  // actually == true & 4, 3 !!!
-        TEST_ASSERT(mcs_res.NumAtoms == 0);
-        TEST_ASSERT(mcs_res.NumBonds == 0);
+        CHECK(mcs_res.NumAtoms == 0);
+        CHECK(mcs_res.NumBonds == 0);
       }
     }
 
-    BOOST_LOG(rdInfoLog) << "------ REVERSE mols -------- \n";
 
     mols.clear();
     mols.push_back(ptr2);
@@ -1131,34 +1037,25 @@ void testGithubIssue481() {
       p.AtomCompareParameters.MatchChiralTag = false;
       p.BondCompareParameters.MatchStereo = false;
       MCSResult mcs_res = findMCS(mols, &p);
-      BOOST_LOG(rdInfoLog) << "MCS: " << mcs_res.SmartsString << " "
-                           << mcs_res.NumAtoms << " atoms, " << mcs_res.NumBonds
-                           << " bonds\n";
-      TEST_ASSERT(mcs_res.NumAtoms == 4);
-      TEST_ASSERT(mcs_res.NumBonds == 3);
+      CHECK(mcs_res.NumAtoms == 4);
+      CHECK(mcs_res.NumBonds == 3);
 
       p.AtomCompareParameters.MatchChiralTag = true;
       p.BondCompareParameters.MatchStereo = true;
       mcs_res = findMCS(mols, &p);
-      BOOST_LOG(rdInfoLog) << "MCS: " << mcs_res.SmartsString << " "
-                           << mcs_res.NumAtoms << " atoms, " << mcs_res.NumBonds
-                           << " bonds\n";
       std::vector<std::pair<int, int>> vect;
       bool sub_res =
           SubstructMatch(*mols[1].get(), *mols[0].get(), vect, true, true);
       if (!sub_res) {
-        TEST_ASSERT(mcs_res.NumAtoms == 1);
-        TEST_ASSERT(mcs_res.NumBonds == 0);
-        TEST_ASSERT(mcs_res.SmartsString == "[#17]");
+        CHECK(mcs_res.NumAtoms == 1);
+        CHECK(mcs_res.NumBonds == 0);
+        CHECK(mcs_res.SmartsString == "[#17]");
       }
     }
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testInitialSeed() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "FMCS testInitialSeed()" << std::endl;
 
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -1176,13 +1073,10 @@ void testInitialSeed() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms == 7 && res.NumBonds == 7);
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK((res.NumAtoms == 7 && res.NumBonds == 7));
 }
 
 void testInitialSeed2() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "FMCS testInitialSeed2()" << std::endl;
 
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
@@ -1190,16 +1084,13 @@ void testInitialSeed2() {
       "COc1c(N2CCNC(C)C2)c(F)cc2c(=O)c(C(=O)O)cn(C3CC3)c12",
   };
   const char *initial_smarts = "CCNCCNcccccccnC1CC1";
-  BOOST_LOG(rdInfoLog) << "initial_smarts: " << initial_smarts << std::endl;
 
   for (auto &i : smi) {
     std::string id;
     mols.emplace_back(SmilesToMol(getSmilesOnly(i, &id)));
     std::unique_ptr<ROMol> seed(SmartsToMol(initial_smarts));
     MatchVectType match;
-    bool matched = SubstructMatch(*mols.back(), *seed, match);
-    BOOST_LOG(rdInfoLog) << (matched ? "RDKit MATCHED " : "RDKit DISmatched ")
-                         << i << std::endl;
+    static_cast<void>(SubstructMatch(*mols.back(), *seed, match));
   }
   MCSParameters p;
   p.InitialSeed = initial_smarts;
@@ -1208,7 +1099,7 @@ void testInitialSeed2() {
   std::cout << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
             << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms != 0);
+  CHECK(res.NumAtoms != 0);
 
   // Make Initial Seed from MCS
   p.Verbose = true;
@@ -1216,24 +1107,14 @@ void testInitialSeed2() {
       "[#6]1-[#6]-[#7]-[#6](-[#6]-[#7]-1-[#6]1:[#6](:[#6]:[#6]2:[#6](:[#6](:[#"
       "6]:[#7](-[#6]3-[#6]-[#6]-3):[#6]:2:[#6]:1)-[#6](=[#8])-[#8])=[#8])-[#9])"
       "-[#6]";  // 25 atoms, 28 bonds
-  BOOST_LOG(rdInfoLog)
-      << "\n\nFound MCS as the only initial seed (25 atoms, 28 bonds): \n"
-      << p.InitialSeed << std::endl;
   t0 = nanoClock();
   res = findMCS(mols, &p);
-  BOOST_LOG(rdInfoLog) << "MCS: " << res.SmartsString << " " << res.NumAtoms
-                       << " atoms, " << res.NumBonds << " bonds\n";
   printTime();
-  TEST_ASSERT(res.NumAtoms != 0);
+  CHECK(res.NumAtoms != 0);
 
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testGithub631() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing github issue 631: FindMCS "
-                          "matchChiralTag=True does not match self"
-                       << std::endl;
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {
       // all examples derived from the bug report
@@ -1245,7 +1126,7 @@ void testGithub631() {
   for (int pass = 0; pass < 2; ++pass, mols.clear()) {
     for (auto &i : smi) {
       RWMol *m = SmilesToMol(getSmilesOnly(i));
-      TEST_ASSERT(m);
+      REQUIRE(m);
 
       if (0 == pass) {
         mols.clear();  // use a pair of the same molecules only. On the second
@@ -1259,14 +1140,10 @@ void testGithub631() {
         p.AtomCompareParameters.MatchChiralTag = false;
         //          p.Verbose = true;
         MCSResult res = findMCS(mols, &p);
-        BOOST_LOG(rdInfoLog)
-            << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
-            << res.NumBonds << " bonds\n"
-            << std::endl;
         ;
 
-        TEST_ASSERT(res.NumAtoms == mols[0]->getNumAtoms());
-        TEST_ASSERT(res.NumBonds == mols[0]->getNumBonds());
+        CHECK(res.NumAtoms == mols[0]->getNumAtoms());
+        CHECK(res.NumBonds == mols[0]->getNumBonds());
       }
 
       {
@@ -1275,32 +1152,22 @@ void testGithub631() {
         // p.BondCompareParameters.MatchStereo = useChirality;
         //        p.Verbose = true;
         MCSResult res = findMCS(mols, &p);
-        BOOST_LOG(rdInfoLog)
-            << "MCS: " << res.SmartsString << " " << res.NumAtoms << " atoms, "
-            << res.NumBonds << " bonds\n"
-            << std::endl;
         ;
 
-        TEST_ASSERT(res.NumAtoms == mols[0]->getNumAtoms());
-        TEST_ASSERT(res.NumBonds == mols[0]->getNumBonds());
+        CHECK(res.NumAtoms == mols[0]->getNumAtoms());
+        CHECK(res.NumBonds == mols[0]->getNumBonds());
       }
-      BOOST_LOG(rdInfoLog) << "============================================"
-                           << std::endl;
     }
   }
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testFormalChargeMatch() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing including formal charge in matches "
-                       << std::endl;
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {"CCNC", "CCN(C)C", "CC[N+](C)C"};
 
   for (auto &i : smi) {
     RWMol *m = SmilesToMol(getSmilesOnly(i));
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
     mols.emplace_back(m);
   }
@@ -1308,56 +1175,40 @@ void testFormalChargeMatch() {
     // by default charge is not used.
     MCSParameters p;
     MCSResult res = findMCS(mols, &p);
-    BOOST_LOG(rdInfoLog) << "MCS: " << res.SmartsString << " " << res.NumAtoms
-                         << " atoms, " << res.NumBonds << " bonds\n"
-                         << std::endl;
     ;
 
-    TEST_ASSERT(res.NumAtoms == 4);
-    TEST_ASSERT(res.NumBonds == 3);
+    CHECK(res.NumAtoms == 4);
+    CHECK(res.NumBonds == 3);
   }
   {
     // check charge
     MCSParameters p;
     p.AtomCompareParameters.MatchFormalCharge = true;
     MCSResult res = findMCS(mols, &p);
-    BOOST_LOG(rdInfoLog) << "MCS: " << res.SmartsString << " " << res.NumAtoms
-                         << " atoms, " << res.NumBonds << " bonds\n"
-                         << std::endl;
     ;
 
-    TEST_ASSERT(res.NumAtoms == 2);
-    TEST_ASSERT(res.NumBonds == 1);
+    CHECK(res.NumAtoms == 2);
+    CHECK(res.NumBonds == 1);
   }
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testGithub2034() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github #2034: add test for ring--non-ring "
-                          "matches at the atom level"
-                       << std::endl;
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {"C1CC1N2CC2", "C1CC1N"};
 
   for (auto &i : smi) {
     auto m = SmilesToMol(getSmilesOnly(i));
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
     mols.emplace_back(m);
   }
   {
     // by default we're not doing ringMatchesRingOnly.
     MCSResult res = findMCS(mols);
-    BOOST_LOG(rdInfoLog) << "MCS: " << res.SmartsString << " " << res.NumAtoms
-                         << " atoms, " << res.NumBonds << " bonds\n"
-                         << std::endl;
 
-    TEST_ASSERT(res.NumAtoms == 4);
-    TEST_ASSERT(res.NumBonds == 4);
+    CHECK(res.NumAtoms == 4);
+    CHECK(res.NumBonds == 4);
   }
 
   {
@@ -1365,12 +1216,9 @@ void testGithub2034() {
     p.AtomCompareParameters.RingMatchesRingOnly = true;
     //          p.Verbose = true;
     MCSResult res = findMCS(mols, &p);
-    BOOST_LOG(rdInfoLog) << "MCS: " << res.SmartsString << " " << res.NumAtoms
-                         << " atoms, " << res.NumBonds << " bonds\n"
-                         << std::endl;
 
-    TEST_ASSERT(res.NumAtoms == 3);
-    TEST_ASSERT(res.NumBonds == 3);
+    CHECK(res.NumAtoms == 3);
+    CHECK(res.NumBonds == 3);
   }
   {
     // set it:
@@ -1380,30 +1228,20 @@ void testGithub2034() {
     unsigned int timeout = 3000;
     MCSResult res = findMCS(mols, maximizeBonds, threshold, timeout, verbose,
                             matchValences, ringMatchesRingOnly);
-    BOOST_LOG(rdInfoLog) << "MCS: " << res.SmartsString << " " << res.NumAtoms
-                         << " atoms, " << res.NumBonds << " bonds\n"
-                         << std::endl;
 
-    TEST_ASSERT(res.NumAtoms == 3);
-    TEST_ASSERT(res.NumBonds == 3);
+    CHECK(res.NumAtoms == 3);
+    CHECK(res.NumBonds == 3);
   }
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testGithub945() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github #945: MCS returning partial rings "
-                          "with completeRingsOnly=True"
-                       << std::endl;
   {
     std::vector<ROMOL_SPTR> mols;
     const char *smi[] = {"c1cc2ccccc2s1", "c1cc2ccccc2o1"};
 
     for (auto &i : smi) {
       auto m = SmilesToMol(getSmilesOnly(i));
-      TEST_ASSERT(m);
+      REQUIRE(m);
 
       mols.emplace_back(m);
     }
@@ -1417,8 +1255,8 @@ void testGithub945() {
       //           << " atoms, " << res.NumBonds << " bonds\n"
       //           << std::endl;
 
-      TEST_ASSERT(res.NumAtoms == 6);
-      TEST_ASSERT(res.NumBonds == 6);
+      CHECK(res.NumAtoms == 6);
+      CHECK(res.NumBonds == 6);
     }
     {
       MCSParameters p;
@@ -1429,8 +1267,8 @@ void testGithub945() {
       //           << res.SmartsString << " " << res.NumAtoms
       //           << " atoms, " << res.NumBonds << " bonds\n"
       //           << std::endl;
-      TEST_ASSERT(res.NumAtoms == 6);
-      TEST_ASSERT(res.NumBonds == 6);
+      CHECK(res.NumAtoms == 6);
+      CHECK(res.NumBonds == 6);
     }
     {
       MCSParameters p;
@@ -1441,8 +1279,8 @@ void testGithub945() {
       //           << res.SmartsString << " " << res.NumAtoms
       //           << " atoms, " << res.NumBonds << " bonds\n"
       //           << std::endl;
-      TEST_ASSERT(res.NumAtoms == 6);
-      TEST_ASSERT(res.NumBonds == 6);
+      CHECK(res.NumAtoms == 6);
+      CHECK(res.NumBonds == 6);
     }
   }
   {
@@ -1451,7 +1289,7 @@ void testGithub945() {
 
     for (auto &i : smi) {
       auto m = SmilesToMol(getSmilesOnly(i));
-      TEST_ASSERT(m);
+      REQUIRE(m);
 
       mols.emplace_back(m);
     }
@@ -1464,8 +1302,8 @@ void testGithub945() {
       //           << res.SmartsString << " " << res.NumAtoms
       //           << " atoms, " << res.NumBonds << " bonds\n"
       //           << std::endl;
-      TEST_ASSERT(res.NumAtoms == 9);
-      TEST_ASSERT(res.NumBonds == 10);
+      CHECK(res.NumAtoms == 9);
+      CHECK(res.NumBonds == 10);
     }
     {
       MCSParameters p;
@@ -1476,8 +1314,8 @@ void testGithub945() {
       //           << res.SmartsString << " " << res.NumAtoms
       //           << " atoms, " << res.NumBonds << " bonds\n"
       //           << std::endl;
-      TEST_ASSERT(res.NumAtoms == 9);
-      TEST_ASSERT(res.NumBonds == 10);
+      CHECK(res.NumAtoms == 9);
+      CHECK(res.NumBonds == 10);
     }
     {
       MCSParameters p;
@@ -1488,8 +1326,8 @@ void testGithub945() {
       //           << res.SmartsString << " " << res.NumAtoms
       //           << " atoms, " << res.NumBonds << " bonds\n"
       //           << std::endl;
-      TEST_ASSERT(res.NumAtoms == 9);
-      TEST_ASSERT(res.NumBonds == 10);
+      CHECK(res.NumAtoms == 9);
+      CHECK(res.NumBonds == 10);
     }
 
     // if we don't require rings to be closed, then we get the solution that
@@ -1501,28 +1339,21 @@ void testGithub945() {
       // std::cerr << "MCS: " << res.SmartsString << " " << res.NumAtoms
       //           << " atoms, " << res.NumBonds << " bonds\n"
       //           << std::endl;
-      TEST_ASSERT(res.NumAtoms == 10);
-      TEST_ASSERT(res.NumBonds == 10);
+      CHECK(res.NumAtoms == 10);
+      CHECK(res.NumBonds == 10);
     }
   }
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testGithub2420() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github #2420: MCS code doesn't return "
-                          "envelope MCS if CompleteRingsOnly is true"
-                       << std::endl;
 
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {"C1CC2C(CC1)CCCC2", "C1CCCCCCCCC1"};
 
   for (auto &i : smi) {
     auto m = SmilesToMol(getSmilesOnly(i));
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
     mols.emplace_back(m);
   }
@@ -1534,8 +1365,8 @@ void testGithub2420() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 10);
-    TEST_ASSERT(res.NumBonds == 10);
+    CHECK(res.NumAtoms == 10);
+    CHECK(res.NumBonds == 10);
   }
   {
     MCSParameters p;
@@ -1546,8 +1377,8 @@ void testGithub2420() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 10);
-    TEST_ASSERT(res.NumBonds == 10);
+    CHECK(res.NumAtoms == 10);
+    CHECK(res.NumBonds == 10);
   }
   {
     MCSParameters p;
@@ -1558,20 +1389,13 @@ void testGithub2420() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 0);
-    TEST_ASSERT(res.NumBonds == 0);
+    CHECK(res.NumAtoms == 0);
+    CHECK(res.NumBonds == 0);
   }
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testGithub2663() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github #2663: The C++ MCS code "
-                          "generates ambiguous SMARTS strings"
-                       << std::endl;
 
   {
     std::vector<ROMOL_SPTR> mols;
@@ -1579,29 +1403,22 @@ void testGithub2663() {
 
     for (auto &i : smi) {
       auto m = SmilesToMol(getSmilesOnly(i));
-      TEST_ASSERT(m);
+      REQUIRE(m);
 
       mols.emplace_back(m);
     }
     MCSParameters p;
     p.BondCompareParameters.CompleteRingsOnly = true;
     MCSResult res = findMCS(mols, &p);
-    TEST_ASSERT(res.NumAtoms == 7);
-    TEST_ASSERT(res.NumBonds == 7);
-    TEST_ASSERT(res.SmartsString ==
+    CHECK(res.NumAtoms == 7);
+    CHECK(res.NumBonds == 7);
+    CHECK(res.SmartsString ==
                 "[#6]1-&@[#6](-&!@[#6])-&@[#6]-&@[#6]-&@[#6]-&@[#6]-&@1");
   }
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testGithub2662() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github #2662: C++ MCS code returns a null "
-                          "MCS between methylcyclopentane and methylcyclohexane"
-                       << std::endl;
 
   {
     std::vector<ROMOL_SPTR> mols;
@@ -1609,34 +1426,27 @@ void testGithub2662() {
 
     for (auto &i : smi) {
       auto m = SmilesToMol(getSmilesOnly(i));
-      TEST_ASSERT(m);
+      REQUIRE(m);
 
       mols.emplace_back(m);
     }
     MCSParameters p;
     p.BondCompareParameters.CompleteRingsOnly = true;
     MCSResult res = findMCS(mols, &p);
-    TEST_ASSERT(res.NumAtoms == 2);
-    TEST_ASSERT(res.NumBonds == 1);
+    CHECK(res.NumAtoms == 2);
+    CHECK(res.NumBonds == 1);
   }
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testNaphthalenes() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing naphthalenes with different substitution "
-                          "patterns"
-                       << std::endl;
 
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {"Cc1cccc2ccccc12", "Cc1ccc2ccccc2c1"};
 
   for (auto &i : smi) {
     auto m = SmilesToMol(getSmilesOnly(i));
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
     mols.emplace_back(m);
   }
@@ -1648,8 +1458,8 @@ void testNaphthalenes() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 11);
-    TEST_ASSERT(res.NumBonds == 11);
+    CHECK(res.NumAtoms == 11);
+    CHECK(res.NumBonds == 11);
   }
   {
     MCSParameters p;
@@ -1660,8 +1470,8 @@ void testNaphthalenes() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 10);
-    TEST_ASSERT(res.NumBonds == 11);
+    CHECK(res.NumAtoms == 10);
+    CHECK(res.NumBonds == 11);
   }
   {
     MCSParameters p;
@@ -1672,15 +1482,15 @@ void testNaphthalenes() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 10);
-    TEST_ASSERT(res.NumBonds == 11);
+    CHECK(res.NumAtoms == 10);
+    CHECK(res.NumBonds == 11);
   }
   // add cyclodecapentaene: then we'll get the envelope
   // unless we specify MatchFusedRingsStrict
   char cyclodecapentaene[] = "Cc1ccccccccc1";
   {
     auto m = SmilesToMol(cyclodecapentaene);
-    TEST_ASSERT(m);
+    REQUIRE(m);
     mols.emplace_back(m);
   }
   {
@@ -1691,8 +1501,8 @@ void testNaphthalenes() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 11);
-    TEST_ASSERT(res.NumBonds == 11);
+    CHECK(res.NumAtoms == 11);
+    CHECK(res.NumBonds == 11);
   }
   {
     MCSParameters p;
@@ -1703,8 +1513,8 @@ void testNaphthalenes() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 11);
-    TEST_ASSERT(res.NumBonds == 11);
+    CHECK(res.NumAtoms == 11);
+    CHECK(res.NumBonds == 11);
   }
   {
     MCSParameters p;
@@ -1715,27 +1525,20 @@ void testNaphthalenes() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 2);
-    TEST_ASSERT(res.NumBonds == 1);
+    CHECK(res.NumAtoms == 2);
+    CHECK(res.NumBonds == 1);
   }
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testBicycles() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing bicycles with different substitution "
-                          "patterns"
-                       << std::endl;
 
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {"CC1CCCC2CCCC12", "CC1CCC2CC12", "C1C(C)CC2CC12"};
 
   for (auto &i : smi) {
     auto m = SmilesToMol(getSmilesOnly(i));
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
     mols.emplace_back(m);
   }
@@ -1747,8 +1550,8 @@ void testBicycles() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 7);
-    TEST_ASSERT(res.NumBonds == 7);
+    CHECK(res.NumAtoms == 7);
+    CHECK(res.NumBonds == 7);
   }
   {
     MCSParameters p;
@@ -1759,8 +1562,8 @@ void testBicycles() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 5);
-    TEST_ASSERT(res.NumBonds == 5);
+    CHECK(res.NumAtoms == 5);
+    CHECK(res.NumBonds == 5);
   }
   {
     MCSParameters p;
@@ -1771,20 +1574,13 @@ void testBicycles() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 5);
-    TEST_ASSERT(res.NumBonds == 5);
+    CHECK(res.NumAtoms == 5);
+    CHECK(res.NumBonds == 5);
   }
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testBicyclesTricycles() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing bicycles and tricycles with "
-                          "different substitution patterns"
-                       << std::endl;
 
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {"CC1CCCC2CCCC12", "C1C(C)CCC2CCCC12",
@@ -1792,7 +1588,7 @@ void testBicyclesTricycles() {
 
   for (auto &i : smi) {
     auto m = SmilesToMol(getSmilesOnly(i));
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
     mols.emplace_back(m);
   }
@@ -1804,8 +1600,8 @@ void testBicyclesTricycles() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 10);
-    TEST_ASSERT(res.NumBonds == 10);
+    CHECK(res.NumAtoms == 10);
+    CHECK(res.NumBonds == 10);
   }
   {
     MCSParameters p;
@@ -1816,8 +1612,8 @@ void testBicyclesTricycles() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 9);
-    TEST_ASSERT(res.NumBonds == 10);
+    CHECK(res.NumAtoms == 9);
+    CHECK(res.NumBonds == 10);
   }
   {
     MCSParameters p;
@@ -1828,18 +1624,13 @@ void testBicyclesTricycles() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 9);
-    TEST_ASSERT(res.NumBonds == 10);
+    CHECK(res.NumAtoms == 9);
+    CHECK(res.NumBonds == 10);
   }
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void test_p38() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing p38 ligands" << std::endl;
 
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {"C1COCCC1Nc1ncc2cc(Cc3c(F)cccc3)c(=O)n(C)c2n1",
@@ -1847,7 +1638,7 @@ void test_p38() {
 
   for (auto &i : smi) {
     auto m = SmilesToMol(getSmilesOnly(i));
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
     mols.emplace_back(m);
   }
@@ -1857,8 +1648,8 @@ void test_p38() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 19);
-    TEST_ASSERT(res.NumBonds == 21);
+    CHECK(res.NumAtoms == 19);
+    CHECK(res.NumBonds == 21);
   }
   {
     MCSResult res =
@@ -1868,8 +1659,8 @@ void test_p38() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 19);
-    TEST_ASSERT(res.NumBonds == 21);
+    CHECK(res.NumAtoms == 19);
+    CHECK(res.NumBonds == 21);
   }
   {
     MCSResult res =
@@ -1879,18 +1670,13 @@ void test_p38() {
     //           << res.SmartsString << " " << res.NumAtoms
     //           << " atoms, " << res.NumBonds << " bonds\n"
     //           << std::endl;
-    TEST_ASSERT(res.NumAtoms == 19);
-    TEST_ASSERT(res.NumBonds == 21);
+    CHECK(res.NumAtoms == 19);
+    CHECK(res.NumBonds == 21);
   }
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testGithub2714() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github #2714" << std::endl;
 
   {
     std::vector<ROMOL_SPTR> mols;
@@ -1898,7 +1684,7 @@ void testGithub2714() {
 
     for (auto &i : smi) {
       auto m = SmilesToMol(getSmilesOnly(i));
-      TEST_ASSERT(m);
+      REQUIRE(m);
 
       mols.emplace_back(m);
     }
@@ -1910,19 +1696,14 @@ void testGithub2714() {
     // std::cerr << "MCS: " << res.SmartsString << " " << res.NumAtoms
     //          << " atoms, " << res.NumBonds << " bonds\n"
     //          << std::endl;
-    TEST_ASSERT(res.NumAtoms == 2);
-    TEST_ASSERT(res.NumBonds == 1);
-    TEST_ASSERT(res.SmartsString == "[#6&!R]-&!@[#6&R]");
+    CHECK(res.NumAtoms == 2);
+    CHECK(res.NumBonds == 1);
+    CHECK(res.SmartsString == "[#6&!R]-&!@[#6&R]");
   }
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testGitHub2731_comment546175466() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing Github #2731 comment 546175466" << std::endl;
 
   {
     std::vector<ROMOL_SPTR> mols;
@@ -1931,7 +1712,7 @@ void testGitHub2731_comment546175466() {
 
     for (auto &i : smi) {
       auto m = SmilesToMol(getSmilesOnly(i));
-      TEST_ASSERT(m);
+      REQUIRE(m);
 
       mols.emplace_back(m);
     }
@@ -1942,10 +1723,9 @@ void testGitHub2731_comment546175466() {
       // std::cerr << "MCS: " << res.SmartsString << " " << res.NumAtoms
       //          << " atoms, " << res.NumBonds << " bonds\n"
       //          << std::endl;
-      TEST_ASSERT(res.NumAtoms == 13);
-      TEST_ASSERT(res.NumBonds == 14);
-      TEST_ASSERT(
-          res.SmartsString ==
+      CHECK(res.NumAtoms == 13);
+      CHECK(res.NumBonds == 14);
+      CHECK(res.SmartsString ==
           "[#6;r6,!R1]1:&@[#6;r6,!R1]:&@[#6]2:&@[#6;r6,!R1]:&@[#6](:&@[#6]:&@[#6]):&@[#6](:&@[#7;r6,!R1]:&@[#6]:&@2:&@[#6;r6,!R1]:&@[#6;r6,!R1]:&@1):&@[#6]");
     }
     {
@@ -1956,10 +1736,9 @@ void testGitHub2731_comment546175466() {
       // std::cerr << "MCS: " << res.SmartsString << " " << res.NumAtoms
       //          << " atoms, " << res.NumBonds << " bonds\n"
       //          << std::endl;
-      TEST_ASSERT(res.NumAtoms == 10);
-      TEST_ASSERT(res.NumBonds == 11);
-      TEST_ASSERT(
-          res.SmartsString ==
+      CHECK(res.NumAtoms == 10);
+      CHECK(res.NumBonds == 11);
+      CHECK(res.SmartsString ==
           "[#6;r6,!R1]1:&@[#6;r6,!R1]:&@[#6]2:&@[#6;r6,!R1]:&@[#6]:&@[#6]:&@[#7;r6,!R1]:&@[#6]:&@2:&@[#6;r6,!R1]:&@[#6;r6,!R1]:&@1");
     }
   }
@@ -1969,7 +1748,7 @@ void testGitHub2731_comment546175466() {
 
     for (auto &i : smi) {
       auto m = SmilesToMol(getSmilesOnly(i));
-      TEST_ASSERT(m);
+      REQUIRE(m);
 
       mols.emplace_back(m);
     }
@@ -1979,9 +1758,9 @@ void testGitHub2731_comment546175466() {
       // std::cerr << "MCS: " << res.SmartsString << " " << res.NumAtoms
       //          << " atoms, " << res.NumBonds << " bonds\n"
       //          << std::endl;
-      TEST_ASSERT(res.NumAtoms == 10);
-      TEST_ASSERT(res.NumBonds == 11);
-      TEST_ASSERT(res.SmartsString ==
+      CHECK(res.NumAtoms == 10);
+      CHECK(res.NumBonds == 11);
+      CHECK(res.SmartsString ==
                   "[#6]1-[#6]-[#6]-[#6]-[#6]2-[#6]-1-[#6]-[#6]-[#6]-[#6]-2");
     }
     {
@@ -1991,9 +1770,9 @@ void testGitHub2731_comment546175466() {
       // std::cerr << "MCS: " << res.SmartsString << " " << res.NumAtoms
       //          << " atoms, " << res.NumBonds << " bonds\n"
       //          << std::endl;
-      TEST_ASSERT(res.NumAtoms == 10);
-      TEST_ASSERT(res.NumBonds == 10);
-      TEST_ASSERT(res.SmartsString ==
+      CHECK(res.NumAtoms == 10);
+      CHECK(res.NumBonds == 10);
+      CHECK(res.SmartsString ==
                   "[#6](-[#6]-[#6])(-[#6])-[#6]1-[#6]-[#6]-[#6]-[#6]-[#6]-1");
     }
     {
@@ -2003,29 +1782,23 @@ void testGitHub2731_comment546175466() {
       // std::cerr << "MCS: " << res.SmartsString << " " << res.NumAtoms
       //          << " atoms, " << res.NumBonds << " bonds\n"
       //          << std::endl;
-      TEST_ASSERT(res.NumAtoms == 10);
-      TEST_ASSERT(res.NumBonds == 9);
-      TEST_ASSERT(
-          res.SmartsString ==
+      CHECK(res.NumAtoms == 10);
+      CHECK(res.NumBonds == 9);
+      CHECK(res.SmartsString ==
           "[#6](-&@[#6]-&@[#6])(-&@[#6])-&@[#6](-&@[#6]-&@[#6]-&@[#6])-&@[#6]-&@[#6]");
     }
   }
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testQueryMolVsSmarts() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Testing QueryMol vs SmartsString" << std::endl;
 
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {"C1CCC2CCCCC12", "C12CC1C1C3CCCC3CCC12"};
 
   for (auto &i : smi) {
     auto m = SmilesToMol(getSmilesOnly(i));
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
     mols.emplace_back(m);
   }
@@ -2035,35 +1808,30 @@ void testQueryMolVsSmarts() {
   // std::cerr << "MCS: " << res.SmartsString << " " << res.NumAtoms
   //          << " atoms, " << res.NumBonds << " bonds\n"
   //          << std::endl;
-  TEST_ASSERT(res.NumAtoms == 9);
-  TEST_ASSERT(res.NumBonds == 10);
+  CHECK(res.NumAtoms == 9);
+  CHECK(res.NumBonds == 10);
   ROMOL_SPTR smartsMol(SmartsToMol(res.SmartsString));
   std::vector<MatchVectType> matchVectFromQueryMol;
   std::vector<MatchVectType> matchVectFromSmartsMol;
-  TEST_ASSERT(SubstructMatch(*mols[0], *res.QueryMol, matchVectFromQueryMol) ==
+  CHECK(SubstructMatch(*mols[0], *res.QueryMol, matchVectFromQueryMol) ==
               1);
-  TEST_ASSERT(SubstructMatch(*mols[0], *smartsMol, matchVectFromSmartsMol) ==
+  CHECK(SubstructMatch(*mols[0], *smartsMol, matchVectFromSmartsMol) ==
               1);
-  TEST_ASSERT(SubstructMatch(*mols[1], *res.QueryMol, matchVectFromQueryMol) ==
+  CHECK(SubstructMatch(*mols[1], *res.QueryMol, matchVectFromQueryMol) ==
               1);
-  TEST_ASSERT(SubstructMatch(*mols[1], *smartsMol, matchVectFromSmartsMol) ==
+  CHECK(SubstructMatch(*mols[1], *smartsMol, matchVectFromSmartsMol) ==
               1);
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testCompareNonExistent() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "testAtomCompareNonExistent" << std::endl;
 
   std::vector<ROMOL_SPTR> mols;
   const char *smi[] = {"C", "CC"};
 
   for (auto &i : smi) {
     auto m = SmilesToMol(getSmilesOnly(i));
-    TEST_ASSERT(m);
+    REQUIRE(m);
 
     mols.emplace_back(m);
   }
@@ -2073,10 +1841,9 @@ void testCompareNonExistent() {
     try {
       p.setMCSAtomTyperFromEnum(static_cast<AtomComparator>(99));
     } catch (const std::runtime_error &e) {
-      BOOST_LOG(rdInfoLog) << e.what() << std::endl;
       hasThrown = true;
     }
-    TEST_ASSERT(hasThrown);
+    CHECK(hasThrown);
   }
   {
     MCSParameters p;
@@ -2084,10 +1851,9 @@ void testCompareNonExistent() {
     try {
       p.setMCSAtomTyperFromConstChar("hello");
     } catch (const std::runtime_error &e) {
-      BOOST_LOG(rdInfoLog) << e.what() << std::endl;
       hasThrown = true;
     }
-    TEST_ASSERT(!hasThrown);
+    CHECK(!hasThrown);
   }
   {
     MCSParameters p;
@@ -2095,10 +1861,9 @@ void testCompareNonExistent() {
     try {
       p.setMCSBondTyperFromEnum(static_cast<BondComparator>(99));
     } catch (const std::runtime_error &e) {
-      BOOST_LOG(rdInfoLog) << e.what() << std::endl;
       hasThrown = true;
     }
-    TEST_ASSERT(hasThrown);
+    CHECK(hasThrown);
   }
   {
     MCSParameters p;
@@ -2106,16 +1871,13 @@ void testCompareNonExistent() {
     try {
       p.setMCSBondTyperFromConstChar("hello");
     } catch (const std::runtime_error &e) {
-      BOOST_LOG(rdInfoLog) << e.what() << std::endl;
       hasThrown = true;
     }
-    TEST_ASSERT(!hasThrown);
+    CHECK(!hasThrown);
   }
 }
 
 void testGitHub3095() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "testGitHub3095" << std::endl;
 
   {
     std::vector<ROMOL_SPTR> mols;
@@ -2123,15 +1885,15 @@ void testGitHub3095() {
 
     for (auto &i : smi) {
       auto m = SmilesToMol(getSmilesOnly(i));
-      TEST_ASSERT(m);
+      REQUIRE(m);
 
       mols.emplace_back(m);
     }
     MCSParameters p;
     MCSResult res = findMCS(mols, &p);
-    TEST_ASSERT(res.NumAtoms == 1);
-    TEST_ASSERT(res.NumBonds == 0);
-    TEST_ASSERT(res.SmartsString == "[#6]");
+    CHECK(res.NumAtoms == 1);
+    CHECK(res.NumBonds == 0);
+    CHECK(res.SmartsString == "[#6]");
   }
   {
     std::vector<ROMOL_SPTR> mols;
@@ -2139,7 +1901,7 @@ void testGitHub3095() {
 
     for (auto &i : smi) {
       auto m = SmilesToMol(getSmilesOnly(i));
-      TEST_ASSERT(m);
+      REQUIRE(m);
 
       mols.emplace_back(m);
     }
@@ -2147,17 +1909,17 @@ void testGitHub3095() {
       MCSParameters p;
       p.AtomCompareParameters.RingMatchesRingOnly = true;
       MCSResult res = findMCS(mols, &p);
-      TEST_ASSERT(res.NumAtoms == 0);
-      TEST_ASSERT(res.NumBonds == 0);
-      TEST_ASSERT(res.SmartsString.empty());
+      CHECK(res.NumAtoms == 0);
+      CHECK(res.NumBonds == 0);
+      CHECK(res.SmartsString.empty());
     }
     {
       MCSParameters p;
       p.BondCompareParameters.RingMatchesRingOnly = true;
       MCSResult res = findMCS(mols, &p);
-      TEST_ASSERT(res.NumAtoms == 1);
-      TEST_ASSERT(res.NumBonds == 0);
-      TEST_ASSERT(res.SmartsString == "[#6]");
+      CHECK(res.NumAtoms == 1);
+      CHECK(res.NumBonds == 0);
+      CHECK(res.SmartsString == "[#6]");
     }
   }
   {
@@ -2166,7 +1928,7 @@ void testGitHub3095() {
 
     for (auto &i : smi) {
       auto m = SmilesToMol(getSmilesOnly(i));
-      TEST_ASSERT(m);
+      REQUIRE(m);
 
       mols.emplace_back(m);
     }
@@ -2174,9 +1936,9 @@ void testGitHub3095() {
       MCSParameters p;
       p.BondCompareParameters.CompleteRingsOnly = true;
       MCSResult res = findMCS(mols, &p);
-      TEST_ASSERT(res.NumAtoms == 0);
-      TEST_ASSERT(res.NumBonds == 0);
-      TEST_ASSERT(res.SmartsString.empty());
+      CHECK(res.NumAtoms == 0);
+      CHECK(res.NumBonds == 0);
+      CHECK(res.SmartsString.empty());
     }
   }
   {
@@ -2185,7 +1947,7 @@ void testGitHub3095() {
 
     for (auto &i : smi) {
       auto m = SmilesToMol(getSmilesOnly(i));
-      TEST_ASSERT(m);
+      REQUIRE(m);
 
       mols.emplace_back(m);
     }
@@ -2195,20 +1957,15 @@ void testGitHub3095() {
       p.BondCompareParameters.RingMatchesRingOnly = true;
       p.BondCompareParameters.CompleteRingsOnly = true;
       MCSResult res = findMCS(mols, &p);
-      TEST_ASSERT(res.NumAtoms == 1);
-      TEST_ASSERT(res.NumBonds == 0);
-      TEST_ASSERT(res.SmartsString == "[#6&!R]");
+      CHECK(res.NumAtoms == 1);
+      CHECK(res.NumBonds == 0);
+      CHECK(res.SmartsString == "[#6&!R]");
     }
   }
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testGitHub3458() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "testGitHub3458" << std::endl;
 
   {
     std::vector<ROMOL_SPTR> mols;
@@ -2226,7 +1983,7 @@ void testGitHub3458() {
 
     for (auto &i : smi) {
       auto m = SmilesToMol(getSmilesOnly(i));
-      TEST_ASSERT(m);
+      REQUIRE(m);
 
       mols.emplace_back(m);
     }
@@ -2236,10 +1993,9 @@ void testGitHub3458() {
       p.BondCompareParameters.RingMatchesRingOnly = true;
       p.Threshold = 0.8;
       MCSResult res = findMCS(mols, &p);
-      TEST_ASSERT(res.NumAtoms == 17);
-      TEST_ASSERT(res.NumBonds == 18);
-      TEST_ASSERT(
-          res.SmartsString ==
+      CHECK(res.NumAtoms == 17);
+      CHECK(res.NumBonds == 18);
+      CHECK(res.SmartsString ==
           "[#6&R]:&@[#6&R]:&@[#6]1:&@[#6](-&!@[#7&!R]-&!@[#6]2:&@[#6]:&@[#6]:&@[#6]:&@[#6](:&@[#6]:&@2)-&!@[#35&!R]):&@[#7]:&@[#6]:&@[#7]:&@[#6]:&@1:&@[#6&R]");
     }
     {
@@ -2248,22 +2004,16 @@ void testGitHub3458() {
       p.BondCompareParameters.RingMatchesRingOnly = true;
       p.Threshold = 1.0;
       MCSResult res = findMCS(mols, &p);
-      TEST_ASSERT(res.NumAtoms == 15);
-      TEST_ASSERT(res.NumBonds == 15);
-      TEST_ASSERT(
-          res.SmartsString ==
+      CHECK(res.NumAtoms == 15);
+      CHECK(res.NumBonds == 15);
+      CHECK(res.SmartsString ==
           "[#6&R]:&@[#6&R]:&@[#6&R](:&@[#6&R]-&!@[#7&!R]-&!@[#6]1:&@[#6]:&@[#6]:&@[#6]:&@[#6]:&@[#6]:&@1):&@[#6&R](:&@[#7&R]:&@[#6&R]):&@[#6&R]");
     }
   }
 
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testGitHub3693() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "testGitHub3693" << std::endl;
 
   {
     std::vector<ROMOL_SPTR> mols = {
@@ -2273,9 +2023,9 @@ void testGitHub3693() {
     {
       MCSParameters p;
       MCSResult res = findMCS(mols, &p);
-      TEST_ASSERT(res.NumAtoms == 17);
-      TEST_ASSERT(res.NumBonds == 18);
-      TEST_ASSERT(res.SmartsString ==
+      CHECK(res.NumAtoms == 17);
+      CHECK(res.NumBonds == 18);
+      CHECK(res.SmartsString ==
                   "[#7]-,:[#6]:[#6](:[#6]:[#6](:[#6])-[#8])-[#6]1:[#6]:[#6]:[#"
                   "6]2:[#6](:[#6]:1):[#6]:[#6]:[#6]:[#6]:2");
     }
@@ -2283,9 +2033,9 @@ void testGitHub3693() {
       MCSParameters p;
       p.BondCompareParameters.CompleteRingsOnly = true;
       MCSResult res = findMCS(mols, &p);
-      TEST_ASSERT(res.NumAtoms == 11);
-      TEST_ASSERT(res.NumBonds == 12);
-      TEST_ASSERT(res.SmartsString ==
+      CHECK(res.NumAtoms == 11);
+      CHECK(res.NumBonds == 12);
+      CHECK(res.SmartsString ==
                   "[#6]-&!@[#6]1:&@[#6]:&@[#6]:&@[#6]2:&@[#6](:&@[#6]:&@1):&@[#"
                   "6]:&@[#6]:&@[#6]:&@[#6]:&@2");
     }
@@ -2293,10 +2043,9 @@ void testGitHub3693() {
       MCSParameters p;
       p.AtomCompareParameters.CompleteRingsOnly = true;
       MCSResult res = findMCS(mols, &p);
-      TEST_ASSERT(res.NumAtoms == 10);
-      TEST_ASSERT(res.NumBonds == 11);
-      TEST_ASSERT(
-          res.SmartsString ==
+      CHECK(res.NumAtoms == 10);
+      CHECK(res.NumBonds == 11);
+      CHECK(res.SmartsString ==
           "[#6]1:&@[#6]:&@[#6]:&@[#6]2:&@[#6](:&@[#6]:&@1):&@[#6]:&@[#6]:&@[#6]:&@[#6]:&@2");
     }
     {
@@ -2304,10 +2053,9 @@ void testGitHub3693() {
       p.AtomCompareParameters.CompleteRingsOnly = true;
       p.BondCompareParameters.CompleteRingsOnly = true;
       MCSResult res = findMCS(mols, &p);
-      TEST_ASSERT(res.NumAtoms == 10);
-      TEST_ASSERT(res.NumBonds == 11);
-      TEST_ASSERT(
-          res.SmartsString ==
+      CHECK(res.NumAtoms == 10);
+      CHECK(res.NumBonds == 11);
+      CHECK(res.SmartsString ==
           "[#6]1:&@[#6]:&@[#6]:&@[#6]2:&@[#6](:&@[#6]:&@1):&@[#6]:&@[#6]:&@[#6]:&@[#6]:&@2");
     }
     {
@@ -2316,21 +2064,15 @@ void testGitHub3693() {
       // this will automatically be set to true
       p.BondCompareParameters.CompleteRingsOnly = false;
       MCSResult res = findMCS(mols, &p);
-      TEST_ASSERT(res.NumAtoms == 10);
-      TEST_ASSERT(res.NumBonds == 11);
-      TEST_ASSERT(
-          res.SmartsString ==
+      CHECK(res.NumAtoms == 10);
+      CHECK(res.NumBonds == 11);
+      CHECK(res.SmartsString ==
           "[#6]1:&@[#6]:&@[#6]:&@[#6]2:&@[#6](:&@[#6]:&@1):&@[#6]:&@[#6]:&@[#6]:&@[#6]:&@2");
     }
   }
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testGitHub3886() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "testGitHub3886" << std::endl;
 
   std::vector<ROMOL_SPTR> mols = {"c1cccnc1"_smiles, "Fc1ccccc1"_smiles};
 
@@ -2340,31 +2082,22 @@ void testGitHub3886() {
   rdWarningLog->SetTee(captureLog);
   MCSResult res = findMCS(mols, &p);
   rdWarningLog->ClearTee();
-  TEST_ASSERT(captureLog.str().find("The provided InitialSeed is not an MCS") !=
+  CHECK(captureLog.str().find("The provided InitialSeed is not an MCS") !=
               std::string::npos);
-  TEST_ASSERT(res.NumAtoms == 5);
-  TEST_ASSERT(res.NumBonds == 4);
-  TEST_ASSERT(res.SmartsString == "[#6](:[#6]:[#6]:[#6]):[#6]");
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
+  CHECK(res.NumAtoms == 5);
+  CHECK(res.NumBonds == 4);
+  CHECK(res.SmartsString == "[#6](:[#6]:[#6]:[#6]):[#6]");
 }
 
 void testAtomCompareCompleteRingsOnly() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "When AtomCompareParameters.CompleteRingsOnly is true single atoms "
-         "which are part of a ring in one of the molecules should not be "
-         "included in MCS"
-      << std::endl;
   std::vector<ROMOL_SPTR> mols = {"C1CCCC1C"_smiles, "C1CCCC1C1CCCCC1"_smiles};
   {
     MCSParameters p;
     p.AtomCompareParameters.CompleteRingsOnly = true;
     MCSResult res = findMCS(mols, &p);
-    TEST_ASSERT(res.NumAtoms == 5);
-    TEST_ASSERT(res.NumBonds == 5);
-    TEST_ASSERT(res.SmartsString == "[#6]1-&@[#6]-&@[#6]-&@[#6]-&@[#6]-&@1");
+    CHECK(res.NumAtoms == 5);
+    CHECK(res.NumBonds == 5);
+    CHECK(res.SmartsString == "[#6]1-&@[#6]-&@[#6]-&@[#6]-&@[#6]-&@1");
   }
   {
     MCSParameters p;
@@ -2372,65 +2105,56 @@ void testAtomCompareCompleteRingsOnly() {
     // this will automatically be set to true
     p.AtomCompareParameters.RingMatchesRingOnly = false;
     MCSResult res = findMCS(mols, &p);
-    TEST_ASSERT(res.NumAtoms == 5);
-    TEST_ASSERT(res.NumBonds == 5);
-    TEST_ASSERT(res.SmartsString == "[#6]1-&@[#6]-&@[#6]-&@[#6]-&@[#6]-&@1");
+    CHECK(res.NumAtoms == 5);
+    CHECK(res.NumBonds == 5);
+    CHECK(res.SmartsString == "[#6]1-&@[#6]-&@[#6]-&@[#6]-&@[#6]-&@1");
   }
-  BOOST_LOG(rdInfoLog) << "============================================"
-                       << std::endl;
-  BOOST_LOG(rdInfoLog) << "\tdone" << std::endl;
 }
 
 void testGitHub4498() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "GitHub Issue #4498: FindMCS may leave mols with "
-                          "fake (empty) ring info"
-                       << std::endl;
   {
     // Test with rings
     std::vector<ROMOL_SPTR> mols = {"NC1=CC(N)=C(N)C=C1"_smiles,
                                     "NC1=CC(N)=C(N)C=C1"_smiles};
 
-    TEST_ASSERT(mols[0]);
-    TEST_ASSERT(mols[1]);
+    CHECK(mols[0]);
+    CHECK(mols[1]);
 
     mols[1]->getRingInfo()->reset();
-    TEST_ASSERT(mols[0]->getRingInfo()->isInitialized() == true);
-    TEST_ASSERT(mols[1]->getRingInfo()->isInitialized() == false);
+    CHECK(mols[0]->getRingInfo()->isInitialized() == true);
+    CHECK(mols[1]->getRingInfo()->isInitialized() == false);
 
     MCSResult res = findMCS(mols);
-    TEST_ASSERT(res.NumAtoms == 9);
+    CHECK(res.NumAtoms == 9);
 
-    TEST_ASSERT(mols[0]->getRingInfo()->isInitialized() == true);
-    TEST_ASSERT(mols[0]->getRingInfo()->numRings() == 1);
+    CHECK(mols[0]->getRingInfo()->isInitialized() == true);
+    CHECK(mols[0]->getRingInfo()->numRings() == 1);
 
-    TEST_ASSERT(mols[1]->getRingInfo()->isInitialized() == false);
+    CHECK(mols[1]->getRingInfo()->isInitialized() == false);
   }
   {
     // Test without rings
     std::vector<ROMOL_SPTR> mols = {"NC=CC(N)=C(N)C=C"_smiles,
                                     "NC=CC(N)=C(N)C=C"_smiles};
 
-    TEST_ASSERT(mols[0]);
-    TEST_ASSERT(mols[1]);
+    CHECK(mols[0]);
+    CHECK(mols[1]);
 
     mols[1]->getRingInfo()->reset();
-    TEST_ASSERT(mols[0]->getRingInfo()->isInitialized() == true);
-    TEST_ASSERT(mols[1]->getRingInfo()->isInitialized() == false);
+    CHECK(mols[0]->getRingInfo()->isInitialized() == true);
+    CHECK(mols[1]->getRingInfo()->isInitialized() == false);
 
     MCSResult res = findMCS(mols);
-    TEST_ASSERT(res.NumAtoms == 9);
+    CHECK(res.NumAtoms == 9);
 
-    TEST_ASSERT(mols[0]->getRingInfo()->isInitialized() == true);
-    TEST_ASSERT(mols[0]->getRingInfo()->numRings() == 0);
+    CHECK(mols[0]->getRingInfo()->isInitialized() == true);
+    CHECK(mols[0]->getRingInfo()->numRings() == 0);
 
-    TEST_ASSERT(mols[1]->getRingInfo()->isInitialized() == false);
+    CHECK(mols[1]->getRingInfo()->isInitialized() == false);
   }
 }
 
 void testBondStereo() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "FindMCS should check bond stereo" << std::endl;
   {
     std::vector<ROMOL_SPTR> mols = {"CC\\C=C/CC"_smiles, "CC\\C=C\\CC"_smiles};
 
@@ -2440,17 +2164,17 @@ void testBondStereo() {
     std::cout << "MCS MatchStereo false : " << mcs_resf.SmartsString << " "
               << mcs_resf.NumAtoms << " atoms, " << mcs_resf.NumBonds
               << " bonds\n";
-    TEST_ASSERT(mcs_resf.NumAtoms == 6);
-    TEST_ASSERT(mcs_resf.NumBonds == 5);
+    CHECK(mcs_resf.NumAtoms == 6);
+    CHECK(mcs_resf.NumBonds == 5);
 
     p.BondCompareParameters.MatchStereo = true;
     MCSResult mcs_rest = findMCS(mols, &p);
     std::cout << "MCS MatchStereo true  : " << mcs_rest.SmartsString << " "
               << mcs_rest.NumAtoms << " atoms, " << mcs_rest.NumBonds
               << " bonds\n";
-    TEST_ASSERT(mcs_rest.NumAtoms == 3);
-    TEST_ASSERT(mcs_rest.NumBonds == 2);
-    TEST_ASSERT(mcs_resf.SmartsString != mcs_rest.SmartsString);
+    CHECK(mcs_rest.NumAtoms == 3);
+    CHECK(mcs_rest.NumBonds == 2);
+    CHECK(mcs_resf.SmartsString != mcs_rest.SmartsString);
   }
   {
     std::vector<ROMOL_SPTR> mols = {"CC\\C=C/CC"_smiles, "CCC=CCC"_smiles};
@@ -2460,17 +2184,17 @@ void testBondStereo() {
     std::cout << "MCS MatchStereo false : " << mcs_resf.SmartsString << " "
               << mcs_resf.NumAtoms << " atoms, " << mcs_resf.NumBonds
               << " bonds\n";
-    TEST_ASSERT(mcs_resf.NumAtoms == 6);
-    TEST_ASSERT(mcs_resf.NumBonds == 5);
+    CHECK(mcs_resf.NumAtoms == 6);
+    CHECK(mcs_resf.NumBonds == 5);
 
     p.BondCompareParameters.MatchStereo = true;
     MCSResult mcs_rest = findMCS(mols, &p);
     std::cout << "MCS MatchStereo true  : " << mcs_rest.SmartsString << " "
               << mcs_rest.NumAtoms << " atoms, " << mcs_rest.NumBonds
               << " bonds\n";
-    TEST_ASSERT(mcs_rest.NumAtoms == 3);
-    TEST_ASSERT(mcs_rest.NumBonds == 2);
-    TEST_ASSERT(mcs_resf.SmartsString != mcs_rest.SmartsString);
+    CHECK(mcs_rest.NumAtoms == 3);
+    CHECK(mcs_rest.NumBonds == 2);
+    CHECK(mcs_resf.SmartsString != mcs_rest.SmartsString);
   }
   {
     std::vector<ROMOL_SPTR> mols = {"CCC=CCC"_smiles, "CCC=CCC"_smiles};
@@ -2480,24 +2204,21 @@ void testBondStereo() {
     std::cout << "MCS MatchStereo false : " << mcs_resf.SmartsString << " "
               << mcs_resf.NumAtoms << " atoms, " << mcs_resf.NumBonds
               << " bonds\n";
-    TEST_ASSERT(mcs_resf.NumAtoms == 6);
-    TEST_ASSERT(mcs_resf.NumBonds == 5);
+    CHECK(mcs_resf.NumAtoms == 6);
+    CHECK(mcs_resf.NumBonds == 5);
 
     p.BondCompareParameters.MatchStereo = true;
     MCSResult mcs_rest = findMCS(mols, &p);
     std::cout << "MCS MatchStereo true  : " << mcs_rest.SmartsString << " "
               << mcs_rest.NumAtoms << " atoms, " << mcs_rest.NumBonds
               << " bonds\n";
-    TEST_ASSERT(mcs_rest.NumAtoms == 6);
-    TEST_ASSERT(mcs_rest.NumBonds == 5);
-    TEST_ASSERT(mcs_resf.SmartsString == mcs_rest.SmartsString);
+    CHECK(mcs_rest.NumAtoms == 6);
+    CHECK(mcs_rest.NumBonds == 5);
+    CHECK(mcs_resf.SmartsString == mcs_rest.SmartsString);
   }
 }
 
 void testSlowCompleteRingsOnly() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "FindMCS should be more efficient when" << std::endl;
-  BOOST_LOG(rdInfoLog) << "CompleteRingsOnly is set" << std::endl;
   std::vector<ROMOL_SPTR> mols = {
       "CC(CC(C1CC2CCC(CC3CC(CC3C)C(C)(C)C)CC2C1)C1CCC(C)(C)CC1)C1CCCC1C"_smiles,
       "CC(CC(C1CC2CCC(CC3CC(CC3C)C(C)(C)C)CC2C1)C1CCC(C)(C)C1)C1CCCC1C"_smiles};
@@ -2513,14 +2234,12 @@ void testSlowCompleteRingsOnly() {
 #endif
   auto mcs = findMCS(mols, &p);
 
-  TEST_ASSERT(!mcs.Canceled);
-  TEST_ASSERT(mcs.NumAtoms == 31);
-  TEST_ASSERT(mcs.NumBonds == 34);
+  CHECK(!mcs.Canceled);
+  CHECK(mcs.NumAtoms == 31);
+  CHECK(mcs.NumBonds == 34);
 }
 
 void testCustomShouldAcceptMCS() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "Use custom ShouldAcceptMCS function" << std::endl;
   std::vector<ROMOL_SPTR> mols = {"OC(=O)CCc1c(C)ccc2ccccc12"_smiles,
                                   "c1(C)cc(cccc2)c2c(*)c1"_smiles};
   struct customMCSFunction {
@@ -2569,12 +2288,12 @@ void testCustomShouldAcceptMCS() {
       for (const auto &bondIdxPair : bondIdxMatch) {
         const auto queryBond = query.getBondWithIdx(bondIdxPair.first);
         const auto targetBond = target.getBondWithIdx(bondIdxPair.second);
-        TEST_ASSERT(queryBond);
-        TEST_ASSERT(targetBond);
-        TEST_ASSERT(queryAtomIndices.test(queryBond->getBeginAtomIdx()));
-        TEST_ASSERT(queryAtomIndices.test(queryBond->getEndAtomIdx()));
-        TEST_ASSERT(targetAtomIndices.test(targetBond->getBeginAtomIdx()));
-        TEST_ASSERT(targetAtomIndices.test(targetBond->getEndAtomIdx()));
+        REQUIRE(queryBond);
+        REQUIRE(targetBond);
+        CHECK(queryAtomIndices.test(queryBond->getBeginAtomIdx()));
+        CHECK(queryAtomIndices.test(queryBond->getEndAtomIdx()));
+        CHECK(targetAtomIndices.test(targetBond->getBeginAtomIdx()));
+        CHECK(targetAtomIndices.test(targetBond->getEndAtomIdx()));
       }
       return false;
     }
@@ -2589,32 +2308,27 @@ void testCustomShouldAcceptMCS() {
   p.BondCompareParameters.RingMatchesRingOnly = true;
   p.BondCompareParameters.CompleteRingsOnly = false;
   auto mcs = findMCS(mols, &p);
-  TEST_ASSERT(mcs.NumAtoms == 11);
-  TEST_ASSERT(mcs.NumBonds == 12);
-  TEST_ASSERT(
-      mcs.SmartsString ==
+  CHECK(mcs.NumAtoms == 11);
+  CHECK(mcs.NumBonds == 12);
+  CHECK(mcs.SmartsString ==
       "[#6]1:&@[#6]:&@[#6]2:&@[#6]:&@[#6]:&@[#6]:&@[#6]:&@[#6]:&@2:&@[#6](:&@[#6]:&@1)-&!@[#0,#6]");
 }
 
 void testGitHub5510() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "test GitHub issue #5510" << std::endl;
   {
     std::vector<ROMOL_SPTR> mols = {"C"_smiles, "O"_smiles, "N"_smiles};
     auto mcs = findMCS(mols);
-    TEST_ASSERT(mcs.NumAtoms == 0);
+    CHECK(mcs.NumAtoms == 0);
   }
   {
     std::vector<ROMOL_SPTR> mols = {"C"_smiles, "O"_smiles, "N"_smiles,
                                     "CCC"_smiles};
     auto mcs = findMCS(mols);
-    TEST_ASSERT(mcs.NumAtoms == 0);
+    CHECK(mcs.NumAtoms == 0);
   }
 }
 
 void testDegenerateMCS() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "test retrieving all degenerate MCSs" << std::endl;
   std::string para("CC1:C:C:C(N):C:C:1");
   std::string ortho("CC1:C:C:C:C:C:1N");
   {
@@ -2628,37 +2342,37 @@ void testDegenerateMCS() {
     };
     MCSParameters p;
     auto mcs1 = findMCS(mols1);
-    TEST_ASSERT(mcs1.NumAtoms == 8);
-    TEST_ASSERT(mcs1.NumBonds == 8);
-    TEST_ASSERT(!mcs1.SmartsString.empty());
-    TEST_ASSERT(mcs1.QueryMol);
+    CHECK(mcs1.NumAtoms == 8);
+    CHECK(mcs1.NumBonds == 8);
+    CHECK(!mcs1.SmartsString.empty());
+    CHECK(mcs1.QueryMol);
     auto mcs1Smiles = MolToSmiles(*ROMOL_SPTR(SmartsToMol(mcs1.SmartsString)));
-    TEST_ASSERT(mcs1Smiles == para);
-    TEST_ASSERT(mcs1.DegenerateSmartsQueryMolDict.empty());
+    CHECK(mcs1Smiles == para);
+    CHECK(mcs1.DegenerateSmartsQueryMolDict.empty());
     auto mcs2 = findMCS(mols2);
-    TEST_ASSERT(mcs2.NumAtoms == 8);
-    TEST_ASSERT(mcs2.NumBonds == 8);
-    TEST_ASSERT(!mcs2.SmartsString.empty());
-    TEST_ASSERT(mcs2.QueryMol);
+    CHECK(mcs2.NumAtoms == 8);
+    CHECK(mcs2.NumBonds == 8);
+    CHECK(!mcs2.SmartsString.empty());
+    CHECK(mcs2.QueryMol);
     auto mcs2Smiles = MolToSmiles(*ROMOL_SPTR(SmartsToMol(mcs2.SmartsString)));
-    TEST_ASSERT(mcs2Smiles == ortho);
-    TEST_ASSERT(mcs2.DegenerateSmartsQueryMolDict.empty());
-    TEST_ASSERT(mcs1Smiles != mcs2Smiles);
-    TEST_ASSERT(MolToSmiles(*mols1[0]) == MolToSmiles(*mols2[0]));
-    TEST_ASSERT(MolToSmiles(*mols1[1]) == MolToSmiles(*mols2[1]));
+    CHECK(mcs2Smiles == ortho);
+    CHECK(mcs2.DegenerateSmartsQueryMolDict.empty());
+    CHECK(mcs1Smiles != mcs2Smiles);
+    CHECK(MolToSmiles(*mols1[0]) == MolToSmiles(*mols2[0]));
+    CHECK(MolToSmiles(*mols1[1]) == MolToSmiles(*mols2[1]));
     p.StoreAll = true;
     mcs1 = findMCS(mols1, &p);
-    TEST_ASSERT(mcs1.NumAtoms == 8);
-    TEST_ASSERT(mcs1.NumBonds == 8);
-    TEST_ASSERT(mcs1.SmartsString.empty());
-    TEST_ASSERT(!mcs1.QueryMol);
-    TEST_ASSERT(mcs1.DegenerateSmartsQueryMolDict.size() == 2);
+    CHECK(mcs1.NumAtoms == 8);
+    CHECK(mcs1.NumBonds == 8);
+    CHECK(mcs1.SmartsString.empty());
+    CHECK(!mcs1.QueryMol);
+    CHECK(mcs1.DegenerateSmartsQueryMolDict.size() == 2);
     mcs2 = findMCS(mols2, &p);
-    TEST_ASSERT(mcs2.NumAtoms == 8);
-    TEST_ASSERT(mcs2.NumBonds == 8);
-    TEST_ASSERT(mcs2.SmartsString.empty());
-    TEST_ASSERT(!mcs2.QueryMol);
-    TEST_ASSERT(mcs2.DegenerateSmartsQueryMolDict.size() == 2);
+    CHECK(mcs2.NumAtoms == 8);
+    CHECK(mcs2.NumBonds == 8);
+    CHECK(mcs2.SmartsString.empty());
+    CHECK(!mcs2.QueryMol);
+    CHECK(mcs2.DegenerateSmartsQueryMolDict.size() == 2);
     auto smartsToCanonicalSmiles = [](const auto &pair) {
       return MolToSmiles(*ROMOL_SPTR(SmartsToMol(pair.first)));
     };
@@ -2672,8 +2386,8 @@ void testDegenerateMCS() {
                    mcs2.DegenerateSmartsQueryMolDict.end(),
                    std::inserter(degSmiles2, degSmiles2.end()),
                    smartsToCanonicalSmiles);
-    TEST_ASSERT(degSmiles1.size() == 2);
-    TEST_ASSERT(degSmiles1 == degSmiles2);
+    CHECK(degSmiles1.size() == 2);
+    CHECK(degSmiles1 == degSmiles2);
   }
   {
     std::vector<ROMOL_SPTR> mols = {
@@ -2682,29 +2396,27 @@ void testDegenerateMCS() {
     };
     MCSParameters p;
     auto mcs1 = findMCS(mols);
-    TEST_ASSERT(mcs1.NumAtoms == 8);
-    TEST_ASSERT(mcs1.NumBonds == 8);
-    TEST_ASSERT(mcs1.QueryMol);
-    TEST_ASSERT(!mcs1.SmartsString.empty());
-    TEST_ASSERT(MolToSmiles(*ROMOL_SPTR(SmartsToMol(mcs1.SmartsString))) ==
+    CHECK(mcs1.NumAtoms == 8);
+    CHECK(mcs1.NumBonds == 8);
+    CHECK(mcs1.QueryMol);
+    CHECK(!mcs1.SmartsString.empty());
+    CHECK(MolToSmiles(*ROMOL_SPTR(SmartsToMol(mcs1.SmartsString))) ==
                 para);
-    TEST_ASSERT(mcs1.DegenerateSmartsQueryMolDict.empty());
+    CHECK(mcs1.DegenerateSmartsQueryMolDict.empty());
     p.StoreAll = true;
     auto mcs2 = findMCS(mols, &p);
-    TEST_ASSERT(mcs2.NumAtoms == 8);
-    TEST_ASSERT(mcs2.NumBonds == 8);
-    TEST_ASSERT(!mcs2.QueryMol);
-    TEST_ASSERT(mcs2.SmartsString.empty());
-    TEST_ASSERT(mcs2.DegenerateSmartsQueryMolDict.size() == 1);
-    TEST_ASSERT(MolToSmiles(*ROMOL_SPTR(SmartsToMol(
+    CHECK(mcs2.NumAtoms == 8);
+    CHECK(mcs2.NumBonds == 8);
+    CHECK(!mcs2.QueryMol);
+    CHECK(mcs2.SmartsString.empty());
+    CHECK(mcs2.DegenerateSmartsQueryMolDict.size() == 1);
+    CHECK(MolToSmiles(*ROMOL_SPTR(SmartsToMol(
                     mcs2.DegenerateSmartsQueryMolDict.begin()->first))) ==
                 para);
   }
 }
 
 void testGitHub5411() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "test GitHub issue #5411" << std::endl;
   ROMOL_SPTR mola(
       SmilesToMol("[NH3+]CCCCn1c(SCCc2c[nH]c3ccccc23)nnc1-c1cccc2ccccc12"));
   ROMOL_SPTR molb(
@@ -2717,27 +2429,25 @@ void testGitHub5411() {
   std::vector<ROMOL_SPTR> mola_molb{mola, molb};
   std::vector<ROMOL_SPTR> molb_mola{molb, mola};
   auto mcs1 = findMCS(mola_molb, &p);
-  TEST_ASSERT(mcs1.NumAtoms == 31);
-  TEST_ASSERT(mcs1.NumBonds == 33);
-  TEST_ASSERT(mcs1.QueryMol);
-  TEST_ASSERT(mcs1.SmartsString == expectedSmarts);
+  CHECK(mcs1.NumAtoms == 31);
+  CHECK(mcs1.NumBonds == 33);
+  CHECK(mcs1.QueryMol);
+  CHECK(mcs1.SmartsString == expectedSmarts);
   auto mcs2 = findMCS(molb_mola, &p);
-  TEST_ASSERT(mcs2.NumAtoms == mcs1.NumAtoms);
-  TEST_ASSERT(mcs2.NumBonds == mcs1.NumBonds);
-  TEST_ASSERT(mcs2.QueryMol);
-  TEST_ASSERT(mcs2.SmartsString == mcs1.SmartsString);
+  CHECK(mcs2.NumAtoms == mcs1.NumAtoms);
+  CHECK(mcs2.NumBonds == mcs1.NumBonds);
+  CHECK(mcs2.QueryMol);
+  CHECK(mcs2.SmartsString == mcs1.SmartsString);
 }
 
 void testGitHub5440() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "test GitHub issue #5440" << std::endl;
   ROMOL_SPTR mola(
       SmilesToMol("c1cccc(c12)sc(C([O-])=O)c2CCCOc3cccc(c34)cccc4"));
   ROMOL_SPTR molb(
       SmilesToMol("c1cccc(c12)oc(C([O-])=O)c2CCCOc3cccc(c34)cccc4"));
-  TEST_ASSERT(mola->getNumAtoms() == 26 && mola->getNumBonds() == 29);
-  TEST_ASSERT(molb->getNumAtoms() == mola->getNumAtoms() &&
-              molb->getNumBonds() == mola->getNumBonds());
+  CHECK((mola->getNumAtoms() == 26 && mola->getNumBonds() == 29));
+  CHECK((molb->getNumAtoms() == mola->getNumAtoms() &&
+              molb->getNumBonds() == mola->getNumBonds()));
   std::string seed(
       "[#6&!R](=&!@[#8&!R])(-&!@[#8&!R])-&!@[#6&R]1:&@[#6&R](-&!@[#6&!R]-&!@[#6&!R]-&!@[#6&!R]-&!@[#8&!R]-&!@[#6&R]2:&@[#6&R]:&@[#6&R]:&@[#6&R]:&@[#6&R]:&@[#6&R]:&@2):&@[#6&R]2:&@[#6&R](:&@[#7,#8,#16;R]:&@1):&@[#6&R]:&@[#6&R]:&@[#6&R]:&@[#6&R]:&@2");
   MCSParameters p;
@@ -2750,42 +2460,40 @@ void testGitHub5440() {
   p.BondCompareParameters.MatchFusedRings = true;
   p.BondCompareParameters.MatchFusedRingsStrict = true;
   ROMOL_SPTR seedMol(SmartsToMol(seed));
-  TEST_ASSERT(!SubstructMatch(*mola, *seedMol).empty());
-  TEST_ASSERT(!SubstructMatch(*molb, *seedMol).empty());
+  CHECK(!SubstructMatch(*mola, *seedMol).empty());
+  CHECK(!SubstructMatch(*molb, *seedMol).empty());
   p.InitialSeed = seed;
   std::vector<ROMOL_SPTR> mola_molb{mola, molb};
   auto mcs1 = findMCS(mola_molb, &p);
-  TEST_ASSERT(mcs1.NumAtoms == 26);
-  TEST_ASSERT(mcs1.NumBonds == 29);
-  TEST_ASSERT(!SubstructMatch(*mola, *mcs1.QueryMol).empty());
-  TEST_ASSERT(SubstructMatch(*mola, *mcs1.QueryMol) ==
+  CHECK(mcs1.NumAtoms == 26);
+  CHECK(mcs1.NumBonds == 29);
+  CHECK(!SubstructMatch(*mola, *mcs1.QueryMol).empty());
+  CHECK(SubstructMatch(*mola, *mcs1.QueryMol) ==
               SubstructMatch(*molb, *mcs1.QueryMol));
   p.InitialSeed = "";
   auto mcs2 = findMCS(mola_molb, &p);
-  TEST_ASSERT(mcs2.NumAtoms == mcs1.NumAtoms);
-  TEST_ASSERT(mcs2.NumBonds == mcs1.NumBonds);
-  TEST_ASSERT(!SubstructMatch(*mola, *mcs2.QueryMol).empty());
-  TEST_ASSERT(SubstructMatch(*mola, *mcs2.QueryMol) ==
+  CHECK(mcs2.NumAtoms == mcs1.NumAtoms);
+  CHECK(mcs2.NumBonds == mcs1.NumBonds);
+  CHECK(!SubstructMatch(*mola, *mcs2.QueryMol).empty());
+  CHECK(SubstructMatch(*mola, *mcs2.QueryMol) ==
               SubstructMatch(*molb, *mcs2.QueryMol));
   p.InitialSeed = "AAAA";
   auto mcs3 = findMCS(mola_molb, &p);
-  TEST_ASSERT(mcs3.NumAtoms == mcs1.NumAtoms);
-  TEST_ASSERT(mcs3.NumBonds == mcs1.NumBonds);
-  TEST_ASSERT(!SubstructMatch(*mola, *mcs3.QueryMol).empty());
-  TEST_ASSERT(SubstructMatch(*mola, *mcs3.QueryMol) ==
+  CHECK(mcs3.NumAtoms == mcs1.NumAtoms);
+  CHECK(mcs3.NumBonds == mcs1.NumBonds);
+  CHECK(!SubstructMatch(*mola, *mcs3.QueryMol).empty());
+  CHECK(SubstructMatch(*mola, *mcs3.QueryMol) ==
               SubstructMatch(*molb, *mcs3.QueryMol));
   p.InitialSeed = "a1aaaa1";
   auto mcs4 = findMCS(mola_molb, &p);
-  TEST_ASSERT(mcs4.NumAtoms == mcs1.NumAtoms);
-  TEST_ASSERT(mcs4.NumBonds == mcs1.NumBonds);
-  TEST_ASSERT(!SubstructMatch(*mola, *mcs4.QueryMol).empty());
-  TEST_ASSERT(SubstructMatch(*mola, *mcs4.QueryMol) ==
+  CHECK(mcs4.NumAtoms == mcs1.NumAtoms);
+  CHECK(mcs4.NumBonds == mcs1.NumBonds);
+  CHECK(!SubstructMatch(*mola, *mcs4.QueryMol).empty());
+  CHECK(SubstructMatch(*mola, *mcs4.QueryMol) ==
               SubstructMatch(*molb, *mcs4.QueryMol));
 }
 
 void testGitHub5457() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "test GitHub issue #5457" << std::endl;
   ROMOL_SPTR mola(SmilesToMol(
       "c1cccc(c12)ccc(c2)-c3n(CCC[NH3+])c(nn3)SCCc4c[nH]c(c45)cccc5"));
   ROMOL_SPTR molb(SmilesToMol(
@@ -2799,36 +2507,31 @@ void testGitHub5457() {
   p.BondTyper = MCSBondCompareAny;
   p.BondCompareParameters.CompleteRingsOnly = true;
   ROMOL_SPTR seedMol(SmartsToMol(seed));
-  TEST_ASSERT(!SubstructMatch(*mola, *seedMol).empty());
-  TEST_ASSERT(!SubstructMatch(*molb, *seedMol).empty());
+  CHECK(!SubstructMatch(*mola, *seedMol).empty());
+  CHECK(!SubstructMatch(*molb, *seedMol).empty());
   p.InitialSeed = seed;
   std::vector<ROMOL_SPTR> mola_molb{mola, molb};
   auto mcs = findMCS(mola_molb, &p);
-  TEST_ASSERT(mcs.NumAtoms == 21);
-  TEST_ASSERT(mcs.NumBonds == 23);
-  TEST_ASSERT(
-      mcs.SmartsString ==
+  CHECK(mcs.NumAtoms == 21);
+  CHECK(mcs.NumBonds == 23);
+  CHECK(mcs.SmartsString ==
       "[#6&!R](-&!@[#7,#6;!R])-&!@[#6&!R]-&!@[#6&!R]-&!@[#7]1:&@[#6](-&!@[#16&!R]-&!@[#6&!R]-&!@[#6&!R]-&!@[#6]2:&@[#6]:&@[#7]:&@[#6]3:&@[#6]:&@2:&@[#6]:&@[#6]:&@[#6]:&@[#6]:&@3):&@[#7]:&@[#7]:&@[#6]:&@1");
-  TEST_ASSERT(!SubstructMatch(*mola, *mcs.QueryMol).empty());
-  TEST_ASSERT(!SubstructMatch(*molb, *mcs.QueryMol).empty());
+  CHECK(!SubstructMatch(*mola, *mcs.QueryMol).empty());
+  CHECK(!SubstructMatch(*molb, *mcs.QueryMol).empty());
   ;
 }
 
 void testGitHub6082() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "test GitHub issue #6082" << std::endl;
   std::vector<ROMOL_SPTR> mols{"CCc1ccc2nc(CO)cn2n1"_smiles,
                                "OCc1cc2nc(C3CC3)ccn2n1"_smiles};
   auto mcs = findMCS(mols);
-  TEST_ASSERT(mcs.NumAtoms == 11);
-  TEST_ASSERT(mcs.NumBonds == 10);
-  TEST_ASSERT(mcs.SmartsString ==
+  CHECK(mcs.NumAtoms == 11);
+  CHECK(mcs.NumBonds == 10);
+  CHECK(mcs.SmartsString ==
               "[#6]-[#6]-[#6]:,-[#6]:[#6]:[#6]:[#7](:[#6]:[#6]-,:[#6]):[#7]");
 }
 
 void testGitHub3965() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "test GitHub issue #6082" << std::endl;
   // The molecules originally reported in Issue 3965 are larger
   // While the test completes successfully, it takes ~120s,
   // so we use a smaller version which triggered the same neverending
@@ -2841,17 +2544,14 @@ void testGitHub3965() {
   p.BondCompareParameters.CompleteRingsOnly = true;
   auto mcs = findMCS(mols, &p);
 
-  TEST_ASSERT(!mcs.Canceled);
-  TEST_ASSERT(mcs.NumAtoms == 26);
-  TEST_ASSERT(mcs.NumBonds == 28);
-  TEST_ASSERT(
-      mcs.SmartsString ==
+  CHECK(!mcs.Canceled);
+  CHECK(mcs.NumAtoms == 26);
+  CHECK(mcs.NumBonds == 28);
+  CHECK(mcs.SmartsString ==
       "[#6]1:&@[#6]:&@[#6]-&@[#6](=&!@[#8])-&@[#7]-&@[#6](-&!@[#6]2:&@[#6]:&@[#6]:&@[#6]:&@[#6]:&@[#6]:&@2)-&@[#6]2:&@[#6]:&@[#6]:&@[#6]:&@[#6](-&@[#6]-&@[#8]-&@[#6]-&@[#6]-&@[#7]-&@[#6]-&@1=&!@[#8]):&@[#6]:&@2");
 }
 
 void testGitHub6578() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "test GitHub issue #6578" << std::endl;
   {
     std::vector<ROMOL_SPTR> mols{
         "Clc1ccc(cc1)c2nn3ncccc3c2c4ccnc(Nc5ccc6OCCOc6c5)n4"_smiles,
@@ -2861,10 +2561,9 @@ void testGitHub6578() {
     MCSParameters p;
     p.Threshold = 0.5;
     auto mcs = findMCS(mols, &p);
-    TEST_ASSERT(mcs.NumAtoms == 29);
-    TEST_ASSERT(mcs.NumBonds == 33);
-    TEST_ASSERT(
-        mcs.SmartsString ==
+    CHECK(mcs.NumAtoms == 29);
+    CHECK(mcs.NumBonds == 33);
+    CHECK(mcs.SmartsString ==
         "[#6]-[#6]1:[#6]:[#6]:[#6]2:[#7](:[#7]:1):[#7]:[#6](:[#6]:2-[#6]1:[#6]:[#6]:[#7]:[#6](:[#7]:1)-[#7]-[#6]1:[#6]:[#6]:[#6]:[#6]:[#6]:1)-[#6]1:[#6]:[#6]:[#6]:[#6]:[#6]:1");
   }
   {
@@ -2875,10 +2574,9 @@ void testGitHub6578() {
     MCSParameters p;
     p.Threshold = 0.0;
     auto mcs = findMCS(mols, &p);
-    TEST_ASSERT(mcs.NumAtoms == 29);
-    TEST_ASSERT(mcs.NumBonds == 33);
-    TEST_ASSERT(
-        mcs.SmartsString ==
+    CHECK(mcs.NumAtoms == 29);
+    CHECK(mcs.NumBonds == 33);
+    CHECK(mcs.SmartsString ==
         "[#6]-[#6]1:[#6]:[#6]:[#6]2:[#7](:[#7]:1):[#7]:[#6](:[#6]:2-[#6]1:[#6]:[#6]:[#7]:[#6](:[#7]:1)-[#7]-[#6]1:[#6]:[#6]:[#6]:[#6]:[#6]:1)-[#6]1:[#6]:[#6]:[#6]:[#6]:[#6]:1");
   }
   {
@@ -2886,15 +2584,13 @@ void testGitHub6578() {
     MCSParameters p;
     p.Threshold = 0.0;
     auto mcs = findMCS(mols, &p);
-    TEST_ASSERT(mcs.NumAtoms == 0);
-    TEST_ASSERT(mcs.NumBonds == 0);
-    TEST_ASSERT(mcs.SmartsString == "");
+    CHECK(mcs.NumAtoms == 0);
+    CHECK(mcs.NumBonds == 0);
+    CHECK(mcs.SmartsString == "");
   }
 }
 
 void testGitHub6773() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "test GitHub issue #6773" << std::endl;
   {
     // these are 2- and 1-hydroxydecalin
     std::vector<ROMOL_SPTR> mols{"OC1CCC2CCCCC2C1"_smiles,
@@ -2905,10 +2601,9 @@ void testGitHub6773() {
       p.AtomCompareParameters.RingMatchesRingOnly = true;
       p.BondCompareParameters.MatchFusedRingsStrict = true;
       auto mcs = findMCS(mols, &p);
-      TEST_ASSERT(mcs.NumAtoms == 11);
-      TEST_ASSERT(mcs.NumBonds == 11);
-      TEST_ASSERT(
-          mcs.SmartsString ==
+      CHECK(mcs.NumAtoms == 11);
+      CHECK(mcs.NumBonds == 11);
+      CHECK(mcs.SmartsString ==
           "[#8&!R]-&!@[#6;r6,!R1]1-&@[#6;r6,!R1]-&@[#6;r6,!R1]-&@[#6]-&@[#6](-&@[#6;r6,!R1]-&@1)-&@[#6&R]-&@[#6&R]-&@[#6&R]-&@[#6&R]");
     }
     {
@@ -2919,10 +2614,9 @@ void testGitHub6773() {
       p.AtomCompareParameters.CompleteRingsOnly = true;
       p.BondCompareParameters.MatchFusedRingsStrict = true;
       auto mcs = findMCS(mols, &p);
-      TEST_ASSERT(mcs.NumAtoms == 10);
-      TEST_ASSERT(mcs.NumBonds == 11);
-      TEST_ASSERT(
-          mcs.SmartsString ==
+      CHECK(mcs.NumAtoms == 10);
+      CHECK(mcs.NumBonds == 11);
+      CHECK(mcs.SmartsString ==
           "[#6;r6,!R1]1-&@[#6;r6,!R1]-&@[#6;r6,!R1]-&@[#6]2-&@[#6](-&@[#6;r6,!R1]-&@1)-&@[#6;r6,!R1]-&@[#6;r6,!R1]-&@[#6;r6,!R1]-&@[#6;r6,!R1]-&@2");
     }
     // this is 1-hydroxyperhydroazulene
@@ -2933,10 +2627,9 @@ void testGitHub6773() {
       p.AtomCompareParameters.RingMatchesRingOnly = true;
       p.BondCompareParameters.MatchFusedRingsStrict = true;
       auto mcs = findMCS(mols, &p);
-      TEST_ASSERT(mcs.NumAtoms == 10);
-      TEST_ASSERT(mcs.NumBonds == 9);
-      TEST_ASSERT(
-          mcs.SmartsString ==
+      CHECK(mcs.NumAtoms == 10);
+      CHECK(mcs.NumBonds == 9);
+      CHECK(mcs.SmartsString ==
           "[#8&!R]-&!@[#6&R](-&@[#6&R]-&@[#6&R])-&@[#6&R]-&@[#6&R]-&@[#6&R]-&@[#6&R]-&@[#6&R]-&@[#6&R]");
     }
     {
@@ -2947,9 +2640,9 @@ void testGitHub6773() {
       p.AtomCompareParameters.CompleteRingsOnly = true;
       p.BondCompareParameters.MatchFusedRingsStrict = true;
       auto mcs = findMCS(mols, &p);
-      TEST_ASSERT(mcs.NumAtoms == 2);
-      TEST_ASSERT(mcs.NumBonds == 1);
-      TEST_ASSERT(mcs.SmartsString == "[#8&!R]-&!@[#6&R]");
+      CHECK(mcs.NumAtoms == 2);
+      CHECK(mcs.NumBonds == 1);
+      CHECK(mcs.SmartsString == "[#8&!R]-&!@[#6&R]");
     }
     mols = std::vector<ROMOL_SPTR>{"C1CC2CCC3CC2C(C1)CCCCCC3"_smiles,
                                    "C1CC2CCC3CCCC4CCC(C1)C2C34"_smiles};
@@ -2957,10 +2650,9 @@ void testGitHub6773() {
       MCSParameters p;
       p.BondCompareParameters.MatchFusedRingsStrict = true;
       auto mcs = findMCS(mols, &p);
-      TEST_ASSERT(mcs.NumAtoms == 15);
-      TEST_ASSERT(mcs.NumBonds == 16);
-      TEST_ASSERT(
-          mcs.SmartsString ==
+      CHECK(mcs.NumAtoms == 15);
+      CHECK(mcs.NumBonds == 16);
+      CHECK(mcs.SmartsString ==
           "[#6;r6,!R1]1-&@[#6;r6,!R1]-&@[#6]2-&@[#6;r6,!R1]-&@[#6;r6,!R1]-&@[#6](-&@[#6]-&@[#6]-&@2-&@[#6](-&@[#6;r6,!R1]-&@1)-&@[#6]-&@[#6])-&@[#6]-&@[#6]-&@[#6]");
     }
     {
@@ -2968,81 +2660,64 @@ void testGitHub6773() {
       p.BondCompareParameters.MatchFusedRingsStrict = true;
       p.BondCompareParameters.CompleteRingsOnly = true;
       auto mcs = findMCS(mols, &p);
-      TEST_ASSERT(mcs.NumAtoms == 10);
-      TEST_ASSERT(mcs.NumBonds == 11);
-      TEST_ASSERT(
-          mcs.SmartsString ==
+      CHECK(mcs.NumAtoms == 10);
+      CHECK(mcs.NumBonds == 11);
+      CHECK(mcs.SmartsString ==
           "[#6;r6,!R1]1-&@[#6;r6,!R1]-&@[#6]2-&@[#6;r6,!R1]-&@[#6;r6,!R1]-&@[#6]-&@[#6]-&@[#6]-&@2-&@[#6]-&@[#6;r6,!R1]-&@1");
       p.AtomCompareParameters.CompleteRingsOnly = true;
       mcs = findMCS(mols, &p);
-      TEST_ASSERT(mcs.NumAtoms == 10);
-      TEST_ASSERT(mcs.NumBonds == 11);
-      TEST_ASSERT(
-          mcs.SmartsString ==
+      CHECK(mcs.NumAtoms == 10);
+      CHECK(mcs.NumBonds == 11);
+      CHECK(mcs.SmartsString ==
           "[#6;r6,!R1]1-&@[#6;r6,!R1]-&@[#6]2-&@[#6;r6,!R1]-&@[#6;r6,!R1]-&@[#6]-&@[#6]-&@[#6]-&@2-&@[#6]-&@[#6;r6,!R1]-&@1");
     }
   }
 }
 
 void testBondCompareCompleteRingsOnly() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog)
-      << "test CompleteRingsOnly should work also on unsubstituted fused systems"
-      << std::endl;
   std::vector<ROMOL_SPTR> mols{"C1CCCC2CCCCC12"_smiles, "C1CCC2CCCC12"_smiles};
   MCSParameters p;
   p.BondCompareParameters.CompleteRingsOnly = true;
   auto mcs = findMCS(mols, &p);
-  TEST_ASSERT(mcs.NumAtoms == 0);
-  TEST_ASSERT(mcs.NumBonds == 0);
+  CHECK(mcs.NumAtoms == 0);
+  CHECK(mcs.NumBonds == 0);
 }
 
 void testAtomRingQueries() {
-  BOOST_LOG(rdInfoLog) << "-------------------------------------" << std::endl;
-  BOOST_LOG(rdInfoLog) << "test atom ring queries to enforce strict ring fusion"
-                       << std::endl;
   std::vector<ROMOL_SPTR> mols{"NC(=O)CC1C2CC3CCCCC3C12"_smiles,
                                "NC(=O)CC1CCCC2CCCCC12"_smiles};
   MCSParameters p;
   p.BondCompareParameters.CompleteRingsOnly = true;
   auto mcs = findMCS(mols, &p);
-  TEST_ASSERT(mcs.NumAtoms == 14);
-  TEST_ASSERT(mcs.NumBonds == 14);
-  TEST_ASSERT(
-      mcs.SmartsString ==
+  CHECK(mcs.NumAtoms == 14);
+  CHECK(mcs.NumBonds == 14);
+  CHECK(mcs.SmartsString ==
       "[#7]-&!@[#6](=&!@[#8])-&!@[#6]-&!@[#6]1-&@[#6]-&@[#6]-&@[#6]-&@[#6]-&@[#6]-&@[#6]-&@[#6]-&@[#6]-&@[#6]-&@1");
   p.BondCompareParameters.MatchFusedRings = true;
   mcs = findMCS(mols, &p);
-  TEST_ASSERT(mcs.NumAtoms == 10);
-  TEST_ASSERT(mcs.NumBonds == 11);
-  TEST_ASSERT(
-      mcs.SmartsString ==
+  CHECK(mcs.NumAtoms == 10);
+  CHECK(mcs.NumBonds == 11);
+  CHECK(mcs.SmartsString ==
       "[#6]1-&@[#6]-&@[#6]-&@[#6]-&@[#6]2-&@[#6]-&@1-&@[#6]-&@[#6]-&@[#6]-&@[#6]-&@2");
   p.BondCompareParameters.MatchFusedRingsStrict = true;
   mcs = findMCS(mols, &p);
-  TEST_ASSERT(mcs.NumAtoms == 6);
-  TEST_ASSERT(mcs.NumBonds == 6);
-  TEST_ASSERT(
-      mcs.SmartsString ==
+  CHECK(mcs.NumAtoms == 6);
+  CHECK(mcs.NumBonds == 6);
+  CHECK(mcs.SmartsString ==
       "[#6;r6,!R1]1-&@[#6;r6,!R1]-&@[#6;r6,!R1]-&@[#6;r6,!R1]-&@[#6]-&@[#6]-&@1");
   ROMOL_SPTR smartsMol(SmartsToMol(mcs.SmartsString));
   std::vector<MatchVectType> matches;
-  TEST_ASSERT(SubstructMatch(*mols[0], *mcs.QueryMol, matches) == 1);
-  TEST_ASSERT(SubstructMatch(*mols[1], *mcs.QueryMol, matches) == 2);
-  TEST_ASSERT(SubstructMatch(*mols[0], *smartsMol, matches) == 1);
-  TEST_ASSERT(SubstructMatch(*mols[1], *smartsMol, matches) == 2);
+  CHECK(SubstructMatch(*mols[0], *mcs.QueryMol, matches) == 1);
+  CHECK(SubstructMatch(*mols[1], *mcs.QueryMol, matches) == 2);
+  CHECK(SubstructMatch(*mols[0], *smartsMol, matches) == 1);
+  CHECK(SubstructMatch(*mols[1], *smartsMol, matches) == 2);
 }
 
 //====================================================================================================
 //====================================================================================================
 
-int main(int argc, const char *argv[]) {
-  (void)argc;
-  (void)argv;
+TEST_CASE("FMCS unit tests") {
   RDLog::InitLogs();
-  BOOST_LOG(rdInfoLog)
-      << "*******************************************************\n";
-  BOOST_LOG(rdInfoLog) << "FMCS Unit Test \n";
 
 // use maximum CPU resources to increase time measuring accuracy and stability
 // in multi process environment
@@ -3128,8 +2803,4 @@ int main(int argc, const char *argv[]) {
   unsigned long long t1 = nanoClock();
   double sec = double(t1 - T0) / 1000000.;
   printf("TOTAL Time elapsed %.2lf seconds\n", sec);
-
-  BOOST_LOG(rdInfoLog)
-      << "*******************************************************\n";
-  return 0;
 }

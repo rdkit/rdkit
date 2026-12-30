@@ -7,12 +7,11 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
-#include <RDGeneral/test.h>
+#include <catch2/catch_all.hpp>
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
 #include <GraphMol/FileParsers/FileParsers.h>
-#include <RDGeneral/RDLog.h>
 #include <vector>
 #include <algorithm>
 #include <fstream>
@@ -20,7 +19,7 @@
 
 #include <GraphMol/Descriptors/GETAWAY.h>
 
-void testGETAWAY() {
+TEST_CASE("testGETAWAY", "[Descriptors]") {
   std::cout << "=>start test GETAWAY\n";
 
   std::string pathName = getenv("RDBASE");
@@ -57,7 +56,7 @@ void testGETAWAY() {
     //   break;
     // }
     RDKit::ROMol *m = reader.next();
-    TEST_ASSERT(m);
+    REQUIRE(m);
     std::string nm;
     m->getProp("_Name", nm);
 
@@ -67,7 +66,7 @@ void testGETAWAY() {
 
     std::vector<std::string> myrow = data[nDone];
     std::string inm = myrow[0];
-    TEST_ASSERT(inm == nm);
+    CHECK(inm == nm);
     // std::cout <<  "\n";
     // int numAtoms = m->getNumAtoms();
     // std::cout << "number of Atoms : " << numAtoms << "\n";
@@ -92,19 +91,11 @@ void testGETAWAY() {
       }
       // if (i != 0) outstrm << "\t";
       // outstrm << dgetaway[i];
-      TEST_ASSERT(fabs(ref - dgetaway[i]) < 0.05);
+      CHECK(fabs(ref - dgetaway[i]) < 0.05);
     }
     // outstrm << "\n";
     delete m;
     ++nDone;
     // if (nDone > 50) break;
   }
-
-  BOOST_LOG(rdErrorLog) << "test on : " << nDone << " molecules done"
-                        << std::endl;
-}
-
-int main() {
-  RDLog::InitLogs();
-  testGETAWAY();
 }

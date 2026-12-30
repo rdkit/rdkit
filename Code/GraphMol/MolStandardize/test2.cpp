@@ -9,6 +9,7 @@
 //
 // file used to test memory leakage
 
+#include <catch2/catch_all.hpp>
 #include "MolStandardize.h"
 #include "Validate.h"
 #include "Metal.h"
@@ -24,7 +25,7 @@ using namespace RDKit;
 using namespace MolStandardize;
 
 void test1() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n test1" << std::endl;
+  ;
 
   MolStandardize::CleanupParameters params;
 
@@ -32,31 +33,30 @@ void test1() {
     //	std::shared_ptr<RWMol> m1( SmilesToMol(smi1) );
     RWMOL_SPTR m = "C1=CC=CC=C1"_smiles;
     RWMOL_SPTR res(cleanup(*m, params));
-    TEST_ASSERT(MolToSmiles(*res) == "c1ccccc1");
+    CHECK(MolToSmiles(*res) == "c1ccccc1");
   }
 
   //	std::string smi1 = "CCC(=O)O[Na]";
   ////	std::shared_ptr<RWMol> m1( SmilesToMol(smi1) );
   //	RWMol *m1 = SmilesToMol(smi1);
   //	cleanup(*m1, params);
-  //	TEST_ASSERT(MolToSmiles(*m1) == "CCC(=O)[O-].[Na+]");
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  //	CHECK(MolToSmiles(*m1) == "CCC(=O)[O-].[Na+]");
+  ;
 }
 
 void testMetal() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n test metal" << std::endl;
+  ;
   MetalDisconnector md;
 
   RWMOL_SPTR m = "CCC(=O)O[Na]"_smiles;
-  TEST_ASSERT(m);
+  REQUIRE(m);
   md.disconnect(*m);
-  TEST_ASSERT(MolToSmiles(*m) == "CCC(=O)[O-].[Na+]");
-  BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+  CHECK(MolToSmiles(*m) == "CCC(=O)[O-].[Na+]");
+  ;
 }
 
 void testValidate() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n test validate"
-                       << std::endl;
+  ;
   // testing RDKitDefault
   {
     RDKitValidation vm;
@@ -64,10 +64,9 @@ void testValidate() {
     RWMOL_SPTR m(SmilesToMol(smi, 0, false));
     std::vector<ValidationErrorInfo> errout = vm.validate(*m, true);
     for (const auto &msg : errout) {
-      TEST_ASSERT(
-          msg ==
+      CHECK((msg ==
           "INFO: [ValenceValidation] Explicit valence for atom # 1 O, 3, "
-          "is greater than permitted");
+          "is greater than permitted"));
     }
   }
   //**************************
@@ -77,8 +76,7 @@ void testValidate() {
     RWMOL_SPTR m(SmilesToMol(smi, 0, false));
     std::vector<ValidationErrorInfo> errout = vm.validate(*m, true);
     for (const auto &msg : errout) {
-      TEST_ASSERT(
-          msg ==
+      CHECK(msg ==
           "INFO: [NeutralValidation] Not an overall neutral system (-1)");
     }
   }
@@ -96,8 +94,7 @@ void testValidate() {
     RWMOL_SPTR m = "CC(=O)CF"_smiles;
     std::vector<ValidationErrorInfo> errout = vm.validate(*m, true);
     for (const auto &msg : errout) {
-      TEST_ASSERT(
-          msg ==
+      CHECK(msg ==
           "INFO: [AllowedAtomsValidation] Atom F is not in allowedAtoms list");
     }
   }
@@ -115,7 +112,7 @@ void testValidate() {
     RWMOL_SPTR m = "CC(=O)CF"_smiles;
     std::vector<ValidationErrorInfo> errout = vm.validate(*m, true);
     for (const auto &msg : errout) {
-      TEST_ASSERT(msg ==
+      CHECK(msg ==
                   "INFO: [DisallowedAtomsValidation] Atom F is in "
                   "disallowedAtoms list");
     }
@@ -129,15 +126,15 @@ void testValidate() {
     RWMOL_SPTR m(SmilesToMol(smi, 0, false));
     std::vector<ValidationErrorInfo> errout = vm.validate(*m, true);
     for (const auto &msg : errout) {
-      TEST_ASSERT(msg ==
-                  "INFO: [FragmentValidation] 1,2-dichloroethane is present");
+      CHECK((msg ==
+                  "INFO: [FragmentValidation] 1,2-dichloroethane is present"));
     }
-    BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+    ;
   }
 }
 
 void testCharge() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n test charge" << std::endl;
+  ;
 
   Reionizer reionizer;
 
@@ -145,7 +142,7 @@ void testCharge() {
   {
     RWMOL_SPTR m = "[Na].[Cl]"_smiles;
     ROMOL_SPTR reionized(reionizer.reionize(*m));
-    TEST_ASSERT(MolToSmiles(*reionized) == "[Cl-].[Na+]");
+    CHECK(MolToSmiles(*reionized) == "[Cl-].[Na+]");
   }
   //*******************************
   MolStandardize::CleanupParameters params;
@@ -157,21 +154,20 @@ void testCharge() {
   {
     RWMOL_SPTR m = "C(C(=O)[O-])(Cc1n[n-]nn1)(C[NH3+])(C[N+](=O)[O-])"_smiles;
     RWMOL_SPTR res(MolStandardize::chargeParent(*m, params));
-    TEST_ASSERT(MolToSmiles(*res) == "NCC(Cc1nn[nH]n1)(C[N+](=O)[O-])C(=O)O");
+    CHECK(MolToSmiles(*res) == "NCC(Cc1nn[nH]n1)(C[N+](=O)[O-])C(=O)O");
   }
   //**********************************
   // Testing MolStandardize::reionize
   {
     RWMOL_SPTR m = "C1=C(C=CC(=C1)[S]([O-])=O)[S](O)(=O)=O"_smiles;
     RWMOL_SPTR res(MolStandardize::reionize(m.get(), params));
-    TEST_ASSERT(MolToSmiles(*res) == "O=S(O)c1ccc(S(=O)(=O)[O-])cc1");
-    BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+    CHECK(MolToSmiles(*res) == "O=S(O)c1ccc(S(=O)(=O)[O-])cc1");
+    ;
   }
 }
 
 void testNormalize() {
-  BOOST_LOG(rdInfoLog) << "-----------------------\n test normalize"
-                       << std::endl;
+  ;
 
   Normalizer normalizer;
 
@@ -179,23 +175,23 @@ void testNormalize() {
   {
     RWMOL_SPTR m = "CS(C)=O"_smiles;
     ROMOL_SPTR normalized(normalizer.normalize(*m));
-    TEST_ASSERT(MolToSmiles(*normalized) == "C[S+](C)[O-]");
+    CHECK(MolToSmiles(*normalized) == "C[S+](C)[O-]");
   }
 
   // normalize sulfone.
   {
     RWMOL_SPTR m = "C[S+2]([O-])([O-])C"_smiles;
     ROMOL_SPTR normalized(normalizer.normalize(*m));
-    TEST_ASSERT(MolToSmiles(*normalized) == "CS(C)(=O)=O");
-    BOOST_LOG(rdInfoLog) << "Finished" << std::endl;
+    CHECK(MolToSmiles(*normalized) == "CS(C)(=O)=O");
+    ;
   }
 }
 
-int main() {
+TEST_CASE("MolStandardize test2") {
+
   test1();  // cleanup test
   testMetal();
   testValidate();
   testCharge();  // TODO
   testNormalize();
-  return 0;
 }
