@@ -10,7 +10,7 @@ Though we use greptile to assist in reviews, one of the RDKit maintainers does a
 every PR before merging it. We think that this is essential to the long-term quality and maintainability 
 of the toolkit. The downside of this is that it takes a while to review everything in addition to all of
 the other things we are working on. Given that every PR takes time to review, we need to prioritize fixes to
-bugs which have affected actual RDKit users or that have a high likliehood of occuring and causing problems.
+bugs which have affected actual RDKit users or that have a high liklihood of occuring and causing problems.
 The things coming from the automated tools are legitimate bugs, but they almost always have a very low 
 probability of arising and actually affecting people.
 
