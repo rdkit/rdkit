@@ -103,6 +103,7 @@ add_subdirectory(Descriptors)
 
 add_subdirectory(Fingerprints)
 add_subdirectory(PartialCharges)
+add_subdirectory(ElectrostaticPotential)
 
 add_subdirectory(MolTransforms)
 add_subdirectory(ForceFieldHelpers)
