@@ -1601,4 +1601,27 @@ TEST_CASE(
       CHECK(Descriptors::numUnspecifiedAtomStereoCenters(pseudoUnpickled) == 1);
     }
   }
+
+  SECTION("cleanIt + force assignStereochemistry without pickling") {
+    for (bool useLegacy : {false, true}) {
+      UseLegacyStereoPerceptionFixture fx(useLegacy);
+      auto spec = "C[C@H](F)Cl"_smiles;
+      REQUIRE(spec);
+      REQUIRE(Descriptors::numAtomStereoCenters(*spec) == 1);
+      // cleanIt=true, force=true with default flagPossibleStereoCenters=false
+      // clears _ChiralityPossible on atoms while leaving _StereochemDone set,
+      // and must also clear _PossibleChiralityDone so subsequent descriptor
+      // calls re-flag possible stereocenters.
+      MolOps::assignStereochemistry(*spec, true, true);
+      CHECK(Descriptors::numAtomStereoCenters(*spec) == 1);
+      CHECK(Descriptors::numUnspecifiedAtomStereoCenters(*spec) == 0);
+
+      auto unspec = "OCC1OCOC2COCOC12"_smiles;
+      REQUIRE(unspec);
+      REQUIRE(Descriptors::numAtomStereoCenters(*unspec) == 3);
+      MolOps::assignStereochemistry(*unspec, true, true);
+      CHECK(Descriptors::numAtomStereoCenters(*unspec) == 3);
+      CHECK(Descriptors::numUnspecifiedAtomStereoCenters(*unspec) == 3);
+    }
+  }
 }
