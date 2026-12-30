@@ -179,6 +179,10 @@ const std::string kappa2Version = "1.1.0";
 //! From equations (58), (61) and (62) of Rev. Comp. Chem. vol 2, 367-422,
 /// 1991)
 //!
+//! \note Equation (62) is reported to have the square on the wrong factor, see
+//! https://github.com/rdkit/rdkit/discussions/6884; the corrected form is used
+//! here
+//!
 //! \note Because hybridization is used to calculate this results may differ
 //! from other implementations which have different conventions for assigning
 //! hybridization
@@ -186,7 +190,7 @@ const std::string kappa2Version = "1.1.0";
   \param mol           the molecule of interest
 */
 RDKIT_DESCRIPTORS_EXPORT double calcKappa3(const ROMol &mol);
-const std::string kappa3Version = "1.1.0";
+const std::string kappa3Version = "2.0.0";
 
 //! calculate the Kier Phi value for a molecule
 //! From Quantitative Structure-Activity Relationships 8, 221–224 (1989).

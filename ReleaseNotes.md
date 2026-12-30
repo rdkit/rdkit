@@ -25,6 +25,10 @@ Co5mos, İlker YILMAZ
   function CalcNumBridgeheadAtoms() may now return different results for some
   molecules. To reflect this, the version number of that descriptor has been
   increased from 2.0 to 3.0.
+- The formula of the Kappa3 descriptor was wrong for molecules with an even
+  number of heavy atoms (#10077). Its values change for those molecules. To
+  reflect this, the version number of that descriptor has been increased from
+  1.1.0 to 2.0.0.
 
 ## Code removed in this release:
 

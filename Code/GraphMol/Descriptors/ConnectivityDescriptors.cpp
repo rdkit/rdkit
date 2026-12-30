@@ -317,7 +317,7 @@ double kappa3Helper(double P3, int A, double alpha) {
     if (A % 2) {
       kappa = (A + alpha - 1) * (A + alpha - 3) * (A + alpha - 3) / denom;
     } else {
-      kappa = (A + alpha - 2) * (A + alpha - 3) * (A + alpha - 3) / denom;
+      kappa = (A + alpha - 3) * (A + alpha - 2) * (A + alpha - 2) / denom;
     }
   }
   return kappa;
