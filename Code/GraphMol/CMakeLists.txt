@@ -1,5 +1,5 @@
 rdkit_library(GraphMol
-        Atom.cpp QueryAtom.cpp QueryBond.cpp Bond.cpp
+        Atom.cpp Bond.cpp
         MolOps.cpp FindRings.cpp ROMol.cpp RWMol.cpp
         MacroAtomInfo.cpp
         MacroMol.cpp
@@ -38,8 +38,6 @@ rdkit_headers(Atom.h
         MolOps.h
         MolPickler.h
         PeriodicTable.h
-        QueryAtom.h
-        QueryBond.h
         QueryOps.h
         RDKitBase.h
         RDKitQueries.h

@@ -134,13 +134,13 @@ class RDKIT_GRAPHMOL_EXPORT Atom : public RDProps {
   Atom(Atom &&other) noexcept;
   Atom &operator=(Atom &&other) noexcept;
 
-  virtual ~Atom();
+  ~Atom();
 
   //! makes a copy of this Atom and returns a pointer to it.
   /*!
     <b>Note:</b> the caller is responsible for <tt>delete</tt>ing the result
   */
-  virtual Atom *copy() const;
+  Atom *copy() const;
 
   //! returns our atomic number
   int getAtomicNum() const { return d_atomicNum; }
@@ -256,36 +256,61 @@ class RDKIT_GRAPHMOL_EXPORT Atom : public RDProps {
   }
 
   // ------------------------------------
-  // Some words of explanation before getting down into
-  // the query stuff.
-  // These query functions are really only here so that they
-  //  can have real functionality in subclasses (like QueryAtoms).
-  // Since pretty much it's gonna be a mistake to call any of these
-  //  (ever), we're saddling them all with a precondition which
-  //  is guaranteed to fail.  I'd like to have them be pure virtual,
-  //  but that doesn't work since we need to be able to instantiate
-  //  Atoms.
+  // Queries
+  //
+  // Any Atom can have a query associated with it. Atoms which do are referred
+  // to as "query atoms" and use the query, instead of the properties of the
+  // Atom itself, in Match().
   // ------------------------------------
 
-  // This method can be used to distinguish query atoms from standard atoms:
-  virtual bool hasQuery() const { return false; }
+  //! returns whether or not we have a query.
+  //! This can be used to distinguish query atoms from standard atoms
+  bool hasQuery() const { return dp_query != nullptr; }
 
-  virtual std::string getQueryType() const { return ""; }
+  //! returns the label associated to our query, empty if we do not have one
+  std::string getQueryType() const {
+    return dp_query ? dp_query->getTypeLabel() : "";
+  }
 
-  //! NOT CALLABLE
-  virtual void setQuery(QUERYATOM_QUERY *what);
+  //! replaces our current query (if there is one) with the value passed in
+  /*!
+    \param what  the new query, we take ownership of the pointer. Passing
+                 nullptr removes the current query
+  */
+  void setQuery(QUERYATOM_QUERY *what) { dp_query.reset(what); }
 
-  //! returns nullptr
-  virtual QUERYATOM_QUERY *getQuery() const;
-  //! NOT CALLABLE
-  virtual void expandQuery(
-      QUERYATOM_QUERY *what,
-      Queries::CompositeQueryType how = Queries::COMPOSITE_AND,
-      bool maintainOrder = true);
+  //! returns our current query, nullptr if we do not have one
+  QUERYATOM_QUERY *getQuery() const { return dp_query.get(); }
+
+  //! expands our current query
+  /*!
+    \param what          the Queries::Query to be added. The ownership of
+                         the query is passed to the current object, where it
+                         might be deleted, so that the pointer should not be
+                         used again in the calling code.
+    \param how           the operator to be used in the expansion
+    \param maintainOrder (optional) flags whether the relative order of
+                         the queries needs to be maintained, if this is
+                         false, the order is reversed
+    <b>Notes:</b>
+      - requires that we already have a query
+      - \c what should probably be constructed using one of the functions
+         defined in QueryOps.h
+      - the \c maintainOrder option can be useful because the combination
+        operators short circuit when possible.
+
+  */
+  void expandQuery(QUERYATOM_QUERY *what,
+                   Queries::CompositeQueryType how = Queries::COMPOSITE_AND,
+                   bool maintainOrder = true);
 
   //! returns whether or not we match the argument
   /*!
       <b>Notes:</b>
+        If this atom has a query, the result is whether or not that query
+     matches the other atom. The rest of these notes describe what happens if
+     there is no query.
+
         The general rule is that if a property on this atom has a non-default
      value,
         the property on the other atom must have the same value.
@@ -315,7 +340,15 @@ class RDKIT_GRAPHMOL_EXPORT Atom : public RDProps {
         | C       | O[CH2]O | Yes   |
         | [CH2]   | O[CH2]O | Yes   |
   */
-  virtual bool Match(Atom const *what) const;
+  bool Match(Atom const *what) const;
+
+  //! returns true if our query details match those of Atom \c what
+  /*!
+    <b>Notes:</b>
+      - requires that we have a query
+      - if \c what does not have a query, this is equivalent to Match()
+  */
+  bool QueryMatch(Atom const *what) const;
 
   //! returns the perturbation order for a list of integers
   /*!
@@ -435,6 +468,7 @@ class RDKIT_GRAPHMOL_EXPORT Atom : public RDProps {
   ROMol *dp_mol;
   std::unique_ptr<AtomMonomerInfo> dp_monomerInfo;
   std::unique_ptr<MacroAtomInfo> dp_macroAtomInfo;
+  std::unique_ptr<QUERYATOM_QUERY> dp_query;
   void initAtom();
   void initFromOther(const Atom &other);
 };

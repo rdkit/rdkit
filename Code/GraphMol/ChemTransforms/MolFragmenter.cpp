@@ -11,7 +11,7 @@
 #include "MolFragmenter.h"
 
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryBond.h>
+#include <GraphMol/QueryOps.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/Substruct/SubstructMatch.h>
 #include <RDGeneral/Invariant.h>
@@ -504,9 +504,7 @@ ROMol *fragmentOnBonds(
       }
       // transfer any query from the outgoing bond to the new one
       if (outQuery) {
-        auto qb = std::make_unique<QueryBond>(*res->getBondWithIdx(bondidx));
-        qb->setQuery(outQuery->copy());
-        res->replaceBond(bondidx, qb.get());
+        res->getBondWithIdx(bondidx)->setQuery(outQuery->copy());
       }
 
       unsigned int idx2 = res->addAtom(at2.release(), false, true);
@@ -516,9 +514,7 @@ ROMol *fragmentOnBonds(
       // correct:
       res->getBondWithIdx(bondidx)->setBondDir(bD);
       if (outQuery) {
-        auto qb = std::make_unique<QueryBond>(*res->getBondWithIdx(bondidx));
-        qb->setQuery(outQuery->copy());
-        res->replaceBond(bondidx, qb.get());
+        res->getBondWithIdx(bondidx)->setQuery(outQuery->copy());
       }
 
       // restore stereo atoms

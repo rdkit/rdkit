@@ -33,8 +33,6 @@
 #define CHEMDRAW_UTILS_H
 
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryAtom.h>
-#include <GraphMol/QueryBond.h>
 #include <GraphMol/QueryOps.h>
 
 #include "ChemDrawStartInclude.h"
@@ -97,12 +95,9 @@ bool replaceFragments(RWMol &mol);
 template <typename Q>
 Atom *addquery(Q *qry, std::string symbol, RWMol &mol, unsigned int idx) {
   PRECONDITION(qry, "bad query");
-  auto *atm = mol.getAtomWithIdx(idx);
-  auto qa = std::make_unique<QueryAtom>(*atm);
-  qa->setQuery(qry);
-  qa->setNoImplicit(true);
-  mol.replaceAtom(idx, qa.get());
-  Atom *res = mol.getAtomWithIdx(idx);
+  auto *res = mol.getAtomWithIdx(idx);
+  res->setQuery(qry);
+  res->setNoImplicit(true);
   if (symbol != "") {
     res->setProp(common_properties::atomLabel, symbol);
   }

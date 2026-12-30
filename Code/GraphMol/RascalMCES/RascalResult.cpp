@@ -17,8 +17,6 @@
 #include <RDGeneral/BoostEndInclude.h>
 
 #include <GraphMol/MolOps.h>
-#include <GraphMol/QueryAtom.h>
-#include <GraphMol/QueryBond.h>
 #include <GraphMol/QueryOps.h>
 #include <GraphMol/SmilesParse/SmartsWrite.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
@@ -206,7 +204,7 @@ std::string RascalResult::createSmartsString() const {
   auto mol1Rings = d_mol1->getRingInfo();
   auto mol2Rings = d_mol2->getRingInfo();
   for (const auto &am : d_atomMatches) {
-    RDKit::QueryAtom a;
+    RDKit::Atom a;
     auto mol1Atom = d_mol1->getAtomWithIdx(am.first);
     a.setQuery(RDKit::makeAtomNumQuery(mol1Atom->getAtomicNum()));
     auto mol2Atom = d_mol2->getAtomWithIdx(am.second);
@@ -236,7 +234,7 @@ std::string RascalResult::createSmartsString() const {
   }
 
   for (const auto &bm : d_bondMatches) {
-    RDKit::QueryBond b;
+    RDKit::Bond b;
     auto mol1Bond = d_mol1->getBondWithIdx(bm.first);
     auto mol2Bond = d_mol2->getBondWithIdx(bm.second);
     b.setBeginAtomIdx(atomMap[mol1Bond->getBeginAtomIdx()]);

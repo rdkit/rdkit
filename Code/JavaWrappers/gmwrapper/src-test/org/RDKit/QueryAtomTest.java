@@ -93,7 +93,7 @@ public class QueryAtomTest extends GraphMolTest {
         assertTrue(mol1.hasSubstructMatch(query));
         Atom atom = query.getAtomWithIdx(0);
         assertTrue(atom.hasQuery());
-        QueryAtom queryAtom = RDKFuncs.ExplicitDegreeEqualsQueryAtom(3);
+        Atom queryAtom = RDKFuncs.ExplicitDegreeEqualsQueryAtom(3);
         atom.ExpandQuery(queryAtom, CompositeQueryType.COMPOSITE_AND);
         assertFalse(mol1.hasSubstructMatch(query));
         RWMol mol2 = RWMol.MolFromSmiles("Cc1[nH]ccc1");
@@ -102,7 +102,7 @@ public class QueryAtomTest extends GraphMolTest {
 
     // adapted from Python tests
 
-    private int[] GetAtomIdxsMatchingQuery(ROMol mol, QueryAtom qa) {
+    private int[] GetAtomIdxsMatchingQuery(ROMol mol, Atom qa) {
         List<Integer> indices = new ArrayList<Integer>();
         for (int i =0; i< mol.getNumAtoms(); i++) {
             Atom atom = mol.getAtomWithIdx(i);
@@ -120,7 +120,7 @@ public class QueryAtomTest extends GraphMolTest {
     @Test
     public void testQueryAtoms() {
         RWMol m = RWMol.MolFromSmiles("c1nc(C)n(CC)c1");
-        QueryAtom qa = RDKFuncs.ExplicitDegreeEqualsQueryAtom(3);
+        Atom qa = RDKFuncs.ExplicitDegreeEqualsQueryAtom(3);
         int[] matches = GetAtomIdxsMatchingQuery(m, qa);
         assertArrayEquals(new int[] {2, 4}, matches);
 
@@ -190,7 +190,7 @@ public class QueryAtomTest extends GraphMolTest {
         assertArrayEquals(new int[] {1, 2, 3}, matches);
     }
 
-    private int[] GetBondIdxsMatchingQuery(ROMol mol, QueryBond qa) {
+    private int[] GetBondIdxsMatchingQuery(ROMol mol, Bond qa) {
         List<Integer> indices = new ArrayList<Integer>();
         for (int i =0; i< mol.getNumBonds(); i++) {
             Bond atom = mol.getBondWithIdx(i);
@@ -221,7 +221,7 @@ public class QueryAtomTest extends GraphMolTest {
         bonds.get(9).setDoubleProp("number", 4.0);
         bonds.get(10).setIntProp("number", 4);
 
-        QueryBond qb = RDKFuncs.HasIntPropWithValueQueryBond("bar", 1);
+        Bond qb = RDKFuncs.HasIntPropWithValueQueryBond("bar", 1);
         int[] matches = GetBondIdxsMatchingQuery(m, qb);
         assertArrayEquals(new int[] {1}, matches);
 

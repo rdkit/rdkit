@@ -58,8 +58,6 @@ using MolGraph = boost::adjacency_list<boost::vecS, boost::vecS,
                                        boost::undirectedS, Atom *, Bond *>;
 class MolPickler;
 class RWMol;
-class QueryAtom;
-class QueryBond;
 class RingInfo;
 
 template <class T1, class T2>

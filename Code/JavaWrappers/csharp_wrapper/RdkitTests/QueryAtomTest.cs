@@ -107,7 +107,7 @@ M  END
 
 
         // adapted from Python tests
-        private IList<uint> GetAtomIdxsMatchingQuery(ROMol mol, QueryAtom qa)
+        private IList<uint> GetAtomIdxsMatchingQuery(ROMol mol, Atom qa)
         {
             return mol.getAtoms().Where(qa.MatchAtom).Select(a => a.getIdx()).ToList();
         }
@@ -185,7 +185,7 @@ M  END
             matches = GetAtomIdxsMatchingQuery(m, qa);
             Assert.Equal(new List<uint> { 1U, 2U, 3U }, matches);
         }
-        private IList<uint> GetBondIdxsMatchingQuery(ROMol mol, QueryBond qb)
+        private IList<uint> GetBondIdxsMatchingQuery(ROMol mol, Bond qb)
         {
             return mol.getBonds().Where(qb.MatchBond).Select(a => a.getIdx()).ToList();
         }

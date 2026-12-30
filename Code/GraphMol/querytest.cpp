@@ -36,7 +36,7 @@ void test1() {
   m.addBond(1, 2, Bond::DOUBLE);
   MolOps::sanitizeMol(m);
 
-  auto *qA = new QueryAtom(6);
+  auto *qA = new Atom(makeQueryAtom(6));
   CHECK_INVARIANT(qA->Match(m.getAtomWithIdx(0)), "");
   CHECK_INVARIANT(qA->Match(m.getAtomWithIdx(1)), "");
   CHECK_INVARIANT(!qA->Match(m.getAtomWithIdx(2)), "");
@@ -47,14 +47,14 @@ void test1() {
 
   qM.addAtom(qA);
   delete qA;
-  qA = new QueryAtom(6);
+  qA = new Atom(makeQueryAtom(6));
   qA->expandQuery(makeAtomNumQuery(8), Queries::COMPOSITE_OR);
   qM.addAtom(qA);
   delete qA;
-  qM.addAtom(new QueryAtom(8), true, true);
+  qM.addAtom(new Atom(makeQueryAtom(8)), true, true);
 
-  QueryBond *qB;
-  qB = new QueryBond(Bond::UNSPECIFIED);
+  Bond *qB;
+  qB = new Bond(makeQueryBond(Bond::UNSPECIFIED));
   qB->setOwningMol(qM);
   qB->setBeginAtomIdx(0);
   qB->setEndAtomIdx(1);
@@ -62,7 +62,7 @@ void test1() {
   CHECK_INVARIANT(qB->Match(m.getBondWithIdx(0)), "");
   CHECK_INVARIANT(qB->Match(m.getBondWithIdx(1)), "");
   qM.addBond(qB, true);
-  qB = new QueryBond(Bond::DOUBLE);
+  qB = new Bond(makeQueryBond(Bond::DOUBLE));
   qB->setOwningMol(qM);
   qB->setBeginAtomIdx(1);
   qB->setEndAtomIdx(2);
@@ -105,8 +105,8 @@ void test2() {
   m.addBond(2, 3, Bond::DOUBLE);
   MolOps::sanitizeMol(m);
 
-  QueryBond *qB;
-  qB = new QueryBond(Bond::SINGLE);
+  Bond *qB;
+  qB = new Bond(makeQueryBond(Bond::SINGLE));
 
   CHECK_INVARIANT(!qB->Match(m.getBondWithIdx(0)), "");
   CHECK_INVARIANT(qB->Match(m.getBondWithIdx(1)), "");
@@ -323,7 +323,7 @@ void testQueryQueryMatches() {
   // ATOMS
   // =====================================
   {
-    QueryAtom a1, a2;
+    Atom a1, a2;
     a1.setQuery(makeAtomNullQuery());
     a2.setQuery(makeAtomNullQuery());
     TEST_ASSERT(a1.QueryMatch(&a2));
@@ -331,26 +331,26 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryAtom a1, a2(6);
+    Atom a1, a2(makeQueryAtom(6));
     a1.setQuery(makeAtomNullQuery());
     TEST_ASSERT(a1.QueryMatch(&a2));
     TEST_ASSERT(a2.QueryMatch(&a1));
   }
 
   {
-    QueryAtom a1(6), a2(8);
+    Atom a1(makeQueryAtom(6)), a2(makeQueryAtom(8));
     TEST_ASSERT(!a1.QueryMatch(&a2));
     TEST_ASSERT(!a2.QueryMatch(&a1));
   }
 
   {
-    QueryAtom a1(6), a2(6);
+    Atom a1(makeQueryAtom(6)), a2(makeQueryAtom(6));
     TEST_ASSERT(a1.QueryMatch(&a2));
     TEST_ASSERT(a2.QueryMatch(&a1));
   }
 
   {
-    QueryAtom a1, a2;
+    Atom a1, a2;
     a1.setQuery(makeAtomAromaticQuery());
     a2.setQuery(makeAtomAromaticQuery());
     TEST_ASSERT(a1.QueryMatch(&a2));
@@ -358,7 +358,7 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryAtom a1, a2;
+    Atom a1, a2;
     a1.setQuery(makeAtomAromaticQuery());
     a2.setQuery(makeAtomAliphaticQuery());
     TEST_ASSERT(!a1.QueryMatch(&a2));
@@ -366,7 +366,7 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryAtom a1(6), a2(8);
+    Atom a1(makeQueryAtom(6)), a2(makeQueryAtom(8));
     a1.expandQuery(makeAtomNumQuery(8), Queries::COMPOSITE_OR);
     a2.expandQuery(makeAtomNumQuery(9), Queries::COMPOSITE_OR);
     TEST_ASSERT(a1.QueryMatch(&a2));
@@ -374,7 +374,7 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryAtom a1(6), a2(8);
+    Atom a1(makeQueryAtom(6)), a2(makeQueryAtom(8));
     a1.expandQuery(makeAtomNumQuery(7), Queries::COMPOSITE_OR);
     a2.expandQuery(makeAtomNumQuery(9), Queries::COMPOSITE_OR);
     TEST_ASSERT(!a1.QueryMatch(&a2));
@@ -382,7 +382,7 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryAtom a1(6), a2(6);
+    Atom a1(makeQueryAtom(6)), a2(makeQueryAtom(6));
     a1.expandQuery(makeAtomExplicitValenceQuery(3), Queries::COMPOSITE_AND);
     a2.expandQuery(makeAtomExplicitValenceQuery(3), Queries::COMPOSITE_AND);
     TEST_ASSERT(a1.QueryMatch(&a2));
@@ -390,7 +390,7 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryAtom a1(6), a2(6);
+    Atom a1(makeQueryAtom(6)), a2(makeQueryAtom(6));
     a1.expandQuery(makeAtomExplicitValenceQuery(3), Queries::COMPOSITE_AND);
     a2.expandQuery(makeAtomExplicitValenceQuery(4), Queries::COMPOSITE_AND);
     TEST_ASSERT(!a1.QueryMatch(&a2));
@@ -398,7 +398,7 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryAtom a1(6), a2(8);
+    Atom a1(makeQueryAtom(6)), a2(makeQueryAtom(8));
     a1.expandQuery(makeAtomExplicitValenceQuery(3), Queries::COMPOSITE_AND);
     a2.expandQuery(makeAtomExplicitValenceQuery(3), Queries::COMPOSITE_AND);
     TEST_ASSERT(!a1.QueryMatch(&a2));
@@ -406,14 +406,14 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryAtom a1(6), a2(8);
+    Atom a1(makeQueryAtom(6)), a2(makeQueryAtom(8));
     a1.expandQuery(makeAtomNumQuery(8), Queries::COMPOSITE_OR);
     TEST_ASSERT(a1.QueryMatch(&a2));
     TEST_ASSERT(a2.QueryMatch(&a1));
   }
 
   {
-    QueryAtom a1;
+    Atom a1;
     std::string excStr;
     std::unique_ptr<ATOM_EQUALS_QUERY> q(makeAtomNumQuery(7));
     try {
@@ -429,7 +429,7 @@ void testQueryQueryMatches() {
   // =====================================
 
   {
-    QueryBond a1, a2;
+    Bond a1, a2;
     a1.setQuery(makeBondNullQuery());
     a2.setQuery(makeBondNullQuery());
     TEST_ASSERT(a1.Match(&a2));
@@ -437,26 +437,26 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryBond a1, a2(Bond::SINGLE);
+    Bond a1, a2(makeQueryBond(Bond::SINGLE));
     a1.setQuery(makeBondNullQuery());
     TEST_ASSERT(a1.QueryMatch(&a2));
     TEST_ASSERT(a2.QueryMatch(&a1));
   }
 
   {
-    QueryBond a1(Bond::SINGLE), a2(Bond::SINGLE);
+    Bond a1(makeQueryBond(Bond::SINGLE)), a2(makeQueryBond(Bond::SINGLE));
     TEST_ASSERT(a1.QueryMatch(&a2));
     TEST_ASSERT(a2.QueryMatch(&a1));
   }
 
   {
-    QueryBond a1(Bond::SINGLE), a2(Bond::DOUBLE);
+    Bond a1(makeQueryBond(Bond::SINGLE)), a2(makeQueryBond(Bond::DOUBLE));
     TEST_ASSERT(!a1.QueryMatch(&a2));
     TEST_ASSERT(!a2.QueryMatch(&a1));
   }
 
   {
-    QueryBond a1(Bond::SINGLE), a2(Bond::DOUBLE);
+    Bond a1(makeQueryBond(Bond::SINGLE)), a2(makeQueryBond(Bond::DOUBLE));
     a1.expandQuery(makeBondOrderEqualsQuery(Bond::DOUBLE),
                    Queries::COMPOSITE_OR);
     a2.expandQuery(makeBondOrderEqualsQuery(Bond::AROMATIC),
@@ -466,7 +466,7 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryBond a1(Bond::SINGLE), a2(Bond::DOUBLE);
+    Bond a1(makeQueryBond(Bond::SINGLE)), a2(makeQueryBond(Bond::DOUBLE));
     a1.expandQuery(makeBondOrderEqualsQuery(Bond::TRIPLE),
                    Queries::COMPOSITE_OR);
     a2.expandQuery(makeBondOrderEqualsQuery(Bond::AROMATIC),
@@ -476,7 +476,7 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryBond a1(Bond::SINGLE), a2(Bond::DOUBLE);
+    Bond a1(makeQueryBond(Bond::SINGLE)), a2(makeQueryBond(Bond::DOUBLE));
     a1.expandQuery(makeBondMinRingSizeQuery(4), Queries::COMPOSITE_OR);
     a2.expandQuery(makeBondMinRingSizeQuery(4), Queries::COMPOSITE_OR);
     TEST_ASSERT(a1.QueryMatch(&a2));
@@ -484,7 +484,7 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryBond a1(Bond::SINGLE), a2(Bond::DOUBLE);
+    Bond a1(makeQueryBond(Bond::SINGLE)), a2(makeQueryBond(Bond::DOUBLE));
     a1.expandQuery(makeBondMinRingSizeQuery(4), Queries::COMPOSITE_AND);
     a2.expandQuery(makeBondMinRingSizeQuery(4), Queries::COMPOSITE_AND);
     TEST_ASSERT(!a1.QueryMatch(&a2));
@@ -492,7 +492,7 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryBond a1(Bond::SINGLE), a2(Bond::SINGLE);
+    Bond a1(makeQueryBond(Bond::SINGLE)), a2(makeQueryBond(Bond::SINGLE));
     a1.expandQuery(makeBondMinRingSizeQuery(5), Queries::COMPOSITE_AND);
     a2.expandQuery(makeBondMinRingSizeQuery(4), Queries::COMPOSITE_AND);
     TEST_ASSERT(!a1.QueryMatch(&a2));
@@ -500,7 +500,7 @@ void testQueryQueryMatches() {
   }
 
   {
-    QueryBond a1(Bond::SINGLE), a2(Bond::AROMATIC);
+    Bond a1(makeQueryBond(Bond::SINGLE)), a2(makeQueryBond(Bond::AROMATIC));
     a1.expandQuery(makeBondOrderEqualsQuery(Bond::AROMATIC),
                    Queries::COMPOSITE_OR);
     TEST_ASSERT(a1.QueryMatch(&a2));
@@ -558,28 +558,28 @@ void testQualifiedQueries() {
   RWMol *m = SmilesToMol("CNO");
 
   {
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(makeAtomNumQuery<ATOM_GREATER_QUERY>(7, "test"));
     TEST_ASSERT(qA.Match(m->getAtomWithIdx(0)));
     TEST_ASSERT(!qA.Match(m->getAtomWithIdx(1)));
     TEST_ASSERT(!qA.Match(m->getAtomWithIdx(2)));
   }
   {
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(makeAtomNumQuery<ATOM_GREATEREQUAL_QUERY>(7, "test"));
     TEST_ASSERT(qA.Match(m->getAtomWithIdx(0)));
     TEST_ASSERT(qA.Match(m->getAtomWithIdx(1)));
     TEST_ASSERT(!qA.Match(m->getAtomWithIdx(2)));
   }
   {
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(makeAtomNumQuery<ATOM_LESS_QUERY>(7, "test"));
     TEST_ASSERT(!qA.Match(m->getAtomWithIdx(0)));
     TEST_ASSERT(!qA.Match(m->getAtomWithIdx(1)));
     TEST_ASSERT(qA.Match(m->getAtomWithIdx(2)));
   }
   {
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(makeAtomNumQuery<ATOM_LESSEQUAL_QUERY>(7, "test"));
     TEST_ASSERT(!qA.Match(m->getAtomWithIdx(0)));
     TEST_ASSERT(qA.Match(m->getAtomWithIdx(1)));
@@ -614,7 +614,7 @@ void testGithub165() {
 }
 
 void testHasPropMatch() {
-  QueryAtom qA;
+  Atom qA;
   qA.setQuery(makeHasPropQuery<Atom>("foo"));
   Atom a1(6);
   TEST_ASSERT(!qA.Match(&a1));
@@ -624,7 +624,7 @@ void testHasPropMatch() {
 
 void testHasPropWithValueMatch() {
   {
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(makePropQuery<Atom, int>("foo", 2));
     Atom a1(6);
     TEST_ASSERT(!qA.Match(&a1));
@@ -639,7 +639,7 @@ void testHasPropWithValueMatch() {
   }
 
   {
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(makePropQuery<Atom, std::string>("foo", "bar"));
     Atom a1(6);
     TEST_ASSERT(!qA.Match(&a1));
@@ -648,7 +648,7 @@ void testHasPropWithValueMatch() {
   }
 
   {
-    QueryBond qA;
+    Bond qA;
     qA.setQuery(makePropQuery<Bond, int>("foo", 2));
     Bond a1;
     TEST_ASSERT(!qA.Match(&a1));
@@ -663,7 +663,7 @@ void testHasPropWithValueMatch() {
   }
 
   {
-    QueryBond qA;
+    Bond qA;
     qA.setQuery(makePropQuery<Bond, std::string>("foo", "bar"));
     Bond a1;
     TEST_ASSERT(!qA.Match(&a1));
@@ -674,7 +674,7 @@ void testHasPropWithValueMatch() {
 
 void testHasPropWithDoubleValueMatch() {
   {
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(makePropQuery<Atom, double>("foo", 2));
     Atom a1(6);
     TEST_ASSERT(!qA.Match(&a1));
@@ -684,7 +684,7 @@ void testHasPropWithDoubleValueMatch() {
     TEST_ASSERT(qA.Match(&a1));
   }
   {
-    QueryBond qA;
+    Bond qA;
     qA.setQuery(makePropQuery<Bond, double>("foo", 2));
     Bond a1;
     TEST_ASSERT(!qA.Match(&a1));
@@ -700,7 +700,7 @@ void testExtraAtomQueries() {
                         << std::endl;
 
   {  // radicals
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(makeAtomNumRadicalElectronsQuery(1));
     Atom a1(6);
     TEST_ASSERT(!qA.Match(&a1));
@@ -716,7 +716,7 @@ void testExtraAtomQueries() {
     TEST_ASSERT(!qA.Match(&a1));
   }
   {  // chiral tags
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(makeAtomHasChiralTagQuery());
     Atom a1(6);
     TEST_ASSERT(!qA.Match(&a1));
@@ -738,7 +738,7 @@ void testExtraAtomQueries() {
   }
 
   {  // missing chiral tags
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(makeAtomMissingChiralTagQuery());
     Atom a1(6);
     TEST_ASSERT(!qA.Match(&a1));
@@ -782,7 +782,7 @@ void testExtraBondQueries() {
                         << std::endl;
 
   {  // stereo
-    QueryBond qB;
+    Bond qB;
     qB.setQuery(makeBondHasStereoQuery());
     Bond b1(Bond::DOUBLE);
     TEST_ASSERT(!qB.Match(&b1));
@@ -807,7 +807,7 @@ void testNumHeteroatomNeighborQueries() {
 
   RWMol *m = SmilesToMol("CCNCOO");
   {
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(makeAtomNumHeteroatomNbrsQuery(1));
     TEST_ASSERT(!qA.Match(m->getAtomWithIdx(0)));
     TEST_ASSERT(qA.Match(m->getAtomWithIdx(1)));
@@ -816,7 +816,7 @@ void testNumHeteroatomNeighborQueries() {
     TEST_ASSERT(qA.Match(m->getAtomWithIdx(5)));
   }
   {
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(
         makeAtomRangeQuery(0, 3, true, true, queryAtomNumHeteroatomNbrs));
     TEST_ASSERT(!qA.Match(m->getAtomWithIdx(0)));
@@ -826,7 +826,7 @@ void testNumHeteroatomNeighborQueries() {
     TEST_ASSERT(qA.Match(m->getAtomWithIdx(5)));
   }
   {
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(
         makeAtomRangeQuery(1, 2, false, false, queryAtomNumHeteroatomNbrs));
     TEST_ASSERT(!qA.Match(m->getAtomWithIdx(0)));
@@ -836,7 +836,7 @@ void testNumHeteroatomNeighborQueries() {
     TEST_ASSERT(qA.Match(m->getAtomWithIdx(5)));
   }
   {
-    QueryAtom qA;
+    Atom qA;
     qA.setQuery(
         makeAtomRangeQuery(0, 2, true, false, queryAtomNumHeteroatomNbrs));
     TEST_ASSERT(!qA.Match(m->getAtomWithIdx(0)));
@@ -856,11 +856,11 @@ void testAtomTypeQueries() {
 
   RWMol *m = SmilesToMol("CCc1ccccc1");
   {
-    QueryAtom qA1;
+    Atom qA1;
     qA1.setQuery(makeAtomTypeQuery(6, true));
-    QueryAtom qA2;
+    Atom qA2;
     qA2.setQuery(makeAtomTypeQuery(6, false));
-    QueryAtom qA3;
+    Atom qA3;
     qA3.setQuery(makeAtomTypeQuery(7, true));
     TEST_ASSERT(!qA1.Match(m->getAtomWithIdx(0)));
     TEST_ASSERT(qA2.Match(m->getAtomWithIdx(0)));

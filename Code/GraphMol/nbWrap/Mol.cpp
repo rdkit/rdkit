@@ -961,7 +961,7 @@ struct mol_wrapper {
             R"DOC(Returns a list of StereoGroups defining the relative stereochemistry of the atoms.))DOC")
 
            .def("GetAromaticAtoms", [](const ROMol &self) {
-      auto *qa = new QueryAtom();
+      auto *qa = new Atom();
       qa->setQuery(makeAtomAromaticQuery());
       bool ownsQa = true;
       return QueryAtomIterSeq(self, qa, ownsQa);
@@ -969,7 +969,7 @@ struct mol_wrapper {
                 "Returns a read-only sequence containing all of the molecule's aromatic Atoms.\n")
         .def(
             "GetAtomsMatchingQuery",
-            [](const ROMol &self, const QueryAtom *qa) {
+            [](const ROMol &self, const Atom *qa) {
       bool ownsQa = false;
       if(qa && hasRecursiveQuery(*qa)) {
           SubstructMatchParameters params;

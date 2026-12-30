@@ -17,7 +17,6 @@
 namespace RDKit {
 class RWMol;
 class Atom;
-class QueryBond;
 }  // namespace RDKit
 namespace SmilesParseOps {
 RDKIT_SMILESPARSE_EXPORT void CheckRingClosureBranchStatus(RDKit::Atom *atom,
@@ -62,7 +61,7 @@ RDKIT_SMILESPARSE_EXPORT bool checkChiralPermutation(int chiralTag,
 
 //! this is a bit of a hack to try and get nicer "SMILES" from
 //! a SMARTS molecule
-RDKIT_SMILESPARSE_EXPORT RDKit::QueryBond *getUnspecifiedQueryBond(
+RDKIT_SMILESPARSE_EXPORT RDKit::Bond *getUnspecifiedQueryBond(
     const RDKit::Atom *a1, const RDKit::Atom *a2);
 
 namespace detail {

@@ -8,10 +8,11 @@
 //  of the RDKit source tree.
 //
 
+#include <type_traits>
+
 #include <catch2/catch_all.hpp>
 
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryAtom.h>
 #include <GraphMol/QueryOps.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 
@@ -118,7 +119,7 @@ TEST_CASE("copying atom queries") {
   auto q = v2::SmilesParse::AtomFromSmarts("[C;!$(C=C)]");
   REQUIRE(q);
   CHECK(hasRecursiveQuery(*q));
-  QueryAtom q2(*q);
+  Atom q2(*q);
   CHECK(hasRecursiveQuery(q2));
 }
 
@@ -129,4 +130,133 @@ TEST_CASE("recursive queries should fail with QueryAtomIterator") {
   REQUIRE(q);
   CHECK(hasRecursiveQuery(*q));
   CHECK_THROWS_AS(m->beginQueryAtoms(q.get()), ValueErrorException);
+}
+
+TEST_CASE("Atom and Bond are not polymorphic") {
+  STATIC_REQUIRE(!std::is_polymorphic_v<Atom>);
+  STATIC_REQUIRE(!std::is_polymorphic_v<Bond>);
+}
+
+TEST_CASE("queries on Atoms") {
+  Atom carbon(6);
+  Atom nitrogen(7);
+  SECTION("no query by default") {
+    CHECK(!carbon.hasQuery());
+    CHECK(carbon.getQuery() == nullptr);
+    CHECK(carbon.Match(&carbon));
+    CHECK(!carbon.Match(&nitrogen));
+    std::unique_ptr<ATOM_EQUALS_QUERY> query(makeAtomNumQuery(7));
+    CHECK_THROWS_AS(carbon.expandQuery(query.get()), Invar::Invariant);
+  }
+  SECTION("adding and removing a query") {
+    carbon.setQuery(makeAtomNumQuery(7));
+    CHECK(carbon.hasQuery());
+    CHECK(carbon.Match(&nitrogen));
+    carbon.setQuery(nullptr);
+    CHECK(!carbon.hasQuery());
+    CHECK(!carbon.Match(&nitrogen));
+  }
+  SECTION("makeQueryAtom and expandQuery") {
+    auto qa = makeQueryAtom(6);
+    REQUIRE(qa.hasQuery());
+    CHECK(qa.getAtomicNum() == 6);
+    CHECK(!qa.Match(&nitrogen));
+    qa.expandQuery(makeAtomNumQuery(7), Queries::COMPOSITE_OR);
+    CHECK(qa.Match(&carbon));
+    CHECK(qa.Match(&nitrogen));
+  }
+  SECTION("copies own their query") {
+    auto qa = makeQueryAtom(6);
+    Atom constructed(qa);
+    Atom assigned;
+    assigned = qa;
+    std::unique_ptr<Atom> copied(qa.copy());
+    for (const auto *at : {&constructed, &assigned, copied.get()}) {
+      REQUIRE(at->hasQuery());
+      CHECK(at->getQuery() != qa.getQuery());
+      CHECK(at->Match(&carbon));
+      CHECK(!at->Match(&nitrogen));
+    }
+    // assigning an atom without a query removes the query
+    assigned = nitrogen;
+    CHECK(!assigned.hasQuery());
+  }
+  SECTION("ensureAtomHasQuery") {
+    QueryOps::ensureAtomHasQuery(carbon);
+    REQUIRE(carbon.hasQuery());
+    CHECK(carbon.Match(&carbon));
+    CHECK(!carbon.Match(&nitrogen));
+    const auto *query = carbon.getQuery();
+    QueryOps::ensureAtomHasQuery(carbon);
+    CHECK(carbon.getQuery() == query);
+  }
+}
+
+TEST_CASE("queries on Bonds") {
+  Bond single(Bond::SINGLE);
+  Bond dbl(Bond::DOUBLE);
+  SECTION("no query by default") {
+    CHECK(!single.hasQuery());
+    CHECK(single.getQuery() == nullptr);
+    CHECK(!single.Match(&dbl));
+    std::unique_ptr<BOND_EQUALS_QUERY> query(
+        makeBondOrderEqualsQuery(Bond::DOUBLE));
+    CHECK_THROWS_AS(single.expandQuery(query.get()), Invar::Invariant);
+  }
+  SECTION("adding and removing a query") {
+    single.setQuery(makeBondOrderEqualsQuery(Bond::DOUBLE));
+    CHECK(single.hasQuery());
+    CHECK(single.Match(&dbl));
+    single.setQuery(nullptr);
+    CHECK(!single.hasQuery());
+    CHECK(!single.Match(&dbl));
+  }
+  SECTION("setBondType does not change the query") {
+    auto qb = makeQueryBond(Bond::SINGLE);
+    REQUIRE(qb.hasQuery());
+    qb.setBondType(Bond::DOUBLE);
+    CHECK(qb.Match(&single));
+    CHECK(!qb.Match(&dbl));
+  }
+  SECTION("copies own their query") {
+    auto qb = makeQueryBond(Bond::SINGLE);
+    Bond constructed(qb);
+    Bond assigned;
+    assigned = qb;
+    std::unique_ptr<Bond> copied(qb.copy());
+    for (const auto *bnd : {&constructed, &assigned, copied.get()}) {
+      REQUIRE(bnd->hasQuery());
+      CHECK(bnd->getQuery() != qb.getQuery());
+      CHECK(bnd->Match(&single));
+      CHECK(!bnd->Match(&dbl));
+    }
+    assigned = dbl;
+    CHECK(!assigned.hasQuery());
+  }
+}
+
+TEST_CASE("dative bonds in SMARTS match dative bonds") {
+  auto m = "[NH3]->[Fe]"_smiles;
+  REQUIRE(m);
+  auto single = "N[Fe]"_smiles;
+  REQUIRE(single);
+  for (const auto *sma : {"N->[Fe]", "[Fe]<-N"}) {
+    INFO(sma);
+    auto q = v2::SmilesParse::MolFromSmarts(sma);
+    REQUIRE(q);
+    CHECK(q->getBondWithIdx(0)->hasQuery());
+    CHECK(q->getBondWithIdx(0)->Match(m->getBondWithIdx(0)));
+    CHECK(!q->getBondWithIdx(0)->Match(single->getBondWithIdx(0)));
+  }
+}
+
+TEST_CASE("replaceAtomWithQueryAtom works in place") {
+  auto m = "CO"_smiles;
+  REQUIRE(m);
+  auto *at = m->getAtomWithIdx(1);
+  REQUIRE(!at->hasQuery());
+  CHECK(QueryOps::replaceAtomWithQueryAtom(m.get(), at) == at);
+  CHECK(m->getAtomWithIdx(1) == at);
+  CHECK(at->hasQuery());
+  CHECK(at->getAtomicNum() == 8);
 }

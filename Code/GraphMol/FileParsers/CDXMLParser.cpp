@@ -16,8 +16,6 @@
 #include <boost/property_tree/ptree.hpp>
 #include <algorithm>
 #include <GraphMol/MolOps.h>
-#include <GraphMol/QueryAtom.h>
-#include <GraphMol/QueryBond.h>
 #include <GraphMol/QueryOps.h>
 #include <GraphMol/ChemTransforms/MolFragmenter.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
@@ -126,12 +124,9 @@ void set_fuse_label(Atom *atm, unsigned int idx) {
 template <typename Q>
 Atom *addquery(Q *qry, std::string symbol, RWMol &mol, unsigned int idx) {
   PRECONDITION(qry, "bad query");
-  auto *atm = mol.getAtomWithIdx(idx);
-  auto qa = std::make_unique<QueryAtom>(*atm);
-  qa->setQuery(qry);
-  qa->setNoImplicit(true);
-  mol.replaceAtom(idx, qa.get());
-  Atom *res = mol.getAtomWithIdx(idx);
+  auto *res = mol.getAtomWithIdx(idx);
+  res->setQuery(qry);
+  res->setNoImplicit(true);
   if (symbol != "") {
     res->setProp(common_properties::atomLabel, symbol);
   }
@@ -179,8 +174,7 @@ void applyAtomQueryRestrictions(
     return;
   }
 
-  auto *queryAtom =
-      static_cast<QueryAtom *>(QueryOps::replaceAtomWithQueryAtom(&mol, atom));
+  auto *queryAtom = QueryOps::replaceAtomWithQueryAtom(&mol, atom);
   queryAtom->setNoImplicit(true);
 
   if (restrictImplicitHydrogens) {
@@ -225,8 +219,7 @@ void applyDeferredFreeSitesQueryRestrictions(
     int freeSites = 0;
     atom->getProp(CDXML_FREE_SITES_PROP, freeSites);
     const auto minDegree = static_cast<int>(atom->getDegree());
-    auto *queryAtom = static_cast<QueryAtom *>(
-        QueryOps::replaceAtomWithQueryAtom(&mol, atom));
+    auto *queryAtom = QueryOps::replaceAtomWithQueryAtom(&mol, atom);
     queryAtom->setNoImplicit(true);
     queryAtom->expandQuery(makeAtomRangeQuery(
         minDegree, minDegree + freeSites, false, false, queryAtomExplicitDegree,
@@ -264,8 +257,7 @@ void applyDeferredRingBondCountAsDrawnQueryRestrictions(
         ++ringBondCount;
       }
     }
-    auto *queryAtom = static_cast<QueryAtom *>(
-        QueryOps::replaceAtomWithQueryAtom(&mol, atom));
+    auto *queryAtom = QueryOps::replaceAtomWithQueryAtom(&mol, atom);
     queryAtom->setNoImplicit(true);
     queryAtom->expandQuery(makeAtomRingBondCountQuery(ringBondCount));
     queryAtom->clearProp(CDXML_RING_BOND_COUNT_AS_DRAWN_PROP);
@@ -854,8 +846,8 @@ bool parse_fragment(RWMol &mol, ptree &frag,
             auto *q = new ATOM_OR_QUERY;
             q->setDescription("AtomOr");
             for (auto atNum : elementlist) {
-              q->addChild(QueryAtom::QUERYATOM_QUERY::CHILD_TYPE(
-                  makeAtomNumQuery(atNum)));
+              q->addChild(
+                  Atom::QUERYATOM_QUERY::CHILD_TYPE(makeAtomNumQuery(atNum)));
             }
             q->setNegation(negative_elementlist);
             rd_atom = addquery(q, query_label, mol, idx);
@@ -1038,22 +1030,22 @@ bool parse_fragment(RWMol &mol, ptree &frag,
         std::swap(startIdx, endIdx);
       }
       unsigned bondIdx = 0;
-      std::unique_ptr<QueryBond> qb;
+      std::unique_ptr<Bond> qb;
       switch (bond.queryType) {
         case BondInfo::QueryType::Any:
-          qb = std::make_unique<QueryBond>(bond.getBondType());
+          qb = std::make_unique<Bond>(bond.getBondType());
           qb->setQuery(makeBondNullQuery());
           break;
         case BondInfo::QueryType::SingleOrDouble:
-          qb = std::make_unique<QueryBond>(bond.getBondType());
+          qb = std::make_unique<Bond>(bond.getBondType());
           qb->setQuery(makeSingleOrDoubleBondQuery());
           break;
         case BondInfo::QueryType::SingleOrAromatic:
-          qb = std::make_unique<QueryBond>(bond.getBondType());
+          qb = std::make_unique<Bond>(bond.getBondType());
           qb->setQuery(makeSingleOrAromaticBondQuery());
           break;
         case BondInfo::QueryType::DoubleOrAromatic:
-          qb = std::make_unique<QueryBond>(bond.getBondType());
+          qb = std::make_unique<Bond>(bond.getBondType());
           qb->setQuery(makeDoubleOrAromaticBondQuery());
           break;
         case BondInfo::QueryType::None:
@@ -1061,7 +1053,7 @@ bool parse_fragment(RWMol &mol, ptree &frag,
       }
       if (bond.topology != BondInfo::TopologyType::None) {
         if (!qb) {
-          qb = std::make_unique<QueryBond>(bond.getBondType());
+          qb = std::make_unique<Bond>(makeQueryBond(bond.getBondType()));
         }
         auto *topologyQuery = makeBondIsInRingQuery();
         if (bond.topology == BondInfo::TopologyType::Chain) {

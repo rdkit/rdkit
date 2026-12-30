@@ -230,7 +230,7 @@ TEST_CASE("TEST_FINGERPRINT") {
   RWMol molWithoutTautomerBonds(*mol);
   std::vector<std::pair<int, int>> atomIndexes;
   for (auto modifiedBondIdx : tautomerQuery->getModifiedBonds()) {
-    auto queryBond = new QueryBond();
+    auto queryBond = new Bond();
     queryBond->setQuery(makeBondOrderEqualsQuery(Bond::BondType::SINGLE));
     queryBond->expandQuery(makeBondOrderEqualsQuery(Bond::BondType::AROMATIC),
                            Queries::COMPOSITE_OR);

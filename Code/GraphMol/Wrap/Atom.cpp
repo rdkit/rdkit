@@ -13,7 +13,7 @@
 #include <string>
 
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryAtom.h>
+#include <GraphMol/QueryOps.h>
 #include <GraphMol/MonomerInfo.h>
 #include <RDGeneral/types.h>
 #include <Geometry/point.h>
@@ -27,18 +27,18 @@
 
 namespace python = boost::python;
 namespace RDKit {
-void expandQuery(QueryAtom *self, const QueryAtom *other,
-                 Queries::CompositeQueryType how, bool maintainOrder) {
+void expandQuery(Atom *self, const Atom *other, Queries::CompositeQueryType how,
+                 bool maintainOrder) {
   if (!other) {
     throw_value_error("other Atom is null");
   }
   if (other->hasQuery()) {
-    const QueryAtom::QUERYATOM_QUERY *qry = other->getQuery();
+    const Atom::QUERYATOM_QUERY *qry = other->getQuery();
     self->expandQuery(qry->copy(), how, maintainOrder);
   }
 }
 
-void setQuery(QueryAtom *self, const QueryAtom *other) {
+void setQuery(Atom *self, const Atom *other) {
   if (!other) {
     throw_value_error("other Atom is null");
   }
@@ -100,7 +100,7 @@ std::string AtomGetSmarts(const Atom *atom, bool doKekule, bool allHsExplicit,
                           bool isomericSmiles) {
   std::string res;
   if (atom->hasQuery()) {
-    res = SmartsWrite::GetAtomSmarts(static_cast<const QueryAtom *>(atom));
+    res = SmartsWrite::GetAtomSmarts(atom);
   } else {
     // FIX: this should not be necessary
     res = SmilesWrite::GetAtomSmiles(atom, doKekule, nullptr, allHsExplicit,
@@ -169,6 +169,13 @@ Note that, though it is possible to create one, having an Atom on its own\n\
 (i.e not associated with a molecule) is not particularly useful.\n";
 struct atom_wrapper {
   static void wrap() {
+    // this needs to be registered before it is used as a default argument
+    python::enum_<Queries::CompositeQueryType>("CompositeQueryType")
+        .value("COMPOSITE_AND", Queries::COMPOSITE_AND)
+        .value("COMPOSITE_OR", Queries::COMPOSITE_OR)
+        .value("COMPOSITE_XOR", Queries::COMPOSITE_XOR)
+        .export_values();
+
 #if defined(__GNUC__) or defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
@@ -313,7 +320,15 @@ struct atom_wrapper {
         .def("HasQuery", &Atom::hasQuery, python::args("self"),
              "Returns whether or not the atom has an associated query\n\n")
 
-        .def("DescribeQuery", describeQuery, python::args("self"),
+        .def("ExpandQuery", expandQuery,
+             (python::arg("self"), python::arg("other"),
+              python::arg("how") = Queries::COMPOSITE_AND,
+              python::arg("maintainOrder") = true),
+             "combines the query from other with ours")
+        .def("SetQuery", setQuery, (python::arg("self"), python::arg("other")),
+             "Replace our query with a copy of the other query")
+        .def("DescribeQuery", (std::string (*)(const Atom *))describeQuery,
+             python::args("self"),
              "returns a text description of the query. Primarily intended for "
              "debugging purposes.\n\n")
 
@@ -568,25 +583,6 @@ struct atom_wrapper {
         .value("IMPLICIT", Atom::ValenceType::IMPLICIT)
         .value("EXPLICIT", Atom::ValenceType::EXPLICIT)
         .export_values();
-
-    python::enum_<Queries::CompositeQueryType>("CompositeQueryType")
-        .value("COMPOSITE_AND", Queries::COMPOSITE_AND)
-        .value("COMPOSITE_OR", Queries::COMPOSITE_OR)
-        .value("COMPOSITE_XOR", Queries::COMPOSITE_XOR)
-        .export_values();
-
-    atomClassDoc =
-        "The class to store QueryAtoms.\n\
-These cannot currently be constructed directly from Python\n";
-    python::class_<QueryAtom, python::bases<Atom>>(
-        "QueryAtom", atomClassDoc.c_str(), python::no_init)
-        .def("ExpandQuery", expandQuery,
-             (python::arg("self"), python::arg("other"),
-              python::arg("how") = Queries::COMPOSITE_AND,
-              python::arg("maintainOrder") = true),
-             "combines the query from other with ours")
-        .def("SetQuery", setQuery, (python::arg("self"), python::arg("other")),
-             "Replace our query with a copy of the other query");
 
     python::def(
         "GetAtomRLabel", getAtomRLabel, (python::arg("atom")),

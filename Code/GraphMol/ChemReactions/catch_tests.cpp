@@ -11,7 +11,6 @@
 
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/QueryOps.h>
-#include <GraphMol/QueryAtom.h>
 #include <GraphMol/MonomerInfo.h>
 #include <GraphMol/FileParsers/FileParsers.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
@@ -187,8 +186,8 @@ TEST_CASE("negative charge queries. Part of testing changes for github #2604",
     // we don't have a way to directly create NegativeFormalCharge queries, so
     // make one by hand
     REQUIRE(rxn->getProducts()[0]->getAtomWithIdx(0)->hasQuery());
-    static_cast<QueryAtom *>(rxn->getProducts()[0]->getAtomWithIdx(0))
-        ->expandQuery(makeAtomNegativeFormalChargeQuery(1));
+    rxn->getProducts()[0]->getAtomWithIdx(0)->expandQuery(
+        makeAtomNegativeFormalChargeQuery(1));
     unsigned nWarnings = 0;
     unsigned nErrors = 0;
     CHECK(rxn->validate(nWarnings, nErrors));
@@ -203,8 +202,8 @@ TEST_CASE("negative charge queries. Part of testing changes for github #2604",
     // we don't have a way to directly create NegativeFormalCharge queries, so
     // make one by hand
     REQUIRE(rxn->getProducts()[0]->getAtomWithIdx(0)->hasQuery());
-    static_cast<QueryAtom *>(rxn->getProducts()[0]->getAtomWithIdx(0))
-        ->expandQuery(makeAtomNegativeFormalChargeQuery(
+    rxn->getProducts()[0]->getAtomWithIdx(0)->expandQuery(
+        makeAtomNegativeFormalChargeQuery(
             -1));  // a bit kludgy, but we need to check
     unsigned nWarnings = 0;
     unsigned nErrors = 0;
@@ -220,8 +219,8 @@ TEST_CASE("negative charge queries. Part of testing changes for github #2604",
     // we don't have a way to directly create NegativeFormalCharge queries, so
     // make one by hand
     REQUIRE(rxn->getProducts()[0]->getAtomWithIdx(0)->hasQuery());
-    static_cast<QueryAtom *>(rxn->getProducts()[0]->getAtomWithIdx(0))
-        ->expandQuery(makeAtomNegativeFormalChargeQuery(2));
+    rxn->getProducts()[0]->getAtomWithIdx(0)->expandQuery(
+        makeAtomNegativeFormalChargeQuery(2));
     unsigned nWarnings = 0;
     unsigned nErrors = 0;
     CHECK(rxn->validate(nWarnings, nErrors));

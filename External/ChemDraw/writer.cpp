@@ -31,7 +31,7 @@
 //
 #include "chemdraw.h"
 #include <GraphMol/Chirality.h>
-#include <GraphMol/QueryBond.h>
+#include <GraphMol/QueryOps.h>
 #include <GraphMol/Depictor/RDDepictor.h>
 #include <RDGeneral/Exceptions.h>
 

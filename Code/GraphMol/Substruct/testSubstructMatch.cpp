@@ -40,8 +40,8 @@ TEST_CASE("test1", "[substruct]") {
   m->addBond(1, 2, Bond::SINGLE);
 
   std::unique_ptr<RWMol> q1 = std::make_unique<RWMol>();
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
   q1->addBond(0, 1, Bond::SINGLE);
 
   std::vector<MatchVectType> matches;
@@ -78,9 +78,9 @@ TEST_CASE("test1", "[substruct]") {
   REQUIRE(matchV.size() == 2);
   // make sure we reset the match vectors.
   // build a query we won't match:
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
   q1->addBond(1, 2, Bond::SINGLE);
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
   q1->addBond(2, 3, Bond::SINGLE);
 
   CHECK(!SubstructMatch(*m, *q1, matchV));
@@ -102,8 +102,8 @@ TEST_CASE("test2", "[substruct]") {
   m->addBond(1, 2, Bond::SINGLE);
 
   std::unique_ptr<RWMol> q1 = std::make_unique<RWMol>();
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
-  q1->addAtom(new QueryAtom(8), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(8)), updateLabel, takeOwnership);
   q1->addBond(0, 1, Bond::SINGLE);
 
   MatchVectType matchV;
@@ -154,8 +154,8 @@ TEST_CASE("test3", "[substruct]") {
   m->addBond(1, 2, Bond::SINGLE);
 
   std::unique_ptr<RWMol> q1 = std::make_unique<RWMol>();
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
-  q1->addAtom(new QueryAtom(8), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(8)), updateLabel, takeOwnership);
   q1->addBond(0, 1, Bond::UNSPECIFIED);
 
   std::vector<MatchVectType> matches;
@@ -190,8 +190,8 @@ TEST_CASE("test3", "[substruct]") {
   REQUIRE(SubstructMatch(*m, *q1, matchV));
   REQUIRE(matchV.size() == 2);
   q1 = std::make_unique<RWMol>();
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
   q1->addBond(0, 1, Bond::UNSPECIFIED);
   n = SubstructMatch(*m, *q1, matches, false);
   CHECK(n == 2);
@@ -224,19 +224,19 @@ TEST_CASE("test4", "[substruct]") {
 
   // this will be the recursive query
   std::unique_ptr<RWMol> q1 = std::make_unique<RWMol>();
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
-  q1->addAtom(new QueryAtom(8), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(8)), updateLabel, takeOwnership);
   q1->addBond(0, 1, Bond::UNSPECIFIED);
 
   // here's the main query
   std::unique_ptr<RWMol> q2 = std::make_unique<RWMol>();
   auto *rsq = new RecursiveStructureQuery(q1.release());
-  auto *qA = new QueryAtom(6);
+  auto *qA = new Atom(makeQueryAtom(6));
   qA->expandQuery(rsq, Queries::COMPOSITE_AND);
   // std::cout << "post expand: " << qA->getQuery() << std::endl;
   q2->addAtom(qA, true, true);
   // std::cout << "mol: " << q2->getAtomWithIdx(0)->getQuery() << std::endl;
-  q2->addAtom(new QueryAtom(6), true, true);
+  q2->addAtom(new Atom(makeQueryAtom(6)), true, true);
   q2->addBond(0, 1, Bond::UNSPECIFIED);
 
   MatchVectType matchV;
@@ -276,17 +276,17 @@ TEST_CASE("test5", "[substruct]") {
   bool updateLabel = true;
   bool takeOwnership = true;
   auto q1 = std::make_unique<RWMol>();
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
-  q1->addAtom(new QueryAtom(8), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(8)), updateLabel, takeOwnership);
   q1->addBond(0, 1, Bond::UNSPECIFIED);
 
   // here's the main query
   auto q2 = std::make_unique<RWMol>();
-  auto qA = std::make_unique<QueryAtom>();
+  auto qA = std::make_unique<Atom>();
   auto *rsq = new RecursiveStructureQuery(q1.release());
   qA->setQuery(rsq);
   q2->addAtom(qA.release(), true, true);
-  q2->addAtom(new QueryAtom(6), true, true);
+  q2->addAtom(new Atom(makeQueryAtom(6)), true, true);
   q2->addBond(0, 1, Bond::UNSPECIFIED);
 
   MatchVectType matchV;
@@ -317,18 +317,18 @@ TEST_CASE("test5QueryRoot", "[substruct]") {
   bool updateLabel = true;
   bool takeOwnership = true;
   auto q1 = std::make_unique<RWMol>();
-  q1->addAtom(new QueryAtom(8), updateLabel, takeOwnership);
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(8)), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
   q1->addBond(0, 1, Bond::UNSPECIFIED);
   q1->setProp(common_properties::_queryRootAtom, 1);
 
   // here's the main query
   auto q2 = std::make_unique<RWMol>();
-  auto qA = std::make_unique<QueryAtom>();
+  auto qA = std::make_unique<Atom>();
   auto *rsq = new RecursiveStructureQuery(q1.release());
   qA->setQuery(rsq);
   q2->addAtom(qA.release(), true, true);
-  q2->addAtom(new QueryAtom(6), true, true);
+  q2->addAtom(new Atom(makeQueryAtom(6)), true, true);
   q2->addBond(0, 1, Bond::UNSPECIFIED);
 
   MatchVectType matchV;
@@ -355,9 +355,9 @@ TEST_CASE("test6", "[substruct][Issue71]") {
   auto q1 = std::make_unique<RWMol>();
   bool updateLabel = true;
   bool takeOwnership = true;
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
   q1->addBond(0, 1, Bond::UNSPECIFIED);
   q1->addBond(1, 2, Bond::UNSPECIFIED);
 
@@ -393,9 +393,9 @@ TEST_CASE("test7", "[substruct][leak]") {
   std::unique_ptr<RWMol> q1 = std::make_unique<RWMol>();
   bool updateLabel = true;
   bool takeOwnership = true;
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
-  q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
+  q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
   q1->addBond(0, 1, Bond::UNSPECIFIED);
   q1->addBond(1, 2, Bond::UNSPECIFIED);
 
@@ -489,22 +489,22 @@ TEST_CASE("testRecursiveSerialNumbers", "[substruct][recursive]") {
     auto q1 = std::make_unique<RWMol>();
     bool updateLabel = true;
     bool takeOwnership = true;
-    q1->addAtom(new QueryAtom(6), updateLabel, takeOwnership);
-    q1->addAtom(new QueryAtom(8), updateLabel, takeOwnership);
+    q1->addAtom(new Atom(makeQueryAtom(6)), updateLabel, takeOwnership);
+    q1->addAtom(new Atom(makeQueryAtom(8)), updateLabel, takeOwnership);
     q1->addBond(0, 1, Bond::UNSPECIFIED);
 
     // here's the main query
     auto q2 = std::make_unique<RWMol>();
-    auto qA = std::make_unique<QueryAtom>(6);
+    auto qA = std::make_unique<Atom>(makeQueryAtom(6));
     auto rsq = std::make_unique<RecursiveStructureQuery>(new RWMol(*q1), 1);
     qA->expandQuery(rsq.release(), Queries::COMPOSITE_AND);
     // std::cout << "post expand: " << qA->getQuery() << std::endl;
     q2->addAtom(qA.release(), true, true);
     // std::cout << "mol: " << q2->getAtomWithIdx(0)->getQuery() << std::endl;
-    q2->addAtom(new QueryAtom(8), true, true);
+    q2->addAtom(new Atom(makeQueryAtom(8)), true, true);
     q2->addBond(0, 1, Bond::UNSPECIFIED);
 
-    qA.reset(new QueryAtom(6));
+    qA.reset(new Atom(makeQueryAtom(6)));
     rsq.reset(new RecursiveStructureQuery(new RWMol(*q1), 1));
     qA->expandQuery(rsq.release(), Queries::COMPOSITE_AND);
     q2->addAtom(qA.release(), true, true);

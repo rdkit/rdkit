@@ -72,7 +72,6 @@ public";
 a copy
 <p>
 @notes
-Reimplemented in RDKit::QueryBond.
 */
 public";
 
@@ -223,7 +222,6 @@ public";
 <p>
 This is an overloaded member function, provided for convenience. It differs from the above function only in what argument(s) it accepts.
 <p>
-Reimplemented in RDKit::QueryBond.
 */
 public";
 
@@ -236,7 +234,6 @@ whether or not we match the argument
 <p>
 @notes
 <li>for Bond objects, 'match' means that either one of the Bonds has bondType Bond::UNSPECIFIED or both Bonds have the same bondType.
-Reimplemented in RDKit::QueryBond.
 */
 public";
 

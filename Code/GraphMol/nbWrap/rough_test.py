@@ -5628,6 +5628,27 @@ M  END
     self.assertTrue(m.GetAtomWithIdx(0).HasQuery())
     self.assertTrue(m.GetAtomWithIdx(0).GetQueryType() == "")
 
+  def testQueriesOnPlainAtomsAndBonds(self):
+    # there are no separate classes for query atoms and bonds
+    self.assertFalse(hasattr(Chem, 'QueryAtom'))
+    self.assertFalse(hasattr(Chem, 'QueryBond'))
+    m = Chem.MolFromSmiles('CC=N')
+    atom = m.GetAtomWithIdx(0)
+    self.assertFalse(atom.HasQuery())
+    with self.assertRaises(RuntimeError):
+      atom.ExpandQuery(rdqueries.AtomNumEqualsQueryAtom(7))
+    atom.SetQuery(rdqueries.AtomNumEqualsQueryAtom(7))
+    self.assertTrue(atom.HasQuery())
+    self.assertTrue(atom.Match(m.GetAtomWithIdx(2)))
+    atom.ExpandQuery(rdqueries.AtomNumEqualsQueryAtom(6), Chem.CompositeQueryType.COMPOSITE_OR)
+    self.assertTrue(atom.Match(m.GetAtomWithIdx(1)))
+
+    bond = m.GetBondWithIdx(0)
+    self.assertFalse(bond.HasQuery())
+    bond.SetQuery(Chem.MolFromSmarts('C=C').GetBondWithIdx(0))
+    self.assertTrue(bond.HasQuery())
+    self.assertTrue(bond.Match(m.GetBondWithIdx(1)))
+
   def testBondSetQuery(self):
     pat = Chem.MolFromSmarts('[#6]=[#6]')
     mol = Chem.MolFromSmiles("c1ccccc1")

@@ -18,8 +18,6 @@
 #include <GraphMol/MolStandardize/Tautomer.h>
 #include <GraphMol/Bond.h>
 #include <GraphMol/QueryOps.h>
-#include <GraphMol/QueryAtom.h>
-#include <GraphMol/QueryBond.h>
 #include <GraphMol/Substruct/SubstructUtils.h>
 #include <GraphMol/Fingerprints/Fingerprints.h>
 // #define VERBOSE
@@ -166,11 +164,11 @@ TautomerQuery *TautomerQuery::fromMol(
   auto templateMolecule = new RWMol(query);
   for (auto idx : modifiedAtoms) {
     const auto atom = query.getAtomWithIdx(idx);
-    const auto queryAtom = new QueryAtom(atom->getAtomicNum());
+    const auto queryAtom = new Atom(makeQueryAtom(atom->getAtomicNum()));
 
     // Forward original queries
     if (atom->hasQuery()) {
-      auto originalAtomQuery = static_cast<const QueryAtom *>(atom)->getQuery();
+      auto originalAtomQuery = atom->getQuery();
       queryAtom->setQuery(originalAtomQuery->copy());
     }
 
@@ -181,7 +179,7 @@ TautomerQuery *TautomerQuery::fromMol(
   }
   for (auto idx : modifiedBonds) {
     auto bondQuery = makeSingleOrDoubleOrAromaticBondQuery();
-    auto queryBond = new QueryBond();
+    auto queryBond = new Bond();
     queryBond->setQuery(bondQuery);
     templateMolecule->replaceBond(idx, queryBond, true);
     delete queryBond;

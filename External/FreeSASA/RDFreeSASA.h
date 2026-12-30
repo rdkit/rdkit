@@ -112,7 +112,7 @@ RDKIT_FREESASALIB_EXPORT bool classifyAtoms(
 RDKIT_FREESASALIB_EXPORT double calcSASA(const RDKit::ROMol &mol,
                                          const std::vector<double> &radii,
                                          int confIdx = -1,
-                                         const RDKit::QueryAtom *query = NULL,
+                                         const RDKit::Atom *query = NULL,
                                          const SASAOpts &opts = SASAOpts());
 
 //! Make a query atom returning the FreeSASA supplied apolar atom classification
@@ -120,16 +120,16 @@ RDKIT_FREESASALIB_EXPORT double calcSASA(const RDKit::ROMol &mol,
     These are atoms that have the "SASAClassName" property set to "Apolar"
     after calling classifyAtoms.
 
-    \return QueryAtom pointer
+    \return pointer to an Atom with a query
 */
-RDKIT_FREESASALIB_EXPORT const RDKit::QueryAtom *makeFreeSasaAPolarAtomQuery();
+RDKIT_FREESASALIB_EXPORT const RDKit::Atom *makeFreeSasaAPolarAtomQuery();
 //! Make a query atom returning the FreeSASA supplied polar atom classification
 /*!
     These are atoms that have the "SASAClassName" property set to "Polar"
     after calling classifyAtoms.
-    \return QueryAtom pointer
+    \return pointer to an Atom with a query
 */
-RDKIT_FREESASALIB_EXPORT const RDKit::QueryAtom *makeFreeSasaPolarAtomQuery();
+RDKIT_FREESASALIB_EXPORT const RDKit::Atom *makeFreeSasaPolarAtomQuery();
 }  // namespace FreeSASA
 
 #endif

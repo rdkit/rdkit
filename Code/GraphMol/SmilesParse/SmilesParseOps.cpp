@@ -148,7 +148,7 @@ void AddFragToMol(RWMol *mol, RWMol *frag, Bond::BondType bondOrder,
     } else {
       // SMARTS semantics: unspecified bonds can be single or aromatic
       if (bondOrder == Bond::UNSPECIFIED) {
-        auto *newB = new QueryBond(Bond::SINGLE);
+        auto *newB = new Bond(Bond::SINGLE);
         newB->setQuery(makeSingleOrAromaticBondQuery());
         newB->setOwningMol(mol);
         newB->setBeginAtomIdx(atomIdx1);
@@ -692,15 +692,15 @@ void CleanupAfterParsing(RWMol *mol) {
   }
 }
 
-RDKit::QueryBond *getUnspecifiedQueryBond(const RDKit::Atom *a1,
-                                          const RDKit::Atom *a2) {
+RDKit::Bond *getUnspecifiedQueryBond(const RDKit::Atom *a1,
+                                     const RDKit::Atom *a2) {
   PRECONDITION(a1, "bad atom pointer");
-  QueryBond *newB;
+  Bond *newB;
   if (!a1->getIsAromatic() || (a2 && !a2->getIsAromatic())) {
-    newB = new QueryBond(Bond::SINGLE);
+    newB = new Bond(Bond::SINGLE);
     newB->setQuery(makeSingleOrAromaticBondQuery());
   } else {
-    newB = new QueryBond(Bond::AROMATIC);
+    newB = new Bond(Bond::AROMATIC);
     newB->setQuery(makeSingleOrAromaticBondQuery());
   }
   newB->setProp(RDKit::common_properties::_unspecifiedOrder, 1);

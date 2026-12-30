@@ -812,21 +812,18 @@ TEST_CASE("Testing Hydrogen Ops") {
   MolOps::sanitizeMol(*((RWMol *)m));
   REQUIRE(m);
   REQUIRE(m->getNumAtoms() == 2);
-  sma = SmartsWrite::GetAtomSmarts(
-      static_cast<const QueryAtom *>(m->getAtomWithIdx(0)));
+  sma = SmartsWrite::GetAtomSmarts(m->getAtomWithIdx(0));
   REQUIRE(sma == "C");
 
   m2 = MolOps::addHs(*m);
   REQUIRE(m2->getNumAtoms() == 8);
-  sma = SmartsWrite::GetAtomSmarts(
-      static_cast<const QueryAtom *>(m2->getAtomWithIdx(0)));
+  sma = SmartsWrite::GetAtomSmarts(m2->getAtomWithIdx(0));
   REQUIRE(sma == "C");
   delete m;
 
   m = MolOps::mergeQueryHs(*m2);
   REQUIRE(m->getNumAtoms() == 2);
-  sma = SmartsWrite::GetAtomSmarts(
-      static_cast<const QueryAtom *>(m->getAtomWithIdx(0)));
+  sma = SmartsWrite::GetAtomSmarts(m->getAtomWithIdx(0));
 
   // this was sf.net issue 3415204:
   REQUIRE(sma == "[C&!H0&!H1&!H2]");
@@ -890,8 +887,7 @@ TEST_CASE("Testing Hydrogen Ops") {
   REQUIRE(m->getNumAtoms() == 3);
   m2 = MolOps::mergeQueryHs(*m);
   REQUIRE(m2->getNumAtoms() == 2);
-  sma = SmartsWrite::GetAtomSmarts(
-      static_cast<const QueryAtom *>(m2->getAtomWithIdx(1)));
+  sma = SmartsWrite::GetAtomSmarts(m2->getAtomWithIdx(1));
 
   REQUIRE(sma == "[#8&!H0]");
   delete m;
@@ -903,8 +899,7 @@ TEST_CASE("Testing Hydrogen Ops") {
   REQUIRE(m->getNumAtoms() == 4);
   m2 = MolOps::mergeQueryHs(*m);
   REQUIRE(m2->getNumAtoms() == 2);
-  sma = SmartsWrite::GetAtomSmarts(
-      static_cast<const QueryAtom *>(m2->getAtomWithIdx(1)));
+  sma = SmartsWrite::GetAtomSmarts(m2->getAtomWithIdx(1));
 
   REQUIRE(sma == "[#7&!H0&!H1]");
   delete m;
@@ -6842,7 +6837,7 @@ TEST_CASE(
     sstrm.str("");
     REQUIRE(sstrm.str() == "");
     RWMol m;
-    auto qa = new QueryAtom();
+    auto qa = new Atom();
     qa->setQuery(makeAtomTypeQuery(1, aromatic));
     qa->expandQuery(makeAtomNumQuery(6),
                     Queries::CompositeQueryType::COMPOSITE_OR);

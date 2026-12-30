@@ -25,6 +25,29 @@ Co5mos, İlker YILMAZ
   function CalcNumBridgeheadAtoms() may now return different results for some
   molecules. To reflect this, the version number of that descriptor has been
   increased from 2.0 to 3.0.
+- The `QueryAtom` and `QueryBond` classes have been removed from C++, Python,
+  Java, and C#. `Atom` and `Bond` now store queries themselves and no longer
+  have any virtual functions. Use `hasQuery()` (`HasQuery()` in Python) to find
+  out whether an atom or bond has a query. In Python, `ExpandQuery()` and
+  `SetQuery()` are now methods of `Atom` and `Bond`. The Python, Java, and C#
+  functions which create query atoms and bonds, like
+  `rdqueries.AtomNumEqualsQueryAtom()`, have the same names but now return
+  `Atom` and `Bond` objects.
+- C++ code which used `QueryAtom` or `QueryBond` needs these changes:
+  - The headers `GraphMol/QueryAtom.h` and `GraphMol/QueryBond.h` are gone,
+    include `GraphMol/QueryOps.h` instead.
+  - Replace `QueryAtom(6)` and `QueryBond(Bond::SINGLE)` with `makeQueryAtom(6)`
+    and `makeQueryBond(Bond::SINGLE)`. Replace `QueryAtom(atom)` with a copy of
+    the atom followed by a call to `QueryOps::ensureAtomHasQuery()`.
+  - Replace checks which used `dynamic_cast` or `typeid` with `hasQuery()`.
+  - Constructing or assigning an `Atom` or `Bond` from one which has a query now
+    copies the query. Call `setQuery(nullptr)` to remove it.
+  - `Bond::setBondType()` never changes the query. `QueryBond::setBondType()`
+    used to replace it.
+  - `Bond::getQuery()` returns `nullptr` if there is no query instead of
+    throwing an exception.
+  - `QueryOps::replaceAtomWithQueryAtom()` modifies the atom in place, so
+    existing pointers to it stay valid.
 
 ## Code removed in this release:
 

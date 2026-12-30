@@ -12,8 +12,7 @@
 #include <RDGeneral/utils.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/Subset.h>
-#include <GraphMol/QueryAtom.h>
-#include <GraphMol/QueryBond.h>
+#include <GraphMol/QueryOps.h>
 #include <algorithm>
 #include <iostream>
 #include <map>

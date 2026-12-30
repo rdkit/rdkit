@@ -588,18 +588,18 @@ Atom *ParseMol2FileAtomLine(const std::string atomLine, RDGeom::Point3D &pos) {
   } else if (symb == "ANY" || symb == "Du") {
     // queryAtoms
     // according to the SYBYL spec, these match anything
-    auto *query = new QueryAtom(0);
+    auto *query = new Atom(0);
     query->setQuery(makeAtomNullQuery());
     delete res;
     res = query;
   } else if (symb == "HEV") {
-    auto *query = new QueryAtom(1);
+    auto *query = new Atom(makeQueryAtom(1));
     query->getQuery()->setNegation(true);
     delete res;
     res = query;
   } else if (symb == "HET") {
     // Tripos: N,O,P,S
-    auto *query = new QueryAtom(7);
+    auto *query = new Atom(makeQueryAtom(7));
     query->expandQuery(makeAtomNumQuery(8), Queries::COMPOSITE_OR, true);
     query->expandQuery(makeAtomNumQuery(15), Queries::COMPOSITE_OR, true);
     query->expandQuery(makeAtomNumQuery(16), Queries::COMPOSITE_OR, true);
@@ -607,7 +607,7 @@ Atom *ParseMol2FileAtomLine(const std::string atomLine, RDGeom::Point3D &pos) {
     res = query;
   } else if (symb == "HAL") {
     // Tripos: F,Cl,Br,I
-    auto *query = new QueryAtom(9);
+    auto *query = new Atom(makeQueryAtom(9));
     query->expandQuery(makeAtomNumQuery(17), Queries::COMPOSITE_OR, true);
     query->expandQuery(makeAtomNumQuery(35), Queries::COMPOSITE_OR, true);
     query->expandQuery(makeAtomNumQuery(53), Queries::COMPOSITE_OR, true);

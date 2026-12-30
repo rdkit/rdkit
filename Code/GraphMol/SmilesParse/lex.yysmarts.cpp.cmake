@@ -1344,14 +1344,14 @@ case 109:
 case 110:
 case 111:
 YY_RULE_SETUP
-{   yylval->atom = new QueryAtom( PeriodicTable::getTable()->getAtomicNumber( yytext ) );
+{   yylval->atom = new Atom(makeQueryAtom(PeriodicTable::getTable()->getAtomicNumber( yytext )));
 				return ATOM_TOKEN;
 			}
 	YY_BREAK
 case 112:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomExplicitDegreeQuery(1));
 	return COMPLEX_ATOM_QUERY_TOKEN;
 }
@@ -1359,7 +1359,7 @@ YY_RULE_SETUP
 case 113:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomNonHydrogenDegreeQuery(1));
 	return COMPLEX_ATOM_QUERY_TOKEN;
 }
@@ -1367,7 +1367,7 @@ YY_RULE_SETUP
 case 114:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomTotalDegreeQuery(1));
 	return COMPLEX_ATOM_QUERY_TOKEN;
 }
@@ -1375,7 +1375,7 @@ YY_RULE_SETUP
 case 115:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHasRingBondQuery());
 	return RINGBOND_ATOM_QUERY_TOKEN;
 }
@@ -1383,7 +1383,7 @@ YY_RULE_SETUP
 case 116:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomTotalValenceQuery(1));
 	return COMPLEX_ATOM_QUERY_TOKEN;
 }
@@ -1391,7 +1391,7 @@ YY_RULE_SETUP
 case 117:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHasHeteroatomNbrsQuery());
 	return HETERONEIGHBOR_ATOM_QUERY_TOKEN;
 }
@@ -1399,7 +1399,7 @@ YY_RULE_SETUP
 case 118:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHasAliphaticHeteroatomNbrsQuery());
 	return ALIPHATICHETERONEIGHBOR_ATOM_QUERY_TOKEN;
 }
@@ -1407,7 +1407,7 @@ YY_RULE_SETUP
 case 119:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
         yylval->atom->setQuery(makeAtomHasImplicitHQuery());
 	return IMPLICIT_H_ATOM_QUERY_TOKEN;
 }
@@ -1415,7 +1415,7 @@ YY_RULE_SETUP
 case 120:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(new AtomRingQuery(-1));
 	return COMPLEX_ATOM_QUERY_TOKEN;
 }
@@ -1423,7 +1423,7 @@ YY_RULE_SETUP
 case 121:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomInRingQuery());
 	return MIN_RINGSIZE_ATOM_QUERY_TOKEN;
 }
@@ -1431,7 +1431,7 @@ YY_RULE_SETUP
 case 122:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomInRingQuery());
 	return RINGSIZE_ATOM_QUERY_TOKEN;
 }
@@ -1523,7 +1523,7 @@ YY_RULE_SETUP
 case 144:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomNullQuery());
 	return SIMPLE_ATOM_QUERY_TOKEN;
 }
@@ -1531,7 +1531,7 @@ YY_RULE_SETUP
 case 145:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomAromaticQuery());
 	yylval->atom->setIsAromatic(true);
 	return SIMPLE_ATOM_QUERY_TOKEN;
@@ -1540,7 +1540,7 @@ YY_RULE_SETUP
 case 146:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomAliphaticQuery());
 	return SIMPLE_ATOM_QUERY_TOKEN;
 }
@@ -1559,32 +1559,32 @@ YY_RULE_SETUP
 	YY_BREAK
 case 150:
 YY_RULE_SETUP
-{ yylval->bond = new QueryBond(Bond::DOUBLE);
+{ yylval->bond = new Bond(Bond::DOUBLE);
 	yylval->bond->setQuery(makeBondOrderEqualsQuery(Bond::DOUBLE));
 	return BOND_TOKEN;  }
 	YY_BREAK
 case 151:
 YY_RULE_SETUP
-{ yylval->bond = new QueryBond();
+{ yylval->bond = new Bond();
 	yylval->bond->setQuery(makeBondNullQuery());
 	return BOND_TOKEN;  }
 	YY_BREAK
 case 152:
 YY_RULE_SETUP
-{ yylval->bond = new QueryBond(Bond::QUADRUPLE);
+{ yylval->bond = new Bond(Bond::QUADRUPLE);
 	yylval->bond->setQuery(makeBondOrderEqualsQuery(Bond::QUADRUPLE));
     return BOND_TOKEN; }
 	YY_BREAK
 case 153:
 YY_RULE_SETUP
-{ yylval->bond = new QueryBond(Bond::SINGLE);
+{ yylval->bond = new Bond(makeQueryBond(Bond::SINGLE));
 	yylval->bond->setBondDir(Bond::ENDDOWNRIGHT);
 	yylval->bond->setQuery(makeSingleOrAromaticBondQuery());
 	return BOND_TOKEN;  }
 	YY_BREAK
 case 154:
 YY_RULE_SETUP
-{ yylval->bond = new QueryBond(Bond::SINGLE);
+{ yylval->bond = new Bond(makeQueryBond(Bond::SINGLE));
 	yylval->bond->setBondDir(Bond::ENDUPRIGHT);
 	yylval->bond->setQuery(makeSingleOrAromaticBondQuery());
 	return BOND_TOKEN;  }
@@ -1592,14 +1592,14 @@ YY_RULE_SETUP
 case 155:
 YY_RULE_SETUP
 {
-    yylval->bond = new QueryBond(Bond::DATIVER);
+    yylval->bond = new Bond(makeQueryBond(Bond::DATIVER));
     return BOND_TOKEN;
 }
 	YY_BREAK
 case 156:
 YY_RULE_SETUP
 {
-    yylval->bond = new QueryBond(Bond::DATIVEL);
+    yylval->bond = new Bond(makeQueryBond(Bond::DATIVEL));
     return BOND_TOKEN;
 }
 	YY_BREAK
@@ -1689,7 +1689,7 @@ YY_RULE_SETUP
 case 176:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHybridizationQuery(Atom::S));
 	return HYB_TOKEN;
 }
@@ -1697,7 +1697,7 @@ YY_RULE_SETUP
 case 177:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHybridizationQuery(Atom::SP));
 	return HYB_TOKEN;
 }
@@ -1705,7 +1705,7 @@ YY_RULE_SETUP
 case 178:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHybridizationQuery(Atom::SP2));
 	return HYB_TOKEN;
 }
@@ -1713,7 +1713,7 @@ YY_RULE_SETUP
 case 179:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHybridizationQuery(Atom::SP3));
 	return HYB_TOKEN;
 }
@@ -1721,7 +1721,7 @@ YY_RULE_SETUP
 case 180:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHybridizationQuery(Atom::SP3D));
 	return HYB_TOKEN;
 }
@@ -1729,7 +1729,7 @@ YY_RULE_SETUP
 case 181:
 YY_RULE_SETUP
 {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHybridizationQuery(Atom::SP3D2));
 	return HYB_TOKEN;
 }

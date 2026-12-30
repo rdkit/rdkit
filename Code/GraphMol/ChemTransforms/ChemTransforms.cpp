@@ -923,7 +923,7 @@ void addRecursiveQueries(
       (*reactantLabels).push_back(label);
     }
 
-    QueryAtom::QUERYATOM_QUERY *qToAdd = nullptr;
+    Atom::QUERYATOM_QUERY *qToAdd = nullptr;
     bool notFound = false;
     if (pval.find(delim) != std::string::npos) {
       boost::tokenizer<boost::char_separator<char>> tokens(pval, sep);
@@ -965,12 +965,7 @@ void addRecursiveQueries(
       }
     }
 
-    if (!at->hasQuery()) {
-      QueryAtom qAt(*at);
-      unsigned int idx = at->getIdx();
-      static_cast<RWMol &>(mol).replaceAtom(idx, &qAt);
-      at = mol.getAtomWithIdx(idx);
-    }
+    QueryOps::ensureAtomHasQuery(*at);
     at->expandQuery(qToAdd, Queries::COMPOSITE_AND);
   }
 }

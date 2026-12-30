@@ -764,7 +764,7 @@ unsigned int RecursiveMatcher(const ROMol &mol, const ROMol &query,
   return res;
 }
 
-void MatchSubqueries(const ROMol &mol, QueryAtom::QUERYATOM_QUERY *query,
+void MatchSubqueries(const ROMol &mol, Atom::QUERYATOM_QUERY *query,
                      const SubstructMatchParameters &params,
                      SUBQUERY_MAP &subqueryMap,
                      std::vector<RecursiveStructureQuery *> &locked) {

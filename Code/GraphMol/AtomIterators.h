@@ -25,7 +25,6 @@
 
 namespace RDKit {
 class Atom;
-class QueryAtom;
 
 //! A general random access iterator
 template <class Atom_, class Mol_>
@@ -98,7 +97,7 @@ class RDKIT_GRAPHMOL_EXPORT HeteroatomIterator_ {
   int _end{-1};
   int _pos{-1};
   Mol_ *_mol;
-  QueryAtom *_qA{nullptr};
+  Atom *_qA{nullptr};
 
   int _findNext(int from);
   int _findPrev(int from);
@@ -165,7 +164,7 @@ class RDKIT_GRAPHMOL_EXPORT QueryAtomIterator_ {
   int _end{-1};
   int _pos{-1};
   Mol_ *_mol;
-  QueryAtom *_qA{nullptr};
+  Atom *_qA{nullptr};
 
   int _findNext(int from);
   int _findPrev(int from);

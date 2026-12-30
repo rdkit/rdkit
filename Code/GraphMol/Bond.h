@@ -110,7 +110,7 @@ class RDKIT_GRAPHMOL_EXPORT Bond : public RDProps {
   //! construct with a particular BondType
   explicit Bond(BondType bT);
   Bond(const Bond &other);
-  virtual ~Bond();
+  ~Bond();
   Bond &operator=(const Bond &other);
 
   Bond(Bond &&o) noexcept : RDProps(std::move(o)) {
@@ -127,6 +127,7 @@ class RDKIT_GRAPHMOL_EXPORT Bond : public RDProps {
     dp_mol = std::exchange(o.dp_mol, nullptr);
     dp_stereoAtoms = std::exchange(o.dp_stereoAtoms, nullptr);
     dp_macroBondInfo = std::move(o.dp_macroBondInfo);
+    dp_query = std::move(o.dp_query);
     d_flags = std::exchange(o.d_flags, 0);
   }
   Bond &operator=(Bond &&o) noexcept {
@@ -148,6 +149,7 @@ class RDKIT_GRAPHMOL_EXPORT Bond : public RDProps {
     dp_mol = std::exchange(o.dp_mol, nullptr);
     dp_stereoAtoms = std::exchange(o.dp_stereoAtoms, nullptr);
     dp_macroBondInfo = std::move(o.dp_macroBondInfo);
+    dp_query = std::move(o.dp_query);
     d_flags = std::exchange(o.d_flags, 0);
     return *this;
   }
@@ -157,11 +159,12 @@ class RDKIT_GRAPHMOL_EXPORT Bond : public RDProps {
     <b>Note:</b> the caller is responsible for <tt>delete</tt>ing
      the returned pointer.
   */
-  virtual Bond *copy() const;
+  Bond *copy() const;
 
   //! returns our \c bondType
   BondType getBondType() const { return static_cast<BondType>(d_bondType); }
   //! sets our \c bondType
+  //!   NOTE: this does not change our query (if we have one)
   void setBondType(BondType bT) { d_bondType = bT; }
   //! \brief returns our \c bondType as a double
   //!   (e.g. SINGLE->1.0, AROMATIC->1.5, etc.)
@@ -171,8 +174,9 @@ class RDKIT_GRAPHMOL_EXPORT Bond : public RDProps {
   /*!
     <b>Notes:</b>
       - requires an owning molecule
+      - bonds with complex bond type queries do not contribute
   */
-  virtual double getValenceContrib(const Atom *at) const;
+  double getValenceContrib(const Atom *at) const;
 
   //! sets our \c isAromatic flag
   void setIsAromatic(bool what) { df_isAromatic = what; }
@@ -282,33 +286,68 @@ class RDKIT_GRAPHMOL_EXPORT Bond : public RDProps {
   Atom *getOtherAtom(Atom const *what) const;
 
   // ------------------------------------
-  // Please see the note in Atom.h for some explanation
-  // of these methods
+  // Queries
+  //
+  // Any Bond can have a query associated with it. Bonds which do are referred
+  // to as "query bonds" and use the query, instead of the properties of the
+  // Bond itself, in Match().
   // ------------------------------------
 
-  // This method can be used to distinguish query bonds from standard bonds
-  virtual bool hasQuery() const { return false; }
+  //! returns whether or not we have a query.
+  //! This can be used to distinguish query bonds from standard bonds
+  bool hasQuery() const { return dp_query != nullptr; }
 
-  // FIX: the const crap here is all mucked up.
-  //! NOT CALLABLE
-  virtual void setQuery(QUERYBOND_QUERY *what);
-  //! NOT CALLABLE
-  virtual QUERYBOND_QUERY *getQuery() const;
+  //! replaces our current query (if there is one) with the value passed in
+  /*!
+    \param what  the new query, we take ownership of the pointer. Passing
+                 nullptr removes the current query
+  */
+  void setQuery(QUERYBOND_QUERY *what) { dp_query.reset(what); }
 
-  //! NOT CALLABLE
-  virtual void expandQuery(
-      QUERYBOND_QUERY *what,
-      Queries::CompositeQueryType how = Queries::COMPOSITE_AND,
-      bool maintainOrder = true);
+  //! returns our current query, nullptr if we do not have one
+  QUERYBOND_QUERY *getQuery() const { return dp_query.get(); }
+
+  //! expands our current query
+  /*!
+    \param what          the Queries::Query to be added. The ownership of
+                         the query is passed to the current object, where it
+                         might be deleted, so that the pointer should not be
+                         used again in the calling code.
+    \param how           the operator to be used in the expansion
+    \param maintainOrder (optional) flags whether the relative order of
+                         the queries needs to be maintained, if this is
+                         false, the order is reversed
+
+    <b>Notes:</b>
+      - requires that we already have a query
+      - \c what should probably be constructed using one of the functions
+         defined in QueryOps.h
+      - the \c maintainOrder option can be useful because the combination
+        operators short circuit when possible.
+
+  */
+  void expandQuery(QUERYBOND_QUERY *what,
+                   Queries::CompositeQueryType how = Queries::COMPOSITE_AND,
+                   bool maintainOrder = true);
 
   //! returns whether or not we match the argument
   /*!
       <b>Notes:</b>
-        - for Bond objects, "match" means that either one of the Bonds
+        - if we have a query, this returns whether or not that query matches
+          the other Bond
+        - for Bond objects without a query, "match" means that either one of the Bonds
           has \c bondType Bond::UNSPECIFIED or both Bonds have the
           same \c bondType.
   */
-  virtual bool Match(Bond const *what) const;
+  bool Match(Bond const *what) const;
+
+  //! returns true if our query details match those of Bond \c what
+  /*!
+    <b>Notes:</b>
+      - requires that we have a query
+      - if \c what does not have a query, this is equivalent to Match()
+  */
+  bool QueryMatch(Bond const *what) const;
 
   //! sets our direction
   void setBondDir(BondDir what) { d_dirTag = what; }
@@ -396,6 +435,7 @@ class RDKIT_GRAPHMOL_EXPORT Bond : public RDProps {
   ROMol *dp_mol;
   INT_VECT *dp_stereoAtoms;
   std::unique_ptr<MacroBondInfo> dp_macroBondInfo;
+  std::unique_ptr<QUERYBOND_QUERY> dp_query;
   atomindex_t d_index;
   atomindex_t d_beginAtomIdx, d_endAtomIdx;
   bool df_isAromatic;

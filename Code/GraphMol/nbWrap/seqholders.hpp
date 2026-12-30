@@ -11,7 +11,7 @@
 #include <iterator>
 
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryAtom.h>
+#include <GraphMol/QueryOps.h>
 
 namespace RDKit {
 
@@ -208,17 +208,15 @@ class ConformerIterSeq {
 class QueryAtomIterSeq {
  private:
   const ROMol &_mol;
-  const QueryAtom *_qa;
+  const Atom *_qa;
   int _size = -1;
   bool _ownsQA = false;
 
  public:
-  QueryAtomIterSeq(const ROMol &mol, const QueryAtom *qa, bool ownsQA = false)
+  QueryAtomIterSeq(const ROMol &mol, const Atom *qa, bool ownsQA = false)
       : _mol(mol), _qa(qa), _ownsQA(ownsQA) {};
   QueryAtomIterSeq(const QueryAtomIterSeq &other)
-      : _mol(other._mol),
-        _qa(static_cast<const QueryAtom *>(other._qa->copy())),
-        _ownsQA(true) {};
+      : _mol(other._mol), _qa(other._qa->copy()), _ownsQA(true) {};
   QueryAtomIterSeq &operator=(const QueryAtomIterSeq &other) = delete;
   ~QueryAtomIterSeq() {
     if (_ownsQA) {

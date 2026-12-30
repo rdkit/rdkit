@@ -31,7 +31,7 @@
 //
 #include "SanitizeRxn.h"
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryAtom.h>
+#include <GraphMol/QueryOps.h>
 
 namespace RDKit {
 namespace RxnOps {
@@ -132,7 +132,7 @@ struct AtomInfo {
     PRECONDITION(atom, "Internal error in SanitizeRxn - null atom");
     auto &mol = static_cast<RWMol &>(atom->getOwningMol());
 
-    QueryAtom qatom(*atom);
+    Atom qatom(*atom);
     qatom.setProp(common_properties::_MolFileRLabel, rlabel);
     std::string dLabel = "R" + std::to_string(rlabel);
     qatom.setProp(common_properties::dummyLabel, dLabel);

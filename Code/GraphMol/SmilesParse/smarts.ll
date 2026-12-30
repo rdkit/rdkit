@@ -218,70 +218,70 @@ size_t setup_smarts_string(const std::string &text,yyscan_t yyscanner){
 <IN_ATOM_STATE>Uut |
 <IN_ATOM_STATE>Fl |
 <IN_ATOM_STATE>Uup |
-<IN_ATOM_STATE>Lv	{   yylval->atom = new QueryAtom( PeriodicTable::getTable()->getAtomicNumber( yytext ) );
+<IN_ATOM_STATE>Lv	{   yylval->atom = new Atom(makeQueryAtom(PeriodicTable::getTable()->getAtomicNumber( yytext )));
 				return ATOM_TOKEN;
 			}
 <IN_ATOM_STATE>D {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomExplicitDegreeQuery(1));
 	return COMPLEX_ATOM_QUERY_TOKEN;
 }
 <IN_ATOM_STATE>d {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomNonHydrogenDegreeQuery(1));
 	return COMPLEX_ATOM_QUERY_TOKEN;
 }
 
 <IN_ATOM_STATE>X {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomTotalDegreeQuery(1));
 	return COMPLEX_ATOM_QUERY_TOKEN;
 }
 
 <IN_ATOM_STATE>x {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHasRingBondQuery());
 	return RINGBOND_ATOM_QUERY_TOKEN;
 }
 
 <IN_ATOM_STATE>v {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomTotalValenceQuery(1));
 	return COMPLEX_ATOM_QUERY_TOKEN;
 }
 
 <IN_ATOM_STATE>z {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHasHeteroatomNbrsQuery());
 	return HETERONEIGHBOR_ATOM_QUERY_TOKEN;
 }
 
 <IN_ATOM_STATE>Z {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHasAliphaticHeteroatomNbrsQuery());
 	return ALIPHATICHETERONEIGHBOR_ATOM_QUERY_TOKEN;
 }
 
 <IN_ATOM_STATE>h {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
         yylval->atom->setQuery(makeAtomHasImplicitHQuery());
 	return IMPLICIT_H_ATOM_QUERY_TOKEN;
 }
 
 <IN_ATOM_STATE>R {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(new AtomRingQuery(-1));
 	return COMPLEX_ATOM_QUERY_TOKEN;
 }
 
 <IN_ATOM_STATE>r {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomInRingQuery());
 	return MIN_RINGSIZE_ATOM_QUERY_TOKEN;
 }
 
 <IN_ATOM_STATE>k {
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomInRingQuery());
 	return RINGSIZE_ATOM_QUERY_TOKEN;
 }
@@ -332,20 +332,20 @@ s			{  yylval->ival = 16;  return AROMATIC_ATOM_TOKEN;  }
 
 
 \*			{
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomNullQuery());
 	return SIMPLE_ATOM_QUERY_TOKEN;
 }
 
 a			{
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomAromaticQuery());
 	yylval->atom->setIsAromatic(true);
 	return SIMPLE_ATOM_QUERY_TOKEN;
 }
 
 A			{
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomAliphaticQuery());
 	return SIMPLE_ATOM_QUERY_TOKEN;
 }
@@ -357,34 +357,34 @@ A			{
 
 \#			{ return HASH_TOKEN; }
 
-\=	{ yylval->bond = new QueryBond(Bond::DOUBLE);
+\=	{ yylval->bond = new Bond(Bond::DOUBLE);
 	yylval->bond->setQuery(makeBondOrderEqualsQuery(Bond::DOUBLE));
 	return BOND_TOKEN;  }
 
-\~	{ yylval->bond = new QueryBond();
+\~	{ yylval->bond = new Bond();
 	yylval->bond->setQuery(makeBondNullQuery());
 	return BOND_TOKEN;  }
 
-\$	{ yylval->bond = new QueryBond(Bond::QUADRUPLE);
+\$	{ yylval->bond = new Bond(Bond::QUADRUPLE);
 	yylval->bond->setQuery(makeBondOrderEqualsQuery(Bond::QUADRUPLE));
     return BOND_TOKEN; }
 
-[\\]{1,2}    { yylval->bond = new QueryBond(Bond::SINGLE);
+[\\]{1,2}    { yylval->bond = new Bond(makeQueryBond(Bond::SINGLE));
 	yylval->bond->setBondDir(Bond::ENDDOWNRIGHT);
 	yylval->bond->setQuery(makeSingleOrAromaticBondQuery());
 	return BOND_TOKEN;  }
 
-[\/]    { yylval->bond = new QueryBond(Bond::SINGLE);
+[\/]    { yylval->bond = new Bond(makeQueryBond(Bond::SINGLE));
 	yylval->bond->setBondDir(Bond::ENDUPRIGHT);
 	yylval->bond->setQuery(makeSingleOrAromaticBondQuery());
 	return BOND_TOKEN;  }
 
 \-\> {
-    yylval->bond = new QueryBond(Bond::DATIVER);
+    yylval->bond = new Bond(makeQueryBond(Bond::DATIVER));
     return BOND_TOKEN;
 }
 \<\- {
-    yylval->bond = new QueryBond(Bond::DATIVEL);
+    yylval->bond = new Bond(makeQueryBond(Bond::DATIVEL));
     return BOND_TOKEN;
 }
 
@@ -430,35 +430,35 @@ A			{
 \,			{ return OR_TOKEN; }
 
 \^0		{
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHybridizationQuery(Atom::S));
 	return HYB_TOKEN;
 }
 
 \^1		{
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHybridizationQuery(Atom::SP));
 	return HYB_TOKEN;
 }
 
 \^2		{
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHybridizationQuery(Atom::SP2));
 	return HYB_TOKEN;
 }
 
 \^3		{
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHybridizationQuery(Atom::SP3));
 	return HYB_TOKEN;
 }
 \^4		{
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHybridizationQuery(Atom::SP3D));
 	return HYB_TOKEN;
 }
 \^5		{
-	yylval->atom = new QueryAtom();
+	yylval->atom = new Atom();
 	yylval->atom->setQuery(makeAtomHybridizationQuery(Atom::SP3D2));
 	return HYB_TOKEN;
 }

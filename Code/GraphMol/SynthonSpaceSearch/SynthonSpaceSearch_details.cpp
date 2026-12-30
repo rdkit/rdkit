@@ -26,7 +26,7 @@
 
 #include <GraphMol/Chirality.h>
 #include <GraphMol/MolOps.h>
-#include <GraphMol/QueryAtom.h>
+#include <GraphMol/QueryOps.h>
 #include <GraphMol/ChemTransforms/ChemTransforms.h>
 #include <GraphMol/SmilesParse/SmartsWrite.h>
 #include <GraphMol/SynthonSpaceSearch/SynthonSpaceHitSet.h>
@@ -797,11 +797,11 @@ bool removeQueryAtoms(RWMol &mol) {
   for (const Atom *atom : mol.atoms()) {
     if ((atom->getAtomicNum() || !atom->getIsotope()) && atom->hasQuery() &&
         atom->getQuery()->getDescription() != "AtomType") {
-      std::unique_ptr<QueryAtom> qat;
+      std::unique_ptr<Atom> qat;
       if (atom->getAtomicNum()) {
-        qat.reset(new QueryAtom(atom->getAtomicNum()));
+        qat.reset(new Atom(makeQueryAtom(atom->getAtomicNum())));
       } else {
-        qat.reset(new QueryAtom());
+        qat.reset(new Atom());
         qat->setQuery(makeAAtomQuery());
       }
       mol.replaceAtom(atom->getIdx(), qat.get());

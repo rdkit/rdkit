@@ -198,8 +198,7 @@ double internalCalcSASA(const ROMol &mol, const std::vector<double> &radii,
 }  // namespace
 
 double calcSASA(const RDKit::ROMol &mol, const std::vector<double> &radii,
-                int confIdx, const RDKit::QueryAtom *query,
-                const SASAOpts &opts) {
+                int confIdx, const RDKit::Atom *query, const SASAOpts &opts) {
   if (radii.size() < mol.getNumAtoms()) {
     throw ValueErrorException("radii must have at least one entry per atom");
   }
@@ -215,14 +214,14 @@ double calcSASA(const RDKit::ROMol &mol, const std::vector<double> &radii,
   return result;
 }
 
-const RDKit::QueryAtom *makeFreeSasaAPolarAtomQuery() {
-  auto *qa = new QueryAtom;
+const RDKit::Atom *makeFreeSasaAPolarAtomQuery() {
+  auto *qa = new Atom;
   qa->setQuery(makePropQuery<Atom, std::string>("SASAClassName", "Apolar"));
   return qa;
 }
 
-const RDKit::QueryAtom *makeFreeSasaPolarAtomQuery() {
-  auto *qa = new QueryAtom;
+const RDKit::Atom *makeFreeSasaPolarAtomQuery() {
+  auto *qa = new Atom;
   qa->setQuery(makePropQuery<Atom, std::string>("SASAClassName", "Polar"));
   return qa;
 }

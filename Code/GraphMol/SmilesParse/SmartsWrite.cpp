@@ -32,14 +32,13 @@ enum class QueryBoolFeatures {
   HAS_RECURSION = 0x8
 };
 
-std::string _recurseGetSmarts(const QueryAtom *qatom,
-                              const QueryAtom::QUERYATOM_QUERY *node,
-                              bool negate, unsigned int &features,
+std::string _recurseGetSmarts(const Atom *qatom,
+                              const Atom::QUERYATOM_QUERY *node, bool negate,
+                              unsigned int &features,
                               const SmilesWriteParams &params);
 std::string _recurseBondSmarts(const Bond *bond,
-                               const QueryBond::QUERYBOND_QUERY *node,
-                               bool negate, int atomToLeftIdx,
-                               unsigned int &features,
+                               const Bond::QUERYBOND_QUERY *node, bool negate,
+                               int atomToLeftIdx, unsigned int &features,
                                const SmilesWriteParams &params);
 
 std::string _combineChildSmarts(const std::string &cs1, unsigned int features1,
@@ -101,7 +100,7 @@ void describeQuery(const T *query, std::string leader = "\t") {
 }
 
 const static std::string _qatomHasStereoSet = "_qatomHasStereoSet";
-std::string getAtomSmartsSimple(const QueryAtom *qatom,
+std::string getAtomSmartsSimple(const Atom *qatom,
                                 const Atom::QUERYATOM_QUERY *query,
                                 bool &needParen, bool checkForSymbol,
                                 const SmilesWriteParams &) {
@@ -326,8 +325,8 @@ std::string getAtomSmartsSimple(const QueryAtom *qatom,
   return res.str();
 }
 
-std::string getRecursiveStructureQuerySmarts(
-    const QueryAtom::QUERYATOM_QUERY *query, const SmilesWriteParams &params) {
+std::string getRecursiveStructureQuerySmarts(const Atom::QUERYATOM_QUERY *query,
+                                             const SmilesWriteParams &params) {
   PRECONDITION(query, "bad query");
   PRECONDITION(query->getDescription() == "RecursiveStructure", "bad query");
   const auto *rquery = dynamic_cast<const RecursiveStructureQuery *>(query);
@@ -397,7 +396,7 @@ std::string getBasicBondRepr(Bond::BondType typ, Bond::BondDir dir,
 }  // namespace
 
 std::string getBondSmartsSimple(const Bond *bond,
-                                const QueryBond::QUERYBOND_QUERY *bquery,
+                                const Bond::QUERYBOND_QUERY *bquery,
                                 int atomToLeftIdx,
                                 const SmilesWriteParams &params) {
   PRECONDITION(bond, "bad bond");
@@ -485,9 +484,9 @@ std::string getBondSmartsSimple(const Bond *bond,
   return res;
 }
 
-std::string _recurseGetSmarts(const QueryAtom *qatom,
-                              const QueryAtom::QUERYATOM_QUERY *node,
-                              bool negate, unsigned int &features,
+std::string _recurseGetSmarts(const Atom *qatom,
+                              const Atom::QUERYATOM_QUERY *node, bool negate,
+                              unsigned int &features,
                               const SmilesWriteParams &params) {
   PRECONDITION(node, "bad node");
   // the algorithm goes something like this
@@ -584,9 +583,8 @@ std::string _recurseGetSmarts(const QueryAtom *qatom,
 }
 
 std::string _recurseBondSmarts(const Bond *bond,
-                               const QueryBond::QUERYBOND_QUERY *node,
-                               bool negate, int atomToLeftIdx,
-                               unsigned int &features,
+                               const Bond::QUERYBOND_QUERY *node, bool negate,
+                               int atomToLeftIdx, unsigned int &features,
                                const SmilesWriteParams &params) {
   // the algorithm goes something like this
   // - recursively get the smarts for the child query bonds
@@ -613,11 +611,11 @@ std::string _recurseBondSmarts(const Bond *bond,
   std::string descrip = node->getDescription();
   std::string res = "";
 
-  const QueryBond::QUERYBOND_QUERY *child1;
-  const QueryBond::QUERYBOND_QUERY *child2;
+  const Bond::QUERYBOND_QUERY *child1;
+  const Bond::QUERYBOND_QUERY *child2;
   unsigned int child1Features = 0;
   unsigned int child2Features = 0;
-  QueryBond::QUERYBOND_QUERY::CHILD_VECT_CI chi;
+  Bond::QUERYBOND_QUERY::CHILD_VECT_CI chi;
 
   chi = node->beginChildren();
   child1 = chi->get();
@@ -934,11 +932,9 @@ std::string GetAtomSmarts(const Atom *atom, const SmilesWriteParams &params) {
     return res;
   } else {
     if ((descrip == "AtomOr") || (descrip == "AtomAnd")) {
-      const QueryAtom *qatom = dynamic_cast<const QueryAtom *>(atom);
-      PRECONDITION(qatom, "could not convert atom to query atom");
       // we have a composite query
       needParen = true;
-      res = _recurseGetSmarts(qatom, query, query->getNegation(), queryFeatures,
+      res = _recurseGetSmarts(atom, query, query->getNegation(), queryFeatures,
                               params);
       if (res.length() == 1) {  // single atom symbol we don't need parens
         needParen = false;
@@ -948,9 +944,7 @@ std::string GetAtomSmarts(const Atom *atom, const SmilesWriteParams &params) {
       res = getRecursiveStructureQuerySmarts(query, params);
       needParen = true;
     } else {  // we have a simple smarts
-      const QueryAtom *qatom = dynamic_cast<const QueryAtom *>(atom);
-      PRECONDITION(qatom, "could not convert atom to query atom");
-      res = getAtomSmartsSimple(qatom, query, needParen, true, params);
+      res = getAtomSmartsSimple(atom, query, needParen, true, params);
       if (query->getNegation()) {
         res = "!" + res;
         needParen = true;
@@ -993,15 +987,7 @@ std::string GetBondSmarts(const Bond *bond, const SmilesWriteParams &params,
     return res;
   }
   // describeQuery(bond->getQuery());
-  auto qbond = dynamic_cast<const QueryBond *>(bond);
-  if (!qbond && ((bond->getBondType() == Bond::SINGLE) ||
-                 (bond->getBondType() == Bond::AROMATIC))) {
-    BOOST_LOG(rdInfoLog) << "\tbasic:" << res << std::endl;
-    return res;
-  }
-  CHECK_INVARIANT(qbond, "could not convert bond to QueryBond");
-
-  const auto query = qbond->getQuery();
+  const auto query = bond->getQuery();
   CHECK_INVARIANT(query, "bond has no query");
 
   unsigned int queryFeatures = 0;

@@ -105,7 +105,6 @@ makes a copy of this Atom and returns a pointer to it.
 <p>
 <p>
 @notes
-Reimplemented in RDKit::QueryAtom.
 */
 public";
 
@@ -249,7 +248,6 @@ public";
 <p>
 This is an overloaded member function, provided for convenience. It differs from the above function only in what argument(s) it accepts.
 <p>
-Reimplemented in RDKit::QueryAtom.
 */
 public";
 
@@ -262,7 +260,6 @@ whether or not we match the argument
 <p>
 @notes
 <li>for Atom objects, 'match' means that atomic numbers are the same.
-Reimplemented in RDKit::QueryAtom.
 */
 public";
 

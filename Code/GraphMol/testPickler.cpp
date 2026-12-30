@@ -1169,7 +1169,7 @@ void testGithub1563() {
       << "Testing Github 1563: Add a canned Atom query for heavy atom degree"
       << std::endl;
   RWMol m;
-  auto *qa = new QueryAtom();
+  auto *qa = new Atom();
   auto *query = makeAtomHeavyAtomDegreeQuery(3);
   qa->setQuery(query);
   m.addAtom(qa);

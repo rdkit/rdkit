@@ -9,8 +9,7 @@
 //
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/GraphMol.h>
-#include <GraphMol/QueryAtom.h>
-#include <GraphMol/QueryBond.h>
+#include <GraphMol/QueryOps.h>
 #include "Subset.h"
 
 namespace RDKit {
@@ -138,8 +137,10 @@ static void copySelectedAtomsAndBonds(RWMol &extracted_mol,
       continue;
     }
 
-    std::unique_ptr<Atom> extracted_atom{
-        options.copyAsQuery ? new QueryAtom(*ref_atom) : ref_atom->copy()};
+    std::unique_ptr<Atom> extracted_atom{ref_atom->copy()};
+    if (options.copyAsQuery) {
+      QueryOps::ensureAtomHasQuery(*extracted_atom);
+    }
     extracted_atom->clearComputedProps();
 
     constexpr bool updateLabel = false;
@@ -158,8 +159,12 @@ static void copySelectedAtomsAndBonds(RWMol &extracted_mol,
           "copyMolSubset: subset bonds contain atoms not contained in subset atoms");
     }
 
-    std::unique_ptr<Bond> extracted_bond{
-        options.copyAsQuery ? new QueryBond(*ref_bond) : ref_bond->copy()};
+    std::unique_ptr<Bond> extracted_bond{ref_bond->copy()};
+    if (options.copyAsQuery) {
+      // NOTE: this replaces any query which is already there
+      extracted_bond->setQuery(
+          makeBondOrderEqualsQuery(ref_bond->getBondType()));
+    }
 
     handleBondStereo(*extracted_bond, *ref_bond, reference_mol, atomMapping);
 

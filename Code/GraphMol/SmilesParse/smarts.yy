@@ -36,7 +36,7 @@ namespace {
   const std::uint64_t SMARTS_H_MASK = 0x1;
   const std::uint64_t SMARTS_CHARGE_MASK = 0x2;
 
-  void atom_expr_and_point_query(QueryAtom *atom_expr, QueryAtom *point_query) {
+  void atom_expr_and_point_query(Atom *atom_expr, Atom *point_query) {
     atom_expr->expandQuery(point_query->getQuery()->copy(), Queries::COMPOSITE_AND, true);
     if (atom_expr->getChiralTag() == Atom::CHI_UNSPECIFIED) {
       atom_expr->setChiralTag(point_query->getChiralTag());
@@ -143,8 +143,8 @@ yysmarts_error( const char *input,
 
 %union {
   int                      moli;
-  RDKit::QueryAtom * atom;
-  RDKit::QueryBond * bond;
+  RDKit::Atom * atom;
+  RDKit::Bond * bond;
   RDKit::Atom::ChiralType chiraltype;
   int                      ival;
 }
@@ -259,7 +259,7 @@ mol: atomd {
   int atomIdx1=a1->getIdx();
   int atomIdx2=mp->addAtom($2,true,true);
 
-  QueryBond *newB = SmilesParseOps::getUnspecifiedQueryBond(a1,mp->getAtomWithIdx(atomIdx2));
+  Bond *newB = SmilesParseOps::getUnspecifiedQueryBond(a1,mp->getAtomWithIdx(atomIdx2));
   newB->setOwningMol(mp);
   newB->setBeginAtomIdx(atomIdx1);
   newB->setEndAtomIdx(atomIdx2);
@@ -275,10 +275,12 @@ mol: atomd {
     $2->setBeginAtomIdx(atomIdx1);
     $2->setEndAtomIdx(atomIdx2);
     $2->setBondType(Bond::DATIVE);
+    $2->setQuery(makeBondOrderEqualsQuery(Bond::DATIVE));
   }else if ( $2->getBondType() == Bond::DATIVEL ){
     $2->setBeginAtomIdx(atomIdx2);
     $2->setEndAtomIdx(atomIdx1);
     $2->setBondType(Bond::DATIVE);
+    $2->setQuery(makeBondOrderEqualsQuery(Bond::DATIVE));
   } else {
     $2->setBeginAtomIdx(atomIdx1);
     $2->setEndAtomIdx(atomIdx2);
@@ -298,7 +300,7 @@ mol: atomd {
   RWMol * mp = (*molList)[$$];
   Atom *atom=mp->getActiveAtom();
 
-  QueryBond *newB = SmilesParseOps::getUnspecifiedQueryBond(atom, nullptr);
+  Bond *newB = SmilesParseOps::getUnspecifiedQueryBond(atom, nullptr);
   newB->setOwningMol(mp);
   newB->setBeginAtomIdx(atom->getIdx());
   mp->setBondBookmark(newB,$2);
@@ -345,7 +347,7 @@ mol: atomd {
   int atomIdx1=a1->getIdx();
   int atomIdx2=mp->addAtom($3,true,true);
 
-  QueryBond *newB = SmilesParseOps::getUnspecifiedQueryBond(a1,mp->getAtomWithIdx(atomIdx2));
+  Bond *newB = SmilesParseOps::getUnspecifiedQueryBond(a1,mp->getAtomWithIdx(atomIdx2));
   newB->setOwningMol(mp);
   newB->setBeginAtomIdx(atomIdx1);
   newB->setEndAtomIdx(atomIdx2);
@@ -364,10 +366,12 @@ mol: atomd {
     $3->setBeginAtomIdx(atomIdx1);
     $3->setEndAtomIdx(atomIdx2);
     $3->setBondType(Bond::DATIVE);
+    $3->setQuery(makeBondOrderEqualsQuery(Bond::DATIVE));
   }else if ( $3->getBondType() == Bond::DATIVEL ){
     $3->setBeginAtomIdx(atomIdx2);
     $3->setEndAtomIdx(atomIdx1);
     $3->setBondType(Bond::DATIVE);
+    $3->setQuery(makeBondOrderEqualsQuery(Bond::DATIVE));
   } else {
     $3->setBeginAtomIdx(atomIdx1);
     $3->setEndAtomIdx(atomIdx2);
@@ -424,21 +428,21 @@ Thanks to John Mayfield for pointing this out.
 /* --------------------------------------------------------------- */
 hydrogen_atom:	ATOM_OPEN_TOKEN H_TOKEN ATOM_CLOSE_TOKEN
 {
-  $$ = new QueryAtom(1);
+  $$ = new Atom(makeQueryAtom(1));
 }
 | ATOM_OPEN_TOKEN H_TOKEN COLON_TOKEN number ATOM_CLOSE_TOKEN
 {
-  $$ = new QueryAtom(1);
+  $$ = new Atom(makeQueryAtom(1));
   $$->setProp(RDKit::common_properties::molAtomMapNumber,$4);
 }
 | ATOM_OPEN_TOKEN number H_TOKEN ATOM_CLOSE_TOKEN {
-  QueryAtom *newQ = new QueryAtom(1);
+  Atom *newQ = new Atom(makeQueryAtom(1));
   newQ->setIsotope($2);
   newQ->expandQuery(makeAtomIsotopeQuery($2),Queries::COMPOSITE_AND,true);
   $$=newQ;
 }
 | ATOM_OPEN_TOKEN number H_TOKEN COLON_TOKEN number ATOM_CLOSE_TOKEN {
-  QueryAtom *newQ = new QueryAtom(1);
+  Atom *newQ = new Atom(makeQueryAtom(1));
   newQ->setIsotope($2);
   newQ->expandQuery(makeAtomIsotopeQuery($2),Queries::COMPOSITE_AND,true);
   newQ->setProp(RDKit::common_properties::molAtomMapNumber,$5);
@@ -447,14 +451,14 @@ hydrogen_atom:	ATOM_OPEN_TOKEN H_TOKEN ATOM_CLOSE_TOKEN
 }
 
 | ATOM_OPEN_TOKEN H_TOKEN charge_spec ATOM_CLOSE_TOKEN {
-  QueryAtom *newQ = new QueryAtom(1);
+  Atom *newQ = new Atom(makeQueryAtom(1));
   newQ->setFormalCharge($3);
   newQ->getFlags() |= SMARTS_CHARGE_MASK;
   newQ->expandQuery(makeAtomFormalChargeQuery($3),Queries::COMPOSITE_AND,true);
   $$=newQ;
 }
 | ATOM_OPEN_TOKEN H_TOKEN charge_spec COLON_TOKEN number ATOM_CLOSE_TOKEN {
-  QueryAtom *newQ = new QueryAtom(1);
+  Atom *newQ = new Atom(makeQueryAtom(1));
   newQ->setFormalCharge($3);
   newQ->getFlags() |= SMARTS_CHARGE_MASK;
   newQ->expandQuery(makeAtomFormalChargeQuery($3),Queries::COMPOSITE_AND,true);
@@ -463,7 +467,7 @@ hydrogen_atom:	ATOM_OPEN_TOKEN H_TOKEN ATOM_CLOSE_TOKEN
   $$=newQ;
 }
 | ATOM_OPEN_TOKEN number H_TOKEN charge_spec ATOM_CLOSE_TOKEN {
-  QueryAtom *newQ = new QueryAtom(1);
+  Atom *newQ = new Atom(makeQueryAtom(1));
   newQ->setIsotope($2);
   newQ->setFormalCharge($4);
   newQ->getFlags() |= SMARTS_CHARGE_MASK;
@@ -472,7 +476,7 @@ hydrogen_atom:	ATOM_OPEN_TOKEN H_TOKEN ATOM_CLOSE_TOKEN
   $$=newQ;
 }
 | ATOM_OPEN_TOKEN number H_TOKEN charge_spec COLON_TOKEN number ATOM_CLOSE_TOKEN {
-  QueryAtom *newQ = new QueryAtom(1);
+  Atom *newQ = new Atom(makeQueryAtom(1));
   newQ->setIsotope($2);
   newQ->setFormalCharge($4);
   newQ->getFlags() |= SMARTS_CHARGE_MASK;
@@ -537,7 +541,7 @@ recursive_query: BEGIN_RECURSE mol END_RECURSE {
   // close rings, normalize chirality and bond types, clear bookmarks:
   // (do this before allocating qA: FinishMol can throw)
   SmilesParseOps::FinishMol(molP);
-  QueryAtom *qA = new QueryAtom();
+  Atom *qA = new Atom();
   //  FIX: there's maybe a leak here
 
   //molP->debugMol(std::cout);
@@ -559,7 +563,7 @@ recursive_query: BEGIN_RECURSE mol END_RECURSE {
   // close rings, normalize chirality and bond types, clear bookmarks:
   // (do this before allocating qA: FinishMol can throw)
   SmilesParseOps::FinishMol(molP);
-  QueryAtom *qA = new QueryAtom();
+  Atom *qA = new Atom();
   //  FIX: there's maybe a leak here
 
   //molP->debugMol(std::cout);
@@ -586,9 +590,9 @@ atom_query:	simple_atom
   $2->expandQuery(makeAtomIsotopeQuery($1),Queries::COMPOSITE_AND,true);
   $$=$2;
 }
-| HASH_TOKEN number { $$ = new QueryAtom($2); }
+| HASH_TOKEN number { $$ = new Atom(makeQueryAtom($2)); }
 | number HASH_TOKEN number {
-  $$ = new QueryAtom($3);
+  $$ = new Atom(makeQueryAtom($3));
   $$->setIsotope($1);
   $$->expandQuery(makeAtomIsotopeQuery($1),Queries::COMPOSITE_AND,true);
 }
@@ -679,7 +683,7 @@ atom_query:	simple_atom
 }
 
 | number H_TOKEN {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomIsotopeQuery($1));
   newQ->setIsotope($1);
   newQ->expandQuery(makeAtomHCountQuery(1),Queries::COMPOSITE_AND,true);
@@ -689,7 +693,7 @@ atom_query:	simple_atom
   $$=newQ;
 }
 | number H_TOKEN number {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomIsotopeQuery($1));
   newQ->setIsotope($1);
   newQ->expandQuery(makeAtomHCountQuery($3),Queries::COMPOSITE_AND,true);
@@ -699,7 +703,7 @@ atom_query:	simple_atom
   $$=newQ;
 }
 | H_TOKEN number {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomHCountQuery($2));
   newQ->setNumExplicitHs($2);
   newQ->setNoImplicit(true);
@@ -708,7 +712,7 @@ atom_query:	simple_atom
   
 }
 | H_TOKEN {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomHCountQuery(1));
   newQ->setNumExplicitHs(1);
   newQ->setNoImplicit(true);
@@ -716,26 +720,26 @@ atom_query:	simple_atom
   $$=newQ;
 }
 | charge_spec {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomFormalChargeQuery($1));
   newQ->setFormalCharge($1);
   newQ->getFlags() |= SMARTS_CHARGE_MASK;
   $$=newQ;
 }
 | AT_TOKEN AT_TOKEN {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomNullQuery());
   newQ->setChiralTag(Atom::CHI_TETRAHEDRAL_CW);
   $$=newQ;
 }
 | AT_TOKEN {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomNullQuery());
   newQ->setChiralTag(Atom::CHI_TETRAHEDRAL_CCW);
   $$=newQ;
 }
 | CHI_CLASS_TOKEN {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomNullQuery());
   newQ->setChiralTag($1);
   newQ->setProp(common_properties::_chiralPermutation,0);
@@ -749,7 +753,7 @@ atom_query:	simple_atom
     YYABORT;
   }
 
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomNullQuery());
   newQ->setChiralTag($1);
   newQ->setProp(common_properties::_chiralPermutation,$2);
@@ -757,7 +761,7 @@ atom_query:	simple_atom
 }
 | HYB_TOKEN
 | number {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomIsotopeQuery($1));
   $$=newQ;
 }
@@ -785,12 +789,12 @@ possible_range_query : COMPLEX_ATOM_QUERY_TOKEN
   $$ = $1;
 }
 | PLUS_TOKEN {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomFormalChargeQuery(0));
   $$ = newQ;
 }
 | MINUS_TOKEN {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomNegativeFormalChargeQuery(0));
   $$ = newQ;
 }
@@ -806,11 +810,11 @@ simple_atom: 	ORGANIC_ATOM_TOKEN {
   //
   // The following rule applies a similar logic to aromatic atoms.
   //
-  $$ = new QueryAtom($1);
+  $$ = new Atom($1);
   $$->setQuery(makeAtomTypeQuery($1,false));
 }
 | AROMATIC_ATOM_TOKEN {
-  $$ = new QueryAtom($1);
+  $$ = new Atom($1);
   $$->setIsAromatic(true);
   $$->setQuery(makeAtomTypeQuery($1,true));
 }
@@ -848,47 +852,47 @@ bond_query: bondd
 /* --------------------------------------------------------------- */
 bondd: BOND_TOKEN
 | MINUS_TOKEN {
-  QueryBond *newB= new QueryBond();
+  Bond *newB= new Bond();
   newB->setBondType(Bond::SINGLE);
   newB->setQuery(makeBondOrderEqualsQuery(Bond::SINGLE));
   $$ = newB;
 }
 | HASH_TOKEN {
-  QueryBond *newB= new QueryBond();
+  Bond *newB= new Bond();
   newB->setBondType(Bond::TRIPLE);
   newB->setQuery(makeBondOrderEqualsQuery(Bond::TRIPLE));
   $$ = newB;
 }
 | COLON_TOKEN {
-  QueryBond *newB= new QueryBond();
+  Bond *newB= new Bond();
   newB->setBondType(Bond::AROMATIC);
   newB->setQuery(makeBondOrderEqualsQuery(Bond::AROMATIC));
   $$ = newB;
 }
 | AT_TOKEN {
-  QueryBond *newB= new QueryBond();
+  Bond *newB= new Bond();
   newB->setQuery(makeBondIsInRingQuery());
   $$ = newB;
 }
 | AT_TOKEN RANGE_OPEN_TOKEN number RANGE_CLOSE_TOKEN {
-  QueryBond *newB = new QueryBond();
+  Bond *newB = new Bond();
   newB->setQuery(makeBondInNRingsQuery($3));
   $$ = newB;
 }
 | AT_TOKEN RANGE_OPEN_TOKEN MINUS_TOKEN number RANGE_CLOSE_TOKEN {
-  QueryBond *newB = new QueryBond();
+  Bond *newB = new Bond();
   newB->setQuery(makeBondSimpleQuery<BOND_GREATEREQUAL_QUERY>(
       $4, queryIsBondInNRings, "greater_BondInNRings"));
   $$ = newB;
 }
 | AT_TOKEN RANGE_OPEN_TOKEN number MINUS_TOKEN RANGE_CLOSE_TOKEN {
-  QueryBond *newB = new QueryBond();
+  Bond *newB = new Bond();
   newB->setQuery(makeBondSimpleQuery<BOND_LESSEQUAL_QUERY>(
       $3, queryIsBondInNRings, "less_BondInNRings"));
   $$ = newB;
 }
 | AT_TOKEN RANGE_OPEN_TOKEN number MINUS_TOKEN number RANGE_CLOSE_TOKEN {
-  QueryBond *newB = new QueryBond();
+  Bond *newB = new Bond();
   newB->setQuery(makeBondRangeQuery($3, $5, false, false,
       queryIsBondInNRings, "range_BondInNRings"));
   $$ = newB;

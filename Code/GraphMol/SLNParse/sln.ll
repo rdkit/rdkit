@@ -204,7 +204,7 @@ void sln_lexer_error(const char *msg) {
 <INITIAL,IN_RECURSE_STATE>Br | 
 <INITIAL,IN_RECURSE_STATE>I  {
   if((bool)yyextra){
-          yylval->atom_T = new QueryAtom(PeriodicTable::getTable()->getAtomicNumber(yytext));
+          yylval->atom_T = new Atom(makeQueryAtom(PeriodicTable::getTable()->getAtomicNumber(yytext)));
         } else {
           yylval->atom_T = new Atom(PeriodicTable::getTable()->getAtomicNumber(yytext));
         }
@@ -214,14 +214,14 @@ void sln_lexer_error(const char *msg) {
   return ATOM_TOKEN;
 }
 <INITIAL,IN_RECURSE_STATE>Any {
-  yylval->atom_T = new QueryAtom();
+  yylval->atom_T = new Atom();
   yylval->atom_T->setQuery(makeAtomNullQuery());
   // SLN has no concept of implicit Hs... they're either in the SLN or they don't exist:        
   yylval->atom_T->setNoImplicit(true);
   return ATOM_TOKEN;
 }
 <INITIAL,IN_RECURSE_STATE>Hev {
-  yylval->atom_T = new QueryAtom();
+  yylval->atom_T = new Atom();
   yylval->atom_T->setQuery(makeAtomNumQuery(1));
   // FIX: are 2H or 3H heavy atoms or Hs?
   yylval->atom_T->getQuery()->setNegation(true);
@@ -231,7 +231,7 @@ void sln_lexer_error(const char *msg) {
   return ATOM_TOKEN;
 }
 <INITIAL,IN_RECURSE_STATE>Hal {
-  yylval->atom_T = new QueryAtom();
+  yylval->atom_T = new Atom();
   yylval->atom_T->setQuery(makeAtomNumQuery(9));
   yylval->atom_T->expandQuery(makeAtomNumQuery(17),Queries::COMPOSITE_OR,true);
   yylval->atom_T->expandQuery(makeAtomNumQuery(35),Queries::COMPOSITE_OR,true);
@@ -242,7 +242,7 @@ void sln_lexer_error(const char *msg) {
   return ATOM_TOKEN;
 }
 <INITIAL,IN_RECURSE_STATE>Het {
-  yylval->atom_T = new QueryAtom();
+  yylval->atom_T = new Atom();
   yylval->atom_T->setQuery(makeAtomNumQuery(6));
   yylval->atom_T->expandQuery(makeAtomNumQuery(1),Queries::COMPOSITE_OR,true);
   yylval->atom_T->getQuery()->setNegation(true);

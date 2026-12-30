@@ -16,7 +16,7 @@
 #include <nanobind/stl/string.h>
 
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryAtom.h>
+#include <GraphMol/QueryOps.h>
 #include <GraphMol/MonomerInfo.h>
 #include <RDGeneral/types.h>
 #include <Geometry/point.h>
@@ -33,21 +33,18 @@ namespace nb = nanobind;
 using namespace nb::literals;
 
 namespace RDKit {
-void expandQuery(QueryAtom *self, const QueryAtom *other,
-                 Queries::CompositeQueryType how, bool maintainOrder) {
+void expandQuery(Atom *self, const Atom *other, Queries::CompositeQueryType how,
+                 bool maintainOrder) {
   if (!other) {
     throw ValueErrorException("other Atom is null");
   }
-  std::cerr << "\n**** expandQuery **** " << other->hasQuery() << std::endl;
   if (other->hasQuery()) {
-    const QueryAtom::QUERYATOM_QUERY *qry = other->getQuery();
+    const Atom::QUERYATOM_QUERY *qry = other->getQuery();
     self->expandQuery(qry->copy(), how, maintainOrder);
   }
-  std::cerr << "\n**** expandQuery done **** "
-            << self->getQuery()->getDescription() << std::endl;
 }
 
-void setQuery(QueryAtom *self, const QueryAtom *other) {
+void setQuery(Atom *self, const Atom *other) {
   if (!other) {
     throw ValueErrorException("other Atom is null");
   }
@@ -93,7 +90,7 @@ std::string AtomGetSmarts(const Atom *atom, bool doKekule, bool allHsExplicit,
                           bool isomericSmiles) {
   std::string res;
   if (atom->hasQuery()) {
-    res = SmartsWrite::GetAtomSmarts(static_cast<const QueryAtom *>(atom));
+    res = SmartsWrite::GetAtomSmarts(atom);
   } else {
     // FIX: this should not be necessary
     res = SmilesWrite::GetAtomSmiles(atom, doKekule, nullptr, allHsExplicit,
@@ -160,6 +157,13 @@ Note that, though it is possible to create one, having an Atom on its own\n\
 (i.e not associated with a molecule) is not particularly useful.\n";
 struct atom_wrapper {
   static void wrap(nb::module_ &m) {
+    // this needs to be registered before it is used as a default argument
+    nb::enum_<Queries::CompositeQueryType>(m, "CompositeQueryType")
+        .value("COMPOSITE_AND", Queries::COMPOSITE_AND)
+        .value("COMPOSITE_OR", Queries::COMPOSITE_OR)
+        .value("COMPOSITE_XOR", Queries::COMPOSITE_XOR)
+        .export_values();
+
 #if defined(__GNUC__) or defined(__clang__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
@@ -308,7 +312,12 @@ struct atom_wrapper {
         .def("HasQuery", &Atom::hasQuery,
              "Returns whether or not the atom has an associated query\n\n")
 
-        .def("DescribeQuery", describeQuery,
+        .def("ExpandQuery", expandQuery, "other"_a,
+             "how"_a = Queries::COMPOSITE_AND, "maintainOrder"_a = true,
+             "combines the query from other with ours")
+        .def("SetQuery", setQuery, "other"_a,
+             "Replace our query with a copy of the other query")
+        .def("DescribeQuery", (std::string (*)(const Atom *))describeQuery,
              "returns a text description of the query. Primarily intended for "
              "debugging purposes.\n\n")
 
@@ -582,23 +591,6 @@ struct atom_wrapper {
         .value("IMPLICIT", Atom::ValenceType::IMPLICIT)
         .value("EXPLICIT", Atom::ValenceType::EXPLICIT)
         .export_values();
-
-    nb::enum_<Queries::CompositeQueryType>(m, "CompositeQueryType")
-        .value("COMPOSITE_AND", Queries::COMPOSITE_AND)
-        .value("COMPOSITE_OR", Queries::COMPOSITE_OR)
-        .value("COMPOSITE_XOR", Queries::COMPOSITE_XOR)
-        .export_values();
-
-    atomClassDoc =
-        "The class to store QueryAtoms.\n\
-These cannot currently be constructed directly from Python\n";
-    nb::class_<QueryAtom, Atom>(m, "QueryAtom")
-        .def("ExpandQuery", expandQuery, "other"_a,
-             "how"_a = Queries::COMPOSITE_AND, "maintainOrder"_a = true,
-             "combines the query from other with ours")
-        .def("SetQuery", setQuery, "other"_a,
-             "Replace our query with a copy of the other query")
-        .doc() = atomClassDoc.c_str();
 
     m.def(
         "GetAtomRLabel", getAtomRLabel, "atom"_a,

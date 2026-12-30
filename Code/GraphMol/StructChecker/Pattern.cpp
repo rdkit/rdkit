@@ -13,7 +13,7 @@
 #endif
 
 #include <map>
-#include "../QueryAtom.h"
+#include "../QueryOps.h"
 #include "Pattern.h"
 
 // define snprintf for msvc
@@ -109,9 +109,8 @@ static void applyAtomSymbolList(RWMol &mol, const std::string symbol,
   strcpy(buf, atsym);
   tokp = strtok_r(buf, ",", &context);
   atom->setAtomicNum(getAtomicNumber(tokp));
-  QueryAtom a(*atom);
+  Atom a(*atom);
   a.setQuery(makeAtomNumQuery(getAtomicNumber(tokp)));
-  //  QueryAtom a(atom);  // copy all mol's atom properties to keep its
   for (tokp = strtok_r((char *)nullptr, ",", &context); tokp;
        tokp = strtok_r((char *)nullptr, ",", &context)) {
     a.expandQuery(makeAtomNumQuery(getAtomicNumber(tokp)),

@@ -14,7 +14,6 @@
 #include <GraphMol/Conformer.h>
 #include <GraphMol/ROMol.h>
 #include <GraphMol/QueryOps.h>
-#include <GraphMol/QueryBond.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <Numerics/Alignment/AlignPoints.h>
 #include <GraphMol/MolTransforms/MolTransforms.h>
@@ -45,7 +44,7 @@ void symmetrizeTerminalAtoms(RWMol &mol) {
     return;
   }
 
-  QueryBond qb;
+  Bond qb;
   qb.setQuery(makeSingleOrDoubleBondQuery());
   for (const auto &match : matches) {
     mol.getAtomWithIdx(match[0].second)->setFormalCharge(0);

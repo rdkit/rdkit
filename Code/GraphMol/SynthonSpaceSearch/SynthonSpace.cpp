@@ -23,7 +23,7 @@
 #include <boost/dynamic_bitset.hpp>
 
 #include <GraphMol/MolOps.h>
-#include <GraphMol/QueryAtom.h>
+#include <GraphMol/QueryOps.h>
 #include <GraphMol/ChemReactions/Reaction.h>
 #include <GraphMol/ChemTransforms/ChemTransforms.h>
 #include <GraphMol/Fingerprints/Fingerprints.h>

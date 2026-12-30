@@ -12,7 +12,6 @@
 #include <algorithm>
 #include <array>
 #include <RDGeneral/types.h>
-#include <GraphMol/QueryAtom.h>
 #include <boost/range/iterator_range.hpp>
 #include <boost/dynamic_bitset.hpp>
 #include <boost/algorithm/string.hpp>
@@ -531,6 +530,80 @@ makeSingleOrDoubleOrAromaticBondQuery() {
   return res;
 };
 
+Atom makeQueryAtom(int atomicNum) {
+  Atom res(atomicNum);
+  res.setQuery(makeAtomNumQuery(atomicNum));
+  return res;
+}
+
+Bond makeQueryBond(Bond::BondType bondType) {
+  Bond res(bondType);
+  if (bondType != Bond::UNSPECIFIED) {
+    res.setQuery(makeBondOrderEqualsQuery(bondType));
+  } else {
+    res.setQuery(makeBondNullQuery());
+  }
+  return res;
+}
+
+namespace {
+template <typename T>
+std::string describeQueryHelper(const T *q, unsigned int depth) {
+  std::string res;
+  if (q) {
+    res.append(2 * depth, ' ');
+    res += q->getFullDescription() + "\n";
+    for (const auto &child :
+         boost::make_iterator_range(q->beginChildren(), q->endChildren())) {
+      res += describeQueryHelper(child.get(), depth + 1);
+    }
+  }
+  return res;
+}
+}  // namespace
+
+std::string describeQuery(const Atom *atom) {
+  PRECONDITION(atom, "bad atom");
+  return describeQueryHelper(atom->getQuery(), 0);
+}
+
+std::string describeQuery(const Bond *bond) {
+  PRECONDITION(bond, "bad bond");
+  return describeQueryHelper(bond->getQuery(), 0);
+}
+
+namespace detail {
+bool hasRecursiveQuery(const Atom::QUERYATOM_QUERY *q, bool checkInitialized) {
+  if (!q) {
+    return false;
+  }
+  if (q->getDescription() == "RecursiveStructure" &&
+      (!checkInitialized ||
+       !static_cast<RecursiveStructureQuery const *>(q)->getInitialized())) {
+    return true;
+  }
+  for (auto iter = q->beginChildren(); iter != q->endChildren(); ++iter) {
+    if (hasRecursiveQuery(iter->get(), checkInitialized)) {
+      return true;
+    }
+  }
+  return false;
+}
+}  // namespace detail
+
+bool hasUninitializedRecursiveQuery(const Atom &atom) {
+  if (!atom.hasQuery()) {
+    return false;
+  }
+  return detail::hasRecursiveQuery(atom.getQuery(), true);
+}
+bool hasRecursiveQuery(const Atom &atom) {
+  if (!atom.hasQuery()) {
+    return false;
+  }
+  return detail::hasRecursiveQuery(atom.getQuery(), false);
+}
+
 namespace QueryOps {
 // we don't use these anymore but we need to keep them around for backwards
 // compatibility with pickled queries. There's no reason to update this list.
@@ -929,14 +1002,34 @@ Atom *replaceAtomWithQueryAtom(RWMol *mol, Atom *atom) {
     return atom;
   }
 
-  QueryAtom qa(*atom);
-  unsigned int idx = atom->getIdx();
-
+  ensureAtomHasQuery(*atom);
   if (atom->hasProp(common_properties::_hasMassQuery)) {
-    qa.expandQuery(makeAtomMassQuery(static_cast<int>(atom->getMass())));
+    atom->expandQuery(makeAtomMassQuery(static_cast<int>(atom->getMass())));
   }
-  mol->replaceAtom(idx, &qa);
-  return mol->getAtomWithIdx(idx);
+  return atom;
+}
+
+void ensureAtomHasQuery(Atom &atom) {
+  if (atom.hasQuery()) {
+    return;
+  }
+  atom.setQuery(makeAtomNumQuery(atom.getAtomicNum()));
+  if (atom.getIsotope()) {
+    atom.expandQuery(makeAtomIsotopeQuery(atom.getIsotope()));
+  }
+  if (atom.getFormalCharge()) {
+    atom.expandQuery(makeAtomFormalChargeQuery(atom.getFormalCharge()));
+  }
+  if (atom.getNumRadicalElectrons()) {
+    atom.expandQuery(
+        makeAtomNumRadicalElectronsQuery(atom.getNumRadicalElectrons()));
+  }
+}
+
+void ensureBondHasQuery(Bond &bond) {
+  if (!bond.hasQuery()) {
+    bond.setQuery(makeBondOrderEqualsQuery(bond.getBondType()));
+  }
 }
 
 void finalizeAtomRingSizeQuery(Queries::Query<int, Atom const *, true> *query,

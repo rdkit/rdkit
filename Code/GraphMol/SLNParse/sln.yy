@@ -179,7 +179,7 @@ primmol: H_TOKEN {
   if(!doQueries){
     newAtom = new RDKit::Atom(1);
   } else {
-    newAtom = new RDKit::QueryAtom(1);
+    newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
   }
 
   $$=SLNParse::startMol(*molList,newAtom,doQueries);
@@ -227,7 +227,7 @@ primmol: H_TOKEN {
   if(!doQueries){
     newAtom = new RDKit::Atom(1);
   } else {
-    newAtom = new RDKit::QueryAtom(1);
+    newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
   }
 
   SLNParse::addAtomToMol(*molList,$$,newAtom,$2,doQueries);
@@ -239,7 +239,7 @@ primmol: H_TOKEN {
   if(!doQueries){
     newAtom = new RDKit::Atom(1);
   } else {
-    newAtom = new RDKit::QueryAtom(1);
+    newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
   }
   SLNParse::addAtomToMol(*molList,$$,newAtom,doQueries);
 
@@ -252,7 +252,7 @@ primmol: H_TOKEN {
   if(!doQueries){
     newAtom = new RDKit::Atom(1);
   } else {
-    newAtom = new RDKit::QueryAtom(1);
+    newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
   }
   SLNParse::addAtomToMol(*molList,$$,newAtom,doQueries);
 
@@ -264,7 +264,7 @@ primmol: H_TOKEN {
   if(!doQueries){
     newAtom = new RDKit::Atom(1);
   } else {
-    newAtom = new RDKit::QueryAtom(1);
+    newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
   }
   SLNParse::addAtomToMol(*molList,$$,newAtom,doQueries);
 
@@ -278,7 +278,7 @@ primmol: H_TOKEN {
   if(!doQueries){
     newAtom = new RDKit::Atom(1);
   } else {
-    newAtom = new RDKit::QueryAtom(1);
+    newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
   }
   SLNParse::addAtomToMol(*molList,$$,newAtom,doQueries);
 
@@ -290,7 +290,7 @@ primmol: H_TOKEN {
   if(!doQueries){
     newAtom = new RDKit::Atom(1);
   } else {
-    newAtom = new RDKit::QueryAtom(1);
+    newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
   }
   SLNParse::addAtomToMol(*molList,$$,newAtom,doQueries);
 
@@ -302,7 +302,7 @@ primmol: H_TOKEN {
   if(!doQueries){
     newAtom = new RDKit::Atom(1);
   } else {
-    newAtom = new RDKit::QueryAtom(1);
+    newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
   }
   SLNParse::addAtomToMol(*molList,$$,newAtom,doQueries);
 
@@ -326,7 +326,7 @@ hatom: H_ASTERIX_TOKEN {
   if(!doQueries){
     $$ = new RDKit::Atom(1);
   } else {
-    $$ = new RDKit::QueryAtom(1);
+    $$ = new RDKit::Atom(RDKit::makeQueryAtom(1));
   }
   $$->setProp(RDKit::common_properties::_starred,1,true);
 }
@@ -334,7 +334,7 @@ hatom: H_ASTERIX_TOKEN {
   if(!doQueries){
     $$ = new RDKit::Atom(1);
   } else {
-    $$ = new RDKit::QueryAtom(1);
+    $$ = new RDKit::Atom(RDKit::makeQueryAtom(1));
   }
   $$->setProp(RDKit::common_properties::_AtomID,static_cast<unsigned int>($2));
 }
@@ -342,7 +342,7 @@ hatom: H_ASTERIX_TOKEN {
   if(!doQueries){
     $$ = new RDKit::Atom(1);
   } else {
-    $$ = new RDKit::QueryAtom(1);
+    $$ = new RDKit::Atom(RDKit::makeQueryAtom(1));
   }
   $$->setProp(RDKit::common_properties::_AtomID,static_cast<unsigned int>($2));
   SLNParse::parseAtomAttribs($$,*$4,doQueries);
@@ -352,7 +352,7 @@ hatom: H_ASTERIX_TOKEN {
   if(!doQueries){
     $$ = new RDKit::Atom(1);
   } else {
-    $$ = new RDKit::QueryAtom(1);
+    $$ = new RDKit::Atom(RDKit::makeQueryAtom(1));
   }
   SLNParse::parseAtomAttribs($$,*$2,doQueries);
   delete $2;
@@ -390,12 +390,12 @@ bond: primbond
 
 /* tildes can't be mixed with regular bonds in expressions: */
 | TILDE_TOKEN {
-  RDKit::Bond *bond=new RDKit::QueryBond();
+  RDKit::Bond *bond=new RDKit::Bond();
   bond->setQuery(RDKit::makeBondNullQuery());
   $$ = bond;
 }
 | TILDE_TOKEN OPEN_BRACKET_TOKEN attriblist CLOSE_BRACKET_TOKEN {
-  RDKit::Bond *bond=new RDKit::QueryBond();
+  RDKit::Bond *bond=new RDKit::Bond();
   bond->setQuery(RDKit::makeBondNullQuery());
   SLNParse::parseBondAttribs(bond,*$3,doQueries);
   delete $3;
@@ -409,8 +409,8 @@ primbond: onebond
         yysln_error(input,molList,doQueries,0,"sequential bonds not allowed in non-queries");
     YYABORT;
 	} else {
-	  RDKit::QueryBond *b1=static_cast<RDKit::QueryBond *>($1);
-	  RDKit::QueryBond *b2=static_cast<RDKit::QueryBond *>($2);
+	  RDKit::Bond *b1=$1;
+	  RDKit::Bond *b2=$2;
 	  b1->expandQuery(b2->getQuery()->copy(),Queries::COMPOSITE_OR,true);
 		delete b2;
 	}
@@ -420,7 +420,7 @@ primbond: onebond
 onebond: MINUS_TOKEN {
   RDKit::Bond *bond;
   if(doQueries){
-    bond= new RDKit::QueryBond(RDKit::Bond::SINGLE);
+    bond= new RDKit::Bond(RDKit::makeQueryBond(RDKit::Bond::SINGLE));
   } else {
     bond= new RDKit::Bond(RDKit::Bond::SINGLE);
   }
@@ -429,7 +429,7 @@ onebond: MINUS_TOKEN {
 | EQUALS_TOKEN {
   RDKit::Bond *bond;
   if(doQueries){
-    bond= new RDKit::QueryBond(RDKit::Bond::DOUBLE);
+    bond= new RDKit::Bond(RDKit::makeQueryBond(RDKit::Bond::DOUBLE));
   } else {
     bond= new RDKit::Bond(RDKit::Bond::DOUBLE);
   }
@@ -438,7 +438,7 @@ onebond: MINUS_TOKEN {
 | HASH_TOKEN {
   RDKit::Bond *bond;
   if(doQueries){
-    bond= new RDKit::QueryBond(RDKit::Bond::TRIPLE);
+    bond= new RDKit::Bond(RDKit::makeQueryBond(RDKit::Bond::TRIPLE));
   } else {
     bond= new RDKit::Bond(RDKit::Bond::TRIPLE);
   }
@@ -448,7 +448,7 @@ onebond: MINUS_TOKEN {
 | COLON_TOKEN {
   RDKit::Bond *bond;
   if(doQueries){
-    bond= new RDKit::QueryBond(RDKit::Bond::AROMATIC);
+    bond= new RDKit::Bond(RDKit::makeQueryBond(RDKit::Bond::AROMATIC));
   } else {
     bond= new RDKit::Bond(RDKit::Bond::AROMATIC);
   }

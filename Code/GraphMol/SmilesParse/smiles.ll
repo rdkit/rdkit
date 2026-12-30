@@ -331,7 +331,7 @@ s		    {	yylval->atom = new Atom( 16 );
 	  return BOND_TOKEN; }
 \<\-	{ yylval->bond = new Bond(Bond::DATIVEL);
 	  return BOND_TOKEN; }
-\~	{ yylval->bond = new QueryBond();
+\~	{ yylval->bond = new Bond();
 	  yylval->bond->setQuery(makeBondNullQuery());
 	  return BOND_TOKEN;  }
 

@@ -13,9 +13,8 @@
 
 #include <Geometry/point.h>
 #include <GraphMol/Atom.h>
-#include <GraphMol/QueryAtom.h>
+#include <GraphMol/QueryOps.h>
 #include <GraphMol/Bond.h>
-#include <GraphMol/QueryBond.h>
 #include <RDGeneral/StreamOps.h>
 #include <boost/utility/binary.hpp>
 #include <variant>

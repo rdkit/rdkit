@@ -10,7 +10,7 @@ endif
 CCFLAGS=-Wall -Wno-unused-function -Wno-deprecated -I$(RDBASE)/Code -I$(BOOSTHOME)
 include $(CLIENT)/native_client/common/Makefile.mk
 
-objs=Atom.o QueryAtom.o QueryBond.o Bond.o MolOps.o \
+objs=Atom.o Bond.o MolOps.o \
   FindRings.o ROMol.o RWMol.o PeriodicTable.o atomic_data.o \
   QueryOps.o MolPickler.o Canon.o AtomIterators.o BondIterators.o \
   Aromaticity.o Kekulize.o MolDiscriminators.o ConjugHybrid.o \

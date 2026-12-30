@@ -16,7 +16,7 @@
 #include "props.hpp"
 
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryBond.h>
+#include <GraphMol/QueryOps.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
 #include <GraphMol/SmilesParse/SmartsWrite.h>
 #include <RDBoost/Wrap_nb.h>
@@ -27,18 +27,18 @@ using namespace nb::literals;
 
 namespace RDKit {
 
-void expandQuery(QueryBond *self, const QueryBond *other,
-                 Queries::CompositeQueryType how, bool maintainOrder) {
+void expandQuery(Bond *self, const Bond *other, Queries::CompositeQueryType how,
+                 bool maintainOrder) {
   if (!other) {
     throw ValueErrorException("other Bond is null");
   }
   if (other->hasQuery()) {
-    const QueryBond::QUERYBOND_QUERY *qry = other->getQuery();
+    const Bond::QUERYBOND_QUERY *qry = other->getQuery();
     self->expandQuery(qry->copy(), how, maintainOrder);
   }
 }
 
-void setQuery(QueryBond *self, const QueryBond *other) {
+void setQuery(Bond *self, const Bond *other) {
   if (!other) {
     throw ValueErrorException("other Bond is null");
   }
@@ -83,7 +83,7 @@ INT_VECT getBondStereoAtoms(const Bond *bond) { return bond->getStereoAtoms(); }
 std::string BondGetSmarts(const Bond *bond, bool allBondsExplicit) {
   std::string res;
   if (bond->hasQuery()) {
-    res = SmartsWrite::GetBondSmarts(static_cast<const QueryBond *>(bond));
+    res = SmartsWrite::GetBondSmarts(bond);
   } else {
     res = SmilesWrite::GetBondSmiles(bond, -1, false, allBondsExplicit);
   }
@@ -190,7 +190,12 @@ struct bond_wrapper {
         .def("HasQuery", &Bond::hasQuery,
              "Returns whether or not the bond has an associated query\n\n")
 
-        .def("DescribeQuery", describeQuery,
+        .def("ExpandQuery", expandQuery, "other"_a,
+             "how"_a = Queries::COMPOSITE_AND, "maintainOrder"_a = true,
+             "combines the query from other with ours")
+        .def("SetQuery", setQuery, "other"_a,
+             "Replace our query with a copy of the other query")
+        .def("DescribeQuery", (std::string (*)(const Bond *))describeQuery,
              "returns a text description of the query. Primarily intended for "
              "debugging purposes.\n\n")
 
@@ -375,17 +380,6 @@ struct bond_wrapper {
         .value("STEREOTRANS", Bond::STEREOTRANS)
         .value("STEREOATROPCW", Bond::STEREOATROPCW)
         .value("STEREOATROPCCW", Bond::STEREOATROPCCW);
-
-    bondClassDoc =
-        "The class to store QueryBonds.\n\
-These cannot currently be constructed directly from Python\n";
-    nb::class_<QueryBond, Bond>(m, "QueryBond")
-        .def("ExpandQuery", expandQuery, "other"_a,
-             "how"_a = Queries::COMPOSITE_AND, "maintainOrder"_a = true,
-             "combines the query from other with ours")
-        .def("SetQuery", setQuery, "other"_a,
-             "Replace our query with a copy of the other query")
-        .doc() = bondClassDoc.c_str();
   };
 };
 }  // namespace RDKit

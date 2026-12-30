@@ -45,7 +45,7 @@ bool parseBond(RWMol &mol, unsigned int fragmentId, CDXBond &bond,
     return false;
   }
   Bond::BondType order = Bond::UNSPECIFIED;
-  std::unique_ptr<QueryBond> qb;
+  std::unique_ptr<Bond> qb;
   switch (bond.m_bondOrder) {
     case kCDXBondOrder_Single:
       order = Bond::BondType::SINGLE;
@@ -90,24 +90,24 @@ bool parseBond(RWMol &mol, unsigned int fragmentId, CDXBond &bond,
       break;
     case kCDXBondOrder_SingleOrDouble: {
       order = Bond::BondType::SINGLE;
-      qb = std::make_unique<QueryBond>();
+      qb = std::make_unique<Bond>();
       qb->setQuery(makeSingleOrDoubleBondQuery());
       break;
     }
     case kCDXBondOrder_SingleOrAromatic: {
       order = Bond::BondType::SINGLE;
-      qb = std::make_unique<QueryBond>();
+      qb = std::make_unique<Bond>();
       qb->setQuery(makeSingleOrAromaticBondQuery());
       break;
     }
     case kCDXBondOrder_DoubleOrAromatic: {
       order = Bond::BondType::DOUBLE;
-      qb = std::make_unique<QueryBond>();
+      qb = std::make_unique<Bond>();
       qb->setQuery(makeDoubleOrAromaticBondQuery());
       break;
     }
     case kCDXBondOrder_Any: {
-      qb = std::make_unique<QueryBond>();
+      qb = std::make_unique<Bond>();
       qb->setQuery(makeBondNullQuery());
       break;
     }
@@ -134,7 +134,7 @@ bool parseBond(RWMol &mol, unsigned int fragmentId, CDXBond &bond,
     case kCDXBondTopology_Ring:
     case kCDXBondTopology_Chain: {
       if (!qb) {
-        qb = std::make_unique<QueryBond>(order);
+        qb = std::make_unique<Bond>(makeQueryBond(order));
       }
       auto *topologyQuery = makeBondIsInRingQuery();
       if (bond.m_topology == kCDXBondTopology_Chain) {

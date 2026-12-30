@@ -12,7 +12,7 @@
 
 #include <RDGeneral/Exceptions.h>
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryAtom.h>
+#include <GraphMol/QueryOps.h>
 #include <RDFreeSASA.h>
 #include <RDBoost/Wrap_nb.h>
 
@@ -86,22 +86,18 @@ RETURNS:
       "CalcSASA",
       [](const RDKit::ROMol &mol, nb::object radii, int confIdx,
          const RDKit::Atom *query, const FreeSASA::SASAOpts &opts) {
-        const RDKit::QueryAtom *atom = nullptr;
-        if (query) {
-          atom = dynamic_cast<const RDKit::QueryAtom *>(query);
-          if (!atom) {
-            throw ValueErrorException("Query is not a query atom!");
-          }
+        if (query && !query->hasQuery()) {
+          throw ValueErrorException("Query is not a query atom!");
         }
         std::vector<double> vradii;
         unsigned int sz = nb::len(radii);
         for (unsigned int i = 0; i < sz; ++i) {
           vradii.push_back(nb::cast<double>(radii[i]));
         }
-        return FreeSASA::calcSASA(mol, vradii, confIdx, atom, opts);
+        return FreeSASA::calcSASA(mol, vradii, confIdx, query, opts);
       },
-      "mol"_a, "radii"_a, "confIdx"_a = -1,
-      "query"_a = nb::none(), "opts"_a = FreeSASA::SASAOpts(),
+      "mol"_a, "radii"_a, "confIdx"_a = -1, "query"_a = nb::none(),
+      "opts"_a = FreeSASA::SASAOpts(),
       R"DOC(Compute the Solvent Accessible Surface Area using the FreeSASA library
 ARGUMENTS:
   - mol: The molecule to compute.

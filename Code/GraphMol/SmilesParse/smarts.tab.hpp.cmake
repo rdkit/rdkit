@@ -107,8 +107,8 @@ union YYSTYPE
 {
 
   int                      moli;
-  RDKit::QueryAtom * atom;
-  RDKit::QueryBond * bond;
+  RDKit::Atom * atom;
+  RDKit::Bond * bond;
   RDKit::Atom::ChiralType chiraltype;
   int                      ival;
 

@@ -165,8 +165,6 @@ typedef unsigned long long int	uintmax_t;
 %shared_ptr(RDKit::Bond)
 %shared_ptr(RDKit::PeriodicTable)
 %shared_ptr(Canon::MolStackElem)
-%shared_ptr(RDKit::QueryAtom)
-%shared_ptr(RDKit::QueryBond)
 %shared_ptr(RDKit::QueryOps)
 %shared_ptr(RDKit::MolBundle)
 %shared_ptr(RDKit::FixedMolSizeMolBundle)
@@ -215,8 +213,6 @@ typedef unsigned long long int	uintmax_t;
 %include "../AtomPairs.i"
 %include "../Canon.i"
 %include "../Conformer.i"
-%include "../QueryAtom.i"
-%include "../QueryBond.i"
 %include "../QueryOps.i"
 %include "../MolBundle.i"
 %include "../MonomerInfo.i"

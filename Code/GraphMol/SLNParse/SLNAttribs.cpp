@@ -75,11 +75,11 @@ int queryAtomAllBondProductAsInt(Atom const *atom) {
 }
 }  // end of anonymous namespace
 
-QueryAtom::QUERYATOM_QUERY *makeQueryFromOp(const std::string &op, int val,
-                                            int (*func)(Atom const *at),
-                                            std::string description) {
+Atom::QUERYATOM_QUERY *makeQueryFromOp(const std::string &op, int val,
+                                       int (*func)(Atom const *at),
+                                       std::string description) {
   PRECONDITION(func, "bad query function");
-  QueryAtom::QUERYATOM_QUERY *res = nullptr;
+  Atom::QUERYATOM_QUERY *res = nullptr;
   if (op == "=") {
     auto *tmp = new ATOM_EQUALS_QUERY;
     tmp->setVal(val);
@@ -137,11 +137,11 @@ QueryAtom::QUERYATOM_QUERY *makeQueryFromOp(const std::string &op, int val,
 }
 
 void parseAtomAttribs(Atom *atom, AttribListType attribs, bool doingQuery) {
-  QueryAtom::QUERYATOM_QUERY *atomQuery = nullptr;
+  Atom::QUERYATOM_QUERY *atomQuery = nullptr;
   bool lastWasLowPriAnd = false;
   for (AttribListType::const_iterator it = attribs.begin(); it != attribs.end();
        ++it) {
-    QueryAtom::QUERYATOM_QUERY *query = nullptr;
+    Atom::QUERYATOM_QUERY *query = nullptr;
     AttribCombineOp how = it->first;
 
     boost::shared_ptr<AttribType> attribPtr = it->second;
@@ -187,7 +187,7 @@ void parseAtomAttribs(Atom *atom, AttribListType attribs, bool doingQuery) {
       if (!attribPtr->structQuery) {
         throw SLNParseException("failed recursive query");
       }
-      query = static_cast<QueryAtom::QUERYATOM_QUERY *>(attribPtr->structQuery);
+      query = static_cast<Atom::QUERYATOM_QUERY *>(attribPtr->structQuery);
     } else if (attribName == "s") {
       if (attribPtr->op != "=") {
         std::stringstream err;
@@ -277,24 +277,22 @@ void parseAtomAttribs(Atom *atom, AttribListType attribs, bool doingQuery) {
           // first one is easy:
           atomQuery = query;
         } else {
-          QueryAtom::QUERYATOM_QUERY *tQuery;
+          Atom::QUERYATOM_QUERY *tQuery;
           switch (how) {
             case AttribAnd:
               // high-priority and:
               tQuery = new ATOM_AND_QUERY;
               tQuery->setDescription("AtomAnd");
-              tQuery->addChild(
-                  QueryAtom::QUERYATOM_QUERY::CHILD_TYPE(atomQuery));
-              tQuery->addChild(QueryAtom::QUERYATOM_QUERY::CHILD_TYPE(query));
+              tQuery->addChild(Atom::QUERYATOM_QUERY::CHILD_TYPE(atomQuery));
+              tQuery->addChild(Atom::QUERYATOM_QUERY::CHILD_TYPE(query));
               atomQuery = tQuery;
               lastWasLowPriAnd = false;
               break;
             case AttribLowPriAnd:
               tQuery = new ATOM_AND_QUERY;
               tQuery->setDescription("AtomAnd");
-              tQuery->addChild(
-                  QueryAtom::QUERYATOM_QUERY::CHILD_TYPE(atomQuery));
-              tQuery->addChild(QueryAtom::QUERYATOM_QUERY::CHILD_TYPE(query));
+              tQuery->addChild(Atom::QUERYATOM_QUERY::CHILD_TYPE(atomQuery));
+              tQuery->addChild(Atom::QUERYATOM_QUERY::CHILD_TYPE(query));
               atomQuery = tQuery;
               lastWasLowPriAnd = true;
               break;
@@ -303,7 +301,7 @@ void parseAtomAttribs(Atom *atom, AttribListType attribs, bool doingQuery) {
                 // if the last query was a low-priority AND, we need to
                 // restructure
                 // the tree a bit:
-                QueryAtom::QUERYATOM_QUERY *newAndQuery;
+                Atom::QUERYATOM_QUERY *newAndQuery;
                 newAndQuery = new ATOM_AND_QUERY;
                 newAndQuery->setDescription("AtomAnd");
                 auto andChild = atomQuery->beginChildren();
@@ -315,16 +313,15 @@ void parseAtomAttribs(Atom *atom, AttribListType attribs, bool doingQuery) {
                 tQuery->addChild(*andChild);
 
                 newAndQuery->addChild(
-                    QueryAtom::QUERYATOM_QUERY::CHILD_TYPE(tQuery));
+                    Atom::QUERYATOM_QUERY::CHILD_TYPE(tQuery));
                 delete atomQuery;
                 atomQuery = newAndQuery;
               } else {
                 // otherwise we just do a normal expansion:
                 tQuery = new ATOM_OR_QUERY;
                 tQuery->setDescription("AtomOr");
-                tQuery->addChild(
-                    QueryAtom::QUERYATOM_QUERY::CHILD_TYPE(atomQuery));
-                tQuery->addChild(QueryAtom::QUERYATOM_QUERY::CHILD_TYPE(query));
+                tQuery->addChild(Atom::QUERYATOM_QUERY::CHILD_TYPE(atomQuery));
+                tQuery->addChild(Atom::QUERYATOM_QUERY::CHILD_TYPE(query));
                 atomQuery = tQuery;
               }
               lastWasLowPriAnd = false;
@@ -352,10 +349,10 @@ void parseFinalAtomAttribs(Atom *atom, bool doingQuery) {
     return;
   }
   atom->clearProp(common_properties::_Unfinished_SLN_);
-  std::list<QueryAtom::QUERYATOM_QUERY *> q;
+  std::list<Atom::QUERYATOM_QUERY *> q;
   q.push_back(atom->getQuery());
   while (!q.empty()) {
-    QueryAtom::QUERYATOM_QUERY *query = q.front();
+    Atom::QUERYATOM_QUERY *query = q.front();
     q.pop_front();
 
     std::string description = query->getDescription();
@@ -368,7 +365,7 @@ void parseFinalAtomAttribs(Atom *atom, bool doingQuery) {
     // now add the query's children to the queue and continue:
     for (auto cIt = query->beginChildren(); cIt != query->endChildren();
          ++cIt) {
-      q.push_back(const_cast<QueryAtom::QUERYATOM_QUERY *>(cIt->get()));
+      q.push_back(const_cast<Atom::QUERYATOM_QUERY *>(cIt->get()));
     }
   }
 }
@@ -415,12 +412,12 @@ void parseBondAttribs(Bond *bond, AttribListType attribs, bool doingQuery) {
       if (!doingQuery) {
         bond->setBondType(bondType);
       } else {
-        QueryBond::QUERYBOND_QUERY *query = makeBondOrderEqualsQuery(bondType);
+        Bond::QUERYBOND_QUERY *query = makeBondOrderEqualsQuery(bondType);
         if (attribPtr->negated) {
           query->setNegation(!query->getNegation());
         }
         if (seenTypeQuery) {
-          static_cast<RDKit::QueryBond *>(bond)->expandQuery(query, how, true);
+          bond->expandQuery(query, how, true);
         } else {
           // if this is the first type query, we need to replace any existing
           // bond order queries:
@@ -438,11 +435,11 @@ void parseBondAttribs(Bond *bond, AttribListType attribs, bool doingQuery) {
         BOOST_LOG(rdWarningLog) << "Query property '" << attribName
                                 << "' ignored on non-query bond\n";
       } else {
-        QueryBond::QUERYBOND_QUERY *query = makeBondIsInRingQuery();
+        Bond::QUERYBOND_QUERY *query = makeBondIsInRingQuery();
         if (attribPtr->negated) {
           query->setNegation(true);
         }
-        static_cast<QueryBond *>(bond)->expandQuery(query, how);
+        bond->expandQuery(query, how);
       }
     } else {
       // anything we don't know how to deal with we'll just store in raw form:

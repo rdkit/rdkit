@@ -91,7 +91,7 @@ void addBondCopy(RWMol &result, const Bond &oldBond, unsigned int beginAtomIdx,
 }
 
 void copyRegularAtom(BuildState &state, const Atom &atom) {
-  // Queries are not supported (yet); copying would lose them.
+  // Queries are not supported (yet).
   if (atom.hasQuery()) {
     throw ValueErrorException("Atom " + std::to_string(atom.getIdx()) +
                               " is a query atom, which is not supported");
