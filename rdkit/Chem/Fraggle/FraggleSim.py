@@ -322,7 +322,7 @@ def compute_fraggle_similarity_for_subs(inMol, qMol, qSmi, qSubs, tverskyThresh=
 
   rdkit_sim = DataStructs.TanimotoSimilarity(qFP, iFP)
 
-  qm_key = f"{qSubs}_{qSmi}"
+  qm_key = f"{qSubs}_{qSmi}_{tverskyThresh}"
   if qm_key in modified_query_fps:
     qmMolFp = modified_query_fps[qm_key]
   else:
