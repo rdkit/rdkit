@@ -484,8 +484,9 @@ void NMRDKitCanonicalizeNonTetrahedralStereo(RDKit::RWMol &mol,
     // positions holding exchangeable ligands have the same key; the implicit
     // or missing neighbors at the end are all equivalent to each other.
     // Ligands which may not be exchanged get a key unique to their position.
+    using CXKey = std::vector<std::pair<std::string, std::string>>;
     using LigandKey =
-        std::tuple<int, int, int, int, int, int, int, std::string>;
+        std::tuple<int, int, int, int, int, int, int, int, CXKey>;
     std::vector<LigandKey> keys;
     for (const auto bnd : mol.atomBonds(atom)) {
       const auto nbr = bnd->getOtherAtom(atom);
@@ -496,23 +497,76 @@ void NMRDKitCanonicalizeNonTetrahedralStereo(RDKit::RWMol &mol,
             btype == RDKit::Bond::DATIVEL || btype == RDKit::Bond::DATIVER) {
           dativeDir = bnd->getBeginAtomIdx() == atom->getIdx() ? 1 : -1;
         }
-        std::string label;
-        if (doingCXSmiles &&
-            !(cxFlagsToSkip & RDKit::SmilesWrite::CX_ATOM_LABELS)) {
-          nbr->getPropIfPresent(RDKit::common_properties::atomLabel, label);
+        CXKey cxKey;
+        if (doingCXSmiles) {
+          if (!(cxFlagsToSkip & RDKit::SmilesWrite::CX_ATOM_LABELS)) {
+            std::string lbl;
+            int attachVal = 0;
+            if (nbr->getPropIfPresent(
+                    RDKit::common_properties::_QueryAtomGenericLabel, lbl)) {
+              cxKey.emplace_back("Q", std::move(lbl));
+            } else if (nbr->getPropIfPresent(
+                           RDKit::common_properties::dummyLabel, lbl) &&
+                       (lbl == "Pol" || lbl == "Mod")) {
+              cxKey.emplace_back("D", std::move(lbl));
+            } else if (nbr->getPropIfPresent(
+                           RDKit::common_properties::_fromAttachPoint,
+                           attachVal) &&
+                       (attachVal == 1 || attachVal == 2)) {
+              cxKey.emplace_back("A", std::to_string(attachVal));
+            } else if (nbr->getPropIfPresent(
+                           RDKit::common_properties::atomLabel, lbl)) {
+              cxKey.emplace_back("L", std::move(lbl));
+            }
+          }
+          if (!(cxFlagsToSkip & RDKit::SmilesWrite::CX_MOLFILE_VALUES)) {
+            std::string val;
+            if (nbr->getPropIfPresent(RDKit::common_properties::molFileValue,
+                                      val)) {
+              cxKey.emplace_back("V", std::move(val));
+            }
+          }
+          if (!(cxFlagsToSkip & RDKit::SmilesWrite::CX_ATOM_PROPS)) {
+            const bool isAttachmentPoint =
+                nbr->hasProp(RDKit::common_properties::_fromAttachPoint);
+            auto props = nbr->getPropList(false, false);
+            std::sort(props.begin(), props.end());
+            for (const auto &pn : props) {
+              if (pn == RDKit::common_properties::atomLabel ||
+                  pn == RDKit::common_properties::molFileValue ||
+                  pn == RDKit::common_properties::molParity ||
+                  pn == RDKit::common_properties::molAtomMapNumber ||
+                  pn == RDKit::common_properties::molStereoCare ||
+                  pn == RDKit::common_properties::molRxnExactChange ||
+                  pn == RDKit::common_properties::molInversionFlag) {
+                continue;
+              }
+              std::string pval;
+              if (nbr->getPropIfPresent(pn, pval)) {
+                if (pn == RDKit::common_properties::dummyLabel &&
+                    (isAttachmentPoint || pval == "*" || pval == "Pol" ||
+                     pval == "Mod")) {
+                  continue;
+                }
+                cxKey.emplace_back("P:" + pn, std::move(pval));
+              }
+            }
+          }
         }
         keys.emplace_back(static_cast<int>(ranks[nbr->getIdx()]),
                           static_cast<int>(btype), dativeDir,
                           static_cast<int>(nbr->getIsotope()),
                           nbr->getFormalCharge(),
                           static_cast<int>(nbr->getTotalNumHs()),
-                          nbr->getAtomMapNum(), std::move(label));
+                          static_cast<int>(nbr->getNumRadicalElectrons()),
+                          nbr->getAtomMapNum(), std::move(cxKey));
       } else {
         keys.emplace_back(-2 - static_cast<int>(keys.size()), -1, 0, -1, -1,
-                          -1, -1, std::string());
+                          -1, -1, -1, CXKey());
       }
     }
-    keys.resize(nslots, LigandKey(-1, -1, 0, -1, -1, -1, -1, std::string()));
+    keys.resize(nslots,
+                LigandKey(-1, -1, 0, -1, -1, -1, -1, -1, CXKey()));
     std::vector<std::pair<unsigned int, unsigned int>> swaps;
     for (unsigned int i = 0; i < nslots; ++i) {
       for (unsigned int j = i + 1; j < nslots; ++j) {

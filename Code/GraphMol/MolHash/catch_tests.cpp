@@ -1421,4 +1421,32 @@ TEST_CASE(
       CHECK(hashes1.count(hash) == 0);
     }
   }
+  SECTION("square planar: distinct CXSMILES dummy labels are not exchanged") {
+    auto m1 = "*[Pt@SP1](*)(F)Cl |$Pol_p;;Mod_p;;$|"_smiles;
+    REQUIRE(m1);
+    auto m2 = "*[Pt@SP3](*)(F)Cl |$Pol_p;;Mod_p;;$|"_smiles;
+    REQUIRE(m2);
+    auto h1 = MolHash::MolHash(m1.get(), MolHash::HashFunction::Regioisomer,
+                               true, 0);
+    auto h2 = MolHash::MolHash(m2.get(), MolHash::HashFunction::Regioisomer,
+                               true, 0);
+    CHECK(h1 != h2);
+    // When CX_ATOM_LABELS are skipped, the two unlabeled dummies are equivalent
+    auto s1 = MolHash::MolHash(m1.get(), MolHash::HashFunction::Regioisomer,
+                               true, SmilesWrite::CX_ATOM_LABELS);
+    auto s2 = MolHash::MolHash(m2.get(), MolHash::HashFunction::Regioisomer,
+                               true, SmilesWrite::CX_ATOM_LABELS);
+    CHECK(s1 == s2);
+
+    // Parsed "*" dummy carries dummyLabel="*" which CXSMILES omits, so it is
+    // equivalent to the synthetic dummy created by Regioisomer.
+    auto w1 = "*[Pt@SP1](C)(F)Cl"_smiles;
+    auto w2 = "*[Pt@SP3](C)(F)Cl"_smiles;
+    REQUIRE(w1);
+    REQUIRE(w2);
+    CHECK(MolHash::MolHash(w1.get(), MolHash::HashFunction::Regioisomer, true,
+                           0) ==
+          MolHash::MolHash(w2.get(), MolHash::HashFunction::Regioisomer, true,
+                           0));
+  }
 }
