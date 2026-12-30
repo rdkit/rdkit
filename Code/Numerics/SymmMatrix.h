@@ -31,14 +31,16 @@ class SymmMatrix {
  public:
   using DATA_SPTR = boost::shared_array<TYPE>;
 
-  explicit SymmMatrix(unsigned int N) : d_size(N), d_dataSize(N * (N + 1) / 2) {
+  explicit SymmMatrix(unsigned int N)
+      : d_size(N), d_dataSize(checkedDataSize(N)) {
     TYPE *data = new TYPE[d_dataSize];
-    memset(static_cast<void *>(data), 0, d_dataSize * sizeof(TYPE));
+    memset(static_cast<void *>(data), 0,
+           static_cast<std::size_t>(d_dataSize) * sizeof(TYPE));
     d_data.reset(data);
   }
 
   SymmMatrix(unsigned int N, TYPE val)
-      : d_size(N), d_dataSize(N * (N + 1) / 2) {
+      : d_size(N), d_dataSize(checkedDataSize(N)) {
     TYPE *data = new TYPE[d_dataSize];
     unsigned int i;
     for (i = 0; i < d_dataSize; i++) {
@@ -48,7 +50,7 @@ class SymmMatrix {
   }
 
   SymmMatrix(unsigned int N, DATA_SPTR data)
-      : d_size(N), d_dataSize(N * (N + 1) / 2) {
+      : d_size(N), d_dataSize(checkedDataSize(N)) {
     d_data = data;
   }
 
@@ -58,7 +60,7 @@ class SymmMatrix {
     const TYPE *otherData = other.getData();
 
     memcpy(static_cast<void *>(data), static_cast<const void *>(otherData),
-           d_dataSize * sizeof(TYPE));
+           static_cast<std::size_t>(d_dataSize) * sizeof(TYPE));
     d_data.reset(data);
   }
 
@@ -74,34 +76,23 @@ class SymmMatrix {
 
   void setToIdentity() {
     TYPE *data = d_data.get();
-    memset(static_cast<void *>(data), 0, d_dataSize * sizeof(TYPE));
+    memset(static_cast<void *>(data), 0,
+           static_cast<std::size_t>(d_dataSize) * sizeof(TYPE));
     for (unsigned int i = 0; i < d_size; i++) {
-      data[i * (i + 3) / 2] = (TYPE)1.0;
+      data[symmIndex(i, i)] = (TYPE)1.0;
     }
   }
 
   TYPE getVal(unsigned int i, unsigned int j) const {
     URANGE_CHECK(i, d_size);
     URANGE_CHECK(j, d_size);
-    unsigned int id;
-    if (i >= j) {
-      id = i * (i + 1) / 2 + j;
-    } else {
-      id = j * (j + 1) / 2 + i;
-    }
-    return d_data[id];
+    return d_data[symmIndex(i, j)];
   }
 
   void setVal(unsigned int i, unsigned int j, TYPE val) {
     URANGE_CHECK(i, d_size);
     URANGE_CHECK(j, d_size);
-    unsigned int id;
-    if (i >= j) {
-      id = i * (i + 1) / 2 + j;
-    } else {
-      id = j * (j + 1) / 2 + i;
-    }
-    d_data[id] = val;
+    d_data[symmIndex(i, j)] = val;
   }
 
   void getRow(unsigned int i, Vector<TYPE> &row) {
@@ -109,13 +100,7 @@ class SymmMatrix {
     TYPE *rData = row.getData();
     TYPE *data = d_data.get();
     for (unsigned int j = 0; j < d_size; j++) {
-      unsigned int id;
-      if (j <= i) {
-        id = i * (i + 1) / 2 + j;
-      } else {
-        id = j * (j + 1) / 2 + i;
-      }
-      rData[j] = data[id];
+      rData[j] = data[symmIndex(i, j)];
     }
   }
 
@@ -124,13 +109,7 @@ class SymmMatrix {
     TYPE *rData = col.getData();
     TYPE *data = d_data.get();
     for (unsigned int j = 0; j < d_size; j++) {
-      unsigned int id;
-      if (i <= j) {
-        id = j * (j + 1) / 2 + i;
-      } else {
-        id = i * (i + 1) / 2 + j;
-      }
-      rData[j] = data[id];
+      rData[j] = data[symmIndex(i, j)];
     }
   }
 
@@ -186,22 +165,13 @@ class SymmMatrix {
     const TYPE *bData = B.getData();
     TYPE *data = d_data.get();
     for (unsigned int i = 0; i < d_size; i++) {
-      unsigned int idC = i * (i + 1) / 2;
+      const auto idC = symmIndex(i, 0);
       for (unsigned int j = 0; j < i + 1; j++) {
-        unsigned int idCt = idC + j;
+        const auto idCt = idC + j;
         cData[idCt] = (TYPE)0.0;
         for (unsigned int k = 0; k < d_size; k++) {
-          unsigned int idA, idB;
-          if (k <= i) {
-            idA = i * (i + 1) / 2 + k;
-          } else {
-            idA = k * (k + 1) / 2 + i;
-          }
-          if (k <= j) {
-            idB = j * (j + 1) / 2 + k;
-          } else {
-            idB = k * (k + 1) / 2 + j;
-          }
+          const auto idA = symmIndex(i, k);
+          const auto idB = symmIndex(j, k);
           cData[idCt] += (data[idA] * bData[idB]);
         }
       }
@@ -233,6 +203,23 @@ class SymmMatrix {
   }
 
  protected:
+  static unsigned int checkedDataSize(unsigned int N) {
+    const auto prod =
+        (static_cast<std::uint64_t>(N) * (static_cast<std::uint64_t>(N) + 1)) /
+        2;
+    if (prod > std::numeric_limits<unsigned int>::max() ||
+        prod > std::numeric_limits<std::size_t>::max() / sizeof(TYPE)) {
+      throw std::bad_array_new_length();
+    }
+    return static_cast<unsigned int>(prod);
+  }
+
+  static std::size_t symmIndex(unsigned int i, unsigned int j) {
+    const auto hi = static_cast<std::uint64_t>(i >= j ? i : j);
+    const auto lo = static_cast<std::uint64_t>(i >= j ? j : i);
+    return static_cast<std::size_t>((hi * (hi + 1)) / 2 + lo);
+  }
+
   SymmMatrix() : d_data(0) {}
   unsigned int d_size{0};
   unsigned int d_dataSize{0};
@@ -270,22 +257,19 @@ SymmMatrix<TYPE> &multiply(const SymmMatrix<TYPE> &A, const SymmMatrix<TYPE> &B,
   const TYPE *aData = A.getData();
   const TYPE *bData = B.getData();
   for (unsigned int i = 0; i < aSize; i++) {
-    unsigned int idC = i * (i + 1) / 2;
+    const auto idC =
+        (static_cast<std::uint64_t>(i) * (static_cast<std::uint64_t>(i) + 1)) /
+        2;
     for (unsigned int j = 0; j < i + 1; j++) {
-      unsigned int idCt = idC + j;
+      const auto idCt = static_cast<std::size_t>(idC + j);
       cData[idCt] = (TYPE)0.0;
       for (unsigned int k = 0; k < aSize; k++) {
-        unsigned int idA, idB;
-        if (k <= i) {
-          idA = i * (i + 1) / 2 + k;
-        } else {
-          idA = k * (k + 1) / 2 + i;
-        }
-        if (k <= j) {
-          idB = j * (j + 1) / 2 + k;
-        } else {
-          idB = k * (k + 1) / 2 + j;
-        }
+        const auto hiA = static_cast<std::uint64_t>(k <= i ? i : k);
+        const auto loA = static_cast<std::uint64_t>(k <= i ? k : i);
+        const auto hiB = static_cast<std::uint64_t>(k <= j ? j : k);
+        const auto loB = static_cast<std::uint64_t>(k <= j ? k : j);
+        const auto idA = static_cast<std::size_t>((hiA * (hiA + 1)) / 2 + loA);
+        const auto idB = static_cast<std::size_t>((hiB * (hiB + 1)) / 2 + loB);
         cData[idCt] += (aData[idA] * bData[idB]);
       }
     }
@@ -320,7 +304,9 @@ Vector<TYPE> &multiply(const SymmMatrix<TYPE> &A, const Vector<TYPE> &x,
   TYPE *yData = y.getData();
   for (unsigned int i = 0; i < aSize; i++) {
     yData[i] = (TYPE)(0.0);
-    unsigned int idA = i * (i + 1) / 2;
+    std::size_t idA = static_cast<std::size_t>(
+        (static_cast<std::uint64_t>(i) * (static_cast<std::uint64_t>(i) + 1)) /
+        2);
     for (unsigned int j = 0; j < i + 1; j++) {
       // idA = i*(i+1)/2 + j;
       yData[i] += (aData[idA] * xData[j]);
