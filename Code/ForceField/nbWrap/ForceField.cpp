@@ -317,7 +317,7 @@ while the list contains Snapshot objects.)DOC")
           "GetMMFFBondStretchParams",
           [](const RDKit::MMFF::MMFFMolProperties &self,
              const RDKit::ROMol &mol, const unsigned int idx1,
-             const unsigned int idx2) {
+             const unsigned int idx2) -> nb::object {
             unsigned int bondType;
             ForceFields::MMFF::MMFFBond mmffBondStretchParams;
             if (self.getMMFFBondStretchParams(mol, idx1, idx2, bondType,
@@ -336,7 +336,7 @@ while the list contains Snapshot objects.)DOC")
           "GetMMFFAngleBendParams",
           [](const RDKit::MMFF::MMFFMolProperties &self,
              const RDKit::ROMol &mol, const unsigned int idx1,
-             const unsigned int idx2, const unsigned int idx3) {
+             const unsigned int idx2, const unsigned int idx3) -> nb::object {
             unsigned int angleType;
             ForceFields::MMFF::MMFFAngle mmffAngleBendParams;
             if (self.getMMFFAngleBendParams(mol, idx1, idx2, idx3, angleType,
@@ -355,7 +355,7 @@ while the list contains Snapshot objects.)DOC")
           "GetMMFFStretchBendParams",
           [](const RDKit::MMFF::MMFFMolProperties &self,
              const RDKit::ROMol &mol, const unsigned int idx1,
-             const unsigned int idx2, const unsigned int idx3) {
+             const unsigned int idx2, const unsigned int idx3) -> nb::object {
             unsigned int stretchBendType;
             ForceFields::MMFF::MMFFStbn mmffStretchBendParams;
             ForceFields::MMFF::MMFFBond mmffBondStretchParams[2];
@@ -379,7 +379,7 @@ while the list contains Snapshot objects.)DOC")
           [](const RDKit::MMFF::MMFFMolProperties &self,
              const RDKit::ROMol &mol, const unsigned int idx1,
              const unsigned int idx2, const unsigned int idx3,
-             const unsigned int idx4) {
+             const unsigned int idx4) -> nb::object {
             unsigned int torType;
             ForceFields::MMFF::MMFFTor mmffTorsionParams;
             if (self.getMMFFTorsionParams(mol, idx1, idx2, idx3, idx4, torType,
@@ -399,7 +399,7 @@ while the list contains Snapshot objects.)DOC")
           [](const RDKit::MMFF::MMFFMolProperties &self,
              const RDKit::ROMol &mol, const unsigned int idx1,
              const unsigned int idx2, const unsigned int idx3,
-             const unsigned int idx4) {
+             const unsigned int idx4) -> nb::object {
             ForceFields::MMFF::MMFFOop mmffOopBendParams;
             if (self.getMMFFOopBendParams(mol, idx1, idx2, idx3, idx4,
                                           mmffOopBendParams)) {
@@ -413,7 +413,7 @@ while the list contains Snapshot objects.)DOC")
       .def(
           "GetMMFFVdWParams",
           [](const RDKit::MMFF::MMFFMolProperties &self,
-             const unsigned int idx1, const unsigned int idx2) {
+             const unsigned int idx1, const unsigned int idx2) -> nb::object {
             ForceFields::MMFF::MMFFVdWRijstarEps mmffVdWParams;
             if (self.getMMFFVdWParams(idx1, idx2, mmffVdWParams)) {
               return nb::cast(nb::make_tuple(mmffVdWParams.R_ij_starUnscaled,
