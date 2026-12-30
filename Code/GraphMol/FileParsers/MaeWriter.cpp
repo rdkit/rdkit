@@ -133,13 +133,8 @@ void copyProperties(
     std::function<void(const std::string &, unsigned, double)> realSetter,
     std::function<void(const std::string &, unsigned, const std::string &)>
         stringSetter) {
-  // Map other properties, but first clear out the computed ones,
-  // since we don't want to export these.
-  origin.clearComputedProps();
-
   for (const auto &prop : origin.getDict()) {
-    // Skip the property holding the names of the computed properties
-    if (prop.key == detail::computedPropName) {
+    if (detail::isComputed(prop.val)) {
       continue;
     }
 

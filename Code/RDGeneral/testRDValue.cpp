@@ -286,3 +286,44 @@ TEST_CASE("testStringToDouble") {
   REQUIRE_THROWS_AS(p.getProp<double>("bar"),
 		    std::bad_any_cast);
 }
+
+TEST_CASE("Restoring computed names replaces stale flags") {
+  RDProps props;
+  props.setProp("keep", 1, true);
+  props.setProp("discard", 2);
+  props.setProp(detail::computedPropName, STR_VECT{"discard"});
+  detail::restoreComputedProps(props.getDict());
+  props.clearComputedProps();
+  CHECK(props.hasProp("keep"));
+  CHECK_FALSE(props.hasProp("discard"));
+  CHECK_FALSE(props.hasProp(detail::computedPropName));
+}
+
+TEST_CASE("Computed property metadata is confined to the stream") {
+  std::stringstream ss;
+  SECTION("Read an unsorted legacy list preceding its values") {
+    streamWrite(ss, 3u);
+    RDProps legacy;
+    legacy.setProp(detail::computedPropName, STR_VECT{"stale", "rank"});
+    legacy.setProp("rank", 1);
+    legacy.setProp("name", "keep");
+    for (const auto &entry : legacy.getDict()) {
+      REQUIRE(streamWriteProp(ss, entry));
+    }
+  }
+  SECTION("Write names for legacy readers") {
+    RDProps src;
+    src.setProp("rank", 1, true);
+    src.setProp("name", "keep");
+    src.setProp("_private", 2, true);
+    REQUIRE(streamWriteProps(ss, src, false, true));
+    CHECK(ss.str().find(detail::computedPropName) != std::string::npos);
+    CHECK(ss.str().find("_private") == std::string::npos);
+  }
+  RDProps dst;
+  CHECK(streamReadProps(ss, dst) == 3);
+  CHECK(dst.getPropList() == STR_VECT{"rank", "name"});
+  dst.setProp("stale", 3);
+  dst.clearComputedProps();
+  CHECK(dst.getPropList() == STR_VECT{"name", "stale"});
+}

@@ -16,6 +16,8 @@
 #ifndef RD_DICT_H_012020
 #define RD_DICT_H_012020
 
+#include <algorithm>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -92,8 +94,12 @@ class RDKIT_RDGENERAL_EXPORT Dict {
           _data.push_back(Pair(opair.key));
           copy_rdvalue(_data.back().val, opair.val);
         } else {
-          // just copy
+          // As with setProp(), overwriting a computed key keeps it computed.
+          const bool wasComputed = target->val.isComputedValue();
           copy_rdvalue(target->val, opair.val);
+          if (wasComputed) {
+            target->val.setIsComputedValue(true);
+          }
         }
       }
     }
@@ -289,81 +295,36 @@ class RDKIT_RDGENERAL_EXPORT Dict {
   */
   template <typename T>
   void setVal(const std::string_view what, T &val) {
-    static_assert(!std::is_same_v<T, std::string_view>,
-                  "T cannot be string_view");
-    if (what.empty()) {
-      throw ValueErrorException("Cannot set value with empty key");
-    }
-    _hasNonPodData = true;
-    for (auto &&data : _data) {
-      if (data.key == what) {
-        RDValue::cleanup_rdvalue(data.val);
-        data.val = val;
-        return;
-      }
-    }
-    _data.push_back(Pair(what, val));
+    setValImpl(what, val, false);
   }
 
   template <typename T>
   void setPODVal(const std::string_view what, T val) {
-    static_assert(!std::is_same_v<T, std::string_view>,
-                  "T cannot be string_view");
-    if (what.empty()) {
-      throw ValueErrorException("Cannot set value with empty key");
-    }
-    // don't change the hasNonPodData status
-    for (auto &&data : _data) {
-      if (data.key == what) {
-        RDValue::cleanup_rdvalue(data.val);
-        data.val = val;
-        return;
-      }
-    }
-    _data.push_back(Pair(what, val));
+    setValImpl(what, val, false);
   }
 
   void setVal(const std::string_view what, bool val) {
-    if (what.empty()) {
-      throw ValueErrorException("Cannot set value with empty key");
-    }
-    setPODVal(what, val);
+    setValImpl(what, val, false);
   }
 
   void setVal(const std::string_view what, double val) {
-    if (what.empty()) {
-      throw ValueErrorException("Cannot set value with empty key");
-    }
-    setPODVal(what, val);
+    setValImpl(what, val, false);
   }
 
   void setVal(const std::string_view what, float val) {
-    if (what.empty()) {
-      throw ValueErrorException("Cannot set value with empty key");
-    }
-    setPODVal(what, val);
+    setValImpl(what, val, false);
   }
+
   void setVal(const std::string_view what, int val) {
-    if (what.empty()) {
-      throw ValueErrorException("Cannot set value with empty key");
-    }
-    setPODVal(what, val);
+    setValImpl(what, val, false);
   }
 
   void setVal(const std::string_view what, unsigned int val) {
-    if (what.empty()) {
-      throw ValueErrorException("Cannot set value with empty key");
-    }
-    setPODVal(what, val);
+    setValImpl(what, val, false);
   }
 
-  //! \overload
   void setVal(const std::string_view what, const char *val) {
-    if (what.empty()) {
-      throw ValueErrorException("Cannot set value with empty key");
-    }
-    std::string h(val);
-    setVal(what, h);
+    setValImpl(what, val, false);
   }
 
   //----------------------------------------------------------
@@ -400,6 +361,52 @@ class RDKIT_RDGENERAL_EXPORT Dict {
   }
 
  private:
+  friend class RDProps;
+  friend void detail::restoreComputedProps(Dict &dict);
+
+  template <typename T>
+  void setValImpl(std::string_view key, const T &val, bool computed) {
+    static_assert(!std::is_same_v<T, std::string_view>,
+                  "T cannot be string_view");
+    if (key.empty()) {
+      throw ValueErrorException("Cannot set value with empty key");
+    }
+    auto it = std::find_if(_data.begin(), _data.end(),
+                           [key](const Pair &item) { return item.key == key; });
+    if (it == _data.end()) {
+      _data.emplace_back(key, val);
+      it = std::prev(_data.end());
+    } else {
+      // Reassigning a computed property keeps it computed until erased.
+      computed |= it->val.isComputedValue();
+      it->cleanup();
+      it->val = val;
+    }
+    _hasNonPodData |= it->val.needsCleanup();
+    if (computed) {
+      it->val.setIsComputedValue(true);
+    }
+  }
+
+  void setValImpl(std::string_view key, const char *val, bool computed) {
+    setValImpl(key, std::string(val), computed);
+  }
+
+  void clearComputed() {
+    auto out = _data.begin();
+    for (auto it = _data.begin(); it != _data.end(); ++it) {
+      if (it->val.isComputedValue()) {
+        it->cleanup();
+      } else {
+        if (out != it) {
+          *out = std::move(*it);
+        }
+        ++out;
+      }
+    }
+    _data.erase(out, _data.end());
+  }
+
   DataType _data{};            //!< the actual dictionary
   bool _hasNonPodData{false};  // if true, need a deep copy
                                //  (copy_rdvalue)

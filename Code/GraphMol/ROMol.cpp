@@ -157,8 +157,6 @@ void ROMol::initFromOther(const ROMol &other, bool quickCopy, int confId) {
     }
   } else {
     d_props.reset();
-    STR_VECT computed;
-    d_props.setVal(RDKit::detail::computedPropName, computed);
   }
 
   // std::cerr<<"---------    done init from other: "<<this<<"

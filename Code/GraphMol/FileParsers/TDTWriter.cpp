@@ -137,25 +137,15 @@ void TDTWriter::write(const ROMol &mol, int confId) {
       }
     }
   } else {
-    // if use did not specify any properties, write all non computed properties
-    // out to the file
-    STR_VECT properties = mol.getPropList();
-    STR_VECT compLst;
-    mol.getPropIfPresent(RDKit::detail::computedPropName, compLst);
-
-    for (const auto &pi : properties) {
+    for (const auto &pi : mol.getPropList(true, false)) {
       // ignore any of the following properties
-      if (pi == RDKit::detail::computedPropName ||
-          pi == common_properties::_Name || pi == "_MolFileInfo" ||
+      if (pi == common_properties::_Name || pi == "_MolFileInfo" ||
           pi == "_MolFileComments" ||
           pi == common_properties::_MolFileChiralFlag) {
         continue;
       }
 
-      // check if this property is not computed
-      if (std::find(compLst.begin(), compLst.end(), pi) == compLst.end()) {
-        writeProperty(mol, pi);
-      }
+      writeProperty(mol, pi);
     }
   }
   d_molid++;

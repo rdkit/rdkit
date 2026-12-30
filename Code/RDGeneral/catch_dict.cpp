@@ -93,3 +93,76 @@ TEST_CASE("github #9068: dicts with empty keys") {
   SECTION("hasVal with empty key") { CHECK(!dict.hasVal("")); }
   SECTION("clearVal with empty key") { CHECK_NOTHROW(dict.clearVal("")); }
 }
+
+TEST_CASE("Computed flags follow dictionary entries") {
+  RDKit::RDProps props;
+  props.setProp("rank", 1, true);
+  props.setProp("_private", "keep");
+  props.setProp("_cache", RDKit::STR_VECT{"a", "b"}, true);
+  props.setProp("name", "test");
+  CHECK(props.getDict().size() == 4);
+  CHECK(props.getPropList(false, true) == RDKit::STR_VECT{"rank", "name"});
+  CHECK(props.getPropList(true, false) == RDKit::STR_VECT{"_private", "name"});
+  CHECK(props.getPropList(false, false) == RDKit::STR_VECT{"name"});
+
+  SECTION("Replacing a value keeps its flag until the key is erased") {
+    props.setProp("rank", "new value");
+    props.setProp("name", 2, true);
+    props.getDict().setVal("name", 3);
+    props.clearComputedProps();
+    CHECK(props.getPropList() == RDKit::STR_VECT{"_private"});
+  }
+  SECTION("Erasing a key allows its reuse") {
+    props.getDict().clearVal("rank");
+    props.setProp("rank", 2);
+    props.clearProp("_cache");
+    props.setProp("_cache", 3);
+    props.clearComputedProps();
+    CHECK(props.getProp<int>("rank") == 2);
+    CHECK(props.getProp<int>("_cache") == 3);
+  }
+  SECTION("Deep copies and merges retain the flags of surviving entries") {
+    auto copy = props;
+    RDKit::RDProps merged;
+    merged.setProp("other", 1, true);
+    merged.setProp("_cache", 2);
+    merged.updateProps(copy, true);
+    merged.clearComputedProps();
+    CHECK(merged.getPropList() == RDKit::STR_VECT{"_private", "name"});
+    CHECK(merged.getProp<std::string>("name") == "test");
+    CHECK(props.getProp<RDKit::STR_VECT>("_cache") ==
+          RDKit::STR_VECT{"a", "b"});
+  }
+}
+
+TEST_CASE("Merging properties preserves computed flags from either side") {
+  RDKit::RDProps dst, src;
+  dst.setProp("x", 1, true);
+  src.setProp("x", 2);
+  SECTION("Plain source overwrites a computed value") {
+    dst.updateProps(src, true);
+    CHECK(dst.getProp<int>("x") == 2);
+    dst.clearComputedProps();
+    CHECK_FALSE(dst.hasProp("x"));
+  }
+  SECTION("Flags are independent of the other keys being merged") {
+    dst.setProp("y", 3);
+    src.setProp("y", "new", true);
+    dst.setProp("both", 4, true);
+    src.setProp("both", 5, true);
+    dst.setProp("plain", 6);
+    src.setProp("plain", 7);
+    dst.updateProps(src, true);
+    CHECK(dst.getProp<std::string>("y") == "new");
+    CHECK(dst.getProp<int>("both") == 5);
+    CHECK(dst.getPropList(true, false) == RDKit::STR_VECT{"plain"});
+    dst.clearComputedProps();
+    CHECK(dst.getPropList() == RDKit::STR_VECT{"plain"});
+    CHECK(dst.getProp<int>("plain") == 7);
+  }
+  SECTION("Replacing the whole dictionary takes the source flags") {
+    dst.updateProps(src, false);
+    dst.clearComputedProps();
+    CHECK(dst.getProp<int>("x") == 2);
+  }
+}

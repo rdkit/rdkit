@@ -15,6 +15,7 @@
 #include "types.h"
 #include "Invariant.h"
 #include "RDProps.h"
+#include <algorithm>
 #include <string>
 #include <sstream>
 #include <unordered_set>
@@ -490,43 +491,38 @@ inline bool streamWriteProps(
     std::ostream &ss, const RDProps &props, bool savePrivate = false,
     bool saveComputed = false, const CustomPropHandlerVec &handlers = {},
     const std::unordered_set<std::string_view> &ignore = {}) {
-  STR_VECT propsToSave = props.getPropList(savePrivate, saveComputed);
-  std::unordered_set<std::string> propnames;
-  for (const auto &pn : propsToSave) {
-    if (ignore.empty() || ignore.find(pn) == ignore.end()) {
-      propnames.insert(pn);
+  std::vector<const Dict::Pair *> toSave;
+  STR_VECT computed;
+  for (const auto &item : props.getDict()) {
+    if (!savePrivate && item.key.starts_with('_')) {
+      continue;
+    }
+    if (detail::isComputed(item.val)) {
+      if (!saveComputed) {
+        continue;
+      }
+      // Include properties written separately by MolPickler, too.
+      computed.push_back(item.key);
+    }
+    if (!ignore.count(item.key) && isSerializable(item, handlers)) {
+      toSave.push_back(&item);
     }
   }
 
-  const Dict &dict = props.getDict();
-  COUNT_TYPE count = 0;
-  for (const auto &elem : dict) {
-    if (propnames.find(elem.key) != propnames.end()) {
-      if (isSerializable(elem, handlers)) {
-        count++;
-      }
+  // Older readers expect computed names as a vector of strings.
+  const auto count = static_cast<COUNT_TYPE>(toSave.size() + !computed.empty());
+  streamWrite(ss, count);
+  for (const auto *item : toSave) {
+    if (!streamWriteProp(ss, *item, handlers)) {
+      throw ValueErrorException("Failed to write property");
     }
   }
-  streamWrite(ss, count);  // packed int?
-  if (!count) {
-    return false;
+  if (!computed.empty()) {
+    streamWrite(ss, std::string(detail::computedPropName));
+    streamWrite(ss, DTags::VecStringTag);
+    streamWriteVec(ss, computed);
   }
-
-  COUNT_TYPE writtenCount = 0;
-  for (const auto &elem : dict) {
-    if (propnames.find(elem.key) != propnames.end()) {
-      if (isSerializable(elem, handlers)) {
-        // note - not all properties are serializable, this may be
-        //  a null op
-        if (streamWriteProp(ss, elem, handlers)) {
-          writtenCount++;
-        }
-      }
-    }
-  }
-  POSTCONDITION(count == writtenCount,
-                "Estimated property count not equal to written");
-  return true;
+  return count != 0;
 }
 
 template <class T>
@@ -618,25 +614,54 @@ inline bool streamReadProp(std::istream &ss, Dict::Pair &pair,
   return true;
 }
 
-template <typename COUNT_TYPE = unsigned int>
-inline unsigned int streamReadProps(std::istream &ss, RDProps &props,
-                                    const CustomPropHandlerVec &handlers = {},
-                                    bool reset = true) {
+namespace detail {
+// Atom and bond pickles may name properties stored after the dictionary.
+// Restore the flags only once all of the values are present.
+inline void restoreComputedProps(Dict &dict) {
+  for (auto &item : dict._data) {
+    if (item.key == computedPropName &&
+        item.val.getTag() == RDTypeTag::VecStringTag) {
+      auto &names = rdvalue_cast<STR_VECT &>(item.val);
+      std::ranges::sort(names);
+      for (auto &entry : dict._data) {
+        entry.val.setIsComputedValue(
+            std::ranges::binary_search(names, entry.key));
+      }
+      dict.clearVal(computedPropName);
+      return;
+    }
+  }
+}
+
+template <typename COUNT_TYPE>
+inline unsigned int readPropDict(std::istream &ss, Dict &dict,
+                                 const CustomPropHandlerVec &handlers) {
   COUNT_TYPE count;
   streamRead(ss, count);
 
-  Dict &dict = props.getDict();
-  if (reset) {
-    dict.reset();  // Clear data before repopulating
-  }
   std::vector<Dict::Pair> pairs(count);
   for (unsigned index = 0; index < count; ++index) {
-    CHECK_INVARIANT(streamReadProp(ss, pairs[index], handlers),
-                    "Corrupted property serialization detected");
+    if (!streamReadProp(ss, pairs[index], handlers)) {
+      throw ValueErrorException("Corrupted property serialization detected");
+    }
   }
   dict.extend(std::move(pairs));
 
   return static_cast<unsigned int>(count);
+}
+}  // namespace detail
+
+template <typename COUNT_TYPE = unsigned int>
+inline unsigned int streamReadProps(std::istream &ss, RDProps &props,
+                                    const CustomPropHandlerVec &handlers = {},
+                                    bool reset = true) {
+  auto &dict = props.getDict();
+  if (reset) {
+    dict.reset();
+  }
+  auto count = detail::readPropDict<COUNT_TYPE>(ss, dict, handlers);
+  detail::restoreComputedProps(dict);
+  return count;
 }
 }  // namespace RDKit
 

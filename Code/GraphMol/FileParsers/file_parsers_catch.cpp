@@ -6207,10 +6207,6 @@ void check_roundtripped_properties(RDProps &original, RDProps &roundtrip) {
                         originalPropNames.begin(), originalPropNames.end()));
 
   for (const auto &o : original.getDict()) {
-    if (o.key == detail::computedPropName) {
-      continue;
-    }
-
     UNSCOPED_INFO("Checking property = " << o.key);
 
     switch (o.val.getTag()) {

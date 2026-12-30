@@ -4478,17 +4478,17 @@ $$$$
     m = Chem.MolFromSmiles('c1ccccc1C(C)C')
     for atom in m.GetAtoms():
       d = atom.GetPropsAsDict()
-      self.assertEqual(set(d.keys()), set(['_CIPRank', '__computedProps']))
+      self.assertEqual(set(d), {'_CIPRank'})
       self.assertEqual(type(d['_CIPRank']), int)
-      self.assertEqual(list(d['__computedProps']), ['_CIPRank'])
+      self.assertEqual(atom.GetPropsAsDict(includeComputed=False), {})
 
     m = Chem.MolFromSmiles('c1ccccc1')
     self.assertEqual(Chem.ComputeAtomCIPRanks(m), (0, 0, 0, 0, 0, 0))
     for atom in m.GetAtoms():
       d = atom.GetPropsAsDict()
-      self.assertEqual(set(d.keys()), set(['_CIPRank', '__computedProps']))
+      self.assertEqual(set(d), {'_CIPRank'})
       self.assertEqual(d['_CIPRank'], 0)
-      self.assertEqual(list(d['__computedProps']), ['_CIPRank'])
+      self.assertEqual(atom.GetPropsAsDict(includeComputed=False), {})
 
     Chem.SetUseLegacyStereoPerception(origVal)
 
@@ -5079,28 +5079,14 @@ M  END
     mol3 = pickle.loads(pickle.dumps(mol))
 
     for a1, a2 in zip(mol.GetAtoms(), mol3.GetAtoms()):
-      d1 = a1.GetPropsAsDict()
-      d2 = a2.GetPropsAsDict()
-      if "__computedProps" in d1:
-        c1 = list(d1["__computedProps"])
-        c2 = list(d2["__computedProps"])
-        del d1["__computedProps"]
-        del d2["__computedProps"]
-        self.assertEqual(c1, c2)
-
-      assert d1 == d2
+      self.assertEqual(a1.GetPropsAsDict(), a2.GetPropsAsDict())
+      self.assertEqual(a1.GetPropsAsDict(includeComputed=False),
+                       a2.GetPropsAsDict(includeComputed=False))
 
     for a1, a2 in zip(mol.GetBonds(), mol3.GetBonds()):
-      d1 = a1.GetPropsAsDict()
-      d2 = a2.GetPropsAsDict()
-      if "__computedProps" in d1:
-        c1 = list(d1["__computedProps"])
-        c2 = list(d2["__computedProps"])
-        del d1["__computedProps"]
-        del d2["__computedProps"]
-        self.assertEqual(c1, c2)
-
-      assert d1 == d2
+      self.assertEqual(a1.GetPropsAsDict(), a2.GetPropsAsDict())
+      self.assertEqual(a1.GetPropsAsDict(includeComputed=False),
+                       a2.GetPropsAsDict(includeComputed=False))
 
     self.assertEqual(Chem.MolToSmiles(mol, isomericSmiles=True),
                      Chem.MolToSmiles(mol3, isomericSmiles=True))
