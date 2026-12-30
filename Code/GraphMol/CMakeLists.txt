@@ -103,6 +103,7 @@ add_subdirectory(Descriptors)
 
 add_subdirectory(Fingerprints)
 add_subdirectory(PartialCharges)
+add_subdirectory(ElectrostaticPotential)
 
 add_subdirectory(MolTransforms)
 add_subdirectory(ForceFieldHelpers)
@@ -167,6 +168,7 @@ add_subdirectory(Abbreviations)
 add_subdirectory(GeneralizedSubstruct)
 add_subdirectory(MolProcessing)
 add_subdirectory(MolInteractionFields)
+add_subdirectory(DASHTree)
 
 
 rdkit_test(graphmolTest1 test1.cpp LINK_LIBRARIES FileParsers SmilesParse GraphMol

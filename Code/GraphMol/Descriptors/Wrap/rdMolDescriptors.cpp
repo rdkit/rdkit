@@ -1099,7 +1099,7 @@ unsigned int CalcFragmentDescriptorHelper(const RDKit::ROMol &mol,
 }
 
 python::list CalcFragmentDescriptorsHelper(const RDKit::ROMol &mol,
-                                            bool countUnique) {
+                                           bool countUnique) {
   python::list res;
   for (auto v : RDKit::Descriptors::calcFragmentDescriptors(mol, countUnique)) {
     res.append(v);
@@ -1144,7 +1144,7 @@ double CalcBertzCTHelper(const RDKit::ROMol &mol, unsigned int cutoff,
       mol, cutoff, pyObjectToDistMat(mol, dMat, dm) ? dm.data() : nullptr);
 }
 
-#ifdef RDK_HAS_EIGEN3  
+#ifdef RDK_HAS_EIGEN3
 double CalcIpcHelper(const RDKit::ROMol &mol, bool avg, python::object dMat) {
   std::vector<double> dm;
   return RDKit::Descriptors::calcIpc(
@@ -1195,6 +1195,10 @@ double CalcQEDHelper(const RDKit::ROMol &mol, python::object weights,
 }
 
 }  // namespace
+
+#ifdef RDK_HAS_EIGEN3
+void wrap_normalizeddescriptors();
+#endif
 
 BOOST_PYTHON_MODULE(rdMolDescriptors) {
   rdkit_import_array();
@@ -1893,7 +1897,32 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
            &RDKit::Descriptors::Properties::getPropertyNames,
            python::args("self"),
            "Return the property names computed by this instance")
+      .def("GetPropertyVersions",
+           &RDKit::Descriptors::Properties::getPropertyVersions,
+           python::args("self"),
+           "Return the version of each property computed by this instance, "
+           "in GetPropertyNames() order")
       .def("ComputeProperties", computePropertiesForMolsHelper,
+           ((python::arg("self"), python::arg("mols")),
+            python::arg("numThreads") = 1),
+           R"DOC(Compute the properties for a sequence of molecules.
+
+  ARGUMENTS:
+    - mols: an iterable of molecules. None entries are allowed and produce
+      a row of NaNs.
+    - numThreads: the number of threads to use, only has an effect if the
+      RDKit was built with multi-thread support. If this is zero, the max
+      supported by the system will be used. If it is negative, that number
+      is subtracted from the max supported by the system.
+      Python-defined properties are always computed on the calling thread.
+
+  RETURNS:
+    a numpy array of floats with shape (len(mols), len(GetPropertyNames())).
+    Row i contains the values ComputeProperties(mols[i]) returns. Values that
+    cannot be computed are NaN; exceptions raised by Python-defined
+    properties are propagated.
+)DOC")
+      .def("ComputePropertiesForMols", computePropertiesForMolsHelper,
            ((python::arg("self"), python::arg("mols")),
             python::arg("numThreads") = 1),
            R"DOC(Compute the properties for a sequence of molecules.
@@ -1979,7 +2008,8 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
       "   - confId: conformer ID to consider (default=-1)
       ")DOC";
 
-  using DCLVDotDensity = RDKit::Descriptors::DoubleCubicLatticeVolume::DotDensity;
+  using DCLVDotDensity =
+      RDKit::Descriptors::DoubleCubicLatticeVolume::DotDensity;
   python::enum_<DCLVDotDensity>("DCLVDotDensity", "DCLV surface dot density")
       .value("Dots320", DCLVDotDensity::Dots320)
       .value("Dots1280", DCLVDotDensity::Dots1280)
@@ -2002,9 +2032,9 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
                 python::arg("includeLigand") = true,
                 python::arg("probeRadius") = 1.4, python::arg("confId") = -1)),
            docString.c_str())
-      .def_readwrite(
-          "dotDensity", &RDKit::Descriptors::DoubleCubicLatticeVolume::dotDensity,
-          "DCLVDotDensity.Dots320 (default), Dots1280 or Dots5120.")
+      .def_readwrite("dotDensity",
+                     &RDKit::Descriptors::DoubleCubicLatticeVolume::dotDensity,
+                     "DCLVDotDensity.Dots320 (default), Dots1280 or Dots5120.")
       .def("GetSurfaceArea",
            &RDKit::Descriptors::DoubleCubicLatticeVolume::getSurfaceArea,
            (python::args("self")),
@@ -2201,23 +2231,23 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
 
 #endif
 
-  python::class_<RDKit::Descriptors::EStates>("EStates",
-			 "Holds the maximum and minimum EState and absolute EState indices [Hall, Mohney and Kier]",
-			 python::no_init)
-    .def_readonly("maxEState", &RDKit::Descriptors::EStates::maxEState,
-		  "Maximum EState index")
-    .def_readonly("minEState", &RDKit::Descriptors::EStates::minEState,
-		  "Minimum EState index")
-    .def_readonly("maxAbsEState", &RDKit::Descriptors::EStates::maxAbsEState,
-		  "Maximum Absolute EState index")
-    .def_readonly("minAbsEState", &RDKit::Descriptors::EStates::minAbsEState,
-		  "Minimum Absolute EState index")
-    ;
+  python::class_<RDKit::Descriptors::EStates>(
+      "EStates",
+      "Holds the maximum and minimum EState and absolute EState indices [Hall, Mohney and Kier]",
+      python::no_init)
+      .def_readonly("maxEState", &RDKit::Descriptors::EStates::maxEState,
+                    "Maximum EState index")
+      .def_readonly("minEState", &RDKit::Descriptors::EStates::minEState,
+                    "Minimum EState index")
+      .def_readonly("maxAbsEState", &RDKit::Descriptors::EStates::maxAbsEState,
+                    "Maximum Absolute EState index")
+      .def_readonly("minAbsEState", &RDKit::Descriptors::EStates::minAbsEState,
+                    "Minimum Absolute EState index");
 
-  python::def("CalcEStates", RDKit::Descriptors::calcEStates,
-	      python::arg("mol"),
-              "Returns the maximum and minimum EState and absolute EState indices for the molecule (Hall, Mohney and Kier, "
-              "JCICS 31, 76-81 (1991))");
+  python::def(
+      "CalcEStates", RDKit::Descriptors::calcEStates, python::arg("mol"),
+      "Returns the maximum and minimum EState and absolute EState indices for the molecule (Hall, Mohney and Kier, "
+      "JCICS 31, 76-81 (1991))");
 
   python::def("CalcEStateIndices", CalcEStateIndicesHelper, python::arg("mol"),
               "Returns the EState indices of the atoms (Hall, Mohney and Kier, "
@@ -2281,7 +2311,7 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
               "of the bond-order weighted one");
   python::scope().attr("_CalcBertzCT_version") =
       RDKit::Descriptors::bertzCTVersion;
-#ifdef RDK_HAS_EIGEN3  
+#ifdef RDK_HAS_EIGEN3
   python::def("CalcIpc", CalcIpcHelper,
               (python::arg("mol"), python::arg("avg") = false,
                python::arg("dMat") = python::object()),
@@ -2315,25 +2345,29 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
   python::scope().attr("_CalcNumRadicalElectrons_version") =
       RDKit::Descriptors::NumRadicalElectronsVersion;
 
+  python::class_<RDKit::Descriptors::PartialCharges>(
+      "PartialCharges",
+      "Computes max and min of Gasteiger partial charges and absolute partial charges",
+      python::no_init)
+      .def_readonly("maxPartialCharge",
+                    &RDKit::Descriptors::PartialCharges::maxPartialCharge,
+                    "Maximum partial charge")
+      .def_readonly("minPartialCharge",
+                    &RDKit::Descriptors::PartialCharges::minPartialCharge,
+                    "Minimum partial charge")
+      .def_readonly("maxAbsPartialCharge",
+                    &RDKit::Descriptors::PartialCharges::maxAbsPartialCharge,
+                    "Maximum Absolute partial charge")
+      .def_readonly("minAbsPartialCharge",
+                    &RDKit::Descriptors::PartialCharges::minAbsPartialCharge,
+                    "Minimum Absolute partial charge");
 
-  python::class_<RDKit::Descriptors::PartialCharges>("PartialCharges",
-			 "Computes max and min of Gasteiger partial charges and absolute partial charges",
-			 python::no_init)
-    .def_readonly("maxPartialCharge", &RDKit::Descriptors::PartialCharges::maxPartialCharge,
-		  "Maximum partial charge")
-    .def_readonly("minPartialCharge", &RDKit::Descriptors::PartialCharges::minPartialCharge,
-		  "Minimum partial charge")
-    .def_readonly("maxAbsPartialCharge", &RDKit::Descriptors::PartialCharges::maxAbsPartialCharge,
-		  "Maximum Absolute partial charge")
-    .def_readonly("minAbsPartialCharge", &RDKit::Descriptors::PartialCharges::minAbsPartialCharge,
-		  "Minimum Absolute partial charge")
-    ;
+  python::def(
+      "CalcPartialCharges", RDKit::Descriptors::calcPartialCharges,
+      python::arg("mol"),
+      "Returns Computes max and min of Gasteiger partial charges and absolute partial charges"
+      "molecule with no atoms return -500 for max and 500 for minimum charges");
 
-  python::def("CalcPartialCharges", RDKit::Descriptors::calcPartialCharges,
-              python::arg("mol"),
-              "Returns Computes max and min of Gasteiger partial charges and absolute partial charges"
-              "molecule with no atoms return -500 for max and 500 for minimum charges");
-  
   python::def("CalcMaxPartialCharge", RDKit::Descriptors::calcMaxPartialCharge,
               python::arg("mol"),
               "Returns the largest Gasteiger partial charge (-500 for a "
@@ -2446,7 +2480,7 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
               (python::arg("mol"), python::arg("atom_propname")),
               docString.c_str());
 #endif
-  
+
   docString =
       "Adds the oxidation number/state to the atoms of a molecule as"
       " property OxidationNumber on each atom.  Use Pauling"
@@ -2455,4 +2489,7 @@ BOOST_PYTHON_MODULE(rdMolDescriptors) {
   python::def("CalcOxidationNumbers", RDKit::Descriptors::calcOxidationNumbers,
               (python::arg("mol")), docString.c_str());
 
+#ifdef RDK_HAS_EIGEN3
+  wrap_normalizeddescriptors();
+#endif
 }
