@@ -3772,6 +3772,33 @@ void clearDirFlags(ROMol &mol, bool onlyWedgeTypeBondDirs) {
 
 void clearAllBondDirFlags(ROMol &mol) { clearDirFlags(mol, false); }
 
+namespace {
+void setRecursiveQueryBondStereoFromDirections(Atom::QUERYATOM_QUERY *query) {
+  if (!query) {
+    return;
+  }
+  if (query->getDescription() == "RecursiveStructure") {
+    auto *rsq = dynamic_cast<RecursiveStructureQuery *>(query);
+    CHECK_INVARIANT(rsq, "could not convert recursive structure query");
+    if (rsq->getQueryMol()) {
+      auto rqm = std::make_unique<ROMol>(*rsq->getQueryMol());
+      MolOps::setBondStereoFromDirections(*rqm);
+      rsq->setQueryMol(rqm.release());
+    }
+  }
+  for (auto childIt = query->beginChildren(); childIt != query->endChildren();
+       ++childIt) {
+    setRecursiveQueryBondStereoFromDirections(childIt->get());
+  }
+}
+}  // namespace
+
+void setRecursiveQueryBondStereoFromDirections(Atom &atom) {
+  if (atom.hasQuery()) {
+    setRecursiveQueryBondStereoFromDirections(atom.getQuery());
+  }
+}
+
 void setBondStereoFromDirections(ROMol &mol) {
   mol.clearProp("_needsDetectBondStereo");
   for (Bond *bond : mol.bonds()) {
@@ -3810,6 +3837,9 @@ void setBondStereoFromDirections(ROMol &mol) {
         }
       }
     }
+  }
+  for (auto *atom : mol.atoms()) {
+    setRecursiveQueryBondStereoFromDirections(*atom);
   }
 }
 

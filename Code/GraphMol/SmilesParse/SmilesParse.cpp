@@ -517,7 +517,11 @@ std::unique_ptr<RWMol> MolFromSmiles(const std::string &smiles,
 std::unique_ptr<Atom> AtomFromSmarts(const std::string &smiles) {
   yysmarts_debug = false;
 
-  return toAtom(smiles, smarts_atom_parse);
+  auto res = toAtom(smiles, smarts_atom_parse);
+  if (res) {
+    MolOps::setRecursiveQueryBondStereoFromDirections(*res);
+  }
+  return res;
 };
 
 std::unique_ptr<Bond> BondFromSmarts(const std::string &smiles) {
