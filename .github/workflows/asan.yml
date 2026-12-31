@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/asan.yml
+      - .github/workflows/asan/**
   workflow_dispatch:
   schedule:
     # Sunday at 04:23 UTC.
@@ -33,11 +34,13 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
+          # python3-dbg ships symbols for the release interpreter, so leak
+          # reports and suppressions see inlined and static CPython frames.
           sudo apt-get install --yes --no-install-recommends \
             clang-22 libclang-rt-22-dev llvm-22 ninja-build \
             libboost-all-dev libcairo2-dev libeigen3-dev libfreetype6-dev \
-            python3-dev python3-matplotlib python3-numpy python3-pandas \
-            python3-pil python3-pytest
+            python3-dbg python3-dev python3-matplotlib python3-numpy \
+            python3-pandas python3-pil python3-pytest
 
       - name: Configure
         run: |
@@ -71,9 +74,12 @@ jobs:
         env:
           # check_initialization_order/strict_init_order: static initializers
           # that read globals from another TU before those are initialized.
-          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1:check_initialization_order=1:strict_init_order=1
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1:check_initialization_order=1:strict_init_order=1
+          LSAN_OPTIONS: suppressions=${{ github.workspace }}/.github/workflows/asan/lsan.supp:print_suppressions=1
           MPLBACKEND: Agg
           LD_LIBRARY_PATH: ${{ github.workspace }}/lib
+          # Let LSan follow references held by live Python objects.
+          PYTHONMALLOC: malloc
           PYTHONPATH: ${{ github.workspace }}
           RDBASE: ${{ github.workspace }}
         run: |
@@ -86,6 +92,7 @@ jobs:
             --timeout 600 \
             --no-tests=error \
             --output-on-failure \
+            --output-log "$GITHUB_WORKSPACE/build/asan-tests.log" \
             --output-junit "$GITHUB_WORKSPACE/build/asan-results.xml"
 
       - name: Upload test results
@@ -97,6 +104,7 @@ jobs:
           retention-days: 14
           path: |
             build/asan-results.xml
+            build/asan-tests.log
             build/asan/Testing/Temporary/LastTest.log
             build/asan/Testing/Temporary/LastTestsFailed.log
             build/asan/CMakeCache.txt

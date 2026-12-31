@@ -2,3 +2,5 @@
 # static_cast a plain ROMol to RWMol&. RWMol adds no data members, so this is
 # benign.
 vptr_check:ROMol
+# Catch2 outlier_variance divides by zero for some quickbench samples.
+float-divide-by-zero:catch2/benchmark/detail/catch_stats.cpp

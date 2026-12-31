@@ -3455,7 +3455,6 @@ CAS<~>
     self.assertEqual(pdb_res_info.GetResidueNumber(), 12)
     self.assertEqual(pdb_res_info.GetMonomerClass(), 'LINK')
     self.assertEqual(pdb_res_info.GetSerialNumber(), 0)
-    # writing PDB used to read past the end of the base-class object
     self.assertIn('FOO A  12', Chem.MolToPDBBlock(m))
 
   def test85AtomCopying(self):
@@ -7249,6 +7248,24 @@ CAS<~>
     except Exception:
       pass
     self.assertEqual(rwmol.GetNumAtoms(), mol.GetNumAtoms())
+
+  def testRemoveHsInBatchEdit(self):
+    # Hs can't be removed while a batch edit is in progress
+    mol = Chem.AddHs(Chem.MolFromSmiles("C[C@H](N)O"))
+    rwmol = Chem.RWMol(mol)
+    rwmol.BeginBatchEdit()
+    rwmol.RemoveAtom(4)
+    with self.assertRaisesRegex(ValueError, "batch edit in progress"):
+      Chem.RemoveHs(rwmol)
+    with self.assertRaisesRegex(ValueError, "batch edit in progress"):
+      Chem.RemoveHs(rwmol, Chem.RemoveHsParameters())
+    with self.assertRaisesRegex(ValueError, "batch edit in progress"):
+      Chem.RemoveAllHs(rwmol)
+    with self.assertRaisesRegex(ValueError, "batch edit in progress"):
+      with Chem.RWMol(mol) as rwmol2:
+        Chem.RemoveHs(rwmol2)
+    rwmol.CommitBatchEdit()
+    self.assertEqual(Chem.MolToSmiles(Chem.RemoveHs(rwmol)), Chem.CanonSmiles("C[C@H](N)O"))
 
   def testGithub4138(self):
     m = Chem.MolFromSmiles('C1CCCO1')

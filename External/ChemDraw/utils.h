@@ -44,6 +44,16 @@
 namespace RDKit {
 namespace ChemDraw {
 constexpr double RDKIT_DEPICT_BONDLENGTH = 1.5;
+//! ChemDraw stores 3D coordinates in drawing space: flipped y and z
+//!  from the RDKit.  As far as we can tell the 3D points per angstrom
+//!  is 19.698 to convert between CDX/CDXML <-> angstroms
+//!     mol = (x, -y, -z) / 19.698.
+constexpr double CHEMDRAW_3D_POINTS_PER_ANGSTROM = 19.698;
+
+//! Returns the factor converting ChemDraw 3D drawing coordinates in conf to
+//! Angstroms:
+//!  Returns 0.0 if no bond can be used.
+double getChemDraw3DAngstromsPerPoint(const ROMol &mol, const Conformer &conf);
 const std::string NEEDS_FUSE("CDX_NEEDS_FUSE");
 const std::string CDX_FRAG_ID("CDX_FRAG_ID");
 const std::string CDX_GROUP_ID("CDX_GROUP_ID");
@@ -62,7 +72,9 @@ const std::string CDX_BOND_CIP("CDX_BOND_CIP");
 const std::string CDX_IMPLICIT_HYDROGEN_STEREO("CDX_ATOM_STEREO");
 const std::string CDXML_SANITIZATION_HINTS("CDXML_SANITIZATION_HINTS");
 
-enum class CDXMLSanitizationHint { radical };
+enum class CDXMLSanitizationHint {
+  radical
+};
 
 // Convert a ChemDrawNode to a string
 std::string NodeType(CDXNodeType nodetype);

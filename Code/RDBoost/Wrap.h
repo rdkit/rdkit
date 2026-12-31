@@ -162,7 +162,7 @@ std::unique_ptr<std::vector<T>> pythonObjectToVect(const python::object &obj) {
 //! NOTE: \c res will be cleared if obj is None or empty
 template <typename T>
 void pythonObjectToVect(const python::object &obj, std::vector<T> &res) {
-  if (obj) {
+  if (!obj.is_none()) {
     res.assign(python::stl_input_iterator<T>(obj),
                python::stl_input_iterator<T>());
   } else {
@@ -218,7 +218,7 @@ class RDKIT_RDBOOST_EXPORT RDUNUSED NOGIL {
 };
 #else
 // Never release the lock when not compiling thread-safe
-struct RDUNUSED NOGIL{};
+struct RDUNUSED NOGIL {};
 #endif
 
 // -------------------

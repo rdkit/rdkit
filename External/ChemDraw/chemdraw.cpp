@@ -132,6 +132,13 @@ void visit_children(
 
       bool hasConf = false;
       bool is3D = false;
+      for (const auto atm : res->atoms()) {
+        std::vector<double> coord;
+        if (atm->getPropIfPresent(CDX_ATOM_POS, coord) && coord.size() == 3) {
+          is3D = true;
+          break;
+        }
+      }
       for (auto &atm : res->atoms()) {
         RDGeom::Point3D p{0.0, 0.0, 0.0};
 
@@ -139,14 +146,16 @@ void visit_children(
           hasConf = true;
           const auto coord = atm->getProp<std::vector<double>>(CDX_ATOM_POS);
 
-          p.x = coord[0];
-          p.y = -1 * coord[1];  // CDXML uses an inverted coordinate
-          // system, so we need to reverse that
-          if (coord.size() == 2) {
-            p.z = 0.0;
+          if (is3D) {
+            // ChemDraw's 2D and 3D space is drawing space to se need to flip
+            //   both y and z (for 3D)
+            p.x = CDXCoordinateToPoints(coord[0]);
+            p.y = -CDXCoordinateToPoints(coord[1]);
+            p.z = coord.size() == 3 ? -CDXCoordinateToPoints(coord[2]) : 0.0;
           } else {
-            p.z = coord[2];
-            is3D = true;
+            p.x = coord[0];
+            p.y = -1 * coord[1];  // CDXML uses an inverted coordinate
+            // system, so we need to reverse that
           }
         }
         conf->setAtomPos(atm->getIdx(), p);
@@ -156,6 +165,14 @@ void visit_children(
       if (hasConf) {
         if (!is3D) {
           scaleBonds(*res, *conf, RDKIT_DEPICT_BONDLENGTH, bondLength);
+        } else {
+          double scale = getChemDraw3DAngstromsPerPoint(*res, *conf);
+          if (scale <= 0.0) {
+            scale = 1.0 / CHEMDRAW_3D_POINTS_PER_ANGSTROM;
+          }
+          for (auto &pos : conf->getPositions()) {
+            pos *= scale;
+          }
         }
         conf->set3D(is3D);
 
