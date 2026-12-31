@@ -24,6 +24,7 @@
 #include <GraphMol/Descriptors/BCUT.h>
 #include <GraphMol/Descriptors/Property.h>
 #include <GraphMol/Descriptors/SAScore.h>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -845,6 +846,127 @@ TEST_CASE("Github #7364: BCUT descriptors failing for molecules with Hs") {
   }
 }
 #endif
+
+TEST_CASE(
+    "Github #9959: AUTOCORR2D with a custom atom property: wrong Geary values and NaNs") {
+  using Catch::Matchers::WithinAbs;
+  SECTION("Geary values, two atom orders") {
+    auto m = "CC(O)CO"_smiles;
+    REQUIRE(m);
+    const std::vector<double> props{1.5, 2.0, 3.5, 2.0, 3.5};
+    for (auto atom : m->atoms()) {
+      atom->setProp("prop", props[atom->getIdx()]);
+    }
+    // (numAtoms - 1) * sum((xi - xj)^2) / (2 * numPairs * sum((xi - mean)^2))
+    // The sums over the pairs at distances 1, 2 and 3 are 4.75, 8.75 and 4.0.
+    const double sumSquares = 3.5;
+    std::vector<double> expected{4 * 4.75 / (2 * 4 * sumSquares),
+                                 4 * 8.75 / (2 * 4 * sumSquares),
+                                 4 * 4.0 / (2 * 2 * sumSquares)};
+    expected.resize(8, 0.0);
+    const std::vector<std::vector<unsigned int>> orders{{0, 1, 2, 3, 4},
+                                                        {4, 3, 2, 1, 0}};
+    for (const auto &order : orders) {
+      std::unique_ptr<ROMol> renumbered{MolOps::renumberAtoms(*m, order)};
+      std::vector<double> vals;
+      Descriptors::AUTOCORR2D(*renumbered, vals, "prop");
+      REQUIRE(vals.size() == 32);
+      for (unsigned int k = 0; k < 8; ++k) {
+        INFO(order[0] << " " << k);
+        CHECK_THAT(vals[24 + k], WithinAbs(expected[k], 0.0005));
+      }
+    }
+  }
+  SECTION("the same value on every atom") {
+    // the calculated mean of six values of 1.0 is not exactly 1.0
+    for (const auto smiles : {"CCO", "CCCCCO"}) {
+      auto m = v2::SmilesParse::MolFromSmiles(smiles);
+      REQUIRE(m);
+      std::vector<double> vals;
+      Descriptors::AUTOCORR2D(*m, vals, "not_set");
+      REQUIRE(vals.size() == 32);
+      for (int k = 0; k < 8; ++k) {
+        INFO(smiles << " " << k);
+        const int numPairs =
+            std::max(0, static_cast<int>(m->getNumBonds()) - k);
+        CHECK_THAT(vals[k], WithinAbs(std::log1p(numPairs), 0.0005));
+        CHECK(vals[8 + k] == 0.0);
+        CHECK(vals[16 + k] == 0.0);
+        CHECK(vals[24 + k] == 0.0);
+      }
+    }
+  }
+  SECTION("all eight lags, longer paths and disconnected atoms") {
+    auto m = "CCCCCCCCCC.C"_smiles;
+    REQUIRE(m);
+    std::vector<double> vals;
+    Descriptors::AUTOCORR2D(*m, vals, "not_set");
+    REQUIRE(vals.size() == 32);
+    // Unit weights give 10 - lag pairs in the chain and none across fragments.
+    for (unsigned int lag = 1; lag <= 8; ++lag) {
+      CHECK_THAT(vals[lag - 1], WithinAbs(std::log1p(10 - lag), 0.0005));
+    }
+  }
+  SECTION("squared differences too small for a double") {
+    auto m = "CCO"_smiles;
+    REQUIRE(m);
+    m->getAtomWithIdx(0)->setProp("prop", 0.0);
+    m->getAtomWithIdx(1)->setProp("prop", 0.0);
+    m->getAtomWithIdx(2)->setProp("prop", 1e-200);
+    std::vector<double> vals;
+    Descriptors::AUTOCORR2D(*m, vals, "prop");
+    CHECK(vals == std::vector<double>(32, 0.0));
+  }
+}
+
+TEST_CASE("AUTOCORR2D rounds near-half values away from zero") {
+  SECTION("positive and negative Moran ties in both atom orders") {
+    // NCI 41 has 16 carbons and one nitrogen. For either set of weights
+    // the centered values are proportional to -1 (C) and 16 (N).
+    // At lag 3 four of 25 pairs include N, giving (21 - 64) / (25 * 16).
+    // At lag 6 only C-C pairs contribute, giving 1 / 16.
+    auto m = "CN(C)[CH](C1=CC=CC=C1)C2=C(C)C=CC=C2"_smiles;
+    REQUIRE(m);
+    std::vector<unsigned int> order;
+    for (auto atom : m->atoms()) {
+      atom->setProp("z", static_cast<double>(atom->getAtomicNum()));
+      order.push_back(atom->getIdx());
+    }
+    std::reverse(order.begin(), order.end());
+    std::unique_ptr<ROMol> reversed{MolOps::renumberAtoms(*m, order)};
+    const ROMol *molecules[] = {m.get(), reversed.get()};
+    for (const auto *mol : molecules) {
+      std::vector<double> values;
+      Descriptors::AUTOCORR2D(*mol, values);
+      REQUIRE(values.size() == 192);
+      // Second default weight (van der Waals volume), Moran block.
+      CHECK(values[96 + 8 + 2] == -0.108);
+      CHECK(values[96 + 8 + 5] == 0.063);
+      Descriptors::AUTOCORR2D(*mol, values, "z");
+      REQUIRE(values.size() == 32);
+      CHECK(values[16 + 2] == -0.108);
+      CHECK(values[16 + 5] == 0.063);
+    }
+  }
+  SECTION("inside and outside the tolerance on either side of zero") {
+    auto m = "CC"_smiles;
+    REQUIRE(m);
+    // For a single pair ATS is log1p of the product of its weights.
+    m->getAtomWithIdx(0)->setProp("w", 1.0);
+    for (double sign : {-1.0, 1.0}) {
+      std::vector<double> values;
+      auto ats = [&](double x) {
+        m->getAtomWithIdx(1)->setProp("w", std::expm1(sign * x));
+        Descriptors::AUTOCORR2D(*m, values, "w");
+        return values.at(0);
+      };
+      CHECK(ats(0.0625 - 2e-11) == sign * 0.062);
+      CHECK(ats(0.0625 - 5e-12) == sign * 0.063);
+      CHECK(ats(0.0625) == sign * 0.063);
+      CHECK(ats(0.0625 + 2e-11) == sign * 0.063);
+    }
+  }
+}
 
 TEST_CASE(
     "Github #6757: numAtomStereoCenters fails if molecule is sanitized a second time") {
