@@ -3249,11 +3249,12 @@ bool ParseV3000CTAB(std::istream *inStream, unsigned int &line, RWMol *mol,
 
   nAtoms = FileParserUtils::toUnsigned(splitLine[0]);
   nBonds = FileParserUtils::toUnsigned(splitLine[1]);
-  // Do not size the conformer from the claimed atom count: the COUNTS
-  // line is untrusted and a truncated file could otherwise force a
-  // multi-GB allocation before any atom line is read. setAtomPos()
-  // grows the conformer as atoms are actually parsed.
-  conf = new Conformer();
+  // Cap the conformer pre-allocation at 999 atoms: the COUNTS line is
+  // untrusted and a truncated file claiming a huge atom count must not
+  // force a multi-GB allocation before any atom line is read, while
+  // normal files keep the existing behaviour. setAtomPos() grows the
+  // conformer as atoms are actually parsed.
+  conf = new Conformer(nAtoms < 999 ? nAtoms : 999);
 
   unsigned int nSgroups = 0, n3DConstraints = 0, chiralFlag = 0;
 

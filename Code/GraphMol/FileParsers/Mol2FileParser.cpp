@@ -734,11 +734,14 @@ void ParseMol2AtomBlock(std::istream *inStream, RWMol *res, unsigned int nAtoms,
   unsigned int nLP = 0;
   bool hasHAtoms = false;
 
-  // nAtoms comes from the counts line of an untrusted file, so do not
-  // size containers from it before the atom lines have been read: a
-  // truncated file claiming a huge atom count would otherwise force a
-  // multi-GB allocation. Both containers grow as atoms are parsed.
+  // nAtoms comes from the counts line of an untrusted file, so cap the
+  // pre-allocation at 999: a truncated file claiming a huge atom count
+  // must not force a multi-GB allocation before any atom line is read,
+  // while normal files keep the existing reserve behaviour. Both
+  // containers still grow as atoms are parsed.
   std::vector<RDGeom::Point3D> threeDPs;
+  threeDPs.reserve(nAtoms < 999 ? nAtoms : 999);
+  idxCorresp.reserve(nAtoms < 999 ? nAtoms : 999);
 
   for (unsigned int i = 0; i < nAtoms; ++i) {
     std::string tempStr = getLine(inStream);
