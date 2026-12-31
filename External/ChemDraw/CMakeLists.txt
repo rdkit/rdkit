@@ -18,7 +18,7 @@ if(RDK_BUILD_CHEMDRAW_SUPPORT)
     execute_process(COMMAND ${CMAKE_COMMAND} -E tar zxf
       ${CMAKE_CURRENT_SOURCE_DIR}/chemdraw-v${RELEASE_NO}.tar.gz
       WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-    file(RENAME "${CMAKE_CURRENT_SOURCE_DIR}/chemdraw-${RELEASE_NO}" "${CMAKE_CURRENT_SOURCE_DIR}/chemdraw")
+    file(RENAME "${CMAKE_CURRENT_SOURCE_DIR}/rdkit-chemdraw-support-${RELEASE_NO}" "${CMAKE_CURRENT_SOURCE_DIR}/chemdraw")
   endif()
 
   include(TestBigEndian)
