@@ -922,6 +922,98 @@ class MrvTests {
     return;
   }
 
+    void testLargeScsrToMarvin() {
+    BOOST_LOG(rdInfoLog) << "testing marvin generation from a large SCSR mol"
+                         << std::endl;
+
+    // a linear poly-alanine: every residue becomes a superatom sgroup, which
+    // used to make the writer's sgroup processing cubic in the residue count
+    const unsigned int residueCount = 1000;
+    std::ostringstream molBlock;
+    molBlock << "\n  generated\n\n  0  0  0     0  0            999 V3000\n"
+             << "M  V30 BEGIN CTAB\n"
+             << "M  V30 COUNTS " << residueCount << " " << residueCount - 1
+             << " 0 0 1\n"
+             << "M  V30 BEGIN ATOM\n";
+    for (unsigned int i = 1; i <= residueCount; ++i) {
+      molBlock << "M  V30 " << i << " Ala " << 2.25 * (i - 1)
+               << " 0 0 0 CLASS=AA SEQID=" << i << " ATTCHORD=(";
+      if (i == 1) {
+        molBlock << "2 2 Br)\n";
+      } else if (i == residueCount) {
+        molBlock << "2 " << i - 1 << " Al)\n";
+      } else {
+        molBlock << "4 " << i - 1 << " Al " << i + 1 << " Br)\n";
+      }
+    }
+    molBlock << "M  V30 END ATOM\nM  V30 BEGIN BOND\n";
+    for (unsigned int i = 1; i < residueCount; ++i) {
+      molBlock << "M  V30 " << i << " 1 " << i << " " << i + 1 << "\n";
+    }
+    molBlock << R"MOL(M  V30 END BOND
+M  V30 END CTAB
+M  V30 BEGIN TEMPLATE
+M  V30 TEMPLATE 1 AA/Ala/Ala/ NATREPLACE=AA/A
+M  V30 BEGIN CTAB
+M  V30 COUNTS 7 6 3 0 1
+M  V30 BEGIN ATOM
+M  V30 1 C -6.5731 8.0000 0.0000 0
+M  V30 2 O -6.5731 9.5000 0.0000 0
+M  V30 3 C -7.8721 7.2500 0.0000 0
+M  V30 4 O -5.2741 7.2500 0.0000 0
+M  V30 5 N -9.1712 8.0000 0.0000 0
+M  V30 6 C -7.8721 5.7500 0.0000 0
+M  V30 7 H -10.4702 7.2501 0.0000 0
+M  V30 END ATOM
+M  V30 BEGIN BOND
+M  V30 1 2 1 2
+M  V30 2 1 1 3
+M  V30 3 1 1 4
+M  V30 4 1 3 5
+M  V30 5 1 3 6 CFG=3
+M  V30 6 1 5 7
+M  V30 END BOND
+M  V30 BEGIN SGROUP
+M  V30 1 SUP 0 LABEL=Ala ATOMS=(5 1 2 3 5 6) XBONDS=(2 6 3) CLASS=AA NATREPLACE=AA/A SAP=(3 5 7 Al) SAP=(3 1 4 Br)
+M  V30 2 SUP 0 LABEL=H ATOMS=(1 7) XBONDS=(1 6) CLASS=LGRP
+M  V30 3 SUP 0 LABEL=O ATOMS=(1 4) XBONDS=(1 3) CLASS=LGRP
+M  V30 END SGROUP
+M  V30 END CTAB
+M  V30 END TEMPLATE
+M  END
+)MOL";
+
+    RDKit::v2::FileParsers::MolFileParserParams pp;
+    pp.sanitize = false;
+    pp.removeHs = false;
+    RDKit::v2::FileParsers::MolFromSCSRParams molFromSCSRParams;
+    molFromSCSRParams.includeLeavingGroups = true;
+    auto mol = MolFromSCSRBlock(molBlock.str(), pp, molFromSCSRParams);
+    TEST_ASSERT(mol != nullptr);
+    const auto sgroupCount = getSubstanceGroups(*mol).size();
+    TEST_ASSERT(sgroupCount >= residueCount);
+
+    auto outMolStr = MolToMrvBlock(*mol, true, -1, true, false);
+
+    // every superatom sgroup is written contracted
+    size_t superatomCount = 0;
+    const std::string superatomRole = "role=\"SuperatomSgroup\"";
+    for (auto pos = outMolStr.find(superatomRole); pos != std::string::npos;
+         pos = outMolStr.find(superatomRole, pos + 1)) {
+      ++superatomCount;
+    }
+    TEST_ASSERT(superatomCount == sgroupCount);
+
+    std::unique_ptr<RWMol> readMol(
+        RDKit::v2::MarvinParser::MolFromMrvBlock(outMolStr));
+    TEST_ASSERT(readMol != nullptr);
+    TEST_ASSERT(readMol->getNumAtoms() == mol->getNumAtoms());
+    TEST_ASSERT(readMol->getNumBonds() == mol->getNumBonds());
+    TEST_ASSERT(getSubstanceGroups(*readMol).size() == sgroupCount);
+
+    BOOST_LOG(rdInfoLog) << "done" << std::endl;
+  }
+
   void testPrecision() {
     BOOST_LOG(rdInfoLog) << "testing marvin writing" << std::endl;
     std::string rdbase = getenv("RDBASE");
@@ -1239,6 +1331,10 @@ M  END
 
         testMarvinFromScsr(&scsrFileTest);
       }
+    }
+
+    if (testToRun == "" || testToRun == "largeScsrTest") {
+      testLargeScsrToMarvin();
     }
 
     if (testToRun == "" || testToRun == "chiral3dFileTests") {
