@@ -230,6 +230,10 @@ def EnumerateStereoisomers(m, options=StereoEnumerationOptions(), verbose=False)
 
       isomersSeen.add(cansmi)
 
+    # any conformers copied from the input molecule don't necessarily have the
+    # stereochemistry of this isomer, so remove them.
+    isomer.RemoveAllConformers()
+
     if options.tryEmbedding:
       ntm = Chem.AddHs(isomer)
       # mask bitflag to fit within C++ int.
