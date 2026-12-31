@@ -112,7 +112,7 @@ RDKIT_FINGERPRINTS_EXPORT extern std::vector<std::string> defaultFeatureSmarts;
 RDKIT_FINGERPRINTS_EXPORT void getConnectivityInvariants(
     const ROMol &mol, std::vector<std::uint32_t> &invars,
     bool includeRingMembership = true);
-const std::string morganConnectivityInvariantVersion = "1.0.0";
+const std::string morganConnectivityInvariantVersion = "1.1.0";
 
 //! the most patterns getFeatureInvariants() takes: one per bit of the 32-bit
 //! invariant
