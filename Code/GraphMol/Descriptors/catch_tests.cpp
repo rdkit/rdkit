@@ -24,6 +24,7 @@
 #include <GraphMol/Descriptors/BCUT.h>
 #include <GraphMol/Descriptors/Property.h>
 #include <GraphMol/Descriptors/SAScore.h>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
@@ -848,6 +849,67 @@ TEST_CASE("Github #7364: BCUT descriptors failing for molecules with Hs") {
 #endif
 
 TEST_CASE(
+    "Github #9959: AUTOCORR2D with a custom atom property: wrong Geary values and NaNs") {
+  using Catch::Matchers::WithinAbs;
+  SECTION("Geary values, two atom orders") {
+    auto m = "CC(O)CO"_smiles;
+    REQUIRE(m);
+    const std::vector<double> props{1.5, 2.0, 3.5, 2.0, 3.5};
+    for (auto atom : m->atoms()) {
+      atom->setProp("prop", props[atom->getIdx()]);
+    }
+    // (numAtoms - 1) * sum((xi - xj)^2) / (2 * numPairs * sum((xi - mean)^2))
+    // The sums over the pairs at distances 1, 2 and 3 are 4.75, 8.75 and 4.0.
+    const double sumSquares = 3.5;
+    std::vector<double> expected{4 * 4.75 / (2 * 4 * sumSquares),
+                                 4 * 8.75 / (2 * 4 * sumSquares),
+                                 4 * 4.0 / (2 * 2 * sumSquares)};
+    expected.resize(8, 0.0);
+    const std::vector<std::vector<unsigned int>> orders{{0, 1, 2, 3, 4},
+                                                        {4, 3, 2, 1, 0}};
+    for (const auto &order : orders) {
+      std::unique_ptr<ROMol> renumbered{MolOps::renumberAtoms(*m, order)};
+      std::vector<double> vals;
+      Descriptors::AUTOCORR2D(*renumbered, vals, "prop");
+      REQUIRE(vals.size() == 32);
+      for (unsigned int k = 0; k < 8; ++k) {
+        INFO(order[0] << " " << k);
+        CHECK_THAT(vals[24 + k], WithinAbs(expected[k], 0.0005));
+      }
+    }
+  }
+  SECTION("the same value on every atom") {
+    // the calculated mean of six values of 1.0 is not exactly 1.0
+    for (const auto smiles : {"CCO", "CCCCCO"}) {
+      auto m = v2::SmilesParse::MolFromSmiles(smiles);
+      REQUIRE(m);
+      std::vector<double> vals;
+      Descriptors::AUTOCORR2D(*m, vals, "not_set");
+      REQUIRE(vals.size() == 32);
+      for (int k = 0; k < 8; ++k) {
+        INFO(smiles << " " << k);
+        const int numPairs =
+            std::max(0, static_cast<int>(m->getNumBonds()) - k);
+        CHECK_THAT(vals[k], WithinAbs(std::log1p(numPairs), 0.0005));
+        CHECK(vals[8 + k] == 0.0);
+        CHECK(vals[16 + k] == 0.0);
+        CHECK(vals[24 + k] == 0.0);
+      }
+    }
+  }
+  SECTION("squared differences too small for a double") {
+    auto m = "CCO"_smiles;
+    REQUIRE(m);
+    m->getAtomWithIdx(0)->setProp("prop", 0.0);
+    m->getAtomWithIdx(1)->setProp("prop", 0.0);
+    m->getAtomWithIdx(2)->setProp("prop", 1e-200);
+    std::vector<double> vals;
+    Descriptors::AUTOCORR2D(*m, vals, "prop");
+    CHECK(vals == std::vector<double>(32, 0.0));
+  }
+}
+
+TEST_CASE(
     "Github #6757: numAtomStereoCenters fails if molecule is sanitized a second time") {
   SECTION("as reported") {
     auto m = "C[C@H](F)Cl"_smiles;
@@ -1392,6 +1454,22 @@ TEST_CASE("computePropertiesForMols failure modes", "[2D][Properties]") {
       CHECK(res[1][1] == 2);
       CHECK(res[1][2] == 2);
     }
+    // computeProperties() follows the same rules, and DEFAULT_NAN gives the
+    // failure value
+    auto single = p.computeProperties(*m1);
+    CHECK(single[0] == 0.0);
+    CHECK(std::isnan(single[1]));
+  }
+
+  SECTION("computeProperties rethrows for THROW and bad_alloc") {
+    auto m = "CC"_smiles;
+    REQUIRE(m);
+    PropertiesFromFunctors throwing({boost::shared_ptr<
+        Descriptors::PropertyFunctor>(new ThrowModeProperty)});
+    CHECK_THROWS_AS(throwing.computeProperties(*m), ValueErrorException);
+    PropertiesFromFunctors badAlloc({boost::shared_ptr<
+        Descriptors::PropertyFunctor>(new BadAllocProperty)});
+    CHECK_THROWS_AS(badAlloc.computeProperties(*m), std::bad_alloc);
   }
 
   SECTION("bad_alloc ignores the failure mode") {
@@ -1538,6 +1616,54 @@ TEST_CASE("computePropertiesForMols parallel vs serial", "[2D][Properties]") {
   }
 }
 #endif
+
+TEST_CASE("Property registry") {
+  using namespace RDKit::Descriptors;
+  auto mol = "c1ccccc1C(=O)NCCCl"_smiles;
+  REQUIRE(mol);
+  SECTION("chi2 properties use the chi2 functions") {
+    Properties props({"chi2v", "chi2n"});
+    auto res = props.computeProperties(*mol);
+    CHECK(res[0] == calcChi2v(*mol));
+    CHECK(res[1] == calcChi2n(*mol));
+  }
+  SECTION("property versions") {
+    Properties props({"exactmw", "tpsa", "BCUT2D_MWHI"});
+    CHECK(props.getPropertyVersions() ==
+          std::vector<std::string>{exactmwVersion, tpsaVersion, BCUT2DVersion});
+    Properties all;
+    CHECK(all.getPropertyVersions().size() == all.getPropertyNames().size());
+  }
+  SECTION("vector descriptors are registered element by element") {
+    Properties props(
+        {"PEOE_VSA1", "PEOE_VSA14", "SlogP_VSA2", "fr_amide", "BCUT2D_MRLOW"});
+    auto res = props.computeProperties(*mol);
+    auto peoe = calcPEOE_VSA(*mol);
+    CHECK(res[0] == peoe[0]);
+    CHECK(res[1] == peoe[13]);
+    CHECK(res[2] == calcSlogP_VSA(*mol)[1]);
+    CHECK(res[3] == calcFragmentDescriptor(*mol, "fr_amide"));
+    CHECK(res[4] == BCUT2D(*mol)[7]);
+    // on their own too
+    CHECK((*Properties::getProperty("PEOE_VSA14"))(*mol) == peoe[13]);
+    std::unique_ptr<PROP_RANGE_QUERY> query(
+        makePropertyRangeQuery("fr_amide", 0.5, 1.5));
+    CHECK(query->Match(*mol));
+  }
+  SECTION("failures give the failure value") {
+    struct Failing : public PropertyFunctor {
+      Failing() : PropertyFunctor("_testAlwaysFails", "1.0.0") {}
+      double operator()(const RDKit::ROMol &) const override {
+        throw ValueErrorException("failed");
+      }
+    };
+    Properties::registerProperty(new Failing());
+    Properties props({"_testAlwaysFails", "NumHeavyAtoms"});
+    auto res = props.computeProperties(*mol);
+    CHECK(std::isnan(res[0]));
+    CHECK(res[1] == 12.0);
+  }
+}
 
 TEST_CASE("SA score") {
   const auto tablePath =

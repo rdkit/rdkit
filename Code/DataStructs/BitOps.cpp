@@ -11,6 +11,7 @@
 #include <cstdint>
 #include "BitOps.h"
 #include <cmath>
+#include <cstring>
 #include <string>
 #include <iostream>
 #include <RDGeneral/StreamOps.h>
@@ -927,7 +928,23 @@ static int byte_popcounts[] = {
     2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6,
     4, 5, 5, 6, 5, 6, 6, 7, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7,
     4, 5, 5, 6, 5, 6, 6, 7, 5, 6, 6, 7, 6, 7, 7, 8};
+
+#ifdef RDK_OPTIMIZE_POPCNT
+// The bitmaps are not necessarily aligned (they can, for example, point into a
+// memory-mapped file or an Arrow buffer), so we can't just cast the pointers.
+// Compilers turn this memcpy into a single load instruction.
+// Indexing chunks of bytes is equivalent to using fp + idx * sizeof(res), but
+// clang unrolls the loop in CalcBitmapNumBitsInCommon() less with that form,
+// which makes similarity calculations measurably slower.
+inline BUILTIN_POPCOUNT_TYPE loadPopcountWord(const unsigned char *fp,
+                                              size_t idx) {
+  BUILTIN_POPCOUNT_TYPE res;
+  using Chunk = unsigned char[sizeof(res)];
+  std::memcpy(&res, reinterpret_cast<const Chunk *>(fp)[idx], sizeof(res));
+  return res;
 }
+#endif
+}  // namespace
 unsigned int CalcBitmapPopcount(const unsigned char *afp, unsigned int nBytes) {
   PRECONDITION(afp, "no afp");
   unsigned int popcount = 0;
@@ -939,7 +956,7 @@ unsigned int CalcBitmapPopcount(const unsigned char *afp, unsigned int nBytes) {
   unsigned int eidx = nBytes / sizeof(BUILTIN_POPCOUNT_TYPE);
   for (unsigned int i = 0; i < eidx; ++i) {
     popcount += static_cast<unsigned int>(
-        BUILTIN_POPCOUNT_INSTR(((BUILTIN_POPCOUNT_TYPE *)afp)[i]));
+        BUILTIN_POPCOUNT_INSTR(loadPopcountWord(afp, i)));
   }
   for (unsigned int i = eidx * sizeof(BUILTIN_POPCOUNT_TYPE); i < nBytes; ++i) {
     popcount += byte_popcounts[afp[i]];
@@ -962,7 +979,7 @@ unsigned int CalcBitmapNumBitsInCommon(const unsigned char *afp,
   BUILTIN_POPCOUNT_TYPE eidx = nBytes / sizeof(BUILTIN_POPCOUNT_TYPE);
   for (BUILTIN_POPCOUNT_TYPE i = 0; i < eidx; ++i) {
     intersect_popcount += static_cast<unsigned int>(BUILTIN_POPCOUNT_INSTR(
-        ((BUILTIN_POPCOUNT_TYPE *)afp)[i] & ((BUILTIN_POPCOUNT_TYPE *)bfp)[i]));
+        loadPopcountWord(afp, i) & loadPopcountWord(bfp, i)));
   }
   for (BUILTIN_POPCOUNT_TYPE i = eidx * sizeof(BUILTIN_POPCOUNT_TYPE);
        i < nBytes; ++i) {
@@ -986,9 +1003,9 @@ double CalcBitmapTanimoto(const unsigned char *afp, const unsigned char *bfp,
   BUILTIN_POPCOUNT_TYPE eidx = nBytes / sizeof(BUILTIN_POPCOUNT_TYPE);
   for (BUILTIN_POPCOUNT_TYPE i = 0; i < eidx; ++i) {
     union_popcount += static_cast<unsigned int>(BUILTIN_POPCOUNT_INSTR(
-        ((BUILTIN_POPCOUNT_TYPE *)afp)[i] | ((BUILTIN_POPCOUNT_TYPE *)bfp)[i]));
+        loadPopcountWord(afp, i) | loadPopcountWord(bfp, i)));
     intersect_popcount += static_cast<unsigned int>(BUILTIN_POPCOUNT_INSTR(
-        ((BUILTIN_POPCOUNT_TYPE *)afp)[i] & ((BUILTIN_POPCOUNT_TYPE *)bfp)[i]));
+        loadPopcountWord(afp, i) & loadPopcountWord(bfp, i)));
   }
   for (BUILTIN_POPCOUNT_TYPE i = eidx * sizeof(BUILTIN_POPCOUNT_TYPE);
        i < nBytes; ++i) {
@@ -1019,11 +1036,11 @@ double CalcBitmapDice(const unsigned char *afp, const unsigned char *bfp,
   BUILTIN_POPCOUNT_TYPE eidx = nBytes / sizeof(BUILTIN_POPCOUNT_TYPE);
   for (BUILTIN_POPCOUNT_TYPE i = 0; i < eidx; ++i) {
     a_popcount += static_cast<unsigned int>(
-        BUILTIN_POPCOUNT_INSTR(((BUILTIN_POPCOUNT_TYPE *)afp)[i]));
+        BUILTIN_POPCOUNT_INSTR(loadPopcountWord(afp, i)));
     b_popcount += static_cast<unsigned int>(
-        BUILTIN_POPCOUNT_INSTR(((BUILTIN_POPCOUNT_TYPE *)bfp)[i]));
+        BUILTIN_POPCOUNT_INSTR(loadPopcountWord(bfp, i)));
     intersect_popcount += static_cast<unsigned int>(BUILTIN_POPCOUNT_INSTR(
-        ((BUILTIN_POPCOUNT_TYPE *)afp)[i] & ((BUILTIN_POPCOUNT_TYPE *)bfp)[i]));
+        loadPopcountWord(afp, i) & loadPopcountWord(bfp, i)));
   }
   for (BUILTIN_POPCOUNT_TYPE i = eidx * sizeof(BUILTIN_POPCOUNT_TYPE);
        i < nBytes; ++i) {
@@ -1055,11 +1072,11 @@ double CalcBitmapTversky(const unsigned char *afp, const unsigned char *bfp,
   BUILTIN_POPCOUNT_TYPE eidx = nBytes / sizeof(BUILTIN_POPCOUNT_TYPE);
   for (BUILTIN_POPCOUNT_TYPE i = 0; i < eidx; ++i) {
     intersect_popcount += static_cast<unsigned int>(BUILTIN_POPCOUNT_INSTR(
-        ((BUILTIN_POPCOUNT_TYPE *)afp)[i] & ((BUILTIN_POPCOUNT_TYPE *)bfp)[i]));
+        loadPopcountWord(afp, i) & loadPopcountWord(bfp, i)));
     acount += static_cast<unsigned int>(
-        BUILTIN_POPCOUNT_INSTR(((BUILTIN_POPCOUNT_TYPE *)afp)[i]));
+        BUILTIN_POPCOUNT_INSTR(loadPopcountWord(afp, i)));
     bcount += static_cast<unsigned int>(
-        BUILTIN_POPCOUNT_INSTR(((BUILTIN_POPCOUNT_TYPE *)bfp)[i]));
+        BUILTIN_POPCOUNT_INSTR(loadPopcountWord(bfp, i)));
   }
   for (BUILTIN_POPCOUNT_TYPE i = eidx * sizeof(BUILTIN_POPCOUNT_TYPE);
        i < nBytes; ++i) {
@@ -1090,9 +1107,9 @@ bool CalcBitmapAllProbeBitsMatch(const unsigned char *probe,
 #else
   unsigned int eidx = nBytes / sizeof(BUILTIN_POPCOUNT_TYPE);
   for (unsigned int i = 0; i < eidx; ++i) {
-    if (BUILTIN_POPCOUNT_INSTR(((BUILTIN_POPCOUNT_TYPE *)probe)[i] &
-                               ((BUILTIN_POPCOUNT_TYPE *)ref)[i]) !=
-        BUILTIN_POPCOUNT_INSTR(((BUILTIN_POPCOUNT_TYPE *)probe)[i])) {
+    if (BUILTIN_POPCOUNT_INSTR(loadPopcountWord(probe, i) &
+                               loadPopcountWord(ref, i)) !=
+        BUILTIN_POPCOUNT_INSTR(loadPopcountWord(probe, i))) {
       return false;
     }
   }
