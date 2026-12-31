@@ -48,6 +48,7 @@ class RDKIT_DEPICTOR_EXPORT EmbeddedAtom {
         ccw(true),
         rotDir(0),
         d_density(-1.0),
+        d_distanceFromSeed(0),
         df_fixed(false) {
     loc = pos;
   }
@@ -68,6 +69,8 @@ class RDKIT_DEPICTOR_EXPORT EmbeddedAtom {
     ccw = other.ccw;
     neighs = other.neighs;
     d_density = other.d_density;
+    d_distanceFromSeed = other.d_distanceFromSeed;
+    d_isBalancedBranchPoint = other.d_isBalancedBranchPoint;
     df_fixed = other.df_fixed;
     return *this;
   }
@@ -129,6 +132,16 @@ class RDKIT_DEPICTOR_EXPORT EmbeddedAtom {
   //   this atom. Used in the collision removal code
   // - initialized to -1.0
   double d_density{-1.0};
+
+  //! Number of acyclic bonds from the atom or ring that seeded this fragment.
+  /// Used only by branch-depth prioritization to decide whether an unembedded
+  /// branch is long enough to continue the current chain.
+  unsigned int d_distanceFromSeed{0};
+
+  //! Whether two unembedded neighbors both continue beyond the path already
+  /// drawn. Their zig-zag phases are coordinated so the two branches form one
+  /// visually continuous chain through this atom.
+  bool d_isBalancedBranchPoint{false};
 
   //! if set this atom is fixed: further operations on the fragment may not
   //! move it.
@@ -352,11 +365,16 @@ class RDKIT_DEPICTOR_EXPORT EmbeddedFrag {
                                         double mimicDmatWt = 0.0,
                                         bool permuteDeg4Nodes = false);
 
-  //! Remove collisions in a structure by flipping rotatable bonds and spiro centers
-  //! along the shortest path between two colliding atoms
+  //! Remove collisions by flipping rotatable bonds and spiro centers along the
+  /// shortest path between two colliding atoms. The search is deliberately
+  /// bounded: it stops when no move helps or when repeated density-only moves
+  /// fail to reduce the collision count.
   void removeCollisionsBondAndSpiroFlip();
-  
-  [[deprecated("please use removeCollisionsBondAndSpiroFlip()")]] void removeCollisionsBondFlip() { removeCollisionsBondAndSpiroFlip(); };
+
+  [[deprecated("please use removeCollisionsBondAndSpiroFlip()")]] void
+  removeCollisionsBondFlip() {
+    removeCollisionsBondAndSpiroFlip();
+  }
 
   //! Remove collision by opening angles at the offending atoms
   void removeCollisionsOpenAngles();
@@ -365,10 +383,10 @@ class RDKIT_DEPICTOR_EXPORT EmbeddedFrag {
   /// atoms
   void removeCollisionsShortenBonds();
 
-  //! Remove collisions by expanding angles along the path between colliding atoms
-  //! Runs after bond flipping, angle opening, and bond shortening.
-  //! Only expands angles where the three atoms (prev-center-next) are NOT all
-  //! in the same ring, preserving ring geometry while allowing ring-chain expansion.
+  //! Remove collisions by expanding angles along the path between colliding
+  //! atoms Runs after bond flipping, angle opening, and bond shortening. Only
+  //! expands angles where the three atoms (prev-center-next) are NOT all in the
+  //! same ring, preserving ring geometry while allowing ring-chain expansion.
   void removeCollisionsPathAngleExpansion();
 
   //! helpers functions to
@@ -394,21 +412,31 @@ class RDKIT_DEPICTOR_EXPORT EmbeddedFrag {
  private:
   double totalDensity();
 
+  //! Find collisions, stopping once collisionCountLimit has been exceeded.
+  /// A zero limit requests the complete collision list. A nonzero limit may
+  /// return limit + 1 entries: callers use that extra entry to reject a trial
+  /// move without scanning the rest of a crowded structure.
+  std::vector<PAIR_I_I> findCollisions(const double *dmat, bool includeBonds,
+                                       bool includeBondedAtoms,
+                                       unsigned int collisionCountLimit);
+
+  //! Return whether the unembedded subtree reached through atomIdx contains a
+  /// ring. parentIdx excludes the branch point from the traversal.
+  bool subtreeHasRing(unsigned int atomIdx, unsigned int parentIdx) const;
+
   // Helper methods for collision resolution
   bool tryResolvingCollisionWithBondFlip(
-      const std::pair<unsigned int, unsigned int> &cAids,
-      unsigned int ncols,
-      double prevDensity,
+      const std::pair<unsigned int, unsigned int> &collidingAtoms,
+      unsigned int collisionCount, double previousDensity,
       std::map<int, unsigned int> &doneBonds,
-      const double *dmat);
+      std::vector<PAIR_I_I> &acceptedCollisions, const double *dmat);
 
   bool tryResolvingCollisionWithSpiroFlip(
-      const std::pair<unsigned int, unsigned int> &cAids,
-      unsigned int ncols,
-      double prevDensity,
+      const std::pair<unsigned int, unsigned int> &collidingAtoms,
+      unsigned int collisionCount, double previousDensity,
       std::map<int, unsigned int> &doneSpiros,
       const boost::dynamic_bitset<> &spiroCenters,
-      const double *dmat);
+      std::vector<PAIR_I_I> &acceptedCollisions, const double *dmat);
 
   // Helper methods for path angle expansion collision resolution
 
@@ -418,8 +446,8 @@ class RDKIT_DEPICTOR_EXPORT EmbeddedFrag {
   //! \param exclude - atom on the opposite side (don't cross to this side)
   //! \return vector of atom indices on the sideStart side
   std::vector<unsigned int> getAtomsOnSide(unsigned int center,
-                                            unsigned int sideStart,
-                                            unsigned int exclude);
+                                           unsigned int sideStart,
+                                           unsigned int exclude);
 
   //! Open an angle by rotating one side around the center atom
   //! Makes the angle LARGER (closer to 180°) to expand the chain
@@ -430,10 +458,8 @@ class RDKIT_DEPICTOR_EXPORT EmbeddedFrag {
   //! \param dmat - distance matrix (for reference)
   //! \return true if a side could be rotated without moving fixed atoms or
   //! distorting a cycle
-  bool openAngleByIncrement(unsigned int prevAtom,
-                            unsigned int centerAtom,
-                            unsigned int nextAtom,
-                            double angleIncrement,
+  bool openAngleByIncrement(unsigned int prevAtom, unsigned int centerAtom,
+                            unsigned int nextAtom, double angleIncrement,
                             const double *dmat);
 
   // returns true if fused rings found a template
@@ -612,6 +638,16 @@ class RDKIT_DEPICTOR_EXPORT EmbeddedFrag {
 
   // pointer to the owning molecule
   const RDKit::ROMol *dp_mol = nullptr;
+
+  // Optional, non-owning branch-depth data. computeInitialCoords() owns the map
+  // and keeps it alive for the full lifetime of every fragment that points to
+  // it.
+  const BRANCH_DEPTH_MAP *dp_branchDepths = nullptr;
+
+ public:
+  //! Supply directed branch-depth scores used while embedding new neighbors.
+  /// Passing nullptr preserves the historical rank-based layout.
+  void setBranchDepths(const BRANCH_DEPTH_MAP *depthMap);
 };
 }  // namespace RDDepict
 
