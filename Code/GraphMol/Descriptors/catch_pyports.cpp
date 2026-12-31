@@ -9,13 +9,16 @@
 //
 //  Tests for the C++ ports of descriptors that used to be python-only.
 //  The reference values in test_data/py_descriptor_reference.tsv were
-//  generated with test_data/make_py_descriptor_reference.py
+//  generated with test_data/make_py_descriptor_reference.py. Its first line
+//  gives the version of each descriptor (from the Properties registry) the
+//  values were computed with.
 
 #include <catch2/catch_all.hpp>
 
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/Descriptors/MolDescriptors.h>
+#include <GraphMol/Descriptors/Property.h>
 
 #include <algorithm>
 #include <cmath>
@@ -90,20 +93,34 @@ std::map<std::string, std::function<double(const ROMol &)>> getFunctions() {
 }  // namespace
 
 TEST_CASE("python ported descriptors match the python reference values") {
-  std::string rdbase = std::getenv("RDBASE");
-  std::string fname =
-      rdbase +
+  const std::string refFile =
       "/Code/GraphMol/Descriptors/test_data/py_descriptor_reference.tsv";
-  std::ifstream inf(fname);
+  std::string rdbase = std::getenv("RDBASE");
+  std::ifstream inf(rdbase + refFile);
   REQUIRE(inf.good());
   std::string line;
   std::getline(inf, line);
+  auto refVersions = splitTabs(line);
+  REQUIRE(refVersions.size() > 1);
+  REQUIRE(refVersions[0] == "#version");
+  std::getline(inf, line);
   auto names = splitTabs(line);
-  REQUIRE(names.size() > 1);
+  REQUIRE(names.size() == refVersions.size());
   auto fns = getFunctions();
+  std::vector<std::string> versions(names.size());
   for (size_t i = 1; i < names.size(); ++i) {
     INFO(names[i]);
     CHECK(fns.count(names[i]) == 1);
+    versions[i] = Properties::getProperty(names[i])->getVersion();
+  }
+
+  SECTION("the reference was made with the current versions") {
+    for (size_t i = 1; i < names.size(); ++i) {
+      INFO(names[i] << " has version " << versions[i] << " but " << refFile
+                    << " was made with version " << refVersions[i]
+                    << ": regenerate it");
+      CHECK(refVersions[i] == versions[i]);
+    }
   }
   unsigned int nMols = 0;
   while (std::getline(inf, line)) {
@@ -117,13 +134,25 @@ TEST_CASE("python ported descriptors match the python reference values") {
       auto val = fns[names[i]](*m);
       INFO(fields[0] << " " << names[i] << " ref:" << ref << " val:" << val);
 
-      if (std::isnan(ref)) {
-        // Gasteiger charges are NaN for some species
-        CHECK(std::isnan(val));
-        continue;
+      // Gasteiger charges are NaN for some species
+      bool same = std::isnan(ref)
+                      ? std::isnan(val)
+                      : Catch::Matchers::WithinRel(ref, 1e-8).match(val) ||
+                            Catch::Matchers::WithinAbs(ref, 1e-10).match(val);
+      if (!same) {
+        // a descriptor whose values change needs a new version
+        if (versions[i] == refVersions[i]) {
+          FAIL_CHECK(names[i] << " changed but still has version "
+                              << versions[i]
+                              << ". If the change is intended, bump the "
+                                 "descriptor's version and regenerate "
+                              << refFile);
+        } else {
+          FAIL_CHECK(names[i] << " changed and its version went from "
+                              << refVersions[i] << " to " << versions[i]
+                              << ", regenerate " << refFile);
+        }
       }
-      CHECK_THAT(val, Catch::Matchers::WithinRel(ref, 1e-8) ||
-                          Catch::Matchers::WithinAbs(ref, 1e-10));
     }
   }
   CHECK(nMols > 50);
