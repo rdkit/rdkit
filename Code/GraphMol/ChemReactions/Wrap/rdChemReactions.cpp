@@ -670,15 +670,15 @@ Sample Usage:
            "(numWarnings,numErrors)")
       .def("GetProductTemplate", &RDKit::GetProductTemplate,
            (python::arg("self"), python::arg("which")),
-           python::return_value_policy<python::reference_existing_object>(),
+           python::return_internal_reference<1>(),
            "returns one of our product templates")
       .def("GetReactantTemplate", &RDKit::GetReactantTemplate,
            (python::arg("self"), python::arg("which")),
-           python::return_value_policy<python::reference_existing_object>(),
+           python::return_internal_reference<1>(),
            "returns one of our reactant templates")
       .def("GetAgentTemplate", &RDKit::GetAgentTemplate,
            (python::arg("self"), python::arg("which")),
-           python::return_value_policy<python::reference_existing_object>(),
+           python::return_internal_reference<1>(),
            "returns one of our agent templates")
       .def("_setImplicitPropertiesFlag",
            &RDKit::ChemicalReaction::setImplicitPropertiesFlag,
@@ -719,14 +719,14 @@ Sample Usage:
            "adds recursive queries and returns reactant labels")
 
       .def("GetReactants", &RDKit::ChemicalReaction::getReactants,
-           python::return_value_policy<python::reference_existing_object>(),
-           python::args("self"), "get the reactant templates")
+           python::return_internal_reference<1>(), python::args("self"),
+           "get the reactant templates")
       .def("GetProducts", &RDKit::ChemicalReaction::getProducts,
-           python::return_value_policy<python::reference_existing_object>(),
-           python::args("self"), "get the product templates")
+           python::return_internal_reference<1>(), python::args("self"),
+           "get the product templates")
       .def("GetAgents", &RDKit::ChemicalReaction::getAgents,
-           python::return_value_policy<python::reference_existing_object>(),
-           python::args("self"), "get the agent templates")
+           python::return_internal_reference<1>(), python::args("self"),
+           "get the agent templates")
       .def("GetSubstructParams", RDKit::getParamsHelper,
            python::return_value_policy<
                python::reference_existing_object,

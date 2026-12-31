@@ -80,3 +80,6 @@ rdkit_catch_test(logTestsCatch catch_logs.cpp
 
 rdkit_catch_test(controlCHandlerTestsCatch catch_controlc.cpp
         LINK_LIBRARIES RDGeneral)
+
+rdkit_catch_test(localeSwitcherTestsCatch catch_localeswitcher.cpp
+        LINK_LIBRARIES RDGeneral)

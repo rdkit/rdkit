@@ -526,7 +526,7 @@ NB_MODULE(rdMolStandardize, m) {
   m.def(
       "TautomerParent", tautomerParentHelper, nb::arg("mol").none(),
       "params"_a = nb::none(), "skipStandardize"_a = false,
-      R"DOC(Returns the tautomer parent of a given molecule. The fragment parent is
+      R"DOC(Returns the tautomer parent of a given molecule. The tautomer parent is
 the standardized canonical tautomer of the molecule)DOC",
       nb::rv_policy::take_ownership);
   m.def("TautomerParentInPlace", tautomerParentInPlaceHelper, "mol"_a,
@@ -549,7 +549,8 @@ the standardized canonical tautomer of the molecule)DOC",
 
   m.def("StereoParent", stereoParentHelper, nb::arg("mol").none(),
         "params"_a = nb::none(), "skipStandardize"_a = false,
-        "Returns the stereo parent of the molecule",
+        R"DOC(Returns the stereo parent of a given molecule. The stereo parent is
+the standardized molecule with all stereochemistry removed)DOC",
         nb::rv_policy::take_ownership);
   m.def("StereoParentInPlace", stereoParentInPlaceHelper, "mol"_a,
         "params"_a = nb::none(), "skipStandardize"_a = false,

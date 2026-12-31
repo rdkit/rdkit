@@ -159,7 +159,6 @@ void get2DautocorrelationDescCustom(const double *dist, unsigned int numAtoms,
                                     const ROMol &mol, std::vector<double> &res,
                                     const std::string &customAtomPropName) {
   std::vector<double> wc = moldata3D.GetCustomAtomProp(mol, customAtomPropName);
-  std::vector<double> w(numAtoms, 0.0);
   double wmean = 0.0;
 
   for (unsigned int i = 0; i < numAtoms; i++) {
@@ -169,6 +168,11 @@ void get2DautocorrelationDescCustom(const double *dist, unsigned int numAtoms,
   double squaresumdiff = 0.0;
   for (unsigned int i = 0; i < numAtoms; i++) {
     squaresumdiff += (wc[i] - wmean) * (wc[i] - wmean);
+  }
+  // wmean is rounded, so the sum can be nonzero for a constant property
+  if (std::all_of(wc.begin(), wc.end(),
+                  [&wc](double val) { return val == wc[0]; })) {
+    squaresumdiff = 0.0;
   }
 
   std::vector<double> TDBmat(8, 0.0);
@@ -182,7 +186,7 @@ void get2DautocorrelationDescCustom(const double *dist, unsigned int numAtoms,
       for (unsigned int j = i + 1; j < numAtoms; ++j) {
         if (dist[j * numAtoms + i] == k + 1) {
           TDBmatM[k] += (wc[i] - wmean) * (wc[j] - wmean);
-          TDBmatG[k] += (wc[i] - wc[j]) * (wc[i] - w[j]);
+          TDBmatG[k] += (wc[i] - wc[j]) * (wc[i] - wc[j]);
           TDBmat[k] += wc[i] * wc[j];
           TDBmatC[k] += fabs(wc[i] - wmean) * fabs(wc[j] - wmean);
           maxkVertexPairs += 1;
@@ -193,10 +197,14 @@ void get2DautocorrelationDescCustom(const double *dist, unsigned int numAtoms,
     for (unsigned int t = 0; t < 1; ++t) {
       if (maxkVertexPairs > 0) {
         TDBmat[k] = log1p(TDBmat[k]);
-        TDBmatG[k] =
-            TDBmatG[k] / squaresumdiff / maxkVertexPairs * (numAtoms - 1) / 2.0;
-        TDBmatM[k] = TDBmatM[k] / squaresumdiff / maxkVertexPairs * numAtoms;
-
+        if (squaresumdiff != 0.0) {
+          TDBmatG[k] = TDBmatG[k] / squaresumdiff / maxkVertexPairs *
+                       (numAtoms - 1) / 2.0;
+          TDBmatM[k] = TDBmatM[k] / squaresumdiff / maxkVertexPairs * numAtoms;
+        } else {
+          TDBmatG[k] = 0.0;
+          TDBmatM[k] = 0.0;
+        }
       } else {
         TDBmat[k] = 0.0;
         TDBmatC[k] = 0.0;

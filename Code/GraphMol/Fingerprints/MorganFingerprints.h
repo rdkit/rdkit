@@ -57,7 +57,7 @@ typedef std::map<std::uint32_t,
                  std::vector<std::pair<std::uint32_t, std::uint32_t>>>
     BitInfoMap;
 
-const std::string morganFingerprintVersion = "1.0.0";
+const std::string morganFingerprintVersion = "1.1.0";
 
 //! returns the Morgan fingerprint for a molecule
 /*!

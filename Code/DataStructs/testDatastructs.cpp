@@ -10,6 +10,7 @@
 #include <catch2/catch_all.hpp>
 
 #include <RDGeneral/test.h>
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #include <sstream>
@@ -1360,6 +1361,32 @@ TEST_CASE("test15BitmapOps") {
     const unsigned char bv2[5] = {0x1, 0x1, 0x5, 0x1, 0x1};
     REQUIRE_THAT(CalcBitmapTversky(bv1, bv2, 5, 1.0, 0.0),
                  Catch::Matchers::WithinAbs(1.0, 1e-4));
+  }
+}
+
+TEST_CASE("bitmap operations on unaligned data") {
+  // the bitmap functions need to work regardless of how the data is aligned;
+  // problems here are detected when running with UBSan
+  constexpr unsigned int nBytes = 21;
+  constexpr unsigned int maxOffset = 8;
+  for (unsigned int offset = 0; offset < maxOffset; ++offset) {
+    CAPTURE(offset);
+    alignas(8) unsigned char buf1[nBytes + maxOffset] = {};
+    alignas(8) unsigned char buf2[nBytes + maxOffset] = {};
+    auto *bv1 = buf1 + offset;
+    auto *bv2 = buf2 + offset;
+    std::fill(bv1, bv1 + nBytes, 0x11);
+    std::fill(bv2, bv2 + nBytes, 0x13);
+    CHECK(CalcBitmapPopcount(bv1, nBytes) == 2 * nBytes);
+    CHECK(CalcBitmapPopcount(bv2, nBytes) == 3 * nBytes);
+    CHECK_THAT(CalcBitmapTanimoto(bv1, bv2, nBytes),
+               Catch::Matchers::WithinAbs(2. / 3, 1e-4));
+    CHECK_THAT(CalcBitmapDice(bv1, bv2, nBytes),
+               Catch::Matchers::WithinAbs(4. / 5, 1e-4));
+    CHECK_THAT(CalcBitmapTversky(bv1, bv2, nBytes, 1., 1.),
+               Catch::Matchers::WithinAbs(2. / 3, 1e-4));
+    CHECK(CalcBitmapAllProbeBitsMatch(bv1, bv2, nBytes));
+    CHECK(!CalcBitmapAllProbeBitsMatch(bv2, bv1, nBytes));
   }
 }
 
