@@ -1536,23 +1536,26 @@ void findChiralAtomSpecialCases(ROMol &mol,
     // do a BFS from this ring atom along ring bonds and find other
     // stereochemistry candidates.
     std::list<const Atom *> nextAtoms;
+    bool completeGroup = true;
     // start with finding viable neighbors
     for (const auto bond : mol.atomBonds(atom)) {
       unsigned int bidx = bond->getIdx();
       if (!bondsSeen[bidx]) {
-        bondsSeen.set(bidx);
         if (mol.getRingInfo()->numBondRings(bidx)) {
+          bondsSeen.set(bidx);
           const Atom *oatom = bond->getOtherAtom(atom);
           if (!atomsSeen[oatom->getIdx()]) {
             nextAtoms.push_back(oatom);
             atomsUsed.set(oatom->getIdx());
           }
+        } else if (bond->getBondType() == Bond::DOUBLE &&
+                   bond->getStereo() > Bond::STEREOANY) {
+          completeGroup = false;
         }
       }
     }
     INT_VECT ringStereoAtoms(0);
     std::vector<const Atom *> taggedAtoms{atom};
-    bool completeGroup = true;
     if (!nextAtoms.empty()) {
       atom->getPropIfPresent(common_properties::_ringStereoAtoms,
                              ringStereoAtoms);
@@ -1584,13 +1587,16 @@ void findChiralAtomSpecialCases(ROMol &mol,
       for (const auto bond : mol.atomBonds(ratom)) {
         unsigned int bidx = bond->getIdx();
         if (!bondsSeen[bidx]) {
-          bondsSeen.set(bidx);
           if (mol.getRingInfo()->numBondRings(bidx)) {
+            bondsSeen.set(bidx);
             const Atom *oatom = bond->getOtherAtom(ratom);
             if (!atomsSeen[oatom->getIdx()] && !atomsUsed[oatom->getIdx()]) {
               nextAtoms.push_back(oatom);
               atomsUsed.set(oatom->getIdx());
             }
+          } else if (bond->getBondType() == Bond::DOUBLE &&
+                     bond->getStereo() > Bond::STEREOANY) {
+            completeGroup = false;
           }
         }
       }
