@@ -149,6 +149,15 @@ class LocaleSwitcherImpl {
 // instead of whatever we started in.
 
 LocaleSwitcher::LocaleSwitcher() : impl(new detail::LocaleSwitcherImpl) {}
-LocaleSwitcher::~LocaleSwitcher() { delete impl; }
+LocaleSwitcher::LocaleSwitcher(std::ios_base &stream)
+    : impl(new detail::LocaleSwitcherImpl),
+      d_stream(&stream),
+      d_streamLocale(stream.imbue(std::locale::classic())) {}
+LocaleSwitcher::~LocaleSwitcher() {
+  if (d_stream) {
+    d_stream->imbue(d_streamLocale);
+  }
+  delete impl;
+}
 }  // namespace Utils
 }  // namespace RDKit
