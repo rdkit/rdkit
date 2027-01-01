@@ -492,11 +492,15 @@ void setAtomCompareState(Canon::AtomCompareCode &code, AtomCompareState state,
   code.secondary = (static_cast<std::uint64_t>(state) << 32) | discriminator;
 }
 
+AtomCompareState getAtomCompareState(const Canon::AtomCompareCode &code) {
+  return static_cast<AtomCompareState>(code.secondary >> 32);
+}
+
 bool areStereobondControllingAtomsDupes(
     const ROMol &mol, const Bond &bond, unsigned controllingAtom1,
     unsigned controllingAtom2, const std::vector<unsigned> &atomRanks,
     const boost::dynamic_bitset<> &possibleAtoms,
-    const boost::dynamic_bitset<> &knownAtoms,
+    const boost::dynamic_bitset<> &fixedAtoms,
     const boost::dynamic_bitset<> &possibleBonds,
     const boost::dynamic_bitset<> &knownBonds) {
   PRECONDITION(
@@ -542,7 +546,7 @@ bool areStereobondControllingAtomsDupes(
         auto oppositePos = (bondEndPos + ring.size() / 2) % ring.size();
 
         auto oppositeIdx = ring[oppositePos];
-        if (possibleAtoms[oppositeIdx] || knownAtoms[oppositeIdx]) {
+        if (possibleAtoms[oppositeIdx] || fixedAtoms[oppositeIdx]) {
           return false;
         }
 
@@ -647,14 +651,38 @@ void initAtomInfo(
   }
 }
 
+void deferRingHandedness(
+    const Bond &bond, std::vector<Canon::AtomCompareCode> &atomCompareCodes) {
+  const auto *rings = bond.getOwningMol().getRingInfo();
+  if (rings->numBondRings(bond.getIdx())) {
+    return;
+  }
+  // Initial CW/CCW labels depend on atom order. Defer them until updateAtoms()
+  // can use neighbor ranks, even when unspecified bonds won't be reported.
+  for (auto end : {bond.getBeginAtomIdx(), bond.getEndAtomIdx()}) {
+    for (auto ridx : rings->atomMembers(end)) {
+      const auto ring = rings->atomRings()[ridx];
+      for (auto i : ring) {
+        auto &code = atomCompareCodes[i];
+        const auto state = getAtomCompareState(code);
+        if (state == AtomCompareState::CW || state == AtomCompareState::CCW) {
+          setAtomCompareState(code, AtomCompareState::Stereo);
+        }
+      }
+    }
+  }
+}
+
 void initBondInfo(ROMol &mol, bool flagPossible, bool cleanIt,
                   boost::dynamic_bitset<> &knownBonds,
                   std::vector<std::string> &bondSymbols,
-                  boost::dynamic_bitset<> &possibleBonds) {
+                  boost::dynamic_bitset<> &possibleBonds,
+                  std::vector<Canon::AtomCompareCode> &atomCompareCodes) {
   for (const auto bond : mol.bonds()) {
     auto bidx = bond->getIdx();
     bondSymbols[bidx] = getBondSymbol(bond);
     if (detail::isBondPotentialStereoBond(bond)) {
+      deferRingHandedness(*bond, atomCompareCodes);
       auto sinfo = detail::getStereoInfo(bond);
       switch (sinfo.specified) {
         case Chirality::StereoSpecified::Unknown:
@@ -700,6 +728,7 @@ void initBondInfo(ROMol &mol, bool flagPossible, bool cleanIt,
     }
   }
 }
+
 void flagRingStereo(ROMol &mol,
                     std::vector<unsigned int> &possibleRingStereoAtoms,
                     std::vector<unsigned int> &possibleRingStereoBonds,
@@ -895,8 +924,9 @@ bool updateAtoms(
           }
           sinfos.push_back(std::move(sinfo));
         } else {
-          // Only do another round if we change anything here
-          needAnotherRound |= possibleAtoms[aidx];
+          needAnotherRound |= possibleAtoms[aidx] ||
+                              getAtomCompareState(atomCompareCodes[aidx]) !=
+                                  AtomCompareState::None;
           possibleAtoms[aidx] = 0;
           setAtomCompareState(atomCompareCodes[aidx], AtomCompareState::None);
 
@@ -951,7 +981,7 @@ bool updateBonds(ROMol &mol, const std::vector<unsigned int> &aranks,
                  std::vector<std::string> &bondSymbols,
                  const boost::dynamic_bitset<> &possibleAtoms,
                  boost::dynamic_bitset<> &possibleBonds,
-                 const boost::dynamic_bitset<> &knownAtoms,
+                 const boost::dynamic_bitset<> &fixedAtoms,
                  const boost::dynamic_bitset<> &knownBonds,
                  boost::dynamic_bitset<> &fixedBonds,
                  std::vector<StereoInfo> &sinfos) {
@@ -989,7 +1019,7 @@ bool updateBonds(ROMol &mol, const std::vector<unsigned int> &aranks,
             sinfo.controllingAtoms[1] != Atom::NOATOM) {
           if (areStereobondControllingAtomsDupes(
                   mol, *bond, sinfo.controllingAtoms[0],
-                  sinfo.controllingAtoms[1], aranks, possibleAtoms, knownAtoms,
+                  sinfo.controllingAtoms[1], aranks, possibleAtoms, fixedAtoms,
                   possibleBonds, knownBonds)) {
             haveADupe = true;
           } else if (aranks[sinfo.controllingAtoms[0]] <
@@ -1002,7 +1032,7 @@ bool updateBonds(ROMol &mol, const std::vector<unsigned int> &aranks,
             sinfo.controllingAtoms[3] != Atom::NOATOM) {
           if (areStereobondControllingAtomsDupes(
                   mol, *bond, sinfo.controllingAtoms[2],
-                  sinfo.controllingAtoms[3], aranks, possibleAtoms, knownAtoms,
+                  sinfo.controllingAtoms[3], aranks, possibleAtoms, fixedAtoms,
                   possibleBonds, knownBonds)) {
             haveADupe = true;
           } else if (aranks[sinfo.controllingAtoms[2]] <
@@ -1146,7 +1176,7 @@ std::vector<StereoInfo> runCleanup(ROMol &mol, bool flagPossible,
   boost::dynamic_bitset<> knownBonds(mol.getNumBonds());
   boost::dynamic_bitset<> possibleBonds(mol.getNumBonds());
   initBondInfo(mol, flagPossible, cleanIt, knownBonds, bondSymbols,
-               possibleBonds);
+               possibleBonds, atomCompareCodes);
 
   // copy the original sets of possible atoms/bonds. We need them in the
   // second pass
@@ -1214,11 +1244,13 @@ std::vector<StereoInfo> runCleanup(ROMol &mol, bool flagPossible,
     needAnotherRound = updateAtoms(
         mol, aranks, atomCompareCodes, possibleAtoms, knownAtoms, fixedAtoms,
         possibleRingStereoAtoms, possibleRingStereoBonds, res);
-    // check if any new bonds definitely now have stereo; do another loop if
-    // so
-    needAnotherRound |=
+    // Don't fix bond stereo using ranks from before the atom updates.
+    if (needAnotherRound) {
+      continue;
+    }
+    needAnotherRound =
         updateBonds(mol, aranks, bondSymbols, possibleAtoms, possibleBonds,
-                    knownAtoms, knownBonds, fixedBonds, res);
+                    fixedAtoms, knownBonds, fixedBonds, res);
   }
 
   if (cleanIt) {
@@ -1267,9 +1299,12 @@ std::vector<StereoInfo> runCleanup(ROMol &mol, bool flagPossible,
       needAnotherRound = updateAtoms(
           mol, aranks, atomCompareCodes, possibleAtoms, knownAtoms, fixedAtoms,
           possibleRingStereoAtoms, possibleRingStereoBonds, res);
-      needAnotherRound |=
+      if (needAnotherRound) {
+        continue;
+      }
+      needAnotherRound =
           updateBonds(mol, aranks, bondSymbols, possibleAtoms, possibleBonds,
-                      knownAtoms, knownBonds, fixedBonds, res);
+                      fixedAtoms, knownBonds, fixedBonds, res);
     }
   }
 
