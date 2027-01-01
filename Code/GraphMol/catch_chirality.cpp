@@ -7433,3 +7433,69 @@ TEST_CASE(
     CHECK(bond->getBondDir() == Bond::BondDir::NONE);
   }
 }
+
+TEST_CASE(
+    "Github #9797: ring sizes in stereo perception after fragment extraction") {
+  // Cover both legacy cleanup modes and modern clean perception.
+  const auto [useLegacy, cleanIt] =
+      GENERATE(std::make_pair(true, true), std::make_pair(true, false),
+               std::make_pair(false, true));
+  CAPTURE(useLegacy, cleanIt);
+  UseLegacyStereoPerceptionFixture fx(useLegacy);
+
+  // CHEMBL451119, reported in issue #9797 (ChEMBL 37).
+  auto whole = v2::SmilesParse::MolFromSmiles(
+      R"smi(CCOC1(OCC)/C2=C\C3=N/C(=C\C4=N/C(=C\c5[nH]c(c(C)c5CC)/C=C\1c1ccccc12)C(CC)=C4CC)C(CC)=C3C.Cl)smi");
+  auto direct = v2::SmilesParse::MolFromSmiles(
+      R"smi(CCOC1(OCC)/C2=C\C3=N/C(=C\C4=N/C(=C\c5[nH]c(c(C)c5CC)/C=C\1c1ccccc12)C(CC)=C4CC)C(CC)=C3C)smi");
+  REQUIRE(whole);
+  REQUIRE(direct);
+  const auto expected = MolToSmiles(*direct);
+  const auto countStereoDoubleBonds = [](const ROMol &mol) {
+    unsigned int count = 0;
+    for (const auto bond : mol.bonds()) {
+      if (bond->getBondType() == Bond::DOUBLE &&
+          bond->getStereo() >= Bond::STEREOZ &&
+          bond->getStereo() <= Bond::STEREOTRANS) {
+        ++count;
+      }
+    }
+    return count;
+  };
+  REQUIRE(countStereoDoubleBonds(*direct) == 4);
+
+  SECTION("canonical SMILES after renumbering a multicomponent molecule") {
+    const std::vector<unsigned int> order{
+        14, 5,  8,  29, 42, 30, 7,  20, 1,  37, 2,  27, 25, 11, 23,
+        17, 6,  39, 28, 18, 0,  31, 4,  38, 3,  44, 13, 36, 43, 33,
+        12, 22, 35, 15, 19, 24, 9,  34, 41, 32, 40, 21, 10, 16, 26};
+    std::unique_ptr<ROMol> renumbered(MolOps::renumberAtoms(*whole, order));
+    CHECK(MolToSmiles(*renumbered) == expected + ".Cl");
+  }
+
+  SECTION("stereo assignment requires reliable minimum ring sizes") {
+    const auto initializeFast = GENERATE(false, true);
+    CAPTURE(initializeFast);
+    auto fragments = MolOps::getMolFrags(*whole, false);
+    REQUIRE(fragments.size() == 2);
+    REQUIRE(fragments.front()->getNumAtoms() == 44);
+    fragments.front()->updatePropertyCache(false);
+    const std::vector<unsigned int> order{
+        13, 38, 14, 33, 30, 40, 4,  36, 37, 0,  35, 17, 7,  9,  20,
+        8,  31, 10, 42, 24, 1,  34, 21, 43, 5,  18, 26, 15, 23, 28,
+        39, 16, 12, 25, 6,  2,  29, 32, 3,  11, 27, 22, 19, 41};
+    std::unique_ptr<ROMol> renumbered(
+        MolOps::renumberAtoms(*fragments.front(), order));
+    if (initializeFast) {
+      MolOps::fastFindRings(*renumbered);
+    }
+    CHECK(MolToSmiles(*renumbered) == expected);
+    auto smallRingBond = renumbered->getBondBetweenAtoms(0, 2);
+    REQUIRE(smallRingBond);
+    REQUIRE(smallRingBond->getBondType() == Bond::DOUBLE);
+    REQUIRE(smallRingBond->getStereo() == Bond::STEREONONE);
+    MolOps::assignStereochemistry(*renumbered, cleanIt, true);
+    CHECK(smallRingBond->getStereo() == Bond::STEREONONE);
+    CHECK(countStereoDoubleBonds(*renumbered) == 4);
+  }
+}
