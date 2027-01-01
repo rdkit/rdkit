@@ -156,6 +156,15 @@ class TestCase(unittest.TestCase):
       # example from Dalke report here: https://www.mail-archive.com/rdkit-discuss@lists.sourceforge.net/msg05296.html
       ('CN[S@](c1ccccc1)=O', 'CN[S@]2=O.c12ccccc1'),
 
+      # saturated 3-coordinate lone-pair stereocenters with ring closures (github #10048)
+      ('C[S@+](Cl)[O-]', 'C[S@+]2[O-].Cl2'),
+      ('[O-][S@@+]1SCC1', 'C1S[S@@+]([O-])C1'),
+      ('[O-][Se@@+]1SCC1', 'C1S[Se@@+]([O-])C1'),
+      ('C[S@@+]1SCC1', 'C1S[S@@+](C)C1'),
+      ('C[N@@]1CC1O', 'C1[N@@](C)C1O'),
+      ('C[P@@]1SCC1', 'C1S[P@@](C)C1'),
+      ('C[As@@]1SCC1', 'C1S[As@@](C)C1'),
+
       # non-ring cases with no hydrogen property
       ('Cl[C@](F)(Br)(O)', '[C@](Cl)(F)(Br)(O)'),
 
