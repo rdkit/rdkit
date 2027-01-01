@@ -11,6 +11,7 @@
 #include <GraphMol/new_canon.h>
 #include <RDGeneral/types.h>
 #include <algorithm>
+#include <array>
 #include <numeric>
 #include <RDGeneral/utils.h>
 #include <RDGeneral/Invariant.h>
@@ -823,6 +824,49 @@ void flagRingStereo(ROMol &mol,
   }
 }
 
+// Exchanging two equivalent rings at a spiro atom exchanges two pairs of
+// neighbours, so it does not invert the centre. Each ring must itself have
+// distinguishable paths away from the centre.
+bool orderSpiroNeighbors(const Atom &atom, const std::vector<unsigned int> &ranks,
+                         std::vector<unsigned int> &nbrs) {
+  const auto &mol = atom.getOwningMol();
+  const auto *rings = mol.getRingInfo();
+  if (atom.getDegree() != 4 || rings->numAtomRings(atom.getIdx()) != 2) {
+    return false;
+  }
+  struct Path {
+    int ring;
+    unsigned int rank;
+    unsigned int idx;
+    auto operator<=>(const Path &) const = default;
+  };
+  std::array<Path, 4> paths;
+  unsigned int i = 0;
+  for (const auto bond : mol.atomBonds(&atom)) {
+    const auto members = rings->bondMembers(bond->getIdx());
+    if (members.size() != 1) {
+      return false;
+    }
+    const auto idx = bond->getOtherAtomIdx(atom.getIdx());
+    paths[i++] = {members.front(), ranks[idx], idx};
+  }
+  std::sort(paths.begin(), paths.end());
+  const auto &[a, b, c, d] = paths;
+  // Use the same ordering when other stereo labels temporarily split the
+  // four ranks. Only accept duplicate ranks for equivalent asymmetric rings.
+  if (nbrs.size() != 4 &&
+      (a.rank == b.rank || a.rank != c.rank || b.rank != d.rank)) {
+    return false;
+  }
+  // getStereoInfo() uses atom index order. Compare it with both intact
+  // ring pairs, each ordered by rank, rather than just the two unique ranks.
+  nbrs.clear();
+  for (const auto &path : paths) {
+    nbrs.push_back(path.idx);
+  }
+  return true;
+}
+
 bool updateAtoms(
     ROMol &mol, const std::vector<unsigned int> &aranks,
     std::vector<Canon::AtomCompareCode> &atomCompareCodes,
@@ -862,6 +906,9 @@ bool updateAtoms(
             } else {
               nbrs.push_back(rnk);
             }
+          }
+          if (orderSpiroNeighbors(*atom, aranks, nbrs)) {
+            haveADupe = false;
           }
         }
         if (!haveADupe) {
