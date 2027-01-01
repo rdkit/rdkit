@@ -216,10 +216,30 @@ NB_MODULE(rdForceField, m) {
   nb::class_<PyForceField>(m, "ForceField", "A force field")
       .def("CalcEnergy", &PyForceField::calcEnergyWithPos, "pos"_a = nb::none(),
            R"DOC(Returns the energy (in kcal/mol) of the current arrangement
-or of the supplied coordinate list (if non-empty))DOC")
+or of the supplied coordinate list (if non-empty).
+
+If pos is given, the cached distance matrix is marked stale and then
+refilled from pos as contributions request distances. The cache is left
+in place afterwards, so later CalcEnergy() or CalcGrad() calls on the
+stored coordinates can reuse distances from pos. Call Initialize() to
+discard the cached distances.
+
+If pos is omitted, the stored coordinates are used and any distances
+already in the cache are reused.)DOC")
       .def("CalcGrad", &PyForceField::calcGradWithPos, "pos"_a = nb::none(),
            R"DOC(Returns a tuple filled with the per-coordinate gradients
-of the current arrangement or of the supplied coordinate list (if non-empty))DOC")
+of the current arrangement or of the supplied coordinate list (if non-empty).
+
+CalcGrad does not discard cached distances. Distances already in the cache
+are reused even if they were computed for a different geometry; missing
+entries are computed from the coordinates being evaluated. A preceding
+CalcEnergy() at the same coordinates can share one distance-matrix fill.
+
+To compute a gradient from a new coordinate list, first call Initialize()
+to discard the cache, or call CalcEnergy() with that same coordinate list
+so the cache is rebuilt from those coordinates. After evaluating an
+external coordinate list, call Initialize() before later evaluations of
+the stored coordinates.)DOC")
       .def("Positions", &PyForceField::positions,
            R"DOC(Returns a tuple filled with the coordinates of the
 points the ForceField is handling)DOC")
@@ -286,7 +306,8 @@ while the list contains Snapshot objects.)DOC")
            "maxDispl"_a, "forceConstant"_a,
            "Adds a position constraint to the MMFF force field.")
       .def("Initialize", &PyForceField::initialize,
-           "initializes the force field (call this before minimizing)")
+           "initializes the force field (call this before minimizing).\n"
+           "Also rebuilds and clears the cached distance matrix.")
       .def("AddExtraPoint", &PyForceField::addExtraPoint, "x"_a, "y"_a, "z"_a,
            "fixed"_a = true,
            "Adds an extra point, this can be useful for adding constraints.")

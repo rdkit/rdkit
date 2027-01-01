@@ -550,10 +550,8 @@ void testUFFBuilder2() {
     TEST_ASSERT(res.size() == 2);
     TEST_ASSERT(!res[0].first);
     TEST_ASSERT(!res[1].first);
-    // The second conformer starts already minimized, so its final energy
-    // should be no higher than the first conformer's. Both can reach the
-    // same minimum.
-    TEST_ASSERT(res[1].second <= res[0].second);
+    // we expect the energy to go down at least a little bit.
+    TEST_ASSERT(res[1].second < res[0].second);
 
     for (unsigned int i = 0; i < mol->getNumAtoms(); ++i) {
       const RDGeom::Point3D p1 = mol->getConformer(111).getAtomPos(i);

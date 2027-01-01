@@ -287,10 +287,6 @@ int ForceField::minimize(unsigned int snapshotFreq,
 double ForceField::calcEnergy(std::vector<double> *contribs) const {
   PRECONDITION(df_init, "not initialized");
   double res = 0.0;
-
-  // the cached distances are no longer valid, they will be cleared the next
-  // time they are needed
-  df_distMatNeedsReset = true;
   if (d_contribs.empty()) {
     return res;
   }
@@ -337,10 +333,6 @@ double ForceField::calcEnergy(double *pos) {
 void ForceField::calcGrad(double *grad) const {
   PRECONDITION(df_init, "not initialized");
   PRECONDITION(grad, "bad gradient vector");
-
-  // the cached distances are no longer valid, they will be cleared the next
-  // time they are needed
-  df_distMatNeedsReset = true;
   if (d_contribs.empty()) {
     return;
   }
@@ -366,10 +358,6 @@ void ForceField::calcGrad(double *pos, double *grad) {
   PRECONDITION(df_init, "not initialized");
   PRECONDITION(pos, "bad position vector");
   PRECONDITION(grad, "bad gradient vector");
-
-  // the cached distances are no longer valid, they will be cleared the next
-  // time they are needed
-  df_distMatNeedsReset = true;
   if (d_contribs.empty()) {
     return;
   }

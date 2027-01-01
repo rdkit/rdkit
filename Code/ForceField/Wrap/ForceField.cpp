@@ -308,12 +308,29 @@ BOOST_PYTHON_MODULE(rdForceField) {
                PyForceField::calcEnergyWithPos,
            ((python::arg("self"), python::arg("pos") = python::object())),
            "Returns the energy (in kcal/mol) of the current arrangement\n"
-           "or of the supplied coordinate list (if non-empty)")
+           "or of the supplied coordinate list (if non-empty).\n\n"
+           "If pos is given, the cached distance matrix is marked stale and\n"
+           "then refilled from pos as contributions request distances. The\n"
+           "cache is left in place afterwards, so later CalcEnergy() or\n"
+           "CalcGrad() calls on the stored coordinates can reuse distances\n"
+           "from pos. Call Initialize() to discard the cached distances.\n\n"
+           "If pos is omitted, the stored coordinates are used and any\n"
+           "distances already in the cache are reused.")
       .def("CalcGrad", &PyForceField::calcGradWithPos,
            ((python::arg("self"), python::arg("pos") = python::object())),
            "Returns a tuple filled with the per-coordinate gradients\n"
            "of the current arrangement or of the supplied coordinate list "
-           "(if non-empty)")
+           "(if non-empty).\n\n"
+           "CalcGrad does not discard cached distances. Distances already in\n"
+           "the cache are reused even if they were computed for a different\n"
+           "geometry; missing entries are computed from the coordinates being\n"
+           "evaluated. A preceding CalcEnergy() at the same coordinates can\n"
+           "share one distance-matrix fill.\n\n"
+           "To compute a gradient from a new coordinate list, first call\n"
+           "Initialize() to discard the cache, or call CalcEnergy() with that\n"
+           "same coordinate list so the cache is rebuilt from those\n"
+           "coordinates. After evaluating an external coordinate list, call\n"
+           "Initialize() before later evaluations of the stored coordinates.")
       .def("Positions", &PyForceField::positions, python::args("self"),
            "Returns a tuple filled with the coordinates of the\n"
            "points the ForceField is handling")
@@ -410,7 +427,8 @@ BOOST_PYTHON_MODULE(rdForceField) {
             python::arg("forceConstant")),
            "Adds a position constraint to the MMFF force field.")
       .def("Initialize", &PyForceField::initialize, python::args("self"),
-           "initializes the force field (call this before minimizing)")
+           "initializes the force field (call this before minimizing).\n"
+           "Also rebuilds and clears the cached distance matrix.")
       .def("AddExtraPoint", &PyForceField::addExtraPoint,
            (python::arg("self"), python::arg("x"), python::arg("y"),
             python::arg("z"), python::arg("fixed") = true),

@@ -74,6 +74,11 @@ using ContribPtrVect = std::vector<ContribPtr>;
      - Distance calculations are currently lazy; the full distance matrix is
        never generated.  In systems where the distance matrix is not sparse,
        this is almost certainly inefficient.
+     - Pairwise distances requested by the contributions are stored in an
+       internal cache. The cache is not tagged with the geometry that filled
+       it. initialize() discards the cache. calcEnergy() with an explicit
+       position array marks the cache stale; calcGrad() with an explicit
+       position array reuses distances already in the cache.
 
 */
 class RDKIT_FORCEFIELD_EXPORT ForceField {
@@ -87,6 +92,13 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
   ForceField(const ForceField &other);
 
   //! does initialization
+  /*!
+    Allocates the internal arrays from the current points and contributions
+    and clears the cached distance matrix. Call this before the first energy
+    or gradient evaluation, and again to discard cached distances after
+    evaluating an external coordinate array or after changing the stored
+    positions.
+  */
   void initialize();
 
   //! calculates and returns the energy (in kcal/mol) based on existing
@@ -99,10 +111,6 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
       This function is less efficient than calcEnergy with postions passed in as
   double *
       the positions need to be converted to double * here
-
-    <b>Side effects:</b>
-      - Calling this resets the current distance matrix
-      - The individual contributions may further update the distance matrix
   */
   double calcEnergy(std::vector<double> *contribs = nullptr) const;
 
@@ -116,8 +124,16 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
     \return the current energy
 
     <b>Side effects:</b>
-      - Calling this resets the current distance matrix
-      - The individual contributions may further update the distance matrix
+      - Marks the cached distance matrix stale. The cache is cleared lazily
+        the next time a contribution requests a distance; requested distances
+        are then computed from \c pos and stored.
+      - Individual contributions may store distances computed from \c pos.
+        On return the cache can therefore describe \c pos rather than the
+        coordinates stored in this ForceField.
+      - No-argument calcEnergy() and calcGrad() reuse cached distances and do
+        not rebuild them from the stored coordinates. Call initialize() to
+        discard the cache before evaluating the stored coordinates after this
+        function has been used with a different position array.
   */
   double calcEnergy(double *pos);
 
@@ -129,10 +145,6 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
     <b>Note:</b>
       This function is less efficient than calcGrad with positions passed in
       the positions need to be converted to double * here
-
-    <b>Side effects:</b>
-      - Calling this resets the current distance matrix
-      - The individual contributions may further update the distance matrix
    */
   void calcGrad(double *forces) const;
 
@@ -143,8 +155,20 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
     \param forces   an array of doubles.  Should be \c 3*this->numPoints() long.
 
     <b>Side effects:</b>
-      - Calling this resets the current distance matrix
-      - The individual contributions may further update the distance matrix
+      - Does not mark the cached distance matrix stale. Distances already
+        present in the cache are reused even if they were computed for a
+        different geometry. Distances that are not yet cached are computed
+        from \c pos and stored.
+      - Because of that reuse, a preceding calcEnergy() or calcEnergy(pos)
+        at the same coordinates can share a single distance-matrix fill with
+        this call.
+      - To compute the gradient from distances for \c pos, first call
+        initialize() to discard the cache, or call calcEnergy(pos) with the
+        same position array so the cache is rebuilt from \c pos.
+      - After this call the cache may still hold distances from an earlier
+        geometry, or distances computed from \c pos for entries that were
+        previously empty. Call initialize() before later evaluations that
+        must use the stored coordinates.
    */
   void calcGrad(double *pos, double *forces);
 
@@ -255,9 +279,9 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
   unsigned int d_numPoints{0};  //!< the number of active points
   double *dp_distMat{nullptr};  //!< our internal distance matrix
   //! set when the cached distances need to be cleared before they are next
-  //! used. This lets energy and gradient evaluations avoid an O(N^2) reset
-  //! on every call when none of the contribs use the distance cache.
-  mutable bool df_distMatNeedsReset{false};
+  //! used. This lets calcEnergy() avoid an O(N^2) reset on every call when
+  //! none of the contribs use the distance cache.
+  bool df_distMatNeedsReset{false};
   RDGeom::PointPtrVect d_positions;  //!< pointers to the points we're using
   ContribPtrVect d_contribs;         //!< contributions to the energy
   INT_VECT d_fixedPoints;

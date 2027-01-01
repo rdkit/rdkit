@@ -43,11 +43,6 @@ Co5mos, İlker YILMAZ
   class. The replacement is almost a drop-in replacement, though the random
   seed and the default max number of isomers to return are different.
 
-## Bug Fixes:
-  - ForceField no longer reuses cached pairwise distances from a different
-    geometry in `CalcEnergy()` / `CalcGrad()` after `CalcEnergy(pos)` or
-    `CalcGrad(pos)` (github issue #10085)
-
 # Release_2026.09.1
 (Changes relative to Release_2026.03.1)
 
