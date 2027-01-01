@@ -3212,6 +3212,56 @@ M  END
   }
 }
 
+TEST_CASE("stereo group labels use write ids") {
+  // the SVG drawer puts each character of an annotation in its own <text>
+  // element when freetype is disabled, so collect the stereo group labels
+  // character by character before checking them.
+  auto getStereoGroupLabels = [](const std::string &text) {
+    std::regex regex("<text[^>]*class='stereoGroup'[^>]*>([^<]*)</text>");
+    std::string labels;
+    for (std::sregex_iterator it(text.begin(), text.end(), regex), end;
+         it != end; ++it) {
+      labels += (*it)[1].str();
+    }
+    return labels;
+  };
+  auto countLabels = [](const std::string &labels, const std::string &label) {
+    size_t count = 0;
+    for (size_t pos = 0; (pos = labels.find(label, pos)) != std::string::npos;
+         pos += label.size()) {
+      ++count;
+    }
+    return count;
+  };
+  auto draw = [&getStereoGroupLabels](const std::string &smiles,
+                                      bool forwardIds) {
+    std::unique_ptr<ROMol> m(SmilesToMol(smiles));
+    REQUIRE(m);
+    if (forwardIds) {
+      forwardStereoGroupIds(*m);
+    }
+    MolDraw2DSVG drawer(350, 300, -1, -1, NO_FREETYPE);
+    drawer.drawMolecule(*m);
+    drawer.finishDrawing();
+    return getStereoGroupLabels(drawer.getDrawingText());
+  };
+
+  SECTION("write id 1") {
+    auto labels = draw("C[C@H](O)[C@@H](Cl)CC |o1:1,3|", true);
+    CHECK(countLabels(labels, "or1") == 2);
+  }
+  SECTION("write id 2") {
+    auto labels = draw("C[C@H](O)[C@@H](Cl)CC |o2:1,3|", true);
+    CHECK(countLabels(labels, "or2") == 2);
+    CHECK(countLabels(labels, "or1") == 0);
+  }
+  SECTION("no write id") {
+    auto labels = draw("C[C@H](O)[C@@H](Cl)CC |o2:1,3|", false);
+    CHECK(countLabels(labels, "or1") == 2);
+    CHECK(countLabels(labels, "or2") == 0);
+  }
+}
+
 TEST_CASE("draw link nodes", "[extras]") {
   SECTION("one linknode") {
     auto m = R"CTAB(one linknode

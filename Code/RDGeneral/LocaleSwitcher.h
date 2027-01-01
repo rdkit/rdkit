@@ -32,6 +32,9 @@
 #ifndef _RD_LOCALESWITCHER_H
 #define _RD_LOCALESWITCHER_H
 
+#include <ios>
+#include <locale>
+
 namespace RDKit {
 namespace Utils {
 // allows an RAII-like approach to ensuring the locale is temporarily "C"
@@ -43,9 +46,22 @@ class LocaleSwitcherImpl;  // concrete OS dependent implementation
 
 class RDKIT_RDGENERAL_EXPORT LocaleSwitcher {
   detail::LocaleSwitcherImpl *impl;
+  std::ios_base *d_stream = nullptr;
+  std::locale d_streamLocale;
 
  public:
+  //! switches the C locale (used by printf, strtod, etc.) of this thread to
+  //! "C"
   LocaleSwitcher();
+  //! as above, and also switches \c stream to the classic ("C") locale.
+  /*!
+    C++ streams format and parse numbers with their own std::locale, which
+    switching the C locale does not change.
+  */
+  explicit LocaleSwitcher(std::ios_base &stream);
+  LocaleSwitcher(const LocaleSwitcher &) = delete;
+  LocaleSwitcher &operator=(const LocaleSwitcher &) = delete;
+  //! restores the locales that were switched
   ~LocaleSwitcher();
 };
 }  // namespace Utils

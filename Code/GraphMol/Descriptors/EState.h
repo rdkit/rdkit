@@ -77,6 +77,7 @@ RDKIT_DESCRIPTORS_EXPORT extern const std::vector<double> vsaEStateBins;
 */
 RDKIT_DESCRIPTORS_EXPORT std::vector<double> calcEState_VSA(
     const ROMol &mol, const std::vector<double> *bins = nullptr);
+// version 1.0.1: optimizations, values unaffected
 const std::string EState_VSAVersion = "1.0.1";
 
 //! VSA_EState1..VSA_EState10: EState indices binned by Labute ASA
@@ -89,7 +90,8 @@ const std::string EState_VSAVersion = "1.0.1";
 */
 RDKIT_DESCRIPTORS_EXPORT std::vector<double> calcVSA_EState(
     const ROMol &mol, const std::vector<double> *bins = nullptr);
-const std::string VSA_EStateVersion = "1.0.0";
+// version 1.1.0: values changed by the vsaBins fix (#2434)
+const std::string VSA_EStateVersion = "1.1.0";
 
 }  // namespace Descriptors
 }  // namespace RDKit
