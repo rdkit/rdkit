@@ -153,6 +153,7 @@ void linearSearch(unsigned int dim, double *oldPt, double oldVal, double *grad,
   for (unsigned int i = 0; i < dim; i++) {
     newPt[i] = oldPt[i];
   }
+  newVal = oldVal;
 }
 
 /*!
