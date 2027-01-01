@@ -1199,6 +1199,25 @@ TEST_CASE("in place operations") {
     MolStandardize::normalizeInPlace(*m);
     CHECK(MolToSmiles(*m) == "NCCO");
   }
+  SECTION("GitHub #7189: skip transforms that fail sanitization") {
+    auto m = "[O-]c1on[n+]2c1CCC2"_smiles;
+    REQUIRE(m);
+    MolStandardize::normalizeInPlace(*m);
+    MolOps::sanitizeMol(*m);
+    CHECK(MolToSmiles(*m) == "[O-]c1on[n+]2c1CCC2");
+
+    // The first rule fails to kekulize the ring. The second must still run.
+    std::vector<std::pair<std::string, std::string>> rules{
+        {"Recombine",
+         "[O-:1]-[c:2]:[a:3]:[a:4]:[n+:5]>>"
+         "[*-0:1]=[c:2]:[*:3]:[*:4]:[*+0:5]"},
+        {"Replace", "[Cl:1]>>[F:1]"}};
+    MolStandardize::Normalizer normalizer(rules, 20);
+    m = "[O-]c1on[n+]2c1CC(Cl)C2"_smiles;
+    REQUIRE(m);
+    normalizer.normalizeInPlace(*m);
+    CHECK(MolToSmiles(*m) == "[O-]c1on[n+]2c1CC(F)C2");
+  }
   SECTION("FragmentRemover") {
     auto m = "CCCC.Cl.[Na]"_smiles;
     REQUIRE(m);
