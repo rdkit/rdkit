@@ -17,7 +17,9 @@
 #include "MolSupplier.h"
 #include "FileParsers.h"
 
+#include <algorithm>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <string>
 
@@ -346,7 +348,6 @@ void SDMolSupplier::buildIndexTo(unsigned int targetIdx) {
     char *bufStart = &buffer[0];
     char *bufEnd = bufStart + OVERLAP + bytesRead;
     char *ptr = bufStart + 1;
-    bool needEOL = false;
 
     while (true) {
       constexpr char dollarSigns[]{"$$$$"};
@@ -355,19 +356,11 @@ void SDMolSupplier::buildIndexTo(unsigned int targetIdx) {
         break;
       }
       if (*(match - 1) == '\n') {  // ensure $$$$ is at start of line
-        char *nlPos = match + 4;
-        if (nlPos == bufEnd) {
-          // corner case, $$$$ is EXACTLY at the end of the buffer
-          //  we need the next char in the stream to be a "\n", this is resolved
-          //  below.
-          needEOL = true;
-        } else {
-          while (nlPos < bufEnd && *nlPos != '\n') {
-            ++nlPos;
-          }
-          if (nlPos < bufEnd) {
-            ++nlPos;
-          }
+        // the end of the $$$$ line may be in the next chunk (e.g. CRLF)
+        char *nlPos = std::find(match + 4, bufEnd, '\n');
+        const bool needEOL = (nlPos == bufEnd);
+        if (!needEOL) {
+          ++nlPos;
         }
 
         std::streampos posHold;
@@ -393,11 +386,14 @@ void SDMolSupplier::buildIndexTo(unsigned int targetIdx) {
             (nlPos >= bufEnd);
         if (!atTrueEOF) {
           if (needEOL) {
-            char c = dp_inStream->peek();
-            if (c == '\n') {
-              posHold = posHold + std::streamoff(1);
-              needEOL = false;
+            // finish the $$$$ line, then seek back to the chunk end
+            dp_inStream->ignore(std::numeric_limits<std::streamsize>::max(),
+                                '\n');
+            if (!dp_inStream->eof()) {
+              posHold = dp_inStream->tellg();
             }
+            dp_inStream->clear();
+            dp_inStream->seekg(chunkEndPos);
           }
           this->peekCheckForEnd(nlPos, bufEnd,
                                 posHold);  // the optimized peek version
