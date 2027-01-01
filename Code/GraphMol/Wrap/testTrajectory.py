@@ -503,6 +503,32 @@ class TestCase(unittest.TestCase):
     traj.AddConformersToMol(mol, 1)
     self.assertEqual(mol.GetNumConformers(), 2)
 
+  def testGithub10100(self):
+    mol = Chem.MolFromSmiles('C(F)(F)(F)F')
+    conf = Chem.Conformer(5)
+    r = 0.76
+    points = [(0., 0., 0.), (r, r, r), (r, -r, -r), (-r, r, -r), (-r, -r, r)]
+    for i, pt in enumerate(points):
+      conf.SetAtomPosition(i, pt)
+    mol.AddConformer(conf)
+
+    def buildForceField():
+      props = ChemicalForceFields.MMFFGetMoleculeProperties(mol, mmffVariant='MMFF94')
+      ff = ChemicalForceFields.MMFFGetMoleculeForceField(mol, props)
+      ff.Initialize()
+      return ff
+
+    warmField = buildForceField()
+    self.assertEqual(warmField.Minimize(forceTol=1e-8), 0)
+
+    field = buildForceField()
+    res, sv = field.MinimizeTrajectory(1)
+    self.assertEqual(res, 0)
+    traj = Trajectory(3, mol.GetNumAtoms(), sv)
+    self.assertEqual(len(traj), 1)
+    expectedEnergy = buildForceField().CalcEnergy()
+    self.assertAlmostEqual(traj.GetSnapshot(0).GetEnergy(), expectedEnergy, places=5)
+
 
 if __name__ == '__main__':
   print("Testing Trajectory wrapper")
