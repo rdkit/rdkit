@@ -9,6 +9,8 @@
 //
 #include "ProximityBonds.h"
 #include <algorithm>
+#include <bit>
+#include <vector>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/RWMol.h>
 #include <GraphMol/MonomerInfo.h>
@@ -156,17 +158,20 @@ for (int j=0; j<count; j++) {
 }
 */
 
-constexpr int HASHSIZE = 1024;
-constexpr int HASHMASK = 1023;
+constexpr unsigned int MINHASHSIZE = 1024;
 constexpr int HASHX = 571;
 constexpr int HASHY = 127;
 constexpr int HASHZ = 3;
 
 static void ConnectTheDots_Large(RWMol *mol, unsigned int flags) {
-  int HashTable[HASHSIZE];
-  memset(HashTable, -1, sizeof(HashTable));
-
   unsigned int count = mol->getNumAtoms();
+  // The size of the table needs to scale with the number of atoms, otherwise we
+  // end up going through a lot of atoms which are nowhere near each other.
+  // This is always a power of two.
+  const unsigned int hashSize = std::bit_ceil(std::max(count, MINHASHSIZE));
+  const unsigned int hashMask = hashSize - 1;
+  std::vector<int> HashTable(hashSize, -1);
+
   auto *tmp = (ProximityEntry *)malloc(count * sizeof(ProximityEntry));
   CHECK_INVARIANT(tmp, "bad allocation");
   PeriodicTable *table = PeriodicTable::getTable();
@@ -191,7 +196,7 @@ static void ConnectTheDots_Large(RWMol *mol, unsigned int flags) {
       for (int dy = -HASHY; dy <= HASHY; dy += HASHY) {
         for (int dz = -HASHZ; dz <= HASHZ; dz += HASHZ) {
           int probe = hash + dx + dy + dz;
-          int list = HashTable[probe & HASHMASK];
+          int list = HashTable[probe & hashMask];
           while (list != -1) {
             ProximityEntry *tmpj = &tmp[list];
             if (tmpj->hash == probe && IsBonded(tmpi, tmpj, flags) &&
@@ -204,7 +209,7 @@ static void ConnectTheDots_Large(RWMol *mol, unsigned int flags) {
         }
       }
     }
-    int list = hash & HASHMASK;
+    const unsigned int list = hash & hashMask;
     tmpi->next = HashTable[list];
     HashTable[list] = i;
     tmpi->hash = hash;

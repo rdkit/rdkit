@@ -7433,3 +7433,43 @@ TEST_CASE(
     CHECK(bond->getBondDir() == Bond::BondDir::NONE);
   }
 }
+
+TEST_CASE("legacy CIP ranks") {
+  SECTION("ties, symmetry, and multiple fragments") {
+    const std::vector<std::pair<std::string, UINT_VECT>> data{
+        {"CCCCCCCCC", {0, 1, 2, 3, 4, 3, 2, 1, 0}},
+        {"O.O.O.CC(C)CO.O", {3, 3, 3, 0, 1, 0, 2, 4, 3}},
+        {"C1CC1C(=O)N[C@@H](C)C(=O)N[C@@H](C)C(=O)O",
+         {2, 2, 3, 6, 12, 9, 4, 0, 7, 13, 10, 5, 1, 8, 14, 11}},
+        {"CP(=O)(O)OC.c1ccccc1C=C",
+         {7, 11, 8, 9, 10, 6, 4, 2, 1, 2, 4, 5, 3, 0}},
+    };
+    for (const auto &[smiles, expected] : data) {
+      INFO(smiles);
+      auto mol = v2::SmilesParse::MolFromSmiles(smiles);
+      REQUIRE(mol);
+      UINT_VECT ranks;
+      Chirality::assignAtomCIPRanks(*mol, ranks);
+      CHECK(ranks == expected);
+    }
+  }
+  SECTION("long chains") {
+    // the information about the ends needs to make it all the way to the middle
+    const unsigned int halfLength = 500;
+    auto mol =
+        v2::SmilesParse::MolFromSmiles(std::string(2 * halfLength + 1, 'C'));
+    REQUIRE(mol);
+    UINT_VECT ranks;
+    Chirality::assignAtomCIPRanks(*mol, ranks);
+    for (unsigned int i = 0; i <= halfLength; ++i) {
+      REQUIRE(ranks[i] == i);
+      REQUIRE(ranks[2 * halfLength - i] == i);
+    }
+  }
+  SECTION("no atoms") {
+    ROMol mol;
+    UINT_VECT ranks;
+    Chirality::assignAtomCIPRanks(mol, ranks);
+    CHECK(ranks.empty());
+  }
+}
