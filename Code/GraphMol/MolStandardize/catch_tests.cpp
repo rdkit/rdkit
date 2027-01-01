@@ -58,6 +58,17 @@ TEST_CASE("SKIP_IF_ALL_MATCH") {
 }
 
 TEST_CASE("symmetry in the uncharger", "[uncharger]") {
+  SECTION("atom maps do not choose which site remains charged") {
+    MolStandardize::Uncharger uncharger;
+    auto pos = "F[B-](F)(F)F.[NH3+:1]CC=C[NH3+:2]"_smiles;
+    auto neg = "C[N+](C)(C)CC(C(=O)[O-:1])CC(=O)[O-:2]"_smiles;
+    REQUIRE(pos);
+    REQUIRE(neg);
+    uncharger.unchargeInPlace(*pos);
+    uncharger.unchargeInPlace(*neg);
+    CHECK(pos->getAtomWithIdx(9)->getFormalCharge() == 1);
+    CHECK(neg->getAtomWithIdx(8)->getFormalCharge() == -1);
+  }
   SECTION("case 1") {
     auto m = "C[N+](C)(C)CC(C(=O)[O-])CC(=O)[O-]"_smiles;
     REQUIRE(m);
@@ -306,6 +317,10 @@ TEST_CASE(
     CHECK(outm->getAtomWithIdx(5)->getFormalCharge() == 0);
     CHECK(outm->getAtomWithIdx(9)->getFormalCharge() == 1);
     CHECK(MolToSmiles(*outm) == "F[B-](F)(F)F.NCC=C[NH3+]");
+    auto reversed = "F[B-](F)(F)F.[NH3+]C=CC[NH3+]"_smiles;
+    REQUIRE(reversed);
+    uncharger.unchargeInPlace(*reversed);
+    CHECK(MolToSmiles(*reversed) == MolToSmiles(*outm));
   }
   SECTION("make sure we don't go too far") {
     v2::SmilesParse::SmilesParserParams ps;
