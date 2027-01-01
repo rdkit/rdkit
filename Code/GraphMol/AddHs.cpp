@@ -846,8 +846,9 @@ void molRemoveH(RWMol &mol, unsigned int idx, bool updateExplicitCount,
         }
       }
       if (!foundADir && oBond != nullptr) {
-        bool flipIt = (oBond->getBeginAtom() == heavyAtom) &&
-                      (bond->getBeginAtom() == heavyAtom);
+        // Invert when both bonds point towards or both point away from the atom.
+        const bool flipIt = (oBond->getBeginAtom() == heavyAtom) ==
+                            (bond->getBeginAtom() == heavyAtom);
         if (flipIt) {
           oBond->setBondDir(bond->getBondDir() == Bond::ENDDOWNRIGHT
                                 ? Bond::ENDUPRIGHT
