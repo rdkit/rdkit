@@ -1,3 +1,163 @@
+# Release_2026.09.4
+(Changes relative to Release_2026.09.3)
+
+## Acknowledgements
+(Note: I'm no longer attempting to manually curate names. If you would like to
+see your contribution acknowledged with your name, please set your name in
+GitHub)
+
+alex almond, Chris Von Bargen, Kevin Boyd, Katharina Buchthal, David Cosgrove,
+Lukas Geiger, Tad Hurst, Vladimir Iglovikov, Zarko Ivkovic, JOEL JOSEPH KB, Huw
+Jones, Steven Kearnes, Brian Kelley, Maksim Kleshchenok, Marc Thierry Lehner,
+Ryan V Mathew, Dan Nealschneider, Axel Pahl, Emily Rhodes, Ricardo Rodriguez,
+Feng Ruohang, Samiha Sharlin, Wonseok Shin, Yuri Victorovich, Raidh Shaaz
+Waleed, Andrew Wang, Benjamin Xie, Hrishikesh Yadav, Andrey Zubkov,
+aleksveselinovic-chem, dehaenw, jiaodu1307, pinjun99, Shamuddin, XIOQIGE,
+yukisoya, zul5050, 
+
+## New Features and Enhancements:
+  - MolFromMacroMol
+ (github pull #9489 from emilyrrhodes)
+  - Make 2D atom ordering neighbor-aware
+ (github pull #9639 from d-b-w)
+  - Dash tree
+ (github pull #9795 from MTLehner)
+  - Enable divide by zero checks in UBSAN
+ (github pull #9902 from scal444)
+  - Refactor the code to find bridgehead atoms
+ (github pull #9915 from greglandrum)
+  - Joint rings - CXSMARTS extension
+ (github pull #9916 from kabu00002)
+  - Optimize removeHs, batch edit, and SGroup editing
+ (github pull #9920 from i-tub)
+  - MACCS keys: skip substructure searches whose result is already known
+ (github issue #9972 from ternaus)
+  - Support additional point densities for DCLV
+ (github pull #9995 from greglandrum)
+  - Improve SMILES sanitization by avoiding expensive steps where not needed.
+ (github pull #10003 from scal444)
+  - Use boost::small_vector in some smiles parsing/sanitization hotspots
+ (github pull #10004 from scal444)
+   - Support mrv and cdxml in minimallib
+ (github pull #10020 from greglandrum)
+  - electrostatic potential calculation
+ (github pull #10027 from greglandrum)
+  - optimization of MolToMrvBlock with superatoms
+ (github pull #10039 from tadhurst-cdd)
+
+## Documentation:
+  - Document RDKit contributor conventions with maintainer discussion references
+ (github pull #9614 from d-b-w)
+  - XyzParent functions are missing in the rdMolStandardize Python documentation
+ (github issue #9651 from apahl)
+  - Document SMARTS parsing for cartridge substructure counts
+ (github pull #9951 from raidwaleed)
+  - Fix typo in README.md
+ (github pull #9986 from RyanVarghese14)
+  - improve ring-finding docs
+ (github pull #10025 from greglandrum)
+  - Update PR template to clarify submission guidelines
+ (github pull #10088 from greglandrum)
+
+## Bug Fixes:
+  - Unexpected behavior for Morgan FP: C and 13C are treated identically
+ (github issue #7195 from dehaenw)
+  - Unexpected behavior of pattern matching with useChirality=True and recursive SMARTS
+ (github issue #9247 from jasondbiggs)
+  - Fix overflow with too many Morgan feature patterns
+ (github pull #9615 from skearnes)
+  - Treat wiggly bonds as first-class wedging information
+ (github pull #9637 from cdvonbargen)
+  - Clean up some log usage which was setting global state.
+ (github pull #9828 from scal444)
+  - MultithreadedSDMolSupplier can stop iterating before it has returned every molecule
+ (github issue #9842 from gratus907)
+  - CleanupChirality removes sulfonium stereochemistry accepted by FindPotentialStereo
+ (github issue #9848 from zarkoivkovicc)
+  - Honor wedgeBonds when drawing molecules as SVG
+ (github pull #9865 from jiaodu1307)
+  - Accept integral numeric coordinates in MolInterchange JSON
+ (github pull #9867 from jiaodu1307)
+  - Use current neighbor ranks for ring stereo canonicalization
+ (github pull #9877 from lgeiger)
+  - ErG fingerprint changes after GetDistanceMatrix on the same molecule (stale cached distance matrix in the reduced graph)
+ (github issue #9886 from aleksveselinovic-chem)
+  - Use the selected atoms for all conformer RMS matrix distances
+ (github pull #9893 from jiaodu1307)
+  - MolToPDBBlock segfaults on atoms with an AtomMonomerInfo tagged PDBRESIDUE
+ (github issue #9900 from scal444)
+  - MultithreadedSmilesMolSupplier names every molecule 4294967295 when nameColumn=-1
+ (github issue #9904 from scal444)
+  - Marvin parser gives absolute stereo groups a read ID of 4294967295
+ (github issue #9905 from scal444)
+  - RDGeneral requests Better Enums even when enum.h is already present
+ (github issue #9926 from Vonng)
+  - Fix link node atom indices in CXSMILES output
+ (github pull #9937 from yukisoya)
+  - Prevent overflow in synthon space searches
+ (github pull #9939 from d-b-w)
+  - Fix nanobind EmbedParameters base conversions
+ (github pull #9940 from scal444)
+  - Fix QueryAtom and QueryBond special members
+ (github pull #9941 from skearnes)
+  - Fix Atom and Bond copy and move members
+ (github pull #9942 from skearnes)
+  - Add pickle constructors to RWMol
+ (github pull #9943 from skearnes)
+  - Fix getConformer's error message and getAdjacencyMatrix's fill and cache
+ (github pull #9945 from skearnes)
+  - Make ControlCHandler safe to nest and to use from several threads
+ (github pull #9947 from skearnes)
+  - Reject a Boost stream that cannot read
+ (github pull #9954 from skearnes)
+  - GaussianShape overlay with SHAPE_PLUS_COLOR can give NaN for transformation
+ (github issue #9955 from DavidACosgrove)
+  - CalcAUTOCORR2D with CustomAtomProperty: Geary values are wrong and depend on the atom order; NaN for a constant property
+ (github issue #9959 from gulldan)
+  - GaussianShape::ShapeInput contructor doesn't initialise shape extremes
+ (github issue #9963 from DavidACosgrove)
+  - StereoisomerEnumerator may return mols with incorrect wedge/dash bonds
+ (github issue #9964 from ricrogz)
+  - Check the radii length in calcSASA and DoubleCubicLatticeVolume
+ (github pull #9968 from skearnes)
+  - Keep SmilesMolSupplier iterable after length()
+ (github pull #9969 from skearnes)
+  - Share one generator factory in the default fingerprint functions and fix the getFP leak
+ (github pull #9970 from skearnes)
+  - MolPickler: data race on static ignoreProps in pickleAtomProperties()
+ (github issue #9974 from aw632)
+  - Fix SaveXlsxFromFrame crash on NaN/Inf float values
+ (github pull #9981 from pinjun99)
+  - Draw Stereo Group Labels Using the Group's WriteId
+ (github issue #9982 from hdj-elixirsoftware)
+  - Fix use-after-free in nanobind molecule sequence iterators
+ (github pull #9984 from lgeiger)
+  - Make nanobind `rdChemReactions.SanitizeFlags` enums integer-compatible
+ (github pull #9985 from lgeiger)
+  - Avoid integer overflow in Butina Euclidean distances
+ (github pull #10002 from JOEL-JOSEPH-KB)
+  - RegistrationHash.GetMolLayers raises IndexError on a data SGroup with a FIELDNAME but no FIELDDATA
+ (github issue #10006 from hdj-elixirsoftware)
+  - escape property names in IPythonConsole._toHTML
+ (github pull #10009 from zul5050)
+  - Fix 3D axis flipping and ChemDraw Point<->Angstrom conversion
+ (github pull #10011 from bp-kelley)
+  - Add cxsmiles/smarts testing in GeneralizedWrapper
+ (github pull #10021 from bp-kelley)
+  - fix a leak in testEnumerateStereoisomers
+ (github pull #10024 from greglandrum)
+  - Keep the reaction alive while its Python templates are in use
+ (github pull #10030 from benjaminxie1)
+  - V2000 mol blocks silently cut atom map numbers and isotopes above 999
+ (github issue #10031 from benjaminxie1)
+  - MolsToGridImage() fails for an empty list of molecules
+ (github issue #10040 from benjaminxie1)
+  - Keep Catch2 assertions out of worker threads in fileParsersIterTest
+ (github pull #10042 from aelde)
+  - fix a bit of ub in BitOps.cpp
+ (github pull #10072 from greglandrum)
+
+
 # Release_2026.09.3
 (Changes relative to Release_2026.09.2)
 
