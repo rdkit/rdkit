@@ -19,7 +19,6 @@
 #include <boost/format.hpp>
 #include <RDGeneral/BoostEndInclude.h>
 #include "FileParsers.h"
-#include <optional>
 #include <string_view>
 
 namespace RDKit {
@@ -65,15 +64,6 @@ RDKIT_FILEPARSERS_EXPORT unsigned int toUnsigned(std::string_view input,
                                                  bool acceptSpaces = true);
 RDKIT_FILEPARSERS_EXPORT double toDouble(const std::string_view input,
                                          bool acceptSpaces = true);
-//! fast conversion for simple numbers like -12.345
-/*!
-  The results are identical to those from strtod(), but this does not depend on
-  the locale and never reads past the end of the input.
-
-  returns std::nullopt for anything else: exponents, more than 15 digits, etc.
-*/
-RDKIT_FILEPARSERS_EXPORT std::optional<double> simpleToDouble(
-    std::string_view input, bool acceptSpaces = true);
 
 // gets a V3000 CTAB for a molecule
 RDKIT_FILEPARSERS_EXPORT std::string getV3000CTAB(

@@ -29,10 +29,7 @@
 #include <GraphMol/QueryOps.h>
 #include <GraphMol/Chirality.h>
 
-#include <array>
-#include <cstdint>
 #include <fstream>
-#include <optional>
 #include <RDGeneral/FileParseException.h>
 #include <RDGeneral/BadFileException.h>
 #include <RDGeneral/LocaleSwitcher.h>
@@ -124,60 +121,6 @@ unsigned int toUnsigned(const std::string_view input, bool acceptSpaces) {
 unsigned int toUnsigned(const std::string &input, bool acceptSpaces) {
   return toUnsigned(std::string_view(input.c_str()), acceptSpaces);
 }
-// This covers almost everything we see in files.
-// The results are the same as those from strtod(): integers with up to 15
-// digits and the powers of ten in the table can be represented exactly, so
-// there is only a single, correctly rounded, operation.
-std::optional<double> simpleToDouble(std::string_view input,
-                                     bool acceptSpaces) {
-  static constexpr std::array<double, 16> powersOfTen{
-      1e0, 1e1, 1e2,  1e3,  1e4,  1e5,  1e6,  1e7,
-      1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15};
-  constexpr unsigned int maxDigits = 15;
-  size_t pos = 0;
-  if (acceptSpaces) {
-    while (pos < input.size() && input[pos] == ' ') {
-      ++pos;
-    }
-  }
-  bool isNegative = false;
-  if (pos < input.size() && (input[pos] == '-' || input[pos] == '+')) {
-    isNegative = input[pos] == '-';
-    ++pos;
-  }
-  std::int64_t value = 0;
-  unsigned int numDigits = 0;
-  unsigned int numDecimals = 0;
-  bool seenPoint = false;
-  for (; pos < input.size(); ++pos) {
-    const char c = input[pos];
-    if (c >= '0' && c <= '9') {
-      if (++numDigits > maxDigits) {
-        return std::nullopt;
-      }
-      value = 10 * value + (c - '0');
-      numDecimals += seenPoint;
-    } else if (c == '.' && !seenPoint) {
-      seenPoint = true;
-    } else {
-      break;
-    }
-  }
-  if (!numDigits) {
-    return std::nullopt;
-  }
-  if (acceptSpaces) {
-    while (pos < input.size() && input[pos] == ' ') {
-      ++pos;
-    }
-  }
-  if (pos != input.size()) {
-    return std::nullopt;
-  }
-  const double res = static_cast<double>(value) / powersOfTen[numDecimals];
-  return isNegative ? -res : res;
-}
-
 double toDouble(const std::string_view input, bool acceptSpaces) {
   // sanity check on the input since strtol doesn't do it for us:
   const char *txt = input.data();
@@ -190,9 +133,6 @@ double toDouble(const std::string_view input, bool acceptSpaces) {
       throw boost::bad_lexical_cast();
     }
   }
-  // NOTE: this can read past the end of the view, which makes a difference for
-  // mol files with coordinates which are too wide for their columns. That's why
-  // we don't use simpleToDouble() here.
   // unfortunately from_chars() with doubles didn't work on g++ until v11.1
   // and the status with clang is hard to figure out... we remain old-school
   // remove leading spaces
@@ -200,9 +140,6 @@ double toDouble(const std::string_view input, bool acceptSpaces) {
   return res;
 }
 double toDouble(const std::string &input, bool acceptSpaces) {
-  if (auto res = simpleToDouble(input, acceptSpaces)) {
-    return *res;
-  }
   return toDouble(std::string_view(input.c_str()), acceptSpaces);
 }
 std::string getV3000Line(std::istream *inStream, unsigned int &line) {

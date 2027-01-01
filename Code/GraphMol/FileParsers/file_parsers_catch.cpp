@@ -22,7 +22,6 @@
 #include <GraphMol/MolPickler.h>
 #include <GraphMol/Chirality.h>
 #include <GraphMol/FileParsers/FileParsers.h>
-#include <GraphMol/FileParsers/FileParserUtils.h>
 #include <GraphMol/FileParsers/MolSupplier.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
@@ -8205,46 +8204,14 @@ TEST_CASE("Github #10031: atom map numbers and isotopes above 999") {
   CHECK(m2->getAtomWithIdx(0)->getIsotope() == 999);
 }
 
-TEST_CASE("simpleToDouble") {
-  using FileParserUtils::simpleToDouble;
-  using FileParserUtils::toDouble;
-  SECTION("same results as strtod()") {
-    for (const std::string text :
-         {"0", "-0.000", "1", "+1.5", "-12.345", ".5", "-.5", "5.", "0.1",
-          "  12.3400  ", "-15355.5894", "9999.999", "0.00000000000001",
-          "123456789012345", "1234567.89012345", "0.30000000000000"}) {
-      INFO(text);
-      auto val = simpleToDouble(text);
-      REQUIRE(val);
-      const auto expected = std::strtod(text.c_str(), nullptr);
-      CHECK(*val == expected);
-      CHECK(std::signbit(*val) == std::signbit(expected));
-      CHECK(toDouble(text) == expected);
-    }
-  }
-  SECTION("not handled") {
-    for (const std::string text :
-         {"", " ", ".", "-", "1e5", "1.2.3", "1-2", "--1", "1 2", "1,5", "nan",
-          "1234567890123456", "0.1234567890123456"}) {
-      INFO(text);
-      CHECK(!simpleToDouble(text));
-    }
-    CHECK(!simpleToDouble(" 1.0", false));
-    CHECK(toDouble(std::string("0.1234567890123456")) == 0.1234567890123456);
-  }
-  SECTION("stays within the view") {
-    const std::string_view text = "1.2345678";
-    CHECK(simpleToDouble(text.substr(0, 4)) == 1.23);
-  }
-  SECTION("coordinates which are too wide for their columns") {
-    const std::string molblock = R"CTAB(
+TEST_CASE("mol file coordinates which are too wide for their columns") {
+  const std::string molblock = R"CTAB(
      RDKit          3D
 
   1  0  0  0  0  0  0  0  0  0999 V2000
    -1.1945   -2.2790-15355.5894 F   0  0  0  0  0  0  0  0  0  0  0  0
 M  END)CTAB";
-    auto m = v2::FileParsers::MolFromMolBlock(molblock);
-    REQUIRE(m);
-    CHECK(m->getConformer().getAtomPos(0).z == -15355.5894);
-  }
+  auto m = v2::FileParsers::MolFromMolBlock(molblock);
+  REQUIRE(m);
+  CHECK(m->getConformer().getAtomPos(0).z == -15355.5894);
 }
