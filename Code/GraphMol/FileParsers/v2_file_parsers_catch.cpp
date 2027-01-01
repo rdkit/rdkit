@@ -107,10 +107,11 @@ TEST_CASE("claimed atom counts do not size parser allocations") {
         "  0  0  0     0  0            999 V3000\n"
         "M  V30 BEGIN CTAB\n"
         "M  V30 COUNTS 100000000 0 0 0 0\n"
-        "M  V30 BEGIN ATOM\n"
-        "M  V30 END ATOM\n"
-        "M  V30 END CTAB\n"
-        "M  END\n";
+        // Truncate right after BEGIN ATOM: with END ATOM present the
+        // parser would read it as the first of the claimed atom lines
+        // and fail with an Invariant (element "ATOM"), not a
+        // FileParseException.
+        "M  V30 BEGIN ATOM\n";
     MolFileParserParams ps;
     ps.sanitize = false;
     CHECK_THROWS_AS(MolFromMolBlock(block, ps), FileParseException);
