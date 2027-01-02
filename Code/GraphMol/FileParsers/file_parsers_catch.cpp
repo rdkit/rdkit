@@ -8215,3 +8215,58 @@ M  END)CTAB";
   REQUIRE(m);
   CHECK(m->getConformer().getAtomPos(0).z == -15355.5894);
 }
+
+TEST_CASE("numbers in PDB files") {
+  auto parse = [](const std::string &x, const std::string &y,
+                  const std::string &z, const std::string &occupancy,
+                  const std::string &tempFactor) {
+    REQUIRE(x.size() == 8);
+    REQUIRE(y.size() == 8);
+    REQUIRE(z.size() == 8);
+    REQUIRE(occupancy.size() == 6);
+    REQUIRE(tempFactor.size() == 6);
+    auto m = v2::FileParsers::MolFromPDBBlock("HETATM    1  O   HOH A   1    " +
+                                              x + y + z + occupancy +
+                                              tempFactor + "           O  \n");
+    REQUIRE(m);
+    REQUIRE(m->getNumAtoms() == 1);
+    return m;
+  };
+  SECTION("same results as strtod()") {
+    for (const std::string text :
+         {"  12.345", " -12.345", "-999.999", "9999.999", "   0.000",
+          "  -0.000", "  +1.500", "      .5", "     -.5", "      5.",
+          "      42", "1.5     ", "  1.50  ", ".1234567", "12345678"}) {
+      INFO(text);
+      const auto expected = std::strtod(text.c_str(), nullptr);
+      // there are no spaces between the fields if the numbers are wide enough
+      auto m = parse(text, text, text, "  1.00", " 20.00");
+      const auto &pos = m->getConformer().getAtomPos(0);
+      CHECK(pos.x == expected);
+      CHECK(pos.y == expected);
+      CHECK(pos.z == expected);
+      CHECK(std::signbit(pos.x) == std::signbit(expected));
+    }
+  }
+  SECTION("occupancy and temperature factor") {
+    auto m = parse("   1.000", "   2.000", "   3.000", "  0.35", "123.45");
+    auto info = static_cast<const AtomPDBResidueInfo *>(
+        m->getAtomWithIdx(0)->getMonomerInfo());
+    REQUIRE(info);
+    CHECK(info->getOccupancy() == 0.35);
+    CHECK(info->getTempFactor() == 123.45);
+  }
+  SECTION("fields which are not simple numbers") {
+    auto m = parse("        ", "   1.2.3", "   1 2  ", "  1.00", " 20.00");
+    const auto &pos = m->getConformer().getAtomPos(0);
+    CHECK(pos.x == 0.0);
+    CHECK(pos.y == 1.2);
+    CHECK(pos.z == 1.0);
+    CHECK_THROWS_AS(
+        parse("   1.0e1", "   2.000", "   3.000", "  1.00", " 20.00"),
+        FileParseException);
+    CHECK_THROWS_AS(
+        parse("     nan", "   2.000", "   3.000", "  1.00", " 20.00"),
+        FileParseException);
+  }
+}

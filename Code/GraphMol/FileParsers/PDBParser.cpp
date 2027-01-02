@@ -7,9 +7,13 @@
 //  which is included in the file license.txt, found at the root
 //  of the RDKit source tree.
 //
+#include <array>
+#include <cstdint>
 #include <cstring>
 #include <cstdio>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <fstream>
 #include <RDGeneral/BoostStartInclude.h>
 #include <boost/lexical_cast.hpp>
@@ -32,6 +36,67 @@ namespace RDKit {
 namespace {
 
 constexpr int BCNAM(char A, char B, char C) { return (A << 16) | (B << 8) | C; }
+
+// Fast conversion for simple numbers like -12.345, which covers almost
+// everything we see in PDB files. Leading and trailing spaces are ignored.
+// Returns std::nullopt for anything else: exponents, more than 15 digits, etc.
+//
+// The results are the same as those from strtod(): integers with up to 15
+// digits and the powers of ten in the table can be represented exactly, so
+// there is only a single, correctly rounded, operation.
+std::optional<double> simpleToDouble(std::string_view input) {
+  static constexpr std::array<double, 16> powersOfTen{
+      1e0, 1e1, 1e2,  1e3,  1e4,  1e5,  1e6,  1e7,
+      1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15};
+  constexpr unsigned int maxDigits = 15;
+  size_t pos = 0;
+  while (pos < input.size() && input[pos] == ' ') {
+    ++pos;
+  }
+  bool isNegative = false;
+  if (pos < input.size() && (input[pos] == '-' || input[pos] == '+')) {
+    isNegative = input[pos] == '-';
+    ++pos;
+  }
+  std::int64_t value = 0;
+  unsigned int numDigits = 0;
+  unsigned int numDecimals = 0;
+  bool seenPoint = false;
+  for (; pos < input.size(); ++pos) {
+    const char c = input[pos];
+    if (c >= '0' && c <= '9') {
+      if (++numDigits > maxDigits) {
+        return std::nullopt;
+      }
+      value = 10 * value + (c - '0');
+      numDecimals += seenPoint;
+    } else if (c == '.' && !seenPoint) {
+      seenPoint = true;
+    } else {
+      break;
+    }
+  }
+  if (!numDigits) {
+    return std::nullopt;
+  }
+  while (pos < input.size() && input[pos] == ' ') {
+    ++pos;
+  }
+  if (pos != input.size()) {
+    return std::nullopt;
+  }
+  const double res = static_cast<double>(value) / powersOfTen[numDecimals];
+  return isNegative ? -res : res;
+}
+
+// throws boost::bad_lexical_cast if the field can't be a number
+double PDBFieldToDouble(std::string_view field) {
+  if (auto res = simpleToDouble(field)) {
+    return *res;
+  }
+  // toDouble() can read past the end of a string_view, so make a copy
+  return FileParserUtils::toDouble(std::string(field));
+}
 
 Atom *PDBAtomFromSymbol(const char *symb) {
   PRECONDITION(symb, "bad char ptr");
@@ -171,12 +236,12 @@ void PDBAtomLine(RWMol *mol, const char *ptr, unsigned int len,
   if (len >= 38) {
     RDGeom::Point3D pos;
     try {
-      pos.x = FileParserUtils::toDouble(std::string(ptr + 30, 8));
+      pos.x = PDBFieldToDouble(std::string_view(ptr + 30, 8));
       if (len >= 46) {
-        pos.y = FileParserUtils::toDouble(std::string(ptr + 38, 8));
+        pos.y = PDBFieldToDouble(std::string_view(ptr + 38, 8));
       }
       if (len >= 54) {
-        pos.z = FileParserUtils::toDouble(std::string(ptr + 46, 8));
+        pos.z = PDBFieldToDouble(std::string_view(ptr + 46, 8));
       }
     } catch (boost::bad_lexical_cast &) {
       std::ostringstream errout;
@@ -285,7 +350,7 @@ void PDBAtomLine(RWMol *mol, const char *ptr, unsigned int len,
   double occup = 1.0;
   if (len >= 60) {
     try {
-      occup = FileParserUtils::toDouble(std::string(ptr + 54, 6));
+      occup = PDBFieldToDouble(std::string_view(ptr + 54, 6));
     } catch (boost::bad_lexical_cast &) {
       std::ostringstream errout;
       errout << "Problem with occupancy for PDB atom #" << serialno;
@@ -297,7 +362,7 @@ void PDBAtomLine(RWMol *mol, const char *ptr, unsigned int len,
   double bfactor = 0.0;
   if (len >= 66) {
     try {
-      bfactor = FileParserUtils::toDouble(std::string(ptr + 60, 6));
+      bfactor = PDBFieldToDouble(std::string_view(ptr + 60, 6));
     } catch (boost::bad_lexical_cast &) {
       std::ostringstream errout;
       errout << "Problem with temperature factor for PDB atom #" << serialno;
@@ -445,12 +510,12 @@ void PDBConformerLine(RWMol *mol, const char *ptr, unsigned int len,
   if (len >= 38) {
     RDGeom::Point3D pos;
     try {
-      pos.x = FileParserUtils::toDouble(std::string(ptr + 30, 8));
+      pos.x = PDBFieldToDouble(std::string_view(ptr + 30, 8));
       if (len >= 46) {
-        pos.y = FileParserUtils::toDouble(std::string(ptr + 38, 8));
+        pos.y = PDBFieldToDouble(std::string_view(ptr + 38, 8));
       }
       if (len >= 54) {
-        pos.z = FileParserUtils::toDouble(std::string(ptr + 46, 8));
+        pos.z = PDBFieldToDouble(std::string_view(ptr + 46, 8));
       }
     } catch (boost::bad_lexical_cast &) {
       std::ostringstream errout;
