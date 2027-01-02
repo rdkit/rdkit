@@ -17,8 +17,10 @@
   ((year * 1000) + (month * 10) + (rev))
 
 /* RDKIT_VERSION is (year*1000) + (month*10) + (rev) */
+// clang-format off
 #define RDKIT_VERSION \
-  RDKIT_VERSION_CHECK(@RDKit_Year @, @RDKit_intMonth @, @RDKit_Revision @)
+  RDKIT_VERSION_CHECK(@RDKit_Year@, @RDKit_intMonth@, @RDKit_Revision@)
+// clang-format on
 
 namespace RDKit {
 RDKIT_RDGENERAL_EXPORT extern const char* rdkitVersion;
