@@ -31,6 +31,11 @@ Co5mos, İlker YILMAZ
   average atomic weight (e.g. 13C, 11C, 15N, 18F) are no longer collapsed onto
   the unlabeled atom, so Morgan fingerprint bit IDs for isotope-labeled
   molecules may change. Unlabeled molecules are unaffected (#7195).
+- `MurckoScaffold.MakeScaffoldGeneric()` now clears radical electrons along
+  with the other atomic properties it already removes. Results change for
+  molecules with radicals in the scaffold: `[N]1CCCC1` now gives `C1CCCC1`
+  instead of `[CH]1CCCC1`, matching the scaffold of the closed-shell analog
+  (#10066).
 
 ## Code removed in this release:
 

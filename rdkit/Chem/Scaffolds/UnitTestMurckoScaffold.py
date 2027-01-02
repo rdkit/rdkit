@@ -75,6 +75,14 @@ class TestCase(unittest.TestCase):
     # Examples from github issue 6855
     self.assertEqual(testSmiles('[235U]1CC1'), 'C1CC1')
 
+    # Examples from github issue 10066: radical electrons are cleared, so
+    # these match the closed-shell scaffolds they are paired with
+    self.assertEqual(testSmiles('N1CCCC1'), 'C1CCCC1')
+    self.assertEqual(testSmiles('[N]1CCCC1'), 'C1CCCC1')
+    self.assertEqual(testSmiles('Oc1ccccc1'), 'CC1CCCCC1')
+    self.assertEqual(testSmiles('[O]c1ccccc1'), 'CC1CCCCC1')
+    self.assertEqual(testSmiles('O=[Se](=O)c1ccccc1'), 'CC(C)C1CCCCC1')
+
   testMolecules = [
     _TestMolecule('CC1CCC1', 'C1CCC1'),
     _TestMolecule('NCNCC2CC2C1CC1O', 'C1CC1C1CC1'),
