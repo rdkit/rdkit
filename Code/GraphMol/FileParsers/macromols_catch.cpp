@@ -245,6 +245,11 @@ TEST_CASE("scsiTests", "scsiTests") {
         ScsiMolTest::ScsiTest("wobblePairs.mol", true,
                               SCSRBaseHbondOptions::UseSapAll, 169, 196, 26,
                               165, 192, 22),
+        // one base of each pair declares six Ch attachment points, the other
+        // declares one: the two site lists must not be paired up
+        ScsiMolTest::ScsiTest("hbondSapCountMismatch.mol", true,
+                              SCSRBaseHbondOptions::UseSapAll, 169, 193, 26,
+                              165, 189, 22),
         ScsiMolTest::ScsiTest("KellanRNA.mol", true,
                               SCSRBaseHbondOptions::UseSapAll, 299, 353, 44,
                               295, 349, 40),

@@ -17,6 +17,8 @@
 #include <RDGeneral/FileParseException.h>
 #include <RDGeneral/BadFileException.h>
 
+#include <algorithm>
+
 using namespace RDKit::SGroupParsing;
 
 namespace RDKit {
@@ -626,7 +628,10 @@ class MolFromSCSRMolConverter {
                 const unsigned int mainEndAtomIdx,
                 const std::vector<HydrogenBondConnection> &beginAtoms,
                 const std::vector<HydrogenBondConnection> &endAtoms) {
-    for (unsigned int i = 0; i < beginAtoms.size(); i++) {
+    // the sites are paired up element by element, so stop at the end of the
+    // shorter list
+    const auto nBonds = std::min(beginAtoms.size(), endAtoms.size());
+    for (unsigned int i = 0; i < nBonds; i++) {
       addBond(bondType,
               originAtomMap[OriginAtomDef(mainBeginAtomIdx,
                                           beginAtoms[i].d_templateAtomIdx)],
@@ -814,8 +819,10 @@ class MolFromSCSRMolConverter {
           return;
         }
       }
-    } else if (beginHatomConnections.size() * endHatomConnections.size() ==
-               6) /* one is 2 and one is 3*/ {
+    } else if ((beginHatomConnections.size() == 2 &&
+                endHatomConnections.size() == 3) ||
+               (beginHatomConnections.size() == 3 &&
+                endHatomConnections.size() == 2)) {
       if (endHatomConnections.size() == 2) {
         // make sure the first set has two atoms, and the second has 3
         std::swap(beginHatomConnections, endHatomConnections);
