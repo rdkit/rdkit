@@ -36,6 +36,7 @@ unsigned int Compute2DCoords(RDKit::ROMol &mol, bool canonOrient,
                              bool permuteDeg4Nodes = false,
                              double bondLength = -1.0, bool forceRDKit = false,
                              bool useRingTemplates = false,
+                             bool useDeNovoMacrocycleGeneration = false,
                              bool usePathAngleExpansion = true) {
   RDGeom::INT_POINT2D_MAP cMap;
   cMap.clear();
@@ -62,10 +63,10 @@ unsigned int Compute2DCoords(RDKit::ROMol &mol, bool canonOrient,
       .permuteDeg4Nodes = permuteDeg4Nodes,
       .forceRDKit = forceRDKit,
       .useRingTemplates = useRingTemplates,
+      .useDeNovoMacrocycleGeneration = useDeNovoMacrocycleGeneration,
       .usePathAngleExpansion = usePathAngleExpansion};
 
-  unsigned int res;
-  res = RDDepict::compute2DCoords(mol, params);
+  unsigned int res = RDDepict::compute2DCoords(mol, params);
   if (bondLength > 0) {
     RDDepict::BOND_LEN = oBondLen;
   }
@@ -364,6 +365,8 @@ BOOST_PYTHON_MODULE(rdDepictor) {
                   preferCoordGen is set to true\n\
      useRingTemplates - use templates to generate coordinates of complex\n\
                   ring systems\n\
+     useDeNovoMacrocycleGeneration - use de novo generation for large\n\
+                  macrocycles when templates fail (default: False)\n\n\
      usePathAngleExpansion - use path-angle expansion to resolve atom clashes\n\
                   and bond crossings\n\n\
   RETURNS: \n\n\
@@ -377,6 +380,7 @@ BOOST_PYTHON_MODULE(rdDepictor) {
        python::arg("sampleSeed") = 0, python::arg("permuteDeg4Nodes") = false,
        python::arg("bondLength") = -1.0, python::arg("forceRDKit") = false,
        python::arg("useRingTemplates") = false,
+       python::arg("useDeNovoMacrocycleGeneration") = false,
        python::arg("usePathAngleExpansion") = true),
       docString.c_str());
 
