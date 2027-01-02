@@ -1,0 +1,7 @@
+CREATE OR REPLACE FUNCTION mol_to_xqmol(mol, bool default true,
+                                        bool default true, bool default true,
+                                        cstring default '' )
+RETURNS xqmol
+PARALLEL SAFE
+AS 'MODULE_PATHNAME'
+LANGUAGE C STRICT IMMUTABLE COST 100;

@@ -297,6 +297,38 @@ bool isAtomTerminalRGroupOrQueryHydrogen(const Atom *atom) {
 #define PT_OPT_GET(opt) params.opt = pt.get(#opt, params.opt)
 #define PT_OPT_PUT(opt) pt.put(#opt, params.opt);
 
+namespace {
+// string vectors are JSON arrays; if present they replace the current value
+void getStringVectFromJSON(const boost::property_tree::ptree &pt,
+                           const std::string &key,
+                           std::vector<std::string> &res) {
+  const auto child = pt.get_child_optional(key);
+  if (!child) {
+    return;
+  }
+  res.clear();
+  for (const auto &elem : *child) {
+    res.push_back(elem.second.get_value<std::string>());
+  }
+}
+
+void putStringVectToJSON(boost::property_tree::ptree &pt,
+                         const std::string &key,
+                         const std::vector<std::string> &vals) {
+  // property_tree writes an empty child as "", so leave empty vectors out
+  if (vals.empty()) {
+    return;
+  }
+  boost::property_tree::ptree arr;
+  for (const auto &val : vals) {
+    boost::property_tree::ptree elem;
+    elem.put("", val);
+    arr.push_back(std::make_pair("", elem));
+  }
+  pt.add_child(key, arr);
+}
+}  // namespace
+
 void updateSubstructMatchParamsFromJSON(SubstructMatchParameters &params,
                                         const std::string &json) {
   if (json.empty()) {
@@ -317,6 +349,9 @@ void updateSubstructMatchParamsFromJSON(SubstructMatchParameters &params,
   PT_OPT_GET(numThreads);
   PT_OPT_GET(specifiedStereoQueryMatchesUnspecified);
   PT_OPT_GET(aromaticMatchesSingleOrDouble);
+  PT_OPT_GET(useGenericMatchers);
+  getStringVectFromJSON(pt, "atomProperties", params.atomProperties);
+  getStringVectFromJSON(pt, "bondProperties", params.bondProperties);
 }
 
 std::string substructMatchParamsToJSON(const SubstructMatchParameters &params) {
@@ -333,6 +368,9 @@ std::string substructMatchParamsToJSON(const SubstructMatchParameters &params) {
   PT_OPT_PUT(numThreads);
   PT_OPT_PUT(specifiedStereoQueryMatchesUnspecified);
   PT_OPT_PUT(aromaticMatchesSingleOrDouble);
+  PT_OPT_PUT(useGenericMatchers);
+  putStringVectToJSON(pt, "atomProperties", params.atomProperties);
+  putStringVectToJSON(pt, "bondProperties", params.bondProperties);
 
   std::stringstream ss;
   boost::property_tree::json_parser::write_json(ss, pt);

@@ -1275,3 +1275,47 @@ TEST_CASE("recursive matcher and query initialization") {
     CHECK(!hasUninitializedRecursiveQuery(*qry->getAtomWithIdx(0)));
   }
 }
+TEST_CASE("SubstructMatchParameters JSON round trip") {
+  SECTION("generic matchers and atom/bond properties survive") {
+    SubstructMatchParameters ps;
+    ps.useChirality = true;
+    ps.useGenericMatchers = true;
+    ps.atomProperties = {"atomLabel", "molFileValue"};
+    ps.bondProperties = {"bondProp"};
+    ps.maxMatches = 7;
+    auto json = substructMatchParamsToJSON(ps);
+
+    SubstructMatchParameters ps2;
+    updateSubstructMatchParamsFromJSON(ps2, json);
+    CHECK(ps2.useChirality);
+    CHECK(ps2.useGenericMatchers);
+    CHECK(ps2.atomProperties == ps.atomProperties);
+    CHECK(ps2.bondProperties == ps.bondProperties);
+    CHECK(ps2.maxMatches == 7);
+  }
+  SECTION("missing keys leave the current values alone") {
+    SubstructMatchParameters ps;
+    ps.useGenericMatchers = true;
+    ps.atomProperties = {"atomLabel"};
+    updateSubstructMatchParamsFromJSON(ps, R"JSON({"maxMatches": 5})JSON");
+    CHECK(ps.useGenericMatchers);
+    CHECK(ps.atomProperties == std::vector<std::string>{"atomLabel"});
+    CHECK(ps.maxMatches == 5);
+  }
+  SECTION("an empty array clears the properties") {
+    SubstructMatchParameters ps;
+    ps.atomProperties = {"atomLabel"};
+    updateSubstructMatchParamsFromJSON(ps, R"JSON({"atomProperties": []})JSON");
+    CHECK(ps.atomProperties.empty());
+  }
+  SECTION("default parameters still round trip") {
+    SubstructMatchParameters ps;
+    SubstructMatchParameters ps2;
+    ps2.atomProperties = {"stale"};
+    ps2.useGenericMatchers = true;
+    updateSubstructMatchParamsFromJSON(ps2, substructMatchParamsToJSON(ps));
+    CHECK(!ps2.useGenericMatchers);
+    // an empty vector is not written, so it can't clear an existing value
+    CHECK(ps2.atomProperties == std::vector<std::string>{"stale"});
+  }
+}

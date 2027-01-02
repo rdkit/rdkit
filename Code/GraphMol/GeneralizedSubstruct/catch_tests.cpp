@@ -14,6 +14,7 @@
 
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
@@ -246,17 +247,19 @@ TEST_CASE("adjustQueryProperties") {
   bool doEnumeration = true;
   bool doTautomers = true;
   bool adjustQueryProperties = true;
+  const MolOps::AdjustQueryParameters defaultAdjustParams;
   SECTION("RWMol") {
     auto mol = "COC1CC1"_smiles;
     REQUIRE(mol);
     auto xqm1 = createExtendedQueryMol(*mol, doEnumeration, doTautomers);
-    auto xqm2 = createExtendedQueryMol(*mol, doEnumeration, doTautomers,
-                                       adjustQueryProperties);
-    MolOps::AdjustQueryParameters aqps =
+    auto xqm2 =
+        createExtendedQueryMol(*mol, doEnumeration, doTautomers,
+                               adjustQueryProperties, defaultAdjustParams);
+    MolOps::AdjustQueryParameters noAdjustments =
         MolOps::AdjustQueryParameters::noAdjustments();
-    aqps.makeAtomsGeneric = true;
+    noAdjustments.makeAtomsGeneric = true;
     auto xqm3 = createExtendedQueryMol(*mol, doEnumeration, doTautomers,
-                                       adjustQueryProperties, aqps);
+                                       adjustQueryProperties, noAdjustments);
     CHECK(std::holds_alternative<ExtendedQueryMol::RWMol_T>(xqm1.xqmol));
     CHECK(std::holds_alternative<ExtendedQueryMol::RWMol_T>(xqm2.xqmol));
     CHECK(std::holds_alternative<ExtendedQueryMol::RWMol_T>(xqm3.xqmol));
@@ -282,11 +285,11 @@ TEST_CASE("adjustQueryProperties") {
     auto mol = "COCC |LN:1:1.3|"_smiles;
     REQUIRE(mol);
     auto xqm1 = createExtendedQueryMol(*mol, doEnumeration, doTautomers);
-    MolOps::AdjustQueryParameters aqps =
+    MolOps::AdjustQueryParameters noAdjustments =
         MolOps::AdjustQueryParameters::noAdjustments();
-    aqps.makeBondsGeneric = true;
+    noAdjustments.makeBondsGeneric = true;
     auto xqm2 = createExtendedQueryMol(*mol, doEnumeration, doTautomers,
-                                       adjustQueryProperties, aqps);
+                                       adjustQueryProperties, noAdjustments);
     CHECK(std::holds_alternative<ExtendedQueryMol::MolBundle_T>(xqm1.xqmol));
     CHECK(std::holds_alternative<ExtendedQueryMol::MolBundle_T>(xqm2.xqmol));
     CHECK(SubstructMatch(*"COC=C"_smiles, xqm1).empty());
@@ -302,8 +305,9 @@ TEST_CASE("adjustQueryProperties") {
     auto mol1 = "CC1OC(N)=N1"_smiles;
     REQUIRE(mol1);
     auto xqm1 = createExtendedQueryMol(*mol1, doEnumeration, doTautomers);
-    auto xqm2 = createExtendedQueryMol(*mol1, doEnumeration, doTautomers,
-                                       adjustQueryProperties);
+    auto xqm2 =
+        createExtendedQueryMol(*mol1, doEnumeration, doTautomers,
+                               adjustQueryProperties, defaultAdjustParams);
 
     CHECK(
         std::holds_alternative<ExtendedQueryMol::TautomerQuery_T>(xqm1.xqmol));
@@ -324,8 +328,9 @@ TEST_CASE("adjustQueryProperties") {
     auto mol1 = "COCC1OC(N)=N1 |LN:1:1.3|"_smiles;
     REQUIRE(mol1);
     auto xqm1 = createExtendedQueryMol(*mol1, doEnumeration, doTautomers);
-    auto xqm2 = createExtendedQueryMol(*mol1, doEnumeration, doTautomers,
-                                       adjustQueryProperties);
+    auto xqm2 =
+        createExtendedQueryMol(*mol1, doEnumeration, doTautomers,
+                               adjustQueryProperties, defaultAdjustParams);
     CHECK(
         std::holds_alternative<ExtendedQueryMol::TautomerBundle_T>(xqm1.xqmol));
     CHECK(SubstructMatch(*"COCC1OC(N)=N1"_smiles, xqm1).size() == 1);
@@ -369,13 +374,87 @@ TEST_CASE("controlling which steps are applied") {
   }
 }
 
+TEST_CASE("ExtendedQueryMolParams") {
+  SECTION("defaults") {
+    ExtendedQueryMolParams ps;
+    CHECK(ps.doEnumeration);
+    CHECK(ps.doTautomers);
+    CHECK(ps.setGenericQueriesFromProps);
+    CHECK(ps.adjustQueryProperties);
+    CHECK(ps.adjustQueryParameters.makeDummiesQueries);
+    CHECK(!ps.adjustQueryParameters.adjustDegree);
+    CHECK(!ps.adjustQueryParameters.adjustRingCount);
+  }
+  SECTION("controlling the steps") {
+    auto mol = "NCC=O |LN:1:1.3|"_smiles;
+    REQUIRE(mol);
+    auto target = "NCCCC=O"_smiles;
+    REQUIRE(target);
+    ExtendedQueryMolParams ps;
+    auto xqm1 = createExtendedQueryMol(*mol, ps);
+    CHECK(
+        std::holds_alternative<ExtendedQueryMol::TautomerBundle_T>(xqm1.xqmol));
+    CHECK(hasSubstructMatch(*target, xqm1));
+    ps.doEnumeration = false;
+    auto xqm2 = createExtendedQueryMol(*mol, ps);
+    CHECK(
+        std::holds_alternative<ExtendedQueryMol::TautomerQuery_T>(xqm2.xqmol));
+    CHECK(!hasSubstructMatch(*target, xqm2));
+    ps.doTautomers = false;
+    auto xqm3 = createExtendedQueryMol(*mol, ps);
+    CHECK(std::holds_alternative<ExtendedQueryMol::RWMol_T>(xqm3.xqmol));
+    CHECK(!hasSubstructMatch(*target, xqm3));
+  }
+  SECTION("generic groups") {
+    auto mol = "OC* |$;;ARY$|"_smiles;
+    REQUIRE(mol);
+    auto aryl = "OCc1ccccc1"_smiles;
+    REQUIRE(aryl);
+    auto pyridyl = "OCc1ccccn1"_smiles;
+    REQUIRE(pyridyl);
+    ExtendedQueryMolParams ps;
+    {
+      auto xqm = createExtendedQueryMol(*mol, ps);
+      CHECK(hasSubstructMatch(*aryl, xqm));
+      CHECK(!hasSubstructMatch(*pyridyl, xqm));
+    }
+    {
+      // without the generic query the dummy is a query for any atom, but the
+      // default SubstructMatchParameters also require the atomLabel to match
+      ps.setGenericQueriesFromProps = false;
+      auto xqm = createExtendedQueryMol(*mol, ps);
+      CHECK(!hasSubstructMatch(*aryl, xqm));
+      CHECK(!hasSubstructMatch(*pyridyl, xqm));
+      SubstructMatchParameters sps;
+      CHECK(hasSubstructMatch(*aryl, xqm, sps));
+      CHECK(hasSubstructMatch(*pyridyl, xqm, sps));
+    }
+  }
+  SECTION("both overloads have the same defaults") {
+    auto mol = "OC* |$;;ARY$|"_smiles;
+    REQUIRE(mol);
+    const ROMol &romol = *mol;
+    auto aryl = "OCc1ccccc1"_smiles;
+    REQUIRE(aryl);
+    auto pyridyl = "OCc1ccccn1"_smiles;
+    REQUIRE(pyridyl);
+    auto xqm1 = createExtendedQueryMol(*mol);
+    auto xqm2 = createExtendedQueryMol(romol);
+    CHECK(xqm1.toJSON() == xqm2.toJSON());
+    CHECK(hasSubstructMatch(*aryl, xqm1));
+    CHECK(!hasSubstructMatch(*pyridyl, xqm1));
+    CHECK(hasSubstructMatch(*aryl, xqm2));
+    CHECK(!hasSubstructMatch(*pyridyl, xqm2));
+  }
+}
+
 TEST_CASE("interaction with generic groups") {
   // setup a molecule with a generic query:
   auto baseQ = "COC1=NNC(*)=C1 |$;;;;;;AEL_p;$,LN:1:1.3|"_smiles;
   REQUIRE(baseQ);
-  auto aqps = MolOps::AdjustQueryParameters::noAdjustments();
-  aqps.makeDummiesQueries = true;
-  MolOps::adjustQueryProperties(*baseQ, &aqps);
+  auto noAdjustments = MolOps::AdjustQueryParameters::noAdjustments();
+  noAdjustments.makeDummiesQueries = true;
+  MolOps::adjustQueryProperties(*baseQ, &noAdjustments);
   GenericGroups::setGenericQueriesFromProperties(*baseQ);
   CHECK(baseQ->getAtomWithIdx(6)->hasProp(
       common_properties::_QueryAtomGenericLabel));
@@ -397,5 +476,78 @@ TEST_CASE("interaction with generic groups") {
         common_properties::_QueryAtomGenericLabel));
     CHECK(tquery->at(0)->getTautomers()[1]->getAtomWithIdx(7)->hasProp(
         common_properties::_QueryAtomGenericLabel));
+  }
+}
+
+struct CXTest {
+  std::string target;
+  std::string query;
+  bool expected;
+  int test_id;
+};
+
+TEST_CASE("CXSmiles matching") {
+  static const std::vector<CXTest> cxtests = {
+      {"OCc1ccccc1", "OC* |$;;ARY$|", true, 0},
+      {"OCc1ccccn1", "OC* |$;;ARY$|", false, 1},
+      {"OCC1CCCCC1", "OC* |$;;ARY$|", false, 2},
+      {"n1ccccc1", "* |$AHC$|", false, 3},
+      {"c1ccccc1", "* |$AHC$|", false, 4},
+      {"NCCCCCC", "* |$AHC$|", true, 5},
+      {"CCCCC", "* |$AHC$|", false, 6},
+      {"c1ccccc1", "* |$ARY$|", true, 7},
+      {"n1ccccc1", "* |$ARY$|", false, 9},
+      {"C1CCCC1", "* |$CAL$|", true, 9},
+      {"CCCC", "* |$CAL$|", false, 10},
+      {"CCCC", "* |$ALK$|", true, 11},
+      {"C1CCCC1", "* |$ALK$|", false, 12},
+      {"N[C@H](C)C(=O)O |&1:1|", "N[C@H](C)C(=O)O |&1:1|", true, 13},
+      {"N[C@H](C)C(=O)O |a:1|", "N[C@H](C)C(=O)O |&1:1|", false, 14},
+      {"C[C@H](O)CC |o1:1|", "C[C@H](O)CC |o1:1|", true, 15},
+      {"C[C@H](O)CC |&1:1|", "C[C@H](O)CC |o1:1|", true, 16},
+      {"C[C@@H](O)CC |o1:1|", "C[C@H](O)CC |&1:1|", false, 17},
+      {"NCC=O", "NCC=O |LN:1:1.3|", true, 18},
+      {"NCCCC=O", "NCC=O |LN:1:1.3|", true, 19},
+      {"NCCCCCC=O", "NCC=O |LN:1:1.3|", false, 20},
+      {"C1CCCC1CC", "C1CCCC1CCC |LN:5:1.3|", false, 21},
+      {"C1CCCC1CCCC", "C1CCCC1CCC |LN:5:1.3|", true, 22},
+      {"C1CCCC1CCCCCCCC", "C1CCCC1CCC |LN:5:1.3|", true, 23},
+      {"Clc1ccccc1", "Cl*.c1ccccc1 |m:1:2.3.4.5.6.7|", true, 24},
+      {"Brc1ccccc1", "Cl*.c1ccccc1 |m:1:2.3.4.5.6.7|", false, 25},
+      {"Cc1ccccc1", "Cl*.c1ccccc1 |m:1:2.3.4.5.6.7|", false, 26},
+      {"COc1ccc2[nH]ccc2c1", "CO*.c1ccc2[nH]ccc2c1 |m:2:3.11|", true, 27},
+      {"COc1ccc2[nH]ccc2c1", "CO*.c1ccc2[nH]ccc2c1 |m:2:3.11|", true, 28},
+      {"c1ccc2[nH]ccc2c1", "CO*.c1ccc2[nH]ccc2c1 |m:2:6.7|", false, 29},
+      {"c1nc(C)ccc1 |$;;;R1;;;$|", "c1nc(*)ccc1 |$;;;R1;;;$|", true, 30},
+      {"c1nc(C)ccc1 |$;;;R2;;;$|", "c1nc(*)ccc1 |$;;;R1;;;$|", false, 31},
+      {"Cc1ccccc1", "c1ccccc1", true, 32}  // ensure we don't adjust degree
+  };
+
+  for (const auto &test : cxtests) {
+    auto target = v2::SmilesParse::MolFromSmiles(test.target);
+    auto query = v2::SmilesParse::MolFromSmarts(test.query);
+    auto queryAsSmiles = v2::SmilesParse::MolFromSmiles(test.query);
+    REQUIRE(target);
+    REQUIRE(query);
+    REQUIRE(queryAsSmiles);
+
+    {
+      auto xmol = createExtendedQueryMol(*query);
+      INFO("Smarts Test #" << test.test_id << " query: " << test.query
+                           << " target: " << test.target
+                           << " expected: " << test.expected);
+
+      bool result = hasSubstructMatch(*target, xmol);
+      CHECK(result == test.expected);
+    }
+    {
+      auto xmol = createExtendedQueryMol(*queryAsSmiles);
+      INFO("Smiles Test #" << test.test_id << " query: " << test.query
+                           << " target: " << test.target
+                           << " expected: " << test.expected);
+
+      bool result = hasSubstructMatch(*target, xmol);
+      CHECK(result == test.expected);
+    }
   }
 }

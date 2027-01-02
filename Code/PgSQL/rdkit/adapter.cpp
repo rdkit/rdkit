@@ -2437,7 +2437,7 @@ extern "C" CXQMol MolToXQMol(CROMol m, bool doEnumeration, bool doTautomers,
     return nullptr;
   }
 
-  MolOps::AdjustQueryParameters p;
+  auto p = GeneralizedSubstruct::defaultAdjustQueryParameters;
 
   if (params && strlen(params)) {
     std::string pstring(params);

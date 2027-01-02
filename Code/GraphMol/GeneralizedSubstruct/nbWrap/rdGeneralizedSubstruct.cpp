@@ -12,6 +12,7 @@
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 #include <nanobind/stl/unique_ptr.h>
+#include <nanobind/stl/optional.h>
 
 #include <GraphMol/GraphMol.h>
 #include <RDBoost/Wrap_nb.h>
@@ -85,8 +86,9 @@ NB_MODULE(rdGeneralizedSubstruct, m) {
   nb::class_<ExtendedQueryMol>(
       m, "ExtendedQueryMol",
       R"DOC(Extended query molecule for use in generalized substructure searching.)DOC")
-      .def(nb::init<const std::string &, bool>(), "text"_a, "isJSON"_a = false,
-           R"DOC(constructor from either a binary string (from ToBinary()) or a JSON string.)DOC")
+      .def(
+          nb::init<const std::string &, bool>(), "text"_a, "isJSON"_a = false,
+          R"DOC(constructor from either a binary string (from ToBinary()) or a JSON string.)DOC")
       .def(
           "__init__",
           [](ExtendedQueryMol &self, nb::bytes data) {
@@ -105,16 +107,24 @@ NB_MODULE(rdGeneralizedSubstruct, m) {
 
   m.def(
       "MolHasSubstructMatch", &hasSubstructHelper, "mol"_a, "query"_a,
-      "params"_a = SubstructMatchParameters(),
-      R"DOC(determines whether or not a molecule is a match to a generalized substructure query)DOC");
+      "params"_a = defaultSubstructMatchParameters,
+      R"DOC(determines whether or not a molecule is a match to a generalized substructure query
+
+The default params use chirality, enhanced stereo, and generic groups. If you
+provide your own SubstructMatchParameters, set useGenericMatchers=True and
+atomProperties=['atomLabel'] for generic groups to be matched correctly.)DOC");
   m.def(
       "MolGetSubstructMatch", &getSubstructHelper, "mol"_a, "query"_a,
-      "params"_a = SubstructMatchParameters(),
-      R"DOC(returns first match (if any) of a molecule to a generalized substructure query)DOC");
+      "params"_a = defaultSubstructMatchParameters,
+      R"DOC(returns first match (if any) of a molecule to a generalized substructure query
+
+See MolHasSubstructMatch for a description of the default parameters.)DOC");
   m.def(
       "MolGetSubstructMatches", &getSubstructsHelper, "mol"_a, "query"_a,
-      "params"_a = SubstructMatchParameters(),
-      R"DOC(returns all matches (if any) of a molecule to a generalized substructure query)DOC");
+      "params"_a = defaultSubstructMatchParameters,
+      R"DOC(returns all matches (if any) of a molecule to a generalized substructure query
+
+See MolHasSubstructMatch for a description of the default parameters.)DOC");
 
   m.def(
       "PatternFingerprintTarget", &patternFingerprintTargetMol, "target"_a,
@@ -125,22 +135,78 @@ NB_MODULE(rdGeneralizedSubstruct, m) {
       "CreateExtendedQueryMol",
       [](const ROMol &mol, bool doEnumeration, bool doTautomers,
          bool adjustQueryProperties,
-         const MolOps::AdjustQueryParameters &ps) {
-        return createExtendedQueryMol(mol, doEnumeration, doTautomers,
-                                      adjustQueryProperties, ps);
+         const std::optional<MolOps::AdjustQueryParameters> &ps) {
+        ExtendedQueryMolParams params;
+        params.doEnumeration = doEnumeration;
+        params.doTautomers = doTautomers;
+        params.adjustQueryProperties = adjustQueryProperties;
+        if (ps) {
+          params.adjustQueryParameters = *ps;
+        }
+        return createExtendedQueryMol(mol, params);
       },
       "mol"_a, "doEnumeration"_a = true, "doTautomers"_a = true,
-      "adjustQueryProperties"_a = false,
-      "adjustQueryParameters"_a = MolOps::AdjustQueryParameters(),
+      "adjustQueryProperties"_a = true, "adjustQueryParameters"_a = nb::none(),
       R"DOC(Creates an ExtendedQueryMol from the input molecule
 
 This takes a query molecule and, conceptually, performs the following steps to
 produce an ExtendedQueryMol:
 
-  1. Enumerates features like Link Nodes and SRUs
-  2. Converts everything into TautomerQueries
+  1. Converts generic group labels (e.g. ARY) into generic queries
+  2. Enumerates features like Link Nodes, SRUs and variable attachment points
   3. Runs adjustQueryProperties()
+  4. Converts everything into TautomerQueries
 
-Each step is optional
+Each step except the first is optional. If adjustQueryParameters is not
+provided, dummy atoms are made into queries and the query is aromatized if
+possible; no degree or ring count adjustments are made. These are the same
+defaults as ExtendedQueryMolParams.
+
+The results of searching with the ExtendedQueryMol using the default
+parameters of MolHasSubstructMatch(), MolGetSubstructMatch() and
+MolGetSubstructMatches() are correct for generic groups and enhanced stereo:
+
+  xqm = CreateExtendedQueryMol(query)
+  MolHasSubstructMatch(mol, xqm)
+)DOC");
+
+  nb::class_<ExtendedQueryMolParams>(
+      m, "ExtendedQueryMolParams",
+      R"DOC(Parameters controlling how a query molecule is converted into an
+ExtendedQueryMol.
+
+The defaults convert generic labels (e.g. ARY) into generic queries, enumerate
+link nodes/SRUs/variable attachment points, make dummy atoms into queries and
+aromatize the query if possible (no degree or ring count adjustments), and
+generate tautomer queries.)DOC")
+      .def(nb::init<>())
+      .def_rw("doEnumeration", &ExtendedQueryMolParams::doEnumeration,
+              "enumerate features like link nodes and SRUs")
+      .def_rw("doTautomers", &ExtendedQueryMolParams::doTautomers,
+              "convert the results into TautomerQueries")
+      .def_rw("setGenericQueriesFromProps",
+              &ExtendedQueryMolParams::setGenericQueriesFromProps,
+              "convert generic group labels (e.g. ARY) into generic queries")
+      .def_rw("adjustQueryProperties",
+              &ExtendedQueryMolParams::adjustQueryProperties,
+              "run adjustQueryProperties() using adjustQueryParameters")
+      .def_rw("adjustQueryParameters",
+              &ExtendedQueryMolParams::adjustQueryParameters,
+              "the AdjustQueryParameters used when adjustQueryProperties is "
+              "set");
+
+  m.def(
+      "CreateExtendedQueryMol",
+      [](const ROMol &mol, const ExtendedQueryMolParams &params) {
+        return createExtendedQueryMol(mol, params);
+      },
+      "mol"_a, "params"_a,
+      R"DOC(Creates an ExtendedQueryMol from the input molecule using an
+ExtendedQueryMolParams object.
+
+  params = ExtendedQueryMolParams()
+  params.doTautomers = False
+  xqm = CreateExtendedQueryMol(query, params)
+  MolHasSubstructMatch(mol, xqm)
 )DOC");
 }

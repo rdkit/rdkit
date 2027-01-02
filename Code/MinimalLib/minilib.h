@@ -20,14 +20,20 @@
 #ifdef RDK_BUILD_MINIMAL_LIB_RGROUPDECOMP
 #include <GraphMol/RGroupDecomposition/RGroupDecomp.h>
 #endif
+#ifdef RDK_BUILD_MINIMAL_LIB_GENERALIZEDSUBSTRUCT
+#include <GraphMol/GeneralizedSubstruct/XQMol.h>
+#endif
 
 class JSMolList;
+#ifdef RDK_BUILD_MINIMAL_LIB_GENERALIZEDSUBSTRUCT
+class JSExtendedQueryMol;
+#endif
 
 class JSMolBase {
  public:
   JSMolBase(const JSMolBase &) = delete;
   JSMolBase &operator=(const JSMolBase &) = delete;
-  virtual ~JSMolBase(){};
+  virtual ~JSMolBase() {};
   virtual const RDKit::RWMol &get() const = 0;
   virtual RDKit::RWMol &get() = 0;
   virtual void reset(RDKit::RWMol *other) = 0;
@@ -67,6 +73,22 @@ class JSMolBase {
   std::string get_substruct_matches(const JSMolBase &q) const {
     return get_substruct_matches(q, "");
   };
+#ifdef RDK_BUILD_MINIMAL_LIB_GENERALIZEDSUBSTRUCT
+  // details: SubstructMatchParameters as JSON, applied on top of
+  // GeneralizedSubstruct::defaultSubstructMatchParameters, which use
+  // chirality, enhanced stereo, and generic groups
+  std::string get_extended_substruct_match(const JSExtendedQueryMol &q,
+                                           const std::string &details) const;
+  std::string get_extended_substruct_match(const JSExtendedQueryMol &q) const {
+    return get_extended_substruct_match(q, "");
+  }
+  std::string get_extended_substruct_matches(const JSExtendedQueryMol &q,
+                                             const std::string &details) const;
+  std::string get_extended_substruct_matches(
+      const JSExtendedQueryMol &q) const {
+    return get_extended_substruct_matches(q, "");
+  }
+#endif
   std::string get_descriptors() const;
   std::string get_morgan_fp(const std::string &details) const;
   std::string get_morgan_fp() const { return get_morgan_fp("{}"); }
@@ -257,8 +279,8 @@ class JSMolShared : public JSMolBase {
 class JSMolList {
  public:
   JSMolList(const std::vector<RDKit::ROMOL_SPTR> &mols)
-      : d_mols(mols), d_idx(0){};
-  JSMolList() : d_idx(0){};
+      : d_mols(mols), d_idx(0) {};
+  JSMolList() : d_idx(0) {};
   JSMolBase *next();
   size_t append(const JSMolBase &mol);
   size_t insert(size_t idx, const JSMolBase &mol);
@@ -363,6 +385,34 @@ class JSSubstructLibrary {
 };
 #endif
 
+#ifdef RDK_BUILD_MINIMAL_LIB_GENERALIZEDSUBSTRUCT
+class JSExtendedQueryMol {
+ public:
+  JSExtendedQueryMol(RDKit::GeneralizedSubstruct::ExtendedQueryMol xqmol)
+      : d_xqmol(std::move(xqmol)) {}
+  JSExtendedQueryMol(const JSExtendedQueryMol &) = delete;
+  JSExtendedQueryMol &operator=(const JSExtendedQueryMol &) = delete;
+  const RDKit::GeneralizedSubstruct::ExtendedQueryMol &get() const {
+    return d_xqmol;
+  }
+
+ private:
+  RDKit::GeneralizedSubstruct::ExtendedQueryMol d_xqmol;
+};
+
+//! Creates an extended query from a query molecule.
+//! details_json may contain the ExtendedQueryMolParams fields doEnumeration,
+//! doTautomers, setGenericQueriesFromProps and adjustQueryProperties (bools)
+//! and adjustQueryParameters (an object with AdjustQueryParameters fields,
+//! applied on top of GeneralizedSubstruct::defaultAdjustQueryParameters).
+//! The string version also accepts the get_qmol details and returns nullptr
+//! if the input can't be parsed.
+JSExtendedQueryMol *get_extended_query_mol(const std::string &input,
+                                           const std::string &details_json);
+JSExtendedQueryMol *get_extended_query_mol(const JSMolBase &qmol,
+                                           const std::string &details_json);
+#endif
+
 #ifdef RDK_BUILD_INCHI_SUPPORT
 std::string get_inchikey_for_inchi(const std::string &input);
 #endif
@@ -399,11 +449,11 @@ class JSRGroupDecomposition {
  public:
   JSRGroupDecomposition(const JSMolBase &core, const std::string &details_json);
   JSRGroupDecomposition(const JSMolBase &core)
-      : JSRGroupDecomposition(core, ""){};
+      : JSRGroupDecomposition(core, "") {};
   JSRGroupDecomposition(const JSMolList &cores,
                         const std::string &details_json);
   JSRGroupDecomposition(const JSMolList &cores)
-      : JSRGroupDecomposition(cores, ""){};
+      : JSRGroupDecomposition(cores, "") {};
   int add(const JSMolBase &mol);
   bool process();
   std::map<std::string, std::unique_ptr<JSMolList>> getRGroupsAsColumns() const;

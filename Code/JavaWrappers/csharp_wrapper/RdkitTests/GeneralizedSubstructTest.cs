@@ -150,5 +150,63 @@ M  END
 
             Assert.Null(xqm);
         }
+
+        private bool DefaultSearch(RWMol query, string targetSmiles)
+        {
+            var xqm = RDKFuncs.createExtendedQueryMol(query);
+            var target = RWMol.MolFromSmiles(targetSmiles);
+            var matched = xqm.getSubstructMatches(target).Count > 0;
+            // the params overload has the same defaults
+            var xqm2 = RDKFuncs.createExtendedQueryMol(query, new ExtendedQueryMolParams());
+            Assert.Equal(matched, xqm2.getSubstructMatches(target).Count > 0);
+            return matched;
+        }
+
+        [Theory]
+        [InlineData("OC* |$;;ARY$|", "OCc1ccccc1", true)]   // generic group
+        [InlineData("OC* |$;;ARY$|", "OCc1ccccn1", false)]
+        [InlineData("* |$ALK$|", "CCCC", true)]
+        [InlineData("* |$ALK$|", "C1CCCC1", false)]
+        [InlineData("NCC=O |LN:1:1.3|", "NCCCC=O", true)]   // link node
+        [InlineData("NCC=O |LN:1:1.3|", "NCCCCCC=O", false)]
+        [InlineData("Cl*.c1ccccc1 |m:1:2.3.4.5.6.7|", "Clc1ccccc1", true)]  // position variation
+        [InlineData("Cl*.c1ccccc1 |m:1:2.3.4.5.6.7|", "Brc1ccccc1", false)]
+        [InlineData("C[C@H](O)CC |o1:1|", "C[C@H](O)CC |o1:1|", true)]  // enhanced stereo
+        [InlineData("C[C@H](O)CC |&1:1|", "C[C@@H](O)CC |o1:1|", false)]
+        public void TestCreateExtendedQueryMolDefaults(string query, string target, bool expected)
+        {
+            Assert.Equal(expected, DefaultSearch(RWMol.MolFromSmiles(query), target));
+            Assert.Equal(expected, DefaultSearch(RWMol.MolFromSmarts(query), target));
+        }
+
+        [Fact]
+        public void TestExtendedQueryMolParams()
+        {
+            var parameters = new ExtendedQueryMolParams();
+            Assert.True(parameters.doEnumeration);
+            Assert.True(parameters.doTautomers);
+            Assert.True(parameters.setGenericQueriesFromProps);
+            Assert.True(parameters.adjustQueryProperties);
+            Assert.True(parameters.adjustQueryParameters.makeDummiesQueries);
+            Assert.False(parameters.adjustQueryParameters.adjustDegree);
+
+            // nested parameters are modified in place
+            parameters.adjustQueryParameters.makeDummiesQueries = false;
+            Assert.False(parameters.adjustQueryParameters.makeDummiesQueries);
+
+            // the params control the conversion: the link node is only
+            // enumerated when doEnumeration is set
+            var query = RWMol.MolFromSmiles("NCC=O |LN:1:1.3|");
+            var target = RWMol.MolFromSmiles("NCCCC=O");
+            var ps = new ExtendedQueryMolParams();
+            var xqm = RDKFuncs.createExtendedQueryMol(query, ps);
+            Assert.Equal(1, xqm.getSubstructMatches(target).Count);
+            ps.doEnumeration = false;
+            xqm = RDKFuncs.createExtendedQueryMol(query, ps);
+            Assert.Equal(0, xqm.getSubstructMatches(target).Count);
+            // the same with the other overload
+            xqm = RDKFuncs.createExtendedQueryMol(query, false);
+            Assert.Equal(0, xqm.getSubstructMatches(target).Count);
+        }
     }
 }
