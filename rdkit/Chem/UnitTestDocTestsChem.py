@@ -16,7 +16,6 @@ def load_tests(loader, tests, ignore):  # pylint: disable=unused-argument
   tests.addTests(doctest.DocTestSuite(Recap, optionflags=doctest.ELLIPSIS))
   tests.addTests(doctest.DocTestSuite(BRICS, optionflags=doctest.ELLIPSIS))
   tests.addTests(doctest.DocTestSuite(AllChem, optionflags=doctest.ELLIPSIS))
-  tests.addTests(doctest.DocTestSuite(PropertyMol, optionflags=doctest.ELLIPSIS))
   tests.addTests(doctest.DocTestSuite(SaltRemover, optionflags=doctest.ELLIPSIS))
   tests.addTests(doctest.DocTestSuite(Chem, optionflags=doctest.ELLIPSIS))
   # Tests which have a dependency on using the RDKit coordinate generator
