@@ -13,7 +13,6 @@
 #include <functional>
 #include <limits>
 #include <list>
-#include "QueryAtom.h"
 #include "QueryOps.h"
 #include "MonomerInfo.h"
 #include "Chirality.h"
@@ -1432,7 +1431,7 @@ template <class Q>
 std::pair<bool, bool> queryHasHs(Q queryAtom, bool inor = false) {
   for (auto childit = queryAtom->beginChildren();
        childit != queryAtom->endChildren(); ++childit) {
-    QueryAtom::QUERYATOM_QUERY::CHILD_TYPE query = *childit;
+    Atom::QUERYATOM_QUERY::CHILD_TYPE query = *childit;
     if (query->getDescription() == "AtomOr") {
       return queryHasHs(query, true);
     } else if (query->getDescription() == "AtomAtomicNum") {
@@ -1562,7 +1561,7 @@ void mergeQueryHs(RWMol &mol, bool mergeUnmappedOnly, bool mergeIsotopes) {
           // it wasn't a query atom, we need to replace it so that we can add
           // a query:
           ATOM_EQUALS_QUERY *tmp = makeAtomNumQuery(atom->getAtomicNum());
-          auto *newAt = new QueryAtom;
+          auto *newAt = new Atom;
           newAt->setQuery(tmp);
           newAt->updateProps(*atom);
           mol.replaceAtom(atom->getIdx(), newAt);
@@ -1587,10 +1586,10 @@ void mergeQueryHs(RWMol &mol, bool mergeUnmappedOnly, bool mergeIsotopes) {
         }
 
         // FIX: shouldn't be repeating this code here
-        std::list<QueryAtom::QUERYATOM_QUERY::CHILD_TYPE> childStack(
+        std::list<Atom::QUERYATOM_QUERY::CHILD_TYPE> childStack(
             atom->getQuery()->beginChildren(), atom->getQuery()->endChildren());
         while (childStack.size()) {
-          QueryAtom::QUERYATOM_QUERY::CHILD_TYPE qry = childStack.front();
+          Atom::QUERYATOM_QUERY::CHILD_TYPE qry = childStack.front();
           childStack.pop_front();
           if (qry->getDescription() == "RecursiveStructure") {
             auto *rsq = dynamic_cast<RecursiveStructureQuery *>(qry.get());
@@ -1655,10 +1654,10 @@ std::pair<bool, bool> hasQueryHs(const ROMol &mol) {
       }
 
       // FIX: shouldn't be repeating this code here -- yet again!
-      std::list<QueryAtom::QUERYATOM_QUERY::CHILD_TYPE> childStack(
+      std::list<Atom::QUERYATOM_QUERY::CHILD_TYPE> childStack(
           atom->getQuery()->beginChildren(), atom->getQuery()->endChildren());
       while (!childStack.empty()) {
-        QueryAtom::QUERYATOM_QUERY::CHILD_TYPE qry = childStack.front();
+        Atom::QUERYATOM_QUERY::CHILD_TYPE qry = childStack.front();
         childStack.pop_front();
         if (qry->getDescription() == "RecursiveStructure") {
           auto *rsq = dynamic_cast<RecursiveStructureQuery *>(qry.get());

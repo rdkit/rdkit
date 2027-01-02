@@ -30,16 +30,16 @@ namespace RDKit {
 
  */
 #define QAFUNC1(_funcname_, _func_, _typ_)                                 \
-  QueryAtom *_funcname_##EqualsQueryAtom(_typ_ val, bool negate) {         \
-    QueryAtom *res = new QueryAtom();                                      \
+  Atom *_funcname_##EqualsQueryAtom(_typ_ val, bool negate) {              \
+    Atom *res = new Atom();                                                \
     res->setQuery(_func_(val));                                            \
     if (negate) {                                                          \
       res->getQuery()->setNegation(true);                                  \
     }                                                                      \
     return res;                                                            \
   }                                                                        \
-  QueryAtom *_funcname_##LessQueryAtom(_typ_ val, bool negate) {           \
-    QueryAtom *res = new QueryAtom();                                      \
+  Atom *_funcname_##LessQueryAtom(_typ_ val, bool negate) {                \
+    Atom *res = new Atom();                                                \
     res->setQuery(                                                         \
         _func_<ATOM_GREATER_QUERY>(val, std::string(#_funcname_ "Less"))); \
     if (negate) {                                                          \
@@ -47,8 +47,8 @@ namespace RDKit {
     }                                                                      \
     return res;                                                            \
   }                                                                        \
-  QueryAtom *_funcname_##GreaterQueryAtom(_typ_ val, bool negate) {        \
-    QueryAtom *res = new QueryAtom();                                      \
+  Atom *_funcname_##GreaterQueryAtom(_typ_ val, bool negate) {             \
+    Atom *res = new Atom();                                                \
     res->setQuery(                                                         \
         _func_<ATOM_LESS_QUERY>(val, std::string(#_funcname_ "Greater"))); \
     if (negate) {                                                          \
@@ -58,8 +58,8 @@ namespace RDKit {
   }
 
 #define QAFUNC2(_funcname_, _func_, _typ_) \
-  QueryAtom *_funcname_(bool negate) {     \
-    QueryAtom *res = new QueryAtom();      \
+  Atom *_funcname_(bool negate) {          \
+    Atom *res = new Atom();                \
     res->setQuery(_func_());               \
     if (negate) {                          \
       res->getQuery()->setNegation(true);  \
@@ -104,8 +104,8 @@ QAFUNC2(XHAtomQueryAtom, makeXHAtomQuery, int);
 QAFUNC2(MAtomQueryAtom, makeMAtomQuery, int);
 QAFUNC2(MHAtomQueryAtom, makeMHAtomQuery, int);
 
-QueryAtom *HasPropQueryAtom(const std::string &propname, bool negate) {
-  auto *res = new QueryAtom();
+Atom *HasPropQueryAtom(const std::string &propname, bool negate) {
+  auto *res = new Atom();
   res->setQuery(makeHasPropQuery<Atom>(propname));
   if (negate) {
     res->getQuery()->setNegation(true);
@@ -113,8 +113,8 @@ QueryAtom *HasPropQueryAtom(const std::string &propname, bool negate) {
   return res;
 }
 
-QueryBond *HasPropQueryBond(const std::string &propname, bool negate) {
-  auto *res = new QueryBond();
+Bond *HasPropQueryBond(const std::string &propname, bool negate) {
+  auto *res = new Bond();
   res->setQuery(makeHasPropQuery<Bond>(propname));
   if (negate) {
     res->getQuery()->setNegation(true);
@@ -155,13 +155,8 @@ Ret *PropQueryWithTol(const std::string &propname, const ExplicitBitVect &v,
 }
 
 namespace {
-QueryAtom *replaceAtomWithQueryAtomHelper(ROMol &mol, Atom &atom) {
-  // FIX:
-  auto res =
-      QueryOps::replaceAtomWithQueryAtom(static_cast<RWMol *>(&mol), &atom);
-  return (QueryAtom *)res;
-  // return QueryOps::replaceAtomWithQueryAtom(static_cast<RWMol *>(&mol),
-  // &atom);
+Atom *replaceAtomWithQueryAtomHelper(ROMol &mol, Atom &atom) {
+  return QueryOps::replaceAtomWithQueryAtom(static_cast<RWMol *>(&mol), &atom);
 }
 }  // namespace
 
@@ -170,25 +165,25 @@ struct queries_wrapper {
 #define QADEF1(_funcname_)                                                     \
   m.def(#_funcname_ "EqualsQueryAtom", _funcname_##EqualsQueryAtom, "val"_a,   \
         "negate"_a = false,                                                    \
-        R"DOC(Returns a QueryAtom that matches atoms where )DOC" #_funcname_   \
+        R"DOC(Returns a query atom that matches atoms where )DOC" #_funcname_  \
         R"DOC( is equal to the target value.)DOC",                             \
         nb::rv_policy::take_ownership);                                        \
   m.def(#_funcname_ "LessQueryAtom", _funcname_##LessQueryAtom, "val"_a,       \
         "negate"_a = false,                                                    \
-        R"DOC(Returns a QueryAtom that matches atoms where )DOC" #_funcname_   \
+        R"DOC(Returns a query atom that matches atoms where )DOC" #_funcname_  \
         R"DOC( is less than the target value.                      \
 NOTE: the direction of comparison is reversed relative to the C++ API)DOC",    \
         nb::rv_policy::take_ownership);                                        \
   m.def(#_funcname_ "GreaterQueryAtom", _funcname_##GreaterQueryAtom, "val"_a, \
         "negate"_a = false,                                                    \
-        R"DOC(Returns a QueryAtom that matches atoms where )DOC" #_funcname_   \
+        R"DOC(Returns a query atom that matches atoms where )DOC" #_funcname_  \
         R"DOC( is equal to the target value.                       \
 NOTE: the direction of comparison is reversed relative to the C++ API)DOC",    \
         nb::rv_policy::take_ownership);
-#define QADEF2(_funcname_)                                                  \
-  m.def(#_funcname_ "QueryAtom", _funcname_##QueryAtom, "negate"_a = false, \
-        R"DOC(Returns a QueryAtom that matches atoms when )DOC" #_funcname_ \
-        R"DOC( is True.)DOC",                                               \
+#define QADEF2(_funcname_)                                                   \
+  m.def(#_funcname_ "QueryAtom", _funcname_##QueryAtom, "negate"_a = false,  \
+        R"DOC(Returns a query atom that matches atoms when )DOC" #_funcname_ \
+        R"DOC( is True.)DOC",                                                \
         nb::rv_policy::take_ownership);
 
     QADEF1(AtomNum);
@@ -228,46 +223,44 @@ NOTE: the direction of comparison is reversed relative to the C++ API)DOC",    \
 
     m.def("HasPropQueryAtom", HasPropQueryAtom, "propname"_a,
           "negate"_a = false,
-          R"DOC(Returns a QueryAtom that matches when the property 'propname'
+          R"DOC(Returns a query atom that matches when the property 'propname'
 exists in the atom.)DOC",
           nb::rv_policy::take_ownership);
 
     m.def("HasPropQueryBond", HasPropQueryBond, "propname"_a,
           "negate"_a = false,
-          R"DOC(Returns a QueryBond that matches when the property 'propname'
+          R"DOC(Returns a query bond that matches when the property 'propname'
 exists in the bond.)DOC",
           nb::rv_policy::take_ownership);
 
-    m.def("HasIntPropWithValueQueryAtom",
-          PropQueryWithTol<Atom, QueryAtom, int>, "propname"_a, "val"_a,
-          "negate"_a = false, "tolerance"_a = 0,
-          R"DOC(Returns a QueryAtom that matches when the property 'propname'
+    m.def("HasIntPropWithValueQueryAtom", PropQueryWithTol<Atom, Atom, int>,
+          "propname"_a, "val"_a, "negate"_a = false, "tolerance"_a = 0,
+          R"DOC(Returns a query atom that matches when the property 'propname'
 has the specified int value.)DOC",
           nb::rv_policy::take_ownership);
 
-    m.def("HasBoolPropWithValueQueryAtom", PropQuery<Atom, QueryAtom, bool>,
+    m.def("HasBoolPropWithValueQueryAtom", PropQuery<Atom, Atom, bool>,
           "propname"_a, "val"_a, "negate"_a = false,
-          R"DOC(Returns a QueryAtom that matches when the property 'propname'
+          R"DOC(Returns a query atom that matches when the property 'propname'
 has the specified boolean value.)DOC",
           nb::rv_policy::take_ownership);
 
-    m.def("HasStringPropWithValueQueryAtom",
-          PropQuery<Atom, QueryAtom, std::string>, "propname"_a, "val"_a,
-          "negate"_a = false,
-          R"DOC(Returns a QueryAtom that matches when the property 'propname'
+    m.def("HasStringPropWithValueQueryAtom", PropQuery<Atom, Atom, std::string>,
+          "propname"_a, "val"_a, "negate"_a = false,
+          R"DOC(Returns a query atom that matches when the property 'propname'
 has the specified string value.)DOC",
           nb::rv_policy::take_ownership);
 
     m.def("HasDoublePropWithValueQueryAtom",
-          PropQueryWithTol<Atom, QueryAtom, double>, "propname"_a, "val"_a,
+          PropQueryWithTol<Atom, Atom, double>, "propname"_a, "val"_a,
           "negate"_a = false, "tolerance"_a = 0.0,
-          R"DOC(Returns a QueryAtom that matches when the property 'propname'
+          R"DOC(Returns a query atom that matches when the property 'propname'
 has the specified value +- tolerance)DOC",
           nb::rv_policy::take_ownership);
 
-    m.def("HasBitVectPropWithValueQueryAtom", PropQueryWithTol<Atom, QueryAtom>,
+    m.def("HasBitVectPropWithValueQueryAtom", PropQueryWithTol<Atom, Atom>,
           "propname"_a, "val"_a, "negate"_a = false, "tolerance"_a = 0,
-          R"DOC(Returns a QueryAtom that matches when the property 'propname'
+          R"DOC(Returns a query atom that matches when the property 'propname'
 has the specified explicit bit vector value.  The Tolerance is the allowed
 Tanimoto difference)DOC",
           nb::rv_policy::take_ownership);
@@ -275,34 +268,32 @@ Tanimoto difference)DOC",
     // Bond Queries
     m.def("HasPropQueryBond", HasPropQueryBond, "propname"_a,
           "negate"_a = false,
-          R"DOC(Returns a QueryBond that matches when the property 'propname'
+          R"DOC(Returns a query bond that matches when the property 'propname'
 exists in the bond.)DOC",
           nb::rv_policy::take_ownership);
 
-    m.def("HasIntPropWithValueQueryBond",
-          PropQueryWithTol<Bond, QueryBond, int>, "propname"_a, "val"_a,
-          "negate"_a = false, "tolerance"_a = 0,
-          R"DOC(Returns a QueryBond that matches when the property 'propname'
+    m.def("HasIntPropWithValueQueryBond", PropQueryWithTol<Bond, Bond, int>,
+          "propname"_a, "val"_a, "negate"_a = false, "tolerance"_a = 0,
+          R"DOC(Returns a query bond that matches when the property 'propname'
 has the specified int value.)DOC",
           nb::rv_policy::take_ownership);
 
-    m.def("HasBoolPropWithValueQueryBond", PropQuery<Bond, QueryBond, bool>,
+    m.def("HasBoolPropWithValueQueryBond", PropQuery<Bond, Bond, bool>,
           "propname"_a, "val"_a, "negate"_a = false,
-          R"DOC(Returns a QueryBond that matches when the property 'propname'
+          R"DOC(Returns a query bond that matches when the property 'propname'
 has the specified boolean value.)DOC",
           nb::rv_policy::take_ownership);
 
-    m.def("HasStringPropWithValueQueryBond",
-          PropQuery<Bond, QueryBond, std::string>, "propname"_a, "val"_a,
-          "negate"_a = false,
-          R"DOC(Returns a QueryBond that matches when the property 'propname'
+    m.def("HasStringPropWithValueQueryBond", PropQuery<Bond, Bond, std::string>,
+          "propname"_a, "val"_a, "negate"_a = false,
+          R"DOC(Returns a query bond that matches when the property 'propname'
 has the specified string value.)DOC",
           nb::rv_policy::take_ownership);
 
     m.def("HasDoublePropWithValueQueryBond",
-          PropQueryWithTol<Bond, QueryBond, double>, "propname"_a, "val"_a,
+          PropQueryWithTol<Bond, Bond, double>, "propname"_a, "val"_a,
           "negate"_a = false, "tolerance"_a = 0.0,
-          R"DOC(Returns a QueryBond that matches when the property 'propname'
+          R"DOC(Returns a query bond that matches when the property 'propname'
 has the specified value +- tolerance)DOC",
           nb::rv_policy::take_ownership);
 

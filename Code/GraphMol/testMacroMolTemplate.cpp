@@ -10,8 +10,7 @@
 
 #include <GraphMol/Atom.h>
 #include <GraphMol/MacroMolTemplate.h>
-#include <GraphMol/QueryAtom.h>
-#include <GraphMol/QueryBond.h>
+#include <GraphMol/QueryOps.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <RDGeneral/Invariant.h>
 #include <catch2/catch_all.hpp>
@@ -269,7 +268,7 @@ TEST_CASE("MacroMolTemplateBuilder validates completed definitions") {
     const auto mol = v2::SmilesParse::MolFromSmiles("CO");
 
     RWMol queryAtomMol(*mol);
-    QueryAtom queryAtom(8);
+    Atom queryAtom(makeQueryAtom(8));
     queryAtomMol.replaceAtom(1, &queryAtom);
     MacroMolTemplateBuilder atomBuilder(queryAtomMol, MonomerClass::Other, "X",
                                         "X", "CO");
@@ -278,7 +277,7 @@ TEST_CASE("MacroMolTemplateBuilder validates completed definitions") {
                       ContainsSubstring("query atoms are not supported"));
 
     RWMol queryBondMol(*mol);
-    QueryBond queryBond(Bond::SINGLE);
+    Bond queryBond(makeQueryBond(Bond::SINGLE));
     queryBondMol.replaceBond(0, &queryBond);
     MacroMolTemplateBuilder bondBuilder(queryBondMol, MonomerClass::Other, "X",
                                         "X", "CO");

@@ -860,10 +860,10 @@ void test1() {
     RWMol m2;
     m2.addAtom(new Atom(6), true, true);
     m2.addAtom(new Atom(6), true, true);
-    // QueryAtom *qA = new QueryAtom;
+    // Atom *qA = new Atom;
     // qA->setAtomicNum(7);
     // m2.addAtom(qA);
-    m2.addAtom(new QueryAtom(7), true, true);
+    m2.addAtom(new Atom(makeQueryAtom(7)), true, true);
     m2.addBond(0, 1, Bond::TRIPLE);
     m2.addBond(1, 2, Bond::SINGLE);
 
@@ -1233,10 +1233,10 @@ void testAtomListLineRoundTrip() {
   TEST_ASSERT(desc == qhelper(m2->getAtomWithIdx(3)->getQuery()));
   Atom *cl(new Atom(17));
   Atom *o(new Atom(8));
-  TEST_ASSERT(dynamic_cast<QueryAtom *>(m->getAtomWithIdx(3))->Match(cl));
-  TEST_ASSERT(dynamic_cast<QueryAtom *>(m->getAtomWithIdx(3))->Match(o));
-  TEST_ASSERT(dynamic_cast<QueryAtom *>(m2->getAtomWithIdx(3))->Match(cl));
-  TEST_ASSERT(dynamic_cast<QueryAtom *>(m2->getAtomWithIdx(3))->Match(o));
+  TEST_ASSERT(m->getAtomWithIdx(3)->Match(cl));
+  TEST_ASSERT(m->getAtomWithIdx(3)->Match(o));
+  TEST_ASSERT(m2->getAtomWithIdx(3)->Match(cl));
+  TEST_ASSERT(m2->getAtomWithIdx(3)->Match(o));
   delete cl;
   delete o;
   delete m;
@@ -1290,7 +1290,7 @@ M  END
     TEST_ASSERT(m->getNumAtoms() == 4);
     const Atom *a = m->getAtomWithIdx(3);
     TEST_ASSERT(a->hasQuery());
-    const QueryAtom *qa = dynamic_cast<const QueryAtom *>(a);
+    const Atom *qa = a;
     TEST_ASSERT(qa);
     TEST_ASSERT(describeQuery(a) == R"MOL(AtomAnd
   AtomAnd
@@ -1312,8 +1312,7 @@ void testReplaceChargedAtomWithQueryAtom() {
   TEST_ASSERT(mol.get());
   auto a = mol->getAtomWithIdx(0);
   TEST_ASSERT(a);
-  const QueryAtom *qa = dynamic_cast<const QueryAtom *>(
-      QueryOps::replaceAtomWithQueryAtom(mol.get(), a));
+  const Atom *qa = QueryOps::replaceAtomWithQueryAtom(mol.get(), a);
   TEST_ASSERT(qa);
   TEST_ASSERT(SmartsWrite::GetAtomSmarts(qa) == "[#7&+]");
 }

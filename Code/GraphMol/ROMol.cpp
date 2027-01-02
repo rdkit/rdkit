@@ -13,9 +13,8 @@
 #include <RDGeneral/RDLog.h>
 #include "ROMol.h"
 #include "Atom.h"
-#include "QueryAtom.h"
+#include "QueryOps.h"
 #include "Bond.h"
-#include "QueryBond.h"
 #include "MolPickler.h"
 #include "Conformer.h"
 #include "SubstanceGroup.h"
@@ -28,8 +27,6 @@
 #endif
 
 namespace RDKit {
-class QueryAtom;
-class QueryBond;
 
 const int ci_RIGHTMOST_ATOM = -0xBADBEEF;
 const int ci_LEADING_BOND = -0xBADBEEF + 1;

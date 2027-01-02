@@ -145,7 +145,7 @@ class MarvinCMLReader {
       boost::trim(symb);
 
       if (symb == "*") {
-        auto *query = new QueryAtom(0);  // wHAT IS AUTO *
+        auto *query = new Atom(makeQueryAtom(0));  // wHAT IS AUTO *
         res = query;
         query->setQuery(makeAtomNullQuery());
         query->setProp(common_properties::dummyLabel, "*");
@@ -159,7 +159,7 @@ class MarvinCMLReader {
               "Expected an R group atom to have an rgroupRef designation");
         }
 
-        auto *query = new QueryAtom(0);  // wHAT IS AUTO *
+        auto *query = new Atom(makeQueryAtom(0));  // wHAT IS AUTO *
         res = query;
 
         query->setProp(common_properties::_MolFileRLabel,
@@ -272,22 +272,22 @@ class MarvinCMLReader {
       if (marvinBondType == "SD") {
         bType = 5;
         type = Bond::UNSPECIFIED;
-        bond = new QueryBond;
+        bond = new Bond;
         bond->setQuery(makeSingleOrDoubleBondQuery());
       } else if (marvinBondType == "SA") {
         bType = 6;
         type = Bond::UNSPECIFIED;
-        bond = new QueryBond;
+        bond = new Bond;
         bond->setQuery(makeSingleOrAromaticBondQuery());
       } else if (marvinBondType == "DA") {
         bType = 7;
         type = Bond::UNSPECIFIED;
-        bond = new QueryBond;
+        bond = new Bond;
         bond->setQuery(makeDoubleOrAromaticBondQuery());
       } else if (marvinBondType == "ANY") {
         bType = 8;
         type = Bond::UNSPECIFIED;
-        bond = new QueryBond;
+        bond = new Bond;
         bond->setQuery(makeBondNullQuery());
       } else if (marvinBondType == "DATIVE") {
         bond = new Bond();

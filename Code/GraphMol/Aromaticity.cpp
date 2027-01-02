@@ -8,7 +8,6 @@
 //  of the RDKit source tree.
 //
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryBond.h>
 #include <GraphMol/QueryOps.h>
 #include <GraphMol/Rings.h>
 #include <RDGeneral/types.h>
@@ -684,7 +683,7 @@ namespace RDKit {
 namespace MolOps {
 bool isBondOrderQuery(const Bond *bond) {
   if (bond->hasQuery()) {
-    auto q = dynamic_cast<const QueryBond *>(bond)->getQuery();
+    auto q = bond->getQuery();
     // complex bond type queries are also bond order queries!
     if (q->getTypeLabel() == "BondOrder" ||
         QueryOps::hasComplexBondTypeQuery(*q)) {

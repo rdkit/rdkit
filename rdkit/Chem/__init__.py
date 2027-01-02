@@ -26,6 +26,24 @@ except ImportError:
 from rdkit.Chem.rdmolfiles import *
 from rdkit.Chem.rdmolops import *
 
+# names which are only here for backwards compatibility
+_deprecatedAliases = {'QueryAtom': 'Atom', 'QueryBond': 'Bond'}
+
+
+def __getattr__(name):
+  """ provides deprecated aliases, see PEP 562 """
+  if name in _deprecatedAliases:
+    import warnings
+    newName = _deprecatedAliases[name]
+    warnings.warn(f'{name} is deprecated, please use {newName} instead', DeprecationWarning,
+                  stacklevel=2)
+    return getattr(rdchem, newName)
+  raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
+
+
+# the aliases also need to be available from the extension module itself
+rdchem.__getattr__ = __getattr__
+
 try:
   # This is an optional component of the build
   from rdkit.Chem.rdMolInterchange import *

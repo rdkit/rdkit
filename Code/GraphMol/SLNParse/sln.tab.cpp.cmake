@@ -1483,7 +1483,7 @@ yyreduce:
       if (!doQueries) {
         newAtom = new RDKit::Atom(1);
       } else {
-        newAtom = new RDKit::QueryAtom(1);
+        newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
       }
 
       (yyval.mol_T) = SLNParse::startMol(*molList, newAtom, doQueries);
@@ -1587,7 +1587,7 @@ yyreduce:
       if (!doQueries) {
         newAtom = new RDKit::Atom(1);
       } else {
-        newAtom = new RDKit::QueryAtom(1);
+        newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
       }
 
       SLNParse::addAtomToMol(*molList, (yyval.mol_T), newAtom,
@@ -1605,7 +1605,7 @@ yyreduce:
       if (!doQueries) {
         newAtom = new RDKit::Atom(1);
       } else {
-        newAtom = new RDKit::QueryAtom(1);
+        newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
       }
       SLNParse::addAtomToMol(*molList, (yyval.mol_T), newAtom, doQueries);
 
@@ -1624,7 +1624,7 @@ yyreduce:
       if (!doQueries) {
         newAtom = new RDKit::Atom(1);
       } else {
-        newAtom = new RDKit::QueryAtom(1);
+        newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
       }
       SLNParse::addAtomToMol(*molList, (yyval.mol_T), newAtom, doQueries);
 
@@ -1641,7 +1641,7 @@ yyreduce:
       if (!doQueries) {
         newAtom = new RDKit::Atom(1);
       } else {
-        newAtom = new RDKit::QueryAtom(1);
+        newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
       }
       SLNParse::addAtomToMol(*molList, (yyval.mol_T), newAtom, doQueries);
 
@@ -1661,7 +1661,7 @@ yyreduce:
       if (!doQueries) {
         newAtom = new RDKit::Atom(1);
       } else {
-        newAtom = new RDKit::QueryAtom(1);
+        newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
       }
       SLNParse::addAtomToMol(*molList, (yyval.mol_T), newAtom, doQueries);
 
@@ -1678,7 +1678,7 @@ yyreduce:
       if (!doQueries) {
         newAtom = new RDKit::Atom(1);
       } else {
-        newAtom = new RDKit::QueryAtom(1);
+        newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
       }
       SLNParse::addAtomToMol(*molList, (yyval.mol_T), newAtom, doQueries);
 
@@ -1696,7 +1696,7 @@ yyreduce:
       if (!doQueries) {
         newAtom = new RDKit::Atom(1);
       } else {
-        newAtom = new RDKit::QueryAtom(1);
+        newAtom = new RDKit::Atom(RDKit::makeQueryAtom(1));
       }
       SLNParse::addAtomToMol(*molList, (yyval.mol_T), newAtom, doQueries);
 
@@ -1729,7 +1729,7 @@ yyreduce:
       if (!doQueries) {
         (yyval.atom_T) = new RDKit::Atom(1);
       } else {
-        (yyval.atom_T) = new RDKit::QueryAtom(1);
+        (yyval.atom_T) = new RDKit::Atom(RDKit::makeQueryAtom(1));
       }
       (yyval.atom_T)->setProp(RDKit::common_properties::_starred, 1, true);
     }
@@ -1742,7 +1742,7 @@ yyreduce:
       if (!doQueries) {
         (yyval.atom_T) = new RDKit::Atom(1);
       } else {
-        (yyval.atom_T) = new RDKit::QueryAtom(1);
+        (yyval.atom_T) = new RDKit::Atom(RDKit::makeQueryAtom(1));
       }
       (yyval.atom_T)
           ->setProp(RDKit::common_properties::_AtomID,
@@ -1757,7 +1757,7 @@ yyreduce:
       if (!doQueries) {
         (yyval.atom_T) = new RDKit::Atom(1);
       } else {
-        (yyval.atom_T) = new RDKit::QueryAtom(1);
+        (yyval.atom_T) = new RDKit::Atom(RDKit::makeQueryAtom(1));
       }
       (yyval.atom_T)
           ->setProp(RDKit::common_properties::_AtomID,
@@ -1775,7 +1775,7 @@ yyreduce:
       if (!doQueries) {
         (yyval.atom_T) = new RDKit::Atom(1);
       } else {
-        (yyval.atom_T) = new RDKit::QueryAtom(1);
+        (yyval.atom_T) = new RDKit::Atom(RDKit::makeQueryAtom(1));
       }
       SLNParse::parseAtomAttribs((yyval.atom_T), *(yyvsp[-1].attriblist_T),
                                  doQueries);
@@ -1842,7 +1842,7 @@ yyreduce:
     case 41:
 #line 389 "sln.yy" /* yacc.c:1651  */
     {
-      RDKit::Bond *bond = new RDKit::QueryBond();
+      RDKit::Bond *bond = new RDKit::Bond();
       bond->setQuery(RDKit::makeBondNullQuery());
       (yyval.bond_T) = bond;
     }
@@ -1852,7 +1852,7 @@ yyreduce:
     case 42:
 #line 394 "sln.yy" /* yacc.c:1651  */
     {
-      RDKit::Bond *bond = new RDKit::QueryBond();
+      RDKit::Bond *bond = new RDKit::Bond();
       bond->setQuery(RDKit::makeBondNullQuery());
       SLNParse::parseBondAttribs(bond, *(yyvsp[-1].attriblist_T), doQueries);
       delete (yyvsp[-1].attriblist_T);
@@ -1869,10 +1869,10 @@ yyreduce:
                     "sequential bonds not allowed in non-queries");
         YYABORT;
       } else {
-        RDKit::QueryBond *b1 =
-            static_cast<RDKit::QueryBond *>((yyvsp[-1].bond_T));
-        RDKit::QueryBond *b2 =
-            static_cast<RDKit::QueryBond *>((yyvsp[0].bond_T));
+        RDKit::Bond *b1 =
+            (yyvsp[-1].bond_T);
+        RDKit::Bond *b2 =
+            (yyvsp[0].bond_T);
         b1->expandQuery(b2->getQuery()->copy(), Queries::COMPOSITE_OR, true);
         delete b2;
       }
@@ -1885,7 +1885,7 @@ yyreduce:
     {
       RDKit::Bond *bond;
       if (doQueries) {
-        bond = new RDKit::QueryBond(RDKit::Bond::SINGLE);
+        bond = new RDKit::Bond(RDKit::makeQueryBond(RDKit::Bond::SINGLE));
       } else {
         bond = new RDKit::Bond(RDKit::Bond::SINGLE);
       }
@@ -1899,7 +1899,7 @@ yyreduce:
     {
       RDKit::Bond *bond;
       if (doQueries) {
-        bond = new RDKit::QueryBond(RDKit::Bond::DOUBLE);
+        bond = new RDKit::Bond(RDKit::makeQueryBond(RDKit::Bond::DOUBLE));
       } else {
         bond = new RDKit::Bond(RDKit::Bond::DOUBLE);
       }
@@ -1913,7 +1913,7 @@ yyreduce:
     {
       RDKit::Bond *bond;
       if (doQueries) {
-        bond = new RDKit::QueryBond(RDKit::Bond::TRIPLE);
+        bond = new RDKit::Bond(RDKit::makeQueryBond(RDKit::Bond::TRIPLE));
       } else {
         bond = new RDKit::Bond(RDKit::Bond::TRIPLE);
       }
@@ -1928,7 +1928,7 @@ yyreduce:
     {
       RDKit::Bond *bond;
       if (doQueries) {
-        bond = new RDKit::QueryBond(RDKit::Bond::AROMATIC);
+        bond = new RDKit::Bond(RDKit::makeQueryBond(RDKit::Bond::AROMATIC));
       } else {
         bond = new RDKit::Bond(RDKit::Bond::AROMATIC);
       }

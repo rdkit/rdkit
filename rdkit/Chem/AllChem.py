@@ -18,6 +18,7 @@ import numpy
 
 from rdkit import DataStructs, ForceField, RDConfig, rdBase
 from rdkit.Chem import *
+from rdkit.Chem import __getattr__  # deprecated aliases
 from rdkit.Chem.ChemicalFeatures import *
 from rdkit.Chem.rdEnumerateStereoisomers import (StereoisomerEnumerator, StereoEnumerationOptions)
 from rdkit.Chem.rdChemReactions import *

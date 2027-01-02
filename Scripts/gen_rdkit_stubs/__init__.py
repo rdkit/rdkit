@@ -317,7 +317,7 @@ class ProcessDocLines:
     CPP_PYTHONIC_RETURN_TYPES = {
         "_listSt6vectorIiSaIiEE": "typing.Sequence[typing.Sequence[int]]",
         "_ROConformerSeq": "typing.Sequence[rdkit.Chem.Conformer]",
-        "_ROQAtomSeq": "typing.Sequence[rdkit.Chem.QueryAtom]",
+        "_ROQAtomSeq": "typing.Sequence[rdkit.Chem.Atom]",
         "_vectd": "typing.Sequence[double]",
         "_vecti": "typing.Sequence[int]",
         "_vectj": "typing.Sequence[int]",

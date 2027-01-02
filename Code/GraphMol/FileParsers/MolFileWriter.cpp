@@ -247,8 +247,7 @@ const std::string GetMolFileQueryInfo(
     bool wrote_query = false;
     if (!listQs[atom->getIdx()] && !queryListAtoms[atom->getIdx()] &&
         hasComplexQuery(atom)) {
-      std::string sma =
-          SmartsWrite::GetAtomSmarts(static_cast<const QueryAtom *>(atom));
+      std::string sma = SmartsWrite::GetAtomSmarts(atom);
       ss << "V  " << std::setw(3) << atom->getIdx() + 1 << " " << sma << "\n";
       wrote_query = true;
     }
@@ -976,7 +975,7 @@ void createSMARTSQSubstanceGroups(ROMol &mol) {
           !boost::starts_with(atom->getQuery()->getDescription(),
                               "AtomAtomicNum") &&
           !isRedundantQuery(atom->getQuery())) {
-        sma = SmartsWrite::GetAtomSmarts(static_cast<const QueryAtom *>(atom));
+        sma = SmartsWrite::GetAtomSmarts(atom);
       }
       if (!sma.empty()) {
         SubstanceGroup sg(&mol, "DAT");

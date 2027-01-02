@@ -164,7 +164,7 @@ AtomIterator_<Atom_, Mol_> AtomIterator_<Atom_, Mol_>::operator--(int) {
 template <class Atom_, class Mol_>
 HeteroatomIterator_<Atom_, Mol_>::HeteroatomIterator_(Mol_ *mol) {
   _mol = mol;
-  _qA = new QueryAtom(6);
+  _qA = new Atom(makeQueryAtom(6));
   _qA->getQuery()->setNegation(true);
   _end = mol->getNumAtoms();
   _pos = _findNext(0);
@@ -172,7 +172,7 @@ HeteroatomIterator_<Atom_, Mol_>::HeteroatomIterator_(Mol_ *mol) {
 template <class Atom_, class Mol_>
 HeteroatomIterator_<Atom_, Mol_>::HeteroatomIterator_(Mol_ *mol, int pos) {
   _mol = mol;
-  _qA = new QueryAtom(6);
+  _qA = new Atom(makeQueryAtom(6));
   _end = mol->getNumAtoms();
   _pos = pos;
 };
@@ -188,7 +188,7 @@ HeteroatomIterator_<Atom_, Mol_>::HeteroatomIterator_(const ThisType &other) {
   _mol = other._mol;
   _end = other._end;
   _pos = other._pos;
-  _qA = static_cast<QueryAtom *>(other._qA->copy());
+  _qA = other._qA->copy();
 }
 
 template <class Atom_, class Mol_>
@@ -197,7 +197,7 @@ HeteroatomIterator_<Atom_, Mol_> &HeteroatomIterator_<Atom_, Mol_>::operator=(
   _mol = other._mol;
   _end = other._end;
   _pos = other._pos;
-  _qA = static_cast<QueryAtom *>(other._qA->copy());
+  _qA = other._qA->copy();
   return *this;
 }
 
@@ -393,7 +393,8 @@ QueryAtomIterator_<Atom_, Mol_>::QueryAtomIterator_(Mol_ *mol,
         "QueryAtomIterator does not support uninitialized recursive queries");
   }
   _mol = mol;
-  _qA = new QueryAtom(*what);
+  _qA = new Atom(*what);
+  QueryOps::ensureAtomHasQuery(*_qA);
   _end = mol->getNumAtoms();
   _pos = _findNext(0);
 };
@@ -416,7 +417,7 @@ QueryAtomIterator_<Atom_, Mol_>::QueryAtomIterator_(
   _pos = other._pos;
   _end = other._end;
   if (other._qA) {
-    _qA = static_cast<QueryAtom *>(other._qA->copy());
+    _qA = other._qA->copy();
   } else {
     _qA = nullptr;
   }
@@ -431,7 +432,7 @@ QueryAtomIterator_<Atom_, Mol_> &QueryAtomIterator_<Atom_, Mol_>::operator=(
     _end = other._end;
     delete _qA;
     if (other._qA) {
-      _qA = static_cast<QueryAtom *>(other._qA->copy());
+      _qA = other._qA->copy();
     } else {
       _qA = nullptr;
     }

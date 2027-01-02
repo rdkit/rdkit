@@ -302,7 +302,7 @@ void ParseOldAtomList(RWMol *mol, const std::string_view &text,
   }
 
   URANGE_CHECK(idx, mol->getNumAtoms());
-  QueryAtom a(*(mol->getAtomWithIdx(idx)));
+  Atom a(*(mol->getAtomWithIdx(idx)));
 
   auto *q = new ATOM_OR_QUERY;
   q->setDescription("AtomOr");
@@ -359,8 +359,7 @@ void ParseOldAtomList(RWMol *mol, const std::string_view &text,
       throw FileParseException(errout.str());
     }
     RANGE_CHECK(0, atNum, 200);  // goofy!
-    q->addChild(
-        QueryAtom::QUERYATOM_QUERY::CHILD_TYPE(makeAtomNumQuery(atNum)));
+    q->addChild(Atom::QUERYATOM_QUERY::CHILD_TYPE(makeAtomNumQuery(atNum)));
     if (!i) {
       a.setAtomicNum(atNum);
     }
@@ -925,13 +924,8 @@ void ParseMarvinSmartsLine(RWMol *mol, const std::string &text,
   }
 
   if (m) {
-    QueryAtom::QUERYATOM_QUERY *query = new RecursiveStructureQuery(m);
-    if (!at->hasQuery()) {
-      QueryAtom qAt(*at);
-      int oidx = at->getIdx();
-      mol->replaceAtom(oidx, &qAt);
-      at = mol->getAtomWithIdx(oidx);
-    }
+    Atom::QUERYATOM_QUERY *query = new RecursiveStructureQuery(m);
+    QueryOps::ensureAtomHasQuery(*at);
     at->expandQuery(query, Queries::COMPOSITE_AND);
     at->setProp(common_properties::_MolFileAtomQuery, 1);
   } else {
@@ -1103,9 +1097,9 @@ void ParseLinkNodeLine(RWMol *mol, const std::string &text, unsigned int line) {
 // The returned ptr should only be checked for not being null
 // and not used for any other purposes, as the actual result is
 // the queryVect
-const QueryAtom::QUERYATOM_QUERY *getAndQueries(
-    const QueryAtom::QUERYATOM_QUERY *q,
-    std::vector<const QueryAtom::QUERYATOM_QUERY *> &queryVect) {
+const Atom::QUERYATOM_QUERY *getAndQueries(
+    const Atom::QUERYATOM_QUERY *q,
+    std::vector<const Atom::QUERYATOM_QUERY *> &queryVect) {
   if (q) {
     auto qOrig = q;
     for (auto cq = qOrig->beginChildren(); cq != qOrig->endChildren(); ++cq) {
@@ -1169,10 +1163,10 @@ void ParseNewAtomList(RWMol *mol, const std::string &text, unsigned int line) {
            << "." << std::endl;
     throw FileParseException(errout.str());
   }
-  QueryAtom *a = nullptr;
-  QueryAtom *qaOrig = nullptr;
-  QueryAtom::QUERYATOM_QUERY *qOrig = nullptr;
+  Atom *a = nullptr;
+  Atom::QUERYATOM_QUERY *qOrig = nullptr;
   Atom *aOrig = mol->getAtomWithIdx(idx);
+  const bool origHasQuery = aOrig->hasQuery();
   for (unsigned int i = 0; i < static_cast<unsigned int>(nQueries); i++) {
     unsigned int pos = 16 + i * 4;
     if (text.size() < pos + 4) {
@@ -1185,13 +1179,11 @@ void ParseNewAtomList(RWMol *mol, const std::string &text, unsigned int line) {
     atSymb.erase(atSymb.find(' '), atSymb.size());
     int atNum = PeriodicTable::getTable()->getAtomicNumber(atSymb);
     if (!i) {
-      if (aOrig->hasQuery()) {
-        qaOrig = dynamic_cast<QueryAtom *>(aOrig);
-        if (qaOrig) {
-          qOrig = qaOrig->getQuery();
-        }
+      if (origHasQuery) {
+        qOrig = aOrig->getQuery();
       }
-      a = new QueryAtom(*aOrig);
+      a = new Atom(*aOrig);
+      QueryOps::ensureAtomHasQuery(*a);
       a->setAtomicNum(atNum);
       if (!qOrig) {
         qOrig = a->getQuery()->copy();
@@ -1206,7 +1198,7 @@ void ParseNewAtomList(RWMol *mol, const std::string &text, unsigned int line) {
   }
   ASSERT_INVARIANT(a, "no atom built");
   if (qOrig) {
-    std::vector<const QueryAtom::QUERYATOM_QUERY *> queryVect;
+    std::vector<const Atom::QUERYATOM_QUERY *> queryVect;
     if (getAndQueries(qOrig, queryVect)) {
       for (const auto &q : queryVect) {
         if (q->getDescription() != "AtomAtomicNum") {
@@ -1214,7 +1206,7 @@ void ParseNewAtomList(RWMol *mol, const std::string &text, unsigned int line) {
         }
       }
     }
-    if (!qaOrig) {
+    if (!origHasQuery) {
       delete qOrig;
     }
   }
@@ -1335,7 +1327,7 @@ void ParseRGroupLabels(RWMol *mol, const std::string &text, unsigned int line) {
              << " on line " << line;
       throw FileParseException(errout.str());
     }
-    QueryAtom qatom(*(mol->getAtomWithIdx(atIdx)));
+    Atom qatom(*(mol->getAtomWithIdx(atIdx)));
     qatom.setProp(common_properties::_MolFileRLabel, rLabel);
 
     // set the dummy label so that this is shown correctly
@@ -1489,7 +1481,7 @@ Atom *ParseMolFileAtomLine(const std::string_view text, RDGeom::Point3D &pos,
       symb == "R" || symb == "R#" ||
       (symb[0] == 'R' && symb >= "R0" && symb <= "R99")) {
     if (isComplexQueryName || symb == "*" || symb == "R") {
-      auto *query = new QueryAtom(0);
+      auto *query = new Atom(makeQueryAtom(0));
       if (symb == "*" || symb == "R") {
         // according to the MDL spec, these match anything
         query->setQuery(makeAtomNullQuery());
@@ -1535,7 +1527,7 @@ Atom *ParseMolFileAtomLine(const std::string_view text, RDGeom::Point3D &pos,
     res->setProp(common_properties::dummyLabel, symb);
   } else if (GenericGroups::genericMatchers.find(symb) !=
              GenericGroups::genericMatchers.end()) {
-    res.reset(new QueryAtom(0));
+    res.reset(new Atom(makeQueryAtom(0)));
     res->setProp(common_properties::atomLabel, std::string(symb));
   } else {
     lookupAtomicNumber(res.get(), symb, strictParsing);
@@ -1547,10 +1539,7 @@ Atom *ParseMolFileAtomLine(const std::string_view text, RDGeom::Point3D &pos,
   }
 
   if (hCount >= 1) {
-    if (!res->hasQuery()) {
-      auto qatom = new QueryAtom(*res);
-      res.reset(qatom);
-    }
+    QueryOps::ensureAtomHasQuery(*res);
     res->setNoImplicit(true);
     if (hCount > 1) {
       ATOM_EQUALS_QUERY *oq = makeAtomImplicitHCountQuery(hCount - 1);
@@ -1745,7 +1734,7 @@ Bond *ParseMolFileBondLine(const std::string_view text, unsigned int line) {
     default:
       type = Bond::UNSPECIFIED;
       // it's a query bond of some type
-      res = new QueryBond;
+      res = new Bond;
       if (bType == 8) {
         BOND_NULL_QUERY *q;
         q = makeBondNullQuery();
@@ -1804,11 +1793,7 @@ Bond *ParseMolFileBondLine(const std::string_view text, unsigned int line) {
     try {
       int topology = FileParserUtils::toInt(text.substr(15, 3));
       if (topology) {
-        if (!res->hasQuery()) {
-          auto *qBond = new QueryBond(*res);
-          delete res;
-          res = qBond;
-        }
+        QueryOps::ensureBondHasQuery(*res);
         BOND_EQUALS_QUERY *q = makeBondIsInRingQuery();
         switch (topology) {
           case 1:
@@ -2138,7 +2123,7 @@ Atom *ParseV3000AtomSymbol(std::string_view token, unsigned int &line,
 
       int atNum = PeriodicTable::getTable()->getAtomicNumber(atSymb);
       if (!res) {
-        res.reset(new QueryAtom(atNum));
+        res.reset(new Atom(makeQueryAtom(atNum)));
       } else {
         res->expandQuery(makeAtomNumQuery(atNum), Queries::COMPOSITE_OR, true);
       }
@@ -2163,7 +2148,7 @@ Atom *ParseV3000AtomSymbol(std::string_view token, unsigned int &line,
         (token[0] == 'R' && token >= "R0" && token <= "R99") || token == "R#" ||
         token == "*") {
       if (isComplexQueryName || token == "*") {
-        res.reset(new QueryAtom(0));
+        res.reset(new Atom(makeQueryAtom(0)));
         if (token == "*") {
           // according to the MDL spec, these match anything
           res->setQuery(makeAtomNullQuery());
@@ -2206,7 +2191,7 @@ Atom *ParseV3000AtomSymbol(std::string_view token, unsigned int &line,
       res->setProp(common_properties::dummyLabel, std::string(token));
     } else if (GenericGroups::genericMatchers.find(std::string(token)) !=
                GenericGroups::genericMatchers.end()) {
-      res.reset(new QueryAtom(0));
+      res.reset(new Atom(makeQueryAtom(0)));
       res->setProp(common_properties::atomLabel, std::string(token));
     } else {
       std::string tcopy(token);
@@ -2743,7 +2728,7 @@ void ParseV3000BondBlock(std::istream *inStream, unsigned int &line,
         break;
       default:
         // it's a query bond of some type
-        bond = new QueryBond;
+        bond = new Bond;
         if (bType == 8) {
           BOND_NULL_QUERY *q;
           q = makeBondNullQuery();
@@ -2809,11 +2794,7 @@ void ParseV3000BondBlock(std::istream *inStream, unsigned int &line,
         bond->setProp(common_properties::_MolFileBondCfg, cfg);
       } else if (prop == "TOPO") {
         if (val != "0") {
-          if (!bond->hasQuery()) {
-            auto *qBond = new QueryBond(*bond);
-            delete bond;
-            bond = qBond;
-          }
+          QueryOps::ensureBondHasQuery(*bond);
           BOND_EQUALS_QUERY *q = makeBondIsInRingQuery();
           if (val == "1") {
             // nothing
@@ -2959,13 +2940,7 @@ void processSMARTSQ(RWMol &mol, const SubstanceGroup &sg) {
       return;
     }
 
-    if (!at->hasQuery()) {
-      QueryAtom qAt(*at);
-      int oidx = at->getIdx();
-      mol.replaceAtom(oidx, &qAt);
-      at = mol.getAtomWithIdx(oidx);
-    }
-    QueryAtom::QUERYATOM_QUERY *query = nullptr;
+    Atom::QUERYATOM_QUERY *query = nullptr;
     if (m->getNumAtoms() == 1) {
       query = m->getAtomWithIdx(0)->getQuery()->copy();
     } else {

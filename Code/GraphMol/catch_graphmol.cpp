@@ -156,7 +156,7 @@ TEST_CASE("github #2224", "[bug][molops][removeHs][query]") {
     }
     {  // but if we add a query feature it's not removed
       RWMol m2(*mol);
-      auto *qa = new QueryAtom(1);
+      auto *qa = new Atom(makeQueryAtom(1));
       m2.replaceAtom(1, qa);
       m2.getAtomWithIdx(1)->setAtomicNum(1);
       MolOps::removeHs(m2);
@@ -2371,19 +2371,29 @@ TEST_CASE("removeHs respects sanitization when there are no H atoms") {
 TEST_CASE("SetQuery on normal atoms") {
   auto m = "CC"_smiles;
   REQUIRE(m);
-  auto qry = makeAtomAliphaticQuery();
-  CHECK_THROWS_AS(m->getAtomWithIdx(0)->setQuery(qry), std::runtime_error);
-  CHECK_THROWS_AS(m->getAtomWithIdx(0)->expandQuery(qry), std::runtime_error);
-  delete qry;
+  auto *atom = m->getAtomWithIdx(0);
+  CHECK(!atom->hasQuery());
+  // expandQuery() requires that there is already a query
+  std::unique_ptr<ATOM_EQUALS_QUERY> qry(makeAtomAliphaticQuery());
+  CHECK_THROWS_AS(atom->expandQuery(qry.get()), std::runtime_error);
+  atom->setQuery(qry.release());
+  CHECK(atom->hasQuery());
+  CHECK_NOTHROW(atom->expandQuery(makeAtomNumQuery(6)));
+  CHECK(atom->Match(m->getAtomWithIdx(1)));
 }
 
 TEST_CASE("SetQuery on normal bonds") {
   auto m = "CC"_smiles;
   REQUIRE(m);
-  auto qry = makeBondOrderEqualsQuery(Bond::BondType::SINGLE);
-  CHECK_THROWS_AS(m->getBondWithIdx(0)->setQuery(qry), std::runtime_error);
-  CHECK_THROWS_AS(m->getBondWithIdx(0)->expandQuery(qry), std::runtime_error);
-  delete qry;
+  auto *bond = m->getBondWithIdx(0);
+  CHECK(!bond->hasQuery());
+  // expandQuery() requires that there is already a query
+  std::unique_ptr<BOND_EQUALS_QUERY> qry(makeBondIsInRingQuery());
+  CHECK_THROWS_AS(bond->expandQuery(qry.get()), std::runtime_error);
+  bond->setQuery(qry.release());
+  CHECK(bond->hasQuery());
+  CHECK_NOTHROW(bond->expandQuery(makeBondOrderEqualsQuery(Bond::SINGLE)));
+  CHECK(!bond->Match(bond));
 }
 
 TEST_CASE("additional atom props") {
@@ -2952,7 +2962,7 @@ TEST_CASE(
   SECTION("kekulization with non-bond-type queries works") {
     auto m1 = "c1ccccc1"_smiles;
     REQUIRE(m1);
-    QueryBond qbond;
+    Bond qbond;
     qbond.setBondType(Bond::BondType::AROMATIC);
     qbond.setIsAromatic(true);
     qbond.setQuery(makeBondIsInRingQuery());
@@ -5465,7 +5475,7 @@ TEST_CASE("getTotalNumHs() and query atoms") {
 }
 
 namespace {
-// Counts live instances so tests can see QueryAtom and QueryBond free the
+// Counts live instances so tests can see query atoms and bonds free the
 // query they replace. It is never matched against.
 template <typename QueryType>
 class CountedQuery : public QueryType {
@@ -5477,8 +5487,8 @@ class CountedQuery : public QueryType {
 };
 template <typename QueryType>
 int CountedQuery<QueryType>::live = 0;
-using CountedAtomQuery = CountedQuery<QueryAtom::QUERYATOM_QUERY>;
-using CountedBondQuery = CountedQuery<QueryBond::QUERYBOND_QUERY>;
+using CountedAtomQuery = CountedQuery<Atom::QUERYATOM_QUERY>;
+using CountedBondQuery = CountedQuery<Bond::QUERYBOND_QUERY>;
 
 // Its copy() throws, so tests can see an assignment survive a failed copy.
 template <typename QueryType>
@@ -5490,10 +5500,10 @@ class ThrowingCopyQuery : public QueryType {
 };
 }  // namespace
 
-TEST_CASE("QueryAtom and QueryBond move members") {
+TEST_CASE("query atom and bond move members") {
   SECTION("QueryAtom move assignment") {
-    QueryAtom source(6);
-    QueryAtom dest(7);
+    Atom source(makeQueryAtom(6));
+    Atom dest(makeQueryAtom(7));
     dest = std::move(source);
     CHECK(!source.hasQuery());
     REQUIRE(dest.hasQuery());
@@ -5504,15 +5514,15 @@ TEST_CASE("QueryAtom and QueryBond move members") {
     CHECK(!dest.Match(&nitrogen));
   }
   SECTION("QueryBond move construction") {
-    QueryBond source(Bond::DOUBLE);
-    QueryBond dest(std::move(source));
+    Bond source(makeQueryBond(Bond::DOUBLE));
+    Bond dest(std::move(source));
     CHECK(!source.hasQuery());
     REQUIRE(dest.hasQuery());
     CHECK(dest.getBondType() == Bond::DOUBLE);
   }
   SECTION("QueryBond move assignment") {
-    QueryBond source(Bond::DOUBLE);
-    QueryBond dest(Bond::SINGLE);
+    Bond source(makeQueryBond(Bond::DOUBLE));
+    Bond dest(makeQueryBond(Bond::SINGLE));
     dest = std::move(source);
     CHECK(!source.hasQuery());
     REQUIRE(dest.hasQuery());
@@ -5524,31 +5534,31 @@ TEST_CASE("QueryAtom and QueryBond move members") {
   }
 }
 
-TEST_CASE("QueryAtom and QueryBond assignment frees the replaced query") {
+TEST_CASE("query atom and bond assignment frees the replaced query") {
   CountedAtomQuery::live = 0;
   CountedBondQuery::live = 0;
   SECTION("QueryAtom move assignment") {
-    QueryAtom source;
+    Atom source;
     source.setQuery(new CountedAtomQuery());
-    QueryAtom dest;
+    Atom dest;
     dest.setQuery(new CountedAtomQuery());
     REQUIRE(CountedAtomQuery::live == 2);
     dest = std::move(source);
     CHECK(CountedAtomQuery::live == 1);
   }
   SECTION("QueryBond move assignment") {
-    QueryBond source;
+    Bond source;
     source.setQuery(new CountedBondQuery());
-    QueryBond dest;
+    Bond dest;
     dest.setQuery(new CountedBondQuery());
     REQUIRE(CountedBondQuery::live == 2);
     dest = std::move(source);
     CHECK(CountedBondQuery::live == 1);
   }
   SECTION("QueryBond copy assignment") {
-    QueryBond source;
+    Bond source;
     source.setQuery(new CountedBondQuery());
-    QueryBond dest;
+    Bond dest;
     dest.setQuery(new CountedBondQuery());
     REQUIRE(CountedBondQuery::live == 2);
     dest = source;
@@ -5556,7 +5566,7 @@ TEST_CASE("QueryAtom and QueryBond assignment frees the replaced query") {
     CHECK(dest.getQuery() != source.getQuery());
   }
   SECTION("QueryBond self-assignment") {
-    QueryBond bond;
+    Bond bond;
     bond.setQuery(new CountedBondQuery());
     const auto query = bond.getQuery();
     auto &alias = bond;
@@ -5572,9 +5582,9 @@ TEST_CASE("Query copy assignment survives a failed copy") {
   CountedAtomQuery::live = 0;
   CountedBondQuery::live = 0;
   SECTION("QueryAtom") {
-    QueryAtom source;
-    source.setQuery(new ThrowingCopyQuery<QueryAtom::QUERYATOM_QUERY>());
-    QueryAtom dest;
+    Atom source;
+    source.setQuery(new ThrowingCopyQuery<Atom::QUERYATOM_QUERY>());
+    Atom dest;
     dest.setQuery(new CountedAtomQuery());
     const auto original = dest.getQuery();
     CHECK_THROWS_WITH(dest = source, "copy failed");
@@ -5582,9 +5592,9 @@ TEST_CASE("Query copy assignment survives a failed copy") {
     CHECK(CountedAtomQuery::live == 1);
   }
   SECTION("QueryBond") {
-    QueryBond source;
-    source.setQuery(new ThrowingCopyQuery<QueryBond::QUERYBOND_QUERY>());
-    QueryBond dest;
+    Bond source;
+    source.setQuery(new ThrowingCopyQuery<Bond::QUERYBOND_QUERY>());
+    Bond dest;
     dest.setQuery(new CountedBondQuery());
     const auto original = dest.getQuery();
     CHECK_THROWS_WITH(dest = source, "copy failed");

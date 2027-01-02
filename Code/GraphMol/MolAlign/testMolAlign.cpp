@@ -141,17 +141,17 @@ void test1GetBestRMS() {
 }
 
 void test1MolWithQueryAlign() {
-  // identical to test1MolAlign except we replace one atom with a QueryAtom
+  // identical to test1MolAlign except we replace one atom with a query atom
   // instead
 
   std::string rdbase = getenv("RDBASE");
   std::string fname1 = rdbase + "/Code/GraphMol/MolAlign/test_data/1oir.mol";
   auto *m1 = MolFileToMol(fname1);
-  auto *a1 = new QueryAtom(6);
+  auto *a1 = new Atom(makeQueryAtom(6));
   std::string fname2 =
       rdbase + "/Code/GraphMol/MolAlign/test_data/1oir_conf.mol";
   auto *m2 = MolFileToMol(fname2);
-  auto *a2 = new QueryAtom(6);
+  auto *a2 = new Atom(makeQueryAtom(6));
 
   // we replace the same nitrogen instead with a null
   // query  28 and 19 are the "same" atoms
@@ -165,7 +165,7 @@ void test1MolWithQueryAlign() {
       rdbase + "/Code/GraphMol/MolAlign/test_data/1oir_trans.mol";
 
   auto *m3 = MolFileToMol(fname3);
-  auto *a3 = new QueryAtom(5);
+  auto *a3 = new Atom(makeQueryAtom(5));
   m3->replaceAtom(0, a3);
 
   const Conformer &conf1 = m2->getConformer(0);

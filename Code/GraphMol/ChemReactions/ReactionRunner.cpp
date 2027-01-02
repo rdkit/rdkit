@@ -44,8 +44,6 @@
 #include <RDGeneral/Invariant.h>
 #include <GraphMol/MonomerInfo.h>
 #include <GraphMol/Chirality.h>
-#include <GraphMol/QueryAtom.h>
-#include <GraphMol/QueryBond.h>
 
 namespace RDKit {
 typedef std::vector<MatchVectType> VectMatchVectType;
@@ -344,6 +342,7 @@ RWMOL_SPTR convertTemplateToMol(const ROMOL_SPTR prodTemplateSptr) {
   while (atItP.first != atItP.second) {
     const Atom *oAtom = (*prodTemplate)[*(atItP.first++)];
     auto *newAtom = new Atom(*oAtom);
+    newAtom->setQuery(nullptr);
     res->addAtom(newAtom, false, true);
     int mapNum;
     if (newAtom->getPropIfPresent(common_properties::molAtomMapNumber,
@@ -754,7 +753,7 @@ void setReactantBondPropertiesToProduct(RWMOL_SPTR product,
     if (!rBond->hasQuery()) {
       pBond->setBondType(rBond->getBondType());
     } else {
-      QueryBond qBond(rBond->getBondType());
+      Bond qBond(rBond->getBondType());
       qBond.setQuery(rBond->getQuery()->copy());
       // replaceBond copies, so we are safe passing a pointer
       // to a local:
@@ -879,7 +878,7 @@ Bond *addBondToProduct(const Bond &origB, RWMol &product,
     auto idx = product.addBond(begAtomIdx, endAtomIdx, origB.getBondType());
     return product.getBondWithIdx(idx - 1);
   } else {
-    auto *qbond = new QueryBond(origB.getBondType());
+    auto *qbond = new Bond(origB.getBondType());
     qbond->setBeginAtomIdx(begAtomIdx);
     qbond->setEndAtomIdx(endAtomIdx);
     qbond->setQuery(origB.getQuery()->copy());
@@ -908,12 +907,7 @@ void addMissingProductAtom(const Atom &reactAtom, unsigned reactNeighborIdx,
                            const ROMol &reactant,
                            ReactantProductAtomMapping *mapping,
                            unsigned int reactantId) {
-  Atom *newAtom = nullptr;
-  if (!reactAtom.hasQuery()) {
-    newAtom = new Atom(reactAtom);
-  } else {
-    newAtom = new QueryAtom(dynamic_cast<const QueryAtom &>(reactAtom));
-  }
+  auto *newAtom = new Atom(reactAtom);
   unsigned reactAtomIdx = reactAtom.getIdx();
   newAtom->setProp<unsigned int>(common_properties::reactantAtomIdx,
                                  reactAtomIdx);
@@ -1367,11 +1361,8 @@ void addReactantAtomsAndBonds(const ChemicalReaction &rxn, RWMOL_SPTR product,
                                            reactantId);
         if (reactantAtom->hasQuery()) {
           // finally: if the reactant atom is a query we should copy over the
-          // query information. We need to replace the atom to do this
-          QueryAtom newAtom(*productAtom);
-          newAtom.setQuery(reactantAtom->getQuery()->copy());
-          // replaceAtom copies
-          product->replaceAtom(productAtomIdx, &newAtom);
+          // query information.
+          productAtom->setQuery(reactantAtom->getQuery()->copy());
         }
       }
       // now traverse:

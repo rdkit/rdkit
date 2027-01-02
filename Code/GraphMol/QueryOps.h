@@ -1193,13 +1193,33 @@ inline bool isAtomDummy(const Atom *a) {
           a->getQuery()->getDescription() == "AtomNull");
 }
 
+//! returns an Atom with the given atomic number and an atomic number query
+RDKIT_GRAPHMOL_EXPORT Atom makeQueryAtom(int atomicNum);
+//! returns a Bond with the given type and a bond order query.
+//!  If \c bondType is Bond::UNSPECIFIED the query will match any bond
+RDKIT_GRAPHMOL_EXPORT Bond makeQueryBond(Bond::BondType bondType);
+
+//! returns a text description of the atom's query, empty if there is no query
+RDKIT_GRAPHMOL_EXPORT std::string describeQuery(const Atom *atom);
+//! returns a text description of the bond's query, empty if there is no query
+RDKIT_GRAPHMOL_EXPORT std::string describeQuery(const Bond *bond);
+
+RDKIT_GRAPHMOL_EXPORT bool hasRecursiveQuery(const Atom &atom);
+RDKIT_GRAPHMOL_EXPORT bool hasUninitializedRecursiveQuery(const Atom &atom);
+
 namespace QueryOps {
 RDKIT_GRAPHMOL_EXPORT void completeMolQueries(
     RWMol *mol, unsigned int magicVal = 0xDEADBEEF);
-// Replaces the given atom in the molecule with a QueryAtom that is otherwise
-// a copy of the given atom.  Returns a pointer to that atom.
+// Adds a query based on its properties to the given atom. Returns a pointer to
+// that atom.
 // if the atom already has a query, nothing will be changed
 RDKIT_GRAPHMOL_EXPORT Atom *replaceAtomWithQueryAtom(RWMol *mol, Atom *atom);
+
+//! if the atom does not have a query, adds one constructed from its atomic
+//! number, isotope, formal charge, and number of radical electrons
+RDKIT_GRAPHMOL_EXPORT void ensureAtomHasQuery(Atom &atom);
+//! if the bond does not have a query, adds one constructed from its bond type
+RDKIT_GRAPHMOL_EXPORT void ensureBondHasQuery(Bond &bond);
 
 RDKIT_GRAPHMOL_EXPORT void finalizeQueryFromDescription(
     Queries::Query<int, Atom const *, true> *query, Atom const *owner);

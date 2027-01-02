@@ -1195,7 +1195,7 @@ std::vector<std::vector<unsigned int>> contiguousAtoms(
 void addHapticBond(RWMol &mol, unsigned int metalIdx,
                    const std::vector<unsigned int> &hapticAtoms) {
   // So there is a * in the V3000 file as the symbol for the atom.
-  auto dummyAt = new QueryAtom(0);
+  auto dummyAt = new Atom(0);
   dummyAt->setQuery(makeAtomNullQuery());
 
   bool updateLabel = true;
@@ -1297,7 +1297,7 @@ unsigned int addExplicitAttachmentPoint(RWMol &mol, unsigned int atomIdx,
                                         bool addCoords) {
   Atom *newAtom = nullptr;
   if (addAsQuery) {
-    newAtom = new QueryAtom(0);
+    newAtom = new Atom(0);
     newAtom->setQuery(RDKit::makeAtomNullQuery());
   } else {
     newAtom = new Atom(0);

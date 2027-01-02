@@ -31,10 +31,46 @@ Co5mos, İlker YILMAZ
   average atomic weight (e.g. 13C, 11C, 15N, 18F) are no longer collapsed onto
   the unlabeled atom, so Morgan fingerprint bit IDs for isotope-labeled
   molecules may change. Unlabeled molecules are unaffected (#7195).
+- The `QueryAtom` and `QueryBond` classes have been removed. Deprecated aliases
+  are still available, see the section on deprecated code below. `Atom` and
+  `Bond` now store queries themselves and no longer have any virtual functions. Use `hasQuery()` (`HasQuery()` in Python) to find
+  out whether an atom or bond has a query. In Python, `ExpandQuery()` and
+  `SetQuery()` are now methods of `Atom` and `Bond`. The Python, Java, and C#
+  functions which create query atoms and bonds, like
+  `rdqueries.AtomNumEqualsQueryAtom()`, have the same names. In Python they now
+  return `Atom` and `Bond` objects.
+- Python code which uses `isinstance(atom, Chem.QueryAtom)` needs to be changed to
+  use `atom.HasQuery()`: `Chem.QueryAtom` is now the same as `Chem.Atom`, so the
+  `isinstance()` check is always true.
+- C++ code which used `QueryAtom` or `QueryBond` may still compile using the
+  deprecated aliases, but needs these changes:
+  - `QueryAtom(6)` and `QueryBond(Bond::SINGLE)` no longer create a query. Replace
+    them with `makeQueryAtom(6)` and `makeQueryBond(Bond::SINGLE)`. Replace
+    `QueryAtom(atom)` with a copy of the atom followed by a call to
+    `QueryOps::ensureAtomHasQuery()`.
+  - Replace checks which used `dynamic_cast` or `typeid` with `hasQuery()`. A
+    `dynamic_cast` to `QueryAtom` or `QueryBond` now always succeeds.
+  - Remove forward declarations of `QueryAtom` and `QueryBond`, and functions
+    which are overloaded for both `Atom` and `QueryAtom` or `Bond` and
+    `QueryBond`.
+  - Constructing or assigning an `Atom` or `Bond` from one which has a query now
+    copies the query. Call `setQuery(nullptr)` to remove it.
+  - `Bond::setBondType()` never changes the query. `QueryBond::setBondType()`
+    used to replace it.
+  - `Bond::getQuery()` returns `nullptr` if there is no query instead of
+    throwing an exception.
+  - `QueryOps::replaceAtomWithQueryAtom()` modifies the atom in place, so
+    existing pointers to it stay valid.
 
 ## Code removed in this release:
 
 ## Deprecated code (to be removed in a future release):
+- `QueryAtom` and `QueryBond` are deprecated, please use `Atom` and `Bond`
+  instead. In C++ and Python these are now aliases for `Atom` and `Bond`. Java and
+  C# do not have type aliases, so there they are minimal subclasses of `Atom` and
+  `Bond`.
+- The C++ headers `GraphMol/QueryAtom.h` and `GraphMol/QueryBond.h` are
+  deprecated, please use `GraphMol/QueryOps.h` instead.
 - The C++ functions `RingUtils::makeRingNeighborMap()` and
   `RingUtils::pickFusedRings()` have been deprecated, please use
   `RingUtils::findFusedRingSystems()` instead.

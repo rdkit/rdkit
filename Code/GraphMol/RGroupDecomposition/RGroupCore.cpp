@@ -142,6 +142,8 @@ RWMOL_SPTR RCore::extractCoreFromMolMatch(
         if (queryNeighbor->getAtomicNum() == 0 &&
             queryNeighbor->hasProp(RLABEL) && queryNeighbor->getDegree() == 1) {
           auto newDummy = new Atom(*queryNeighbor);
+          // the extracted core should not contain query dummies
+          newDummy->setQuery(nullptr);
           dummyAtomMap[newDummy] = static_cast<int>(targetNeighborIndex);
           newDummy->clearComputedProps();
           const auto newDummyIdx =

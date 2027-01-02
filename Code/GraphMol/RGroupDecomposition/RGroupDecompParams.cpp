@@ -14,7 +14,7 @@
 #include <GraphMol/Substruct/SubstructMatch.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/FMCS/FMCS.h>
-#include <GraphMol/QueryBond.h>
+#include <GraphMol/QueryOps.h>
 #include <set>
 
 namespace RDKit {
@@ -359,7 +359,7 @@ void RGroupDecompositionParameters::addDummyAtomsToUnlabelledCoreAtoms(
       newAtom->setProp<bool>(UNLABELED_CORE_ATTACHMENT, true);
       const auto newIdx = core.addAtom(newAtom, false, true);
       newIndices.push_back(newIdx);
-      auto *qb = new QueryBond();
+      auto *qb = new Bond();
       qb->setQuery(makeBondNullQuery());
       qb->setBeginAtomIdx(atomIndex);
       qb->setEndAtomIdx(newIdx);

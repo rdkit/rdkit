@@ -10,8 +10,7 @@
 #include <list>
 #include <algorithm>
 #include <cmath>
-#include "../QueryAtom.h"
-#include "../QueryBond.h"
+#include "../QueryOps.h"
 #include "../SmilesParse/SmilesWrite.h"
 #include "../SmilesParse/SmartsWrite.h"
 #include "../SmilesParse/SmilesParse.h"
@@ -781,7 +780,7 @@ MaximumCommonSubgraph::generateResultSMARTSAndQueryMol(
   for (const auto &atom : mcsIdx.Atoms) {
     auto queryAtomIdx = atom->getIdx();
     auto numAtomRings = ri->numAtomRings(queryAtomIdx);
-    QueryAtom a;
+    Atom a;
     const auto ai = &atom - &mcsIdx.Atoms.front();
     if (Parameters.AtomTyper == MCSAtomCompareIsotopes ||
         Parameters.AtomCompareParameters
@@ -820,18 +819,18 @@ MaximumCommonSubgraph::generateResultSMARTSAndQueryMol(
             ri->atomRings().at(ringIndicesAtomIsMemberOf.front()).size();
         auto q = new ATOM_OR_QUERY;
         q->setDescription("AtomOr");
-        q->addChild(QueryAtom::QUERYATOM_QUERY::CHILD_TYPE(
+        q->addChild(Atom::QUERYATOM_QUERY::CHILD_TYPE(
             makeAtomMinRingSizeQuery(ringSize)));
         auto q2 = makeAtomInNRingsQuery(1);
         q2->setNegation(true);
-        q->addChild(QueryAtom::QUERYATOM_QUERY::CHILD_TYPE(q2));
+        q->addChild(Atom::QUERYATOM_QUERY::CHILD_TYPE(q2));
         a.expandQuery(q, Queries::COMPOSITE_AND, true);
       }
     }
     mol->addAtom(&a, true, false);
   }
   for (const auto &bond : mcsIdx.Bonds) {
-    QueryBond b;
+    Bond b;
     const auto bi = &bond - &mcsIdx.Bonds.front();
     const auto beginAtomIdx = atomIdxMap.at(bond->getBeginAtomIdx());
     const auto endAtomIdx = atomIdxMap.at(bond->getEndAtomIdx());

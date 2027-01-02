@@ -37,7 +37,7 @@
 
 #include <RDGeneral/Exceptions.h>
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryAtom.h>
+#include <GraphMol/QueryOps.h>
 #include <RDFreeSASA.h>
 #include <RDBoost/Wrap.h>
 
@@ -61,12 +61,8 @@ python::object classifyAtomsHelper(RDKit::ROMol &mol,
 double calcSASAHelper(const RDKit::ROMol &mol, python::object radii,
                       int confIdx, const RDKit::Atom *query,
                       const FreeSASA::SASAOpts &opts) {
-  const RDKit::QueryAtom *atom = nullptr;
-  if (query) {
-    atom = dynamic_cast<const RDKit::QueryAtom *>(query);
-    if (!atom) {
-      throw ValueErrorException("Query is not a query atom!");
-    }
+  if (query && !query->hasQuery()) {
+    throw ValueErrorException("Query is not a query atom!");
   }
 
   std::vector<double> vradii;
@@ -76,7 +72,7 @@ double calcSASAHelper(const RDKit::ROMol &mol, python::object radii,
     vradii.push_back(python::extract<double>(radii[i])());
   }
 
-  return FreeSASA::calcSASA(mol, vradii, confIdx, atom, opts);
+  return FreeSASA::calcSASA(mol, vradii, confIdx, query, opts);
 }
 }  // namespace
 

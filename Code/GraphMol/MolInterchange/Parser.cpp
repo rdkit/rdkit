@@ -709,15 +709,7 @@ void readQueries(RWMol *mol, const bj::value &repVal,
         }
         auto atom = mol->getAtomWithIdx(idx);
         CHECK_INVARIANT(atom != nullptr, "no atom");
-        // we need to replace the current atom with a query atom:
-        QueryAtom qatom(*atom);
-        // that copy created a bunch of query info by default,
-        // but we want to get the info from the JSON, so delete
-        // that:
-        qatom.setQuery(nullptr);
-        mol->replaceAtom(idx, &qatom);
-        atom = mol->getAtomWithIdx(idx);
-        static_cast<QueryAtom *>(atom)->setQuery(
+        atom->setQuery(
             readQuery(atom, val, atomDefaults, bondDefaults, params));
         ++idx;
       }
@@ -740,11 +732,7 @@ void readQueries(RWMol *mol, const bj::value &repVal,
         }
         auto bond = mol->getBondWithIdx(idx);
         CHECK_INVARIANT(bond != nullptr, "no bond");
-        QueryBond qbond(*bond);
-        qbond.setQuery(nullptr);
-        mol->replaceBond(idx, &qbond);
-        bond = mol->getBondWithIdx(idx);
-        static_cast<QueryBond *>(bond)->setQuery(
+        bond->setQuery(
             readQuery(bond, val, atomDefaults, bondDefaults, params));
         ++idx;
       }

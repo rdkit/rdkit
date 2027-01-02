@@ -479,7 +479,7 @@ TEST_CASE("MDL five-rings") {
     {
       std::unique_ptr<RWMol> qry{SmilesToMol("*1:c:c:c:c:1", smiles_ps)};
       REQUIRE(qry);
-      std::unique_ptr<QueryAtom> qat(new QueryAtom(0));
+      std::unique_ptr<Atom> qat(new Atom(makeQueryAtom(0)));
       qat->setQuery(makeAAtomQuery());
       qat->setIsAromatic(true);
       qry->replaceAtom(0, qat.get());
@@ -489,7 +489,7 @@ TEST_CASE("MDL five-rings") {
     {  // ring not fully aromatic
       std::unique_ptr<RWMol> qry{SmilesToMol("*1:c:C-c:c:1", smiles_ps)};
       REQUIRE(qry);
-      std::unique_ptr<QueryAtom> qat(new QueryAtom(0));
+      std::unique_ptr<Atom> qat(new Atom(makeQueryAtom(0)));
       qat->setQuery(makeAAtomQuery());
       qat->setIsAromatic(true);
       qry->replaceAtom(0, qat.get());
@@ -499,7 +499,7 @@ TEST_CASE("MDL five-rings") {
     {  // ring has additional dummy
       std::unique_ptr<RWMol> qry{SmilesToMol("*1:c:*:c:c:1", smiles_ps)};
       REQUIRE(qry);
-      std::unique_ptr<QueryAtom> qat(new QueryAtom(0));
+      std::unique_ptr<Atom> qat(new Atom(makeQueryAtom(0)));
       qat->setQuery(makeAAtomQuery());
       qat->setIsAromatic(true);
       qry->replaceAtom(0, qat.get());
@@ -509,11 +509,11 @@ TEST_CASE("MDL five-rings") {
     {  // query bond in ring
       std::unique_ptr<RWMol> qry{SmilesToMol("*1:c:c:c:c:1", smiles_ps)};
       REQUIRE(qry);
-      std::unique_ptr<QueryAtom> qat(new QueryAtom(0));
+      std::unique_ptr<Atom> qat(new Atom(makeQueryAtom(0)));
       qat->setQuery(makeAAtomQuery());
       qat->setIsAromatic(true);
       qry->replaceAtom(0, qat.get());
-      std::unique_ptr<QueryBond> qbnd(new QueryBond());
+      std::unique_ptr<Bond> qbnd(new Bond());
       qbnd->setBondType(Bond::BondType::SINGLE);
       qbnd->setQuery(makeBondOrderEqualsQuery(Bond::BondType::SINGLE));
       qry->replaceBond(0, qbnd.get());
@@ -767,7 +767,8 @@ TEST_CASE(
   SECTION("root cause") {
     auto mol = "[13CH2-]C[O-]"_smiles;
     REQUIRE(mol);
-    QueryAtom atm(*mol->getAtomWithIdx(0));
+    Atom atm(*mol->getAtomWithIdx(0));
+    QueryOps::ensureAtomHasQuery(atm);
     auto sma = SmartsWrite::GetAtomSmarts(&atm);
     CHECK(sma == "[#6&13*&-]");
   }
@@ -776,7 +777,8 @@ TEST_CASE(
     // SMARTS, we need to check that a different way:
     auto mol = "[CH2]C[O-]"_smiles;
     REQUIRE(mol);
-    QueryAtom atm(*mol->getAtomWithIdx(0));
+    Atom atm(*mol->getAtomWithIdx(0));
+    QueryOps::ensureAtomHasQuery(atm);
     auto descr = describeQuery(&atm);
     CHECK(descr.find("AtomNumRadicalElectrons 1 = val") != std::string::npos);
   }

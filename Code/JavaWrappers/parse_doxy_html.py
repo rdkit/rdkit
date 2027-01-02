@@ -155,7 +155,6 @@ makes a copy of this Atom and returns a pointer to it.
 
 Note: the caller is responsible for deleteing the result
 
-Reimplemented in RDKit::QueryAtom.
 unsigned int RDKit::Atom::getDegree 	( 		 )  	const
 
 returns the explicit degree of the Atom (number of bonded neighbors in the graph)
@@ -256,7 +255,6 @@ bool RDKit::Atom::Match 	( 	const ATOM_SPTR  	what 	 )  	const [virtual]
 
 This is an overloaded member function, provided for convenience. It differs from the above function only in what argument(s) it accepts.
 
-Reimplemented in RDKit::QueryAtom.
 bool RDKit::Atom::Match 	( 	Atom const *  	what 	 )  	const [virtual]
 
 returns whether or not we match the argument
@@ -265,7 +263,6 @@ Notes:
 
     * for Atom objects, "match" means that atomic numbers are the same.
 
-Reimplemented in RDKit::QueryAtom.
 void RDKit::Atom::setIdx 	( 	unsigned int  	index 	 )  	[inline]
 
 sets our index within the ROMol

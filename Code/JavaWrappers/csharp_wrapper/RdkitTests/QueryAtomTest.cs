@@ -106,8 +106,30 @@ M  END
         }
 
 
+#pragma warning disable CS0618 // we are testing the obsolete classes
+        [Fact]
+        public void TestDeprecatedQueryClasses()
+        {
+            var m = RWMol.MolFromSmiles("CC=N");
+            QueryAtom qa = new QueryAtom(7);
+            Assert.True(qa.hasQuery());
+            Assert.True(qa.MatchAtom(m.getAtomWithIdx(2)));
+            Assert.False(qa.MatchAtom(m.getAtomWithIdx(0)));
+            qa = new QueryAtom(m.getAtomWithIdx(0));
+            Assert.True(qa.hasQuery());
+            qa = RDKFuncs.AtomNumEqualsQueryAtom(6);
+            Assert.True(qa.MatchAtom(m.getAtomWithIdx(0)));
+
+            QueryBond qb = new QueryBond(Bond.BondType.DOUBLE);
+            Assert.True(qb.hasQuery());
+            Assert.True(qb.MatchBond(m.getBondWithIdx(1)));
+            qb = RDKFuncs.HasPropQueryBond("foo");
+            Assert.False(qb.MatchBond(m.getBondWithIdx(0)));
+        }
+#pragma warning restore CS0618
+
         // adapted from Python tests
-        private IList<uint> GetAtomIdxsMatchingQuery(ROMol mol, QueryAtom qa)
+        private IList<uint> GetAtomIdxsMatchingQuery(ROMol mol, Atom qa)
         {
             return mol.getAtoms().Where(qa.MatchAtom).Select(a => a.getIdx()).ToList();
         }
@@ -185,7 +207,7 @@ M  END
             matches = GetAtomIdxsMatchingQuery(m, qa);
             Assert.Equal(new List<uint> { 1U, 2U, 3U }, matches);
         }
-        private IList<uint> GetBondIdxsMatchingQuery(ROMol mol, QueryBond qb)
+        private IList<uint> GetBondIdxsMatchingQuery(ROMol mol, Bond qb)
         {
             return mol.getBonds().Where(qb.MatchBond).Select(a => a.getIdx()).ToList();
         }

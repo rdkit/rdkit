@@ -68,8 +68,7 @@ void applyAtomQueryRestrictions(RWMol &mol, Atom *&atom,
     return;
   }
 
-  auto *queryAtom = static_cast<QueryAtom *>(
-      QueryOps::replaceAtomWithQueryAtom(&mol, atom));
+  auto *queryAtom = QueryOps::replaceAtomWithQueryAtom(&mol, atom);
   queryAtom->setNoImplicit(true);
 
   if (restrictImplicitHydrogens) {
@@ -440,7 +439,7 @@ bool parseNode(
         q->setDescription("AtomOr");
         for (auto atNum : elementlist) {
           q->addChild(
-              QueryAtom::QUERYATOM_QUERY::CHILD_TYPE(makeAtomNumQuery(atNum)));
+              Atom::QUERYATOM_QUERY::CHILD_TYPE(makeAtomNumQuery(atNum)));
         }
         q->setNegation(node.m_negativeList);
         rd_atom = addquery(q, query_label, mol, idx);

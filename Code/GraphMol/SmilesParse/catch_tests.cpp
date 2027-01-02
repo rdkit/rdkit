@@ -16,8 +16,6 @@
 
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/MolPickler.h>
-#include <GraphMol/QueryAtom.h>
-#include <GraphMol/QueryBond.h>
 #include <GraphMol/QueryOps.h>
 #include <GraphMol/Chirality.h>
 #include <GraphMol/test_fixtures.h>
@@ -152,9 +150,8 @@ TEST_CASE(
       REQUIRE(mol);
       CHECK(6 == mol->getNumAtoms());
       REQUIRE(mol->getAtomWithIdx(0)->hasQuery());
-      REQUIRE(static_cast<QueryAtom *>(mol->getAtomWithIdx(0))
-                  ->getQuery()
-                  ->getDescription() == "AtomType");
+      REQUIRE(mol->getAtomWithIdx(0)->getQuery()->getDescription() ==
+              "AtomType");
     }
   }
   SECTION("#2237") {
@@ -454,13 +451,13 @@ TEST_CASE("dative ring closures", "[bug][smiles]") {
 
 TEST_CASE("github#2450: getAtomSmarts() fails for free atoms", "[bug]") {
   SECTION("original report") {
-    std::unique_ptr<QueryAtom> qat(new QueryAtom());
+    std::unique_ptr<Atom> qat(new Atom());
     qat->setQuery(makeAtomNumQuery(6));
     auto smarts = SmartsWrite::GetAtomSmarts(qat.get());
     CHECK(smarts == "[#6]");
   }
   SECTION("query bonds") {
-    std::unique_ptr<QueryBond> qbnd(new QueryBond(Bond::AROMATIC));
+    std::unique_ptr<Bond> qbnd(new Bond(makeQueryBond(Bond::AROMATIC)));
     auto smarts = SmartsWrite::GetBondSmarts(qbnd.get());
     CHECK(smarts == ":");
   }
@@ -723,8 +720,8 @@ TEST_CASE(
     CHECK(osmi == "*C |$M_p;$|");
     auto smi = MolToCXSmiles(cpy);
     CHECK(smi == osmi);
-    QueryAtom *oa1 = static_cast<QueryAtom *>(m->getAtomWithIdx(1));
-    QueryAtom *a1 = static_cast<QueryAtom *>(m->getAtomWithIdx(1));
+    Atom *oa1 = m->getAtomWithIdx(1);
+    Atom *a1 = m->getAtomWithIdx(1);
     REQUIRE(oa1->hasQuery());
     REQUIRE(a1->hasQuery());
     size_t osz =

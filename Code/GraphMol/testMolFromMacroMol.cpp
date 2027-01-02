@@ -14,8 +14,7 @@
 #include <GraphMol/MacroMolTemplateLibrary.h>
 #include <GraphMol/MolFromMacroMol.h>
 #include <GraphMol/MolOps.h>
-#include <GraphMol/QueryAtom.h>
-#include <GraphMol/QueryBond.h>
+#include <GraphMol/QueryOps.h>
 #include <GraphMol/RDKitBase.h>
 #include <GraphMol/SanitException.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
@@ -474,7 +473,7 @@ TEST_CASE("MolFromMacroMol rejects invalid macro atoms and bonds",
   SECTION("query atom") {
     MacroMol macroMol;
     macroMol.addMacroAtom("A", MonomerClass::AminoAcid);
-    macroMol.addAtom(new QueryAtom(6), false, true);
+    macroMol.addAtom(new Atom(makeQueryAtom(6)), false, true);
     CHECK_THROWS_WITH(
         MolFromMacroMol(macroMol, templates),
         ContainsSubstring("Atom 1 is a query atom, which is not supported"));
@@ -484,7 +483,7 @@ TEST_CASE("MolFromMacroMol rejects invalid macro atoms and bonds",
     MacroMol macroMol;
     macroMol.addAtom(new Atom(6), false, true);
     macroMol.addAtom(new Atom(6), false, true);
-    auto *queryBond = new QueryBond(Bond::SINGLE);
+    auto *queryBond = new Bond(makeQueryBond(Bond::SINGLE));
     queryBond->setBeginAtomIdx(0);
     queryBond->setEndAtomIdx(1);
     macroMol.addBond(queryBond, true);

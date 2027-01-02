@@ -1,5 +1,5 @@
 rdkit_library(GraphMol
-        Atom.cpp QueryAtom.cpp QueryBond.cpp Bond.cpp
+        Atom.cpp Bond.cpp
         MolOps.cpp FindRings.cpp ROMol.cpp RWMol.cpp
         MacroAtomInfo.cpp
         MacroMol.cpp

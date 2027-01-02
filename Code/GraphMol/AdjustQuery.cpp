@@ -8,8 +8,6 @@
 //  of the RDKit source tree.
 //
 #include <GraphMol/GraphMol.h>
-#include <GraphMol/QueryAtom.h>
-#include <GraphMol/QueryBond.h>
 #include <GraphMol/MolOps.h>
 #include <GraphMol/QueryOps.h>
 #include <GraphMol/AtomIterators.h>
@@ -96,7 +94,7 @@ void adjustConjugatedFiveRings(RWMol &mol) {
       continue;
     }
     // now make the adjustments
-    QueryBond qb;
+    Bond qb;
     qb.setQuery(makeSingleOrDoubleOrAromaticBondQuery());
     for (auto bi : ring) {
       const auto bond = mol.getBondWithIdx(bi);
@@ -132,7 +130,7 @@ void adjustSingleBondsFromAromaticAtoms(RWMol &mol, bool toDegreeOneNeighbors,
   if (!toDegreeOneNeighbors && !betweenAromaticAtoms) {
     return;
   }
-  QueryBond qb;
+  Bond qb;
   qb.setQuery(makeSingleOrAromaticBondQuery());
   if (!mol.getRingInfo()->isSymmSssr()) {
     MolOps::symmetrizeSSSR(mol);
@@ -232,22 +230,22 @@ void setMDLAromaticity(RWMol &mol) {
       ASSERT_INVARIANT(l1.size() == 2, "bad layer 1 size");
       ASSERT_INVARIANT(l2.size() == 2, "bad layer 2 size");
 
-      QueryBond qbSingleAromatic;
+      Bond qbSingleAromatic;
       {
         BOND_OR_QUERY *q = new BOND_OR_QUERY;
-        q->addChild(QueryBond::QUERYBOND_QUERY::CHILD_TYPE(
+        q->addChild(Bond::QUERYBOND_QUERY::CHILD_TYPE(
             makeBondOrderEqualsQuery(Bond::SINGLE)));
-        q->addChild(QueryBond::QUERYBOND_QUERY::CHILD_TYPE(
+        q->addChild(Bond::QUERYBOND_QUERY::CHILD_TYPE(
             makeBondOrderEqualsQuery(Bond::AROMATIC)));
         q->setDescription("BondOr");
         qbSingleAromatic.setQuery(q);
       }
-      QueryBond qbDoubleAromatic;
+      Bond qbDoubleAromatic;
       {
         BOND_OR_QUERY *q = new BOND_OR_QUERY;
-        q->addChild(QueryBond::QUERYBOND_QUERY::CHILD_TYPE(
+        q->addChild(Bond::QUERYBOND_QUERY::CHILD_TYPE(
             makeBondOrderEqualsQuery(Bond::DOUBLE)));
-        q->addChild(QueryBond::QUERYBOND_QUERY::CHILD_TYPE(
+        q->addChild(Bond::QUERYBOND_QUERY::CHILD_TYPE(
             makeBondOrderEqualsQuery(Bond::AROMATIC)));
         q->setDescription("BondOr");
         qbDoubleAromatic.setQuery(q);
@@ -359,8 +357,8 @@ void adjustQueryProperties(RWMol &mol, const AdjustQueryParameters *inParams) {
       MolOps::symmetrizeSSSR(mol);
     }
   }
-  QueryAtom qaTmpl;
-  QueryBond qbTmpl;
+  Atom qaTmpl;
+  Bond qbTmpl;
 
   std::vector<int> origAtomicNums;
   origAtomicNums.reserve(mol.getNumAtoms());
@@ -415,18 +413,8 @@ void adjustQueryProperties(RWMol &mol, const AdjustQueryParameters *inParams) {
         !((params.adjustDegreeFlags & ADJUST_IGNOREDUMMIES) && !atomicNum) &&
         !((params.adjustDegreeFlags & ADJUST_IGNORENONDUMMIES) && atomicNum) &&
         !((params.adjustDegreeFlags & ADJUST_IGNOREMAPPED) && isMapped(at))) {
-      QueryAtom *qa;
-      if (!at->hasQuery()) {
-        QueryAtom atQueryAtom(*at);
-        constexpr bool updateLabel = false;
-        constexpr bool preserveProps = true;
-        mol.replaceAtom(i, &atQueryAtom, updateLabel, preserveProps);
-        qa = static_cast<QueryAtom *>(mol.getAtomWithIdx(i));
-        at = static_cast<Atom *>(qa);
-      } else {
-        qa = static_cast<QueryAtom *>(at);
-      }
-      qa->expandQuery(makeAtomExplicitDegreeQuery(qa->getDegree()));
+      QueryOps::ensureAtomHasQuery(*at);
+      at->expandQuery(makeAtomExplicitDegreeQuery(at->getDegree()));
     }  // end of adjust degree
     if (params.adjustHeavyDegree &&
         !((params.adjustHeavyDegreeFlags & ADJUST_IGNORECHAINS) && !nRings) &&
@@ -437,19 +425,9 @@ void adjustQueryProperties(RWMol &mol, const AdjustQueryParameters *inParams) {
           atomicNum) &&
         !((params.adjustHeavyDegreeFlags & ADJUST_IGNOREMAPPED) &&
           isMapped(at))) {
-      QueryAtom *qa;
-      if (!at->hasQuery()) {
-        QueryAtom atQueryAtom(*at);
-        constexpr bool updateLabel = false;
-        constexpr bool preserveProps = true;
-        mol.replaceAtom(i, &atQueryAtom, updateLabel, preserveProps);
-        qa = static_cast<QueryAtom *>(mol.getAtomWithIdx(i));
-        at = static_cast<Atom *>(qa);
-      } else {
-        qa = static_cast<QueryAtom *>(at);
-      }
-      qa->expandQuery(makeAtomHeavyAtomDegreeQuery(qa->getTotalDegree() -
-                                                   qa->getTotalNumHs(true)));
+      QueryOps::ensureAtomHasQuery(*at);
+      at->expandQuery(makeAtomHeavyAtomDegreeQuery(at->getTotalDegree() -
+                                                   at->getTotalNumHs(true)));
     }  // end of adjust heavy degree
     if (params.adjustRingCount &&
         !((params.adjustRingCountFlags & ADJUST_IGNORECHAINS) && !nRings) &&
@@ -459,18 +437,8 @@ void adjustQueryProperties(RWMol &mol, const AdjustQueryParameters *inParams) {
           atomicNum) &&
         !((params.adjustRingCountFlags & ADJUST_IGNOREMAPPED) &&
           isMapped(at))) {
-      QueryAtom *qa;
-      if (!at->hasQuery()) {
-        QueryAtom atQueryAtom(*at);
-        constexpr bool updateLabel = false;
-        constexpr bool preserveProps = true;
-        mol.replaceAtom(i, &atQueryAtom, updateLabel, preserveProps);
-        qa = static_cast<QueryAtom *>(mol.getAtomWithIdx(i));
-        at = static_cast<Atom *>(qa);
-      } else {
-        qa = static_cast<QueryAtom *>(at);
-      }
-      qa->expandQuery(makeAtomInNRingsQuery(nRings));
+      QueryOps::ensureAtomHasQuery(*at);
+      at->expandQuery(makeAtomInNRingsQuery(nRings));
     }  // end of adjust ring count
     if (params.adjustRingChain &&
         !((params.adjustRingChainFlags & ADJUST_IGNORECHAINS) && !nRings) &&
@@ -480,22 +448,12 @@ void adjustQueryProperties(RWMol &mol, const AdjustQueryParameters *inParams) {
           atomicNum) &&
         !((params.adjustRingChainFlags & ADJUST_IGNOREMAPPED) &&
           isMapped(at))) {
-      QueryAtom *qa;
-      if (!at->hasQuery()) {
-        QueryAtom atQueryAtom(*at);
-        constexpr bool updateLabel = false;
-        constexpr bool preserveProps = true;
-        mol.replaceAtom(i, &atQueryAtom, updateLabel, preserveProps);
-        qa = static_cast<QueryAtom *>(mol.getAtomWithIdx(i));
-        at = static_cast<Atom *>(qa);
-      } else {
-        qa = static_cast<QueryAtom *>(at);
-      }
+      QueryOps::ensureAtomHasQuery(*at);
       ATOM_EQUALS_QUERY *nq = makeAtomInRingQuery();
       if (!nRings) {
         nq->setNegation(true);
       }
-      qa->expandQuery(nq);
+      at->expandQuery(nq);
     }  // end of adjust ring chain
   }  // end of loop over atoms
   if (params.useStereoCareForBonds) {

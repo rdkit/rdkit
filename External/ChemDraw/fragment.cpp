@@ -66,8 +66,7 @@ void applyDeferredRingBondCountAsDrawnQueryRestrictions(
         ++ringBondCount;
       }
     }
-    auto *queryAtom = static_cast<QueryAtom *>(
-        QueryOps::replaceAtomWithQueryAtom(&mol, atom));
+    auto *queryAtom = QueryOps::replaceAtomWithQueryAtom(&mol, atom);
     queryAtom->setNoImplicit(true);
     queryAtom->expandQuery(makeAtomRingBondCountQuery(ringBondCount));
     queryAtom->clearProp(CDXML_RING_BOND_COUNT_AS_DRAWN_PROP);
@@ -87,8 +86,7 @@ void applyDeferredFreeSitesQueryRestrictions(RWMol &mol, const PageData &pagedat
     int freeSites = 0;
     atom->getProp(CDXML_FREE_SITES_PROP, freeSites);
     const auto minDegree = static_cast<int>(atom->getDegree());
-    auto *queryAtom = static_cast<QueryAtom *>(
-        QueryOps::replaceAtomWithQueryAtom(&mol, atom));
+    auto *queryAtom = QueryOps::replaceAtomWithQueryAtom(&mol, atom);
     queryAtom->setNoImplicit(true);
     queryAtom->expandQuery(makeAtomRangeQuery(
         minDegree, minDegree + freeSites, false, false,

@@ -1802,7 +1802,7 @@ void MolPickler::_pickleAtom(std::ostream &ss, const Atom *atom) {
   ss.write(tss.str().c_str(), tss.str().size());
   if (atom->hasQuery()) {
     streamWrite(ss, BEGINQUERY);
-    pickleQuery(ss, static_cast<const QueryAtom *>(atom)->getQuery());
+    pickleQuery(ss, atom->getQuery());
     pickleJointRingQ(ss, atom);
     streamWrite(ss, ENDQUERY);
   }
@@ -1911,16 +1911,8 @@ Atom *MolPickler::_addAtomFromPickle(std::istream &ss, ROMol *mol,
   if (version > 5000) {
     hasQuery = flags & 0x1 << 4;
   }
-  if (!hasQuery) {
-    atom = new Atom(atomicNum);
-  } else {
-    atom = new QueryAtom();
-    if (atomicNum) {
-      // can't set this in the constructor because that builds a
-      // query and we're going to take care of that later:
-      atom->setAtomicNum(atomicNum);
-    }
-  }
+  // if there's a query, it is added below
+  atom = new Atom(atomicNum);
   atom->setIsAromatic(flags & 0x1 << 6);
   atom->setNoImplicit(flags & 0x1 << 5);
 
@@ -1990,7 +1982,7 @@ Atom *MolPickler::_addAtomFromPickle(std::istream &ss, ROMol *mol,
     if (tag != BEGINQUERY) {
       throw MolPicklerException("Bad pickle format: BEGINQUERY tag not found.");
     }
-    static_cast<QueryAtom *>(atom)->setQuery(unpickleQuery(ss, atom, version));
+    atom->setQuery(unpickleQuery(ss, atom, version));
     streamRead(ss, tag, version);
     if (version >= 16050 && tag == QUERY_JOINTRINGS) {
       unpickleJointRingQ(ss, atom);
@@ -2138,7 +2130,7 @@ void MolPickler::_pickleBond(std::ostream &ss, const Bond *bond,
   }
   if (bond->hasQuery()) {
     streamWrite(ss, BEGINQUERY);
-    pickleQuery(ss, static_cast<const QueryBond *>(bond)->getQuery());
+    pickleQuery(ss, bond->getQuery());
     streamWrite(ss, ENDQUERY);
   }
   if (!endpts.empty()) {
@@ -2236,12 +2228,8 @@ Bond *MolPickler::_addBondFromPickle(std::istream &ss, ROMol *mol, int version,
   }
   if (version > 5000 && hasQuery) {
     Tags tag;
-    if (bond) {
-      Bond *tbond = bond;
-      bond = new QueryBond(*bond);
-      delete tbond;
-    } else {
-      bond = new QueryBond();
+    if (!bond) {
+      bond = new Bond();
     }
 
     // we have a query:
@@ -2250,7 +2238,7 @@ Bond *MolPickler::_addBondFromPickle(std::istream &ss, ROMol *mol, int version,
       delete bond;
       throw MolPicklerException("Bad pickle format: BEGINQUERY tag not found.");
     }
-    static_cast<QueryBond *>(bond)->setQuery(unpickleQuery(ss, bond, version));
+    bond->setQuery(unpickleQuery(ss, bond, version));
     streamRead(ss, tag, version);
     if (tag != ENDQUERY) {
       delete bond;

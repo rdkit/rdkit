@@ -5563,6 +5563,39 @@ M  END
     self.assertTrue(m.GetAtomWithIdx(0).HasQuery())
     self.assertTrue(m.GetAtomWithIdx(0).GetQueryType() == "")
 
+  def testDeprecatedQueryAliases(self):
+    from rdkit.Chem import AllChem, rdchem
+    for module in (Chem, rdchem, AllChem):
+      with self.assertWarnsRegex(DeprecationWarning, 'use Atom') as cm:
+        self.assertIs(module.QueryAtom, Chem.Atom)
+      # the warning needs to point to the code using the alias
+      self.assertEqual(cm.filename, __file__)
+      with self.assertWarnsRegex(DeprecationWarning, 'use Bond'):
+        self.assertIs(module.QueryBond, Chem.Bond)
+      with self.assertRaises(AttributeError):
+        module.NotARealName
+    with self.assertWarns(DeprecationWarning):
+      from rdkit.Chem import QueryAtom
+    self.assertIs(QueryAtom, Chem.Atom)
+
+  def testQueriesOnPlainAtomsAndBonds(self):
+    m = Chem.MolFromSmiles('CC=N')
+    atom = m.GetAtomWithIdx(0)
+    self.assertFalse(atom.HasQuery())
+    with self.assertRaises(RuntimeError):
+      atom.ExpandQuery(rdqueries.AtomNumEqualsQueryAtom(7))
+    atom.SetQuery(rdqueries.AtomNumEqualsQueryAtom(7))
+    self.assertTrue(atom.HasQuery())
+    self.assertTrue(atom.Match(m.GetAtomWithIdx(2)))
+    atom.ExpandQuery(rdqueries.AtomNumEqualsQueryAtom(6), Chem.CompositeQueryType.COMPOSITE_OR)
+    self.assertTrue(atom.Match(m.GetAtomWithIdx(1)))
+
+    bond = m.GetBondWithIdx(0)
+    self.assertFalse(bond.HasQuery())
+    bond.SetQuery(Chem.MolFromSmarts('C=C').GetBondWithIdx(0))
+    self.assertTrue(bond.HasQuery())
+    self.assertTrue(bond.Match(m.GetBondWithIdx(1)))
+
   def testBondSetQuery(self):
     pat = Chem.MolFromSmarts('[#6]=[#6]')
     mol = Chem.MolFromSmiles("c1ccccc1")

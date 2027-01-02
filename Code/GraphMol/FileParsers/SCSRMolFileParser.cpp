@@ -594,6 +594,8 @@ class MolFromSCSRMolConverter {
       auto templateAtom =
           atomIdxToTemplateMol(atomIdx)->getAtomWithIdx(templateAtomIdx);
       auto newAtom = new Atom(*templateAtom);
+      // queries are not carried over to the expanded molecule
+      newAtom->setQuery(nullptr);
 
       resMol->addAtom(newAtom, true, true);
       newSgroup->addAtomWithIdx(newAtom->getIdx());
@@ -1009,6 +1011,8 @@ class MolFromSCSRMolConverter {
           dummyLabel == "" || atomClass == "") {
         // NOT a template atom - just copy it
         auto newAtom = new Atom(*atom);
+        // queries are not carried over to the expanded molecule
+        newAtom->setQuery(nullptr);
         resMol->addAtom(newAtom, true, true);
         // atomMap[atomIdx].push_back(newAtom->getIdx());
 

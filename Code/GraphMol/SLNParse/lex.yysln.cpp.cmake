@@ -1330,7 +1330,7 @@ YY_RULE_SETUP
 #line 201 "sln.ll"
 {
   if((bool)yyextra){
-          yylval->atom_T = new QueryAtom(PeriodicTable::getTable()->getAtomicNumber(yytext));
+          yylval->atom_T = new Atom(makeQueryAtom(PeriodicTable::getTable()->getAtomicNumber(yytext)));
         } else {
           yylval->atom_T = new Atom(PeriodicTable::getTable()->getAtomicNumber(yytext));
         }
@@ -1344,7 +1344,7 @@ case 107:
 YY_RULE_SETUP
 #line 212 "sln.ll"
 {
-  yylval->atom_T = new QueryAtom();
+  yylval->atom_T = new Atom();
   yylval->atom_T->setQuery(makeAtomNullQuery());
   // SLN has no concept of implicit Hs... they're either in the SLN or they don't exist:        
   yylval->atom_T->setNoImplicit(true);
@@ -1355,7 +1355,7 @@ case 108:
 YY_RULE_SETUP
 #line 219 "sln.ll"
 {
-  yylval->atom_T = new QueryAtom();
+  yylval->atom_T = new Atom();
   yylval->atom_T->setQuery(makeAtomNumQuery(1));
   // FIX: are 2H or 3H heavy atoms or Hs?
   yylval->atom_T->getQuery()->setNegation(true);
@@ -1369,7 +1369,7 @@ case 109:
 YY_RULE_SETUP
 #line 229 "sln.ll"
 {
-  yylval->atom_T = new QueryAtom();
+  yylval->atom_T = new Atom();
   yylval->atom_T->setQuery(makeAtomNumQuery(9));
   yylval->atom_T->expandQuery(makeAtomNumQuery(17),Queries::COMPOSITE_OR,true);
   yylval->atom_T->expandQuery(makeAtomNumQuery(35),Queries::COMPOSITE_OR,true);
@@ -1384,7 +1384,7 @@ case 110:
 YY_RULE_SETUP
 #line 240 "sln.ll"
 {
-  yylval->atom_T = new QueryAtom();
+  yylval->atom_T = new Atom();
   yylval->atom_T->setQuery(makeAtomNumQuery(6));
   yylval->atom_T->expandQuery(makeAtomNumQuery(1),Queries::COMPOSITE_OR,true);
   yylval->atom_T->getQuery()->setNegation(true);

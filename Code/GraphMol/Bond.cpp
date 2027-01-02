@@ -10,6 +10,8 @@
 #include "Bond.h"
 #include "Atom.h"
 #include "ROMol.h"
+#include "QueryOps.h"
+#include <Query/NullQueryAlgebra.h>
 #include <RDGeneral/Invariant.h>
 #include "Atropisomers.h"
 
@@ -37,6 +39,7 @@ Bond::Bond(const Bond &other) : RDProps(other) {
   }
   dp_macroBondInfo =
       other.dp_macroBondInfo ? other.dp_macroBondInfo->copy() : nullptr;
+  dp_query.reset(other.dp_query ? other.dp_query->copy() : nullptr);
   df_isAromatic = other.df_isAromatic;
   df_isConjugated = other.df_isConjugated;
   d_index = other.d_index;
@@ -49,9 +52,11 @@ Bond &Bond::operator=(const Bond &other) {
   if (this == &other) {
     return *this;
   }
-  // copy first so a throwing copy leaves dp_stereoAtoms intact
+  // copy first so a throwing copy leaves dp_stereoAtoms and dp_query intact
   std::unique_ptr<INT_VECT> stereoAtoms(
       other.dp_stereoAtoms ? new INT_VECT(*other.dp_stereoAtoms) : nullptr);
+  std::unique_ptr<QUERYBOND_QUERY> query(other.dp_query ? other.dp_query->copy()
+                                                        : nullptr);
   // NOTE: we do *not* copy ownership!
   dp_mol = nullptr;
   d_bondType = other.d_bondType;
@@ -61,6 +66,7 @@ Bond &Bond::operator=(const Bond &other) {
   d_stereo = other.d_stereo;
   delete dp_stereoAtoms;
   dp_stereoAtoms = stereoAtoms.release();
+  dp_query = std::move(query);
   dp_macroBondInfo =
       other.dp_macroBondInfo ? other.dp_macroBondInfo->copy() : nullptr;
   df_isAromatic = other.df_isAromatic;
@@ -179,6 +185,9 @@ double Bond::getBondTypeAsDouble() const {
 }
 
 double Bond::getValenceContrib(const Atom *atom) const {
+  if (dp_query && QueryOps::hasComplexBondTypeQuery(*dp_query)) {
+    return 0.0;
+  }
   if (atom != getBeginAtom() && atom != getEndAtom()) {
     return 0.0;
   }
@@ -195,21 +204,11 @@ double Bond::getValenceContrib(const Atom *atom) const {
   return res;
 }
 
-void Bond::setQuery(QUERYBOND_QUERY *) {
-  //  Bonds don't have queries at the moment because I have not
-  //  yet figured out what a good base query should be.
-  //  It would be nice to be able to do substructure searches
-  //  using molecules alone, so it'd be nice if we got this
-  //  issue resolved ASAP.
-  PRECONDITION(0, "plain bonds have no Query");
-}
-
-Bond::QUERYBOND_QUERY *Bond::getQuery() const {
-  PRECONDITION(0, "plain bonds have no Query");
-  return nullptr;
-};
-
 bool Bond::Match(Bond const *what) const {
+  PRECONDITION(what, "bad query bond");
+  if (dp_query) {
+    return dp_query->Match(what);
+  }
   bool res;
   if (getBondType() == Bond::UNSPECIFIED ||
       what->getBondType() == Bond::UNSPECIFIED) {
@@ -220,10 +219,80 @@ bool Bond::Match(Bond const *what) const {
   return res;
 };
 
-void Bond::expandQuery(Bond::QUERYBOND_QUERY *, Queries::CompositeQueryType,
-                       bool) {
-  PRECONDITION(0, "plain bonds have no query");
+void Bond::expandQuery(QUERYBOND_QUERY *what, Queries::CompositeQueryType how,
+                       bool maintainOrder) {
+  PRECONDITION(dp_query, "Can't expand empty query");
+  PRECONDITION(what, "bad query");
+  bool thisIsNullQuery = dp_query->getDescription() == "BondNull";
+  bool otherIsNullQuery = what->getDescription() == "BondNull";
+
+  if (thisIsNullQuery || otherIsNullQuery) {
+    // mergeNullQueries() may swap the two pointers
+    auto *query = dp_query.release();
+    mergeNullQueries(query, thisIsNullQuery, what, otherIsNullQuery, how);
+    dp_query.reset(query);
+    delete what;
+    return;
+  }
+
+  std::unique_ptr<QUERYBOND_QUERY> newQuery;
+  std::string descrip;
+  switch (how) {
+    case Queries::COMPOSITE_AND:
+      newQuery.reset(new BOND_AND_QUERY);
+      descrip = "BondAnd";
+      break;
+    case Queries::COMPOSITE_OR:
+      newQuery.reset(new BOND_OR_QUERY);
+      descrip = "BondOr";
+      break;
+    case Queries::COMPOSITE_XOR:
+      newQuery.reset(new BOND_XOR_QUERY);
+      descrip = "BondXor";
+      break;
+    default:
+      UNDER_CONSTRUCTION("unrecognized combination query");
+  }
+  newQuery->setDescription(descrip);
+  QUERYBOND_QUERY::CHILD_TYPE origQ(dp_query.release());
+  QUERYBOND_QUERY::CHILD_TYPE whatQ(what);
+  if (maintainOrder) {
+    newQuery->addChild(origQ);
+    newQuery->addChild(whatQ);
+  } else {
+    newQuery->addChild(whatQ);
+    newQuery->addChild(origQ);
+  }
+  dp_query = std::move(newQuery);
+}
+
+namespace {
+struct BondQueryTraits {
+  using BaseQuery = Bond::QUERYBOND_QUERY;
+  using RangeQuery = BOND_RANGE_QUERY;
+  using EqQuery = BOND_EQUALS_QUERY;
+  static constexpr std::string_view NullDesc = "BondNull";
+  static constexpr std::string_view OrDesc = "BondOr";
+  static constexpr std::string_view AndDesc = "BondAnd";
+  static bool isEqualityQuery(std::string_view s) {
+    static const std::string queries[] = {"BondRingSize", "BondMinRingSize",
+                                          "BondOrder",    "BondDir",
+                                          "BondInRing",   "BondInNRings"};
+    return std::find(std::begin(queries), std::end(queries), s) !=
+           std::end(queries);
+  }
 };
+}  // namespace
+
+bool Bond::QueryMatch(Bond const *what) const {
+  PRECONDITION(what, "bad query bond");
+  PRECONDITION(dp_query, "no query set");
+  if (!what->hasQuery()) {
+    return dp_query->Match(what);
+  }
+  return QueryOps::queriesMatch<BondQueryTraits>(dp_query.get(),
+                                                 what->getQuery());
+}
 
 void Bond::initBond() {
   d_bondType = UNSPECIFIED;

@@ -147,7 +147,7 @@ std::string describeQueryHelper(const RDKit::Atom::QUERYATOM_QUERY *q, unsigned 
                           bool isomericSmiles=true) {
 	std::string res;
 	if (($self)->hasQuery()) {
-	  res = RDKit::SmartsWrite::GetAtomSmarts(static_cast<const RDKit::QueryAtom *>(($self)));
+	  res = RDKit::SmartsWrite::GetAtomSmarts($self);
 	} else {
 	  // FIX: this should not be necessary
 	  res = RDKit::SmilesWrite::GetAtomSmiles(($self), doKekule, nullptr, allHsExplicit,

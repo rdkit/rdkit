@@ -382,7 +382,7 @@ TEST_CASE("CachedTrustedSmilesMolHolder should assign radicals") {
   // rather than read back.  Every species below therefore has the
   // valence-implied count; the last SECTION pins what that excludes.
   auto radicalQuery = [](int nRadicals) {
-    auto *qa = new QueryAtom();
+    auto *qa = new Atom();
     qa->setQuery(makeAtomNumRadicalElectronsQuery(nRadicals));
     auto *q = new RWMol();
     q->addAtom(qa, true, true);

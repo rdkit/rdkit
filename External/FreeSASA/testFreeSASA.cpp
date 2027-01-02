@@ -32,7 +32,7 @@
 #include "RDFreeSASA.h"
 
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryAtom.h>
+#include <GraphMol/QueryOps.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/FileParsers/FileParsers.h>
 
@@ -412,8 +412,8 @@ void testPDB() {
     TEST_ASSERT(fabs(sasa - 4977.770911) < 1e-5);
   }
 
-  const QueryAtom *apolar = FreeSASA::makeFreeSasaAPolarAtomQuery();
-  const QueryAtom *polar = FreeSASA::makeFreeSasaPolarAtomQuery();
+  const Atom *apolar = FreeSASA::makeFreeSasaAPolarAtomQuery();
+  const Atom *polar = FreeSASA::makeFreeSasaPolarAtomQuery();
   {
     FreeSASA::SASAOpts opts;
     opts.algorithm = FreeSASA::SASAOpts::ShrakeRupley;

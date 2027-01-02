@@ -110,7 +110,7 @@ namespace {
   const std::uint64_t SMARTS_H_MASK = 0x1;
   const std::uint64_t SMARTS_CHARGE_MASK = 0x2;
 
-  void atom_expr_and_point_query(QueryAtom *atom_expr, QueryAtom *point_query) {
+  void atom_expr_and_point_query(Atom *atom_expr, Atom *point_query) {
     atom_expr->expandQuery(point_query->getQuery()->copy(), Queries::COMPOSITE_AND, true);
     if (atom_expr->getChiralTag() == Atom::CHI_UNSPECIFIED) {
       atom_expr->setChiralTag(point_query->getChiralTag());
@@ -678,18 +678,18 @@ static const yytype_int16 yyrline[] =
 {
        0,   190,   190,   193,   197,   200,   203,   207,   211,   214,
      220,   225,   228,   236,   237,   238,   239,   247,   256,   270,
-     291,   297,   321,   342,   359,   382,   396,   397,   398,   402,
-     425,   429,   434,   440,   449,   456,   465,   474,   488,   495,
-     503,   510,   515,   520,   523,   529,   530,   534,   552,   577,
-     578,   583,   584,   589,   590,   595,   596,   597,   598,   599,
-     600,   601,   602,   606,   610,   614,   618,   622,   626,   630,
-     637,   644,   653,   662,   671,   681,   691,   701,   710,   718,
-     725,   731,   737,   744,   758,   759,   766,   767,   771,   775,
-     779,   783,   787,   792,   800,   812,   817,   822,   827,   832,
-     837,   840,   841,   849,   850,   856,   862,   868,   873,   878,
-     884,   890,   896,   903,   904,   905,   906,   907,   908,   912,
-     913,   914,   915,   916,   917,   918,   923,   924,   928,   929,
-     938,   939,   943
+     293,   299,   323,   344,   361,   386,   400,   401,   402,   406,
+     429,   433,   438,   444,   453,   460,   469,   478,   492,   499,
+     507,   514,   519,   524,   527,   533,   534,   538,   556,   581,
+     582,   587,   588,   593,   594,   599,   600,   601,   602,   603,
+     604,   605,   606,   610,   614,   618,   622,   626,   630,   634,
+     641,   648,   657,   666,   675,   685,   695,   705,   714,   722,
+     729,   735,   741,   748,   762,   763,   770,   771,   775,   779,
+     783,   787,   791,   796,   804,   816,   821,   826,   831,   836,
+     841,   844,   845,   853,   854,   860,   866,   872,   877,   882,
+     888,   894,   900,   907,   908,   909,   910,   911,   912,   916,
+     917,   918,   919,   920,   921,   922,   927,   928,   932,   933,
+     942,   943,   947
 };
 #endif
 
@@ -1692,7 +1692,7 @@ yyreduce:
   int atomIdx1=a1->getIdx();
   int atomIdx2=mp->addAtom((yyvsp[0].atom),true,true);
 
-  QueryBond *newB = SmilesParseOps::getUnspecifiedQueryBond(a1,mp->getAtomWithIdx(atomIdx2));
+  Bond *newB = SmilesParseOps::getUnspecifiedQueryBond(a1,mp->getAtomWithIdx(atomIdx2));
   newB->setOwningMol(mp);
   newB->setBeginAtomIdx(atomIdx1);
   newB->setEndAtomIdx(atomIdx2);
@@ -1710,10 +1710,12 @@ yyreduce:
     (yyvsp[-1].bond)->setBeginAtomIdx(atomIdx1);
     (yyvsp[-1].bond)->setEndAtomIdx(atomIdx2);
     (yyvsp[-1].bond)->setBondType(Bond::DATIVE);
+    (yyvsp[-1].bond)->setQuery(makeBondOrderEqualsQuery(Bond::DATIVE));
   }else if ( (yyvsp[-1].bond)->getBondType() == Bond::DATIVEL ){
     (yyvsp[-1].bond)->setBeginAtomIdx(atomIdx2);
     (yyvsp[-1].bond)->setEndAtomIdx(atomIdx1);
     (yyvsp[-1].bond)->setBondType(Bond::DATIVE);
+    (yyvsp[-1].bond)->setQuery(makeBondOrderEqualsQuery(Bond::DATIVE));
   } else {
     (yyvsp[-1].bond)->setBeginAtomIdx(atomIdx1);
     (yyvsp[-1].bond)->setEndAtomIdx(atomIdx2);
@@ -1737,7 +1739,7 @@ yyreduce:
   RWMol * mp = (*molList)[(yyval.moli)];
   Atom *atom=mp->getActiveAtom();
 
-  QueryBond *newB = SmilesParseOps::getUnspecifiedQueryBond(atom, nullptr);
+  Bond *newB = SmilesParseOps::getUnspecifiedQueryBond(atom, nullptr);
   newB->setOwningMol(mp);
   newB->setBeginAtomIdx(atom->getIdx());
   mp->setBondBookmark(newB,(yyvsp[0].ival));
@@ -1788,7 +1790,7 @@ yyreduce:
   int atomIdx1=a1->getIdx();
   int atomIdx2=mp->addAtom((yyvsp[0].atom),true,true);
 
-  QueryBond *newB = SmilesParseOps::getUnspecifiedQueryBond(a1,mp->getAtomWithIdx(atomIdx2));
+  Bond *newB = SmilesParseOps::getUnspecifiedQueryBond(a1,mp->getAtomWithIdx(atomIdx2));
   newB->setOwningMol(mp);
   newB->setBeginAtomIdx(atomIdx1);
   newB->setEndAtomIdx(atomIdx2);
@@ -1809,10 +1811,12 @@ yyreduce:
     (yyvsp[-1].bond)->setBeginAtomIdx(atomIdx1);
     (yyvsp[-1].bond)->setEndAtomIdx(atomIdx2);
     (yyvsp[-1].bond)->setBondType(Bond::DATIVE);
+    (yyvsp[-1].bond)->setQuery(makeBondOrderEqualsQuery(Bond::DATIVE));
   }else if ( (yyvsp[-1].bond)->getBondType() == Bond::DATIVEL ){
     (yyvsp[-1].bond)->setBeginAtomIdx(atomIdx2);
     (yyvsp[-1].bond)->setEndAtomIdx(atomIdx1);
     (yyvsp[-1].bond)->setBondType(Bond::DATIVE);
+    (yyvsp[-1].bond)->setQuery(makeBondOrderEqualsQuery(Bond::DATIVE));
   } else {
     (yyvsp[-1].bond)->setBeginAtomIdx(atomIdx1);
     (yyvsp[-1].bond)->setEndAtomIdx(atomIdx2);
@@ -1852,20 +1856,20 @@ yyreduce:
 
   case 30: /* hydrogen_atom: ATOM_OPEN_TOKEN H_TOKEN ATOM_CLOSE_TOKEN  */
 {
-  (yyval.atom) = new QueryAtom(1);
+  (yyval.atom) = new Atom(makeQueryAtom(1));
 }
     break;
 
   case 31: /* hydrogen_atom: ATOM_OPEN_TOKEN H_TOKEN COLON_TOKEN number ATOM_CLOSE_TOKEN  */
 {
-  (yyval.atom) = new QueryAtom(1);
+  (yyval.atom) = new Atom(makeQueryAtom(1));
   (yyval.atom)->setProp(RDKit::common_properties::molAtomMapNumber,(yyvsp[-1].ival));
 }
     break;
 
   case 32: /* hydrogen_atom: ATOM_OPEN_TOKEN number H_TOKEN ATOM_CLOSE_TOKEN  */
                                                   {
-  QueryAtom *newQ = new QueryAtom(1);
+  Atom *newQ = new Atom(makeQueryAtom(1));
   newQ->setIsotope((yyvsp[-2].ival));
   newQ->expandQuery(makeAtomIsotopeQuery((yyvsp[-2].ival)),Queries::COMPOSITE_AND,true);
   (yyval.atom)=newQ;
@@ -1874,7 +1878,7 @@ yyreduce:
 
   case 33: /* hydrogen_atom: ATOM_OPEN_TOKEN number H_TOKEN COLON_TOKEN number ATOM_CLOSE_TOKEN  */
                                                                      {
-  QueryAtom *newQ = new QueryAtom(1);
+  Atom *newQ = new Atom(makeQueryAtom(1));
   newQ->setIsotope((yyvsp[-4].ival));
   newQ->expandQuery(makeAtomIsotopeQuery((yyvsp[-4].ival)),Queries::COMPOSITE_AND,true);
   newQ->setProp(RDKit::common_properties::molAtomMapNumber,(yyvsp[-1].ival));
@@ -1885,7 +1889,7 @@ yyreduce:
 
   case 34: /* hydrogen_atom: ATOM_OPEN_TOKEN H_TOKEN charge_spec ATOM_CLOSE_TOKEN  */
                                                        {
-  QueryAtom *newQ = new QueryAtom(1);
+  Atom *newQ = new Atom(makeQueryAtom(1));
   newQ->setFormalCharge((yyvsp[-1].ival));
   newQ->getFlags() |= SMARTS_CHARGE_MASK;
   newQ->expandQuery(makeAtomFormalChargeQuery((yyvsp[-1].ival)),Queries::COMPOSITE_AND,true);
@@ -1895,7 +1899,7 @@ yyreduce:
 
   case 35: /* hydrogen_atom: ATOM_OPEN_TOKEN H_TOKEN charge_spec COLON_TOKEN number ATOM_CLOSE_TOKEN  */
                                                                           {
-  QueryAtom *newQ = new QueryAtom(1);
+  Atom *newQ = new Atom(makeQueryAtom(1));
   newQ->setFormalCharge((yyvsp[-3].ival));
   newQ->getFlags() |= SMARTS_CHARGE_MASK;
   newQ->expandQuery(makeAtomFormalChargeQuery((yyvsp[-3].ival)),Queries::COMPOSITE_AND,true);
@@ -1907,7 +1911,7 @@ yyreduce:
 
   case 36: /* hydrogen_atom: ATOM_OPEN_TOKEN number H_TOKEN charge_spec ATOM_CLOSE_TOKEN  */
                                                               {
-  QueryAtom *newQ = new QueryAtom(1);
+  Atom *newQ = new Atom(makeQueryAtom(1));
   newQ->setIsotope((yyvsp[-3].ival));
   newQ->setFormalCharge((yyvsp[-1].ival));
   newQ->getFlags() |= SMARTS_CHARGE_MASK;
@@ -1919,7 +1923,7 @@ yyreduce:
 
   case 37: /* hydrogen_atom: ATOM_OPEN_TOKEN number H_TOKEN charge_spec COLON_TOKEN number ATOM_CLOSE_TOKEN  */
                                                                                  {
-  QueryAtom *newQ = new QueryAtom(1);
+  Atom *newQ = new Atom(makeQueryAtom(1));
   newQ->setIsotope((yyvsp[-5].ival));
   newQ->setFormalCharge((yyvsp[-3].ival));
   newQ->getFlags() |= SMARTS_CHARGE_MASK;
@@ -1994,7 +1998,7 @@ yyreduce:
   // close rings, normalize chirality and bond types, clear bookmarks:
   // (do this before allocating qA: FinishMol can throw)
   SmilesParseOps::FinishMol(molP);
-  QueryAtom *qA = new QueryAtom();
+  Atom *qA = new Atom();
   //  FIX: there's maybe a leak here
 
   //molP->debugMol(std::cout);
@@ -2019,7 +2023,7 @@ yyreduce:
   // close rings, normalize chirality and bond types, clear bookmarks:
   // (do this before allocating qA: FinishMol can throw)
   SmilesParseOps::FinishMol(molP);
-  QueryAtom *qA = new QueryAtom();
+  Atom *qA = new Atom();
   //  FIX: there's maybe a leak here
 
   //molP->debugMol(std::cout);
@@ -2050,12 +2054,12 @@ yyreduce:
     break;
 
   case 53: /* atom_query: HASH_TOKEN number  */
-                    { (yyval.atom) = new QueryAtom((yyvsp[0].ival)); }
+                    { (yyval.atom) = new Atom(makeQueryAtom((yyvsp[0].ival))); }
     break;
 
   case 54: /* atom_query: number HASH_TOKEN number  */
                            {
-  (yyval.atom) = new QueryAtom((yyvsp[0].ival));
+  (yyval.atom) = new Atom(makeQueryAtom((yyvsp[0].ival)));
   (yyval.atom)->setIsotope((yyvsp[-2].ival));
   (yyval.atom)->expandQuery(makeAtomIsotopeQuery((yyvsp[-2].ival)),Queries::COMPOSITE_AND,true);
 }
@@ -2179,7 +2183,7 @@ yyreduce:
 
   case 75: /* atom_query: number H_TOKEN  */
                  {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomIsotopeQuery((yyvsp[-1].ival)));
   newQ->setIsotope((yyvsp[-1].ival));
   newQ->expandQuery(makeAtomHCountQuery(1),Queries::COMPOSITE_AND,true);
@@ -2192,7 +2196,7 @@ yyreduce:
 
   case 76: /* atom_query: number H_TOKEN number  */
                         {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomIsotopeQuery((yyvsp[-2].ival)));
   newQ->setIsotope((yyvsp[-2].ival));
   newQ->expandQuery(makeAtomHCountQuery((yyvsp[0].ival)),Queries::COMPOSITE_AND,true);
@@ -2205,7 +2209,7 @@ yyreduce:
 
   case 77: /* atom_query: H_TOKEN number  */
                  {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomHCountQuery((yyvsp[0].ival)));
   newQ->setNumExplicitHs((yyvsp[0].ival));
   newQ->setNoImplicit(true);
@@ -2217,7 +2221,7 @@ yyreduce:
 
   case 78: /* atom_query: H_TOKEN  */
           {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomHCountQuery(1));
   newQ->setNumExplicitHs(1);
   newQ->setNoImplicit(true);
@@ -2228,7 +2232,7 @@ yyreduce:
 
   case 79: /* atom_query: charge_spec  */
               {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomFormalChargeQuery((yyvsp[0].ival)));
   newQ->setFormalCharge((yyvsp[0].ival));
   newQ->getFlags() |= SMARTS_CHARGE_MASK;
@@ -2238,7 +2242,7 @@ yyreduce:
 
   case 80: /* atom_query: AT_TOKEN AT_TOKEN  */
                     {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomNullQuery());
   newQ->setChiralTag(Atom::CHI_TETRAHEDRAL_CW);
   (yyval.atom)=newQ;
@@ -2247,7 +2251,7 @@ yyreduce:
 
   case 81: /* atom_query: AT_TOKEN  */
            {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomNullQuery());
   newQ->setChiralTag(Atom::CHI_TETRAHEDRAL_CCW);
   (yyval.atom)=newQ;
@@ -2256,7 +2260,7 @@ yyreduce:
 
   case 82: /* atom_query: CHI_CLASS_TOKEN  */
                   {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomNullQuery());
   newQ->setChiralTag((yyvsp[0].chiraltype));
   newQ->setProp(common_properties::_chiralPermutation,0);
@@ -2273,7 +2277,7 @@ yyreduce:
     YYABORT;
   }
 
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomNullQuery());
   newQ->setChiralTag((yyvsp[-1].chiraltype));
   newQ->setProp(common_properties::_chiralPermutation,(yyvsp[0].ival));
@@ -2283,7 +2287,7 @@ yyreduce:
 
   case 85: /* atom_query: number  */
          {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomIsotopeQuery((yyvsp[0].ival)));
   (yyval.atom)=newQ;
 }
@@ -2326,7 +2330,7 @@ yyreduce:
 
   case 92: /* possible_range_query: PLUS_TOKEN  */
              {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomFormalChargeQuery(0));
   (yyval.atom) = newQ;
 }
@@ -2334,7 +2338,7 @@ yyreduce:
 
   case 93: /* possible_range_query: MINUS_TOKEN  */
               {
-  QueryAtom *newQ = new QueryAtom();
+  Atom *newQ = new Atom();
   newQ->setQuery(makeAtomNegativeFormalChargeQuery(0));
   (yyval.atom) = newQ;
 }
@@ -2350,14 +2354,14 @@ yyreduce:
   //
   // The following rule applies a similar logic to aromatic atoms.
   //
-  (yyval.atom) = new QueryAtom((yyvsp[0].ival));
+  (yyval.atom) = new Atom((yyvsp[0].ival));
   (yyval.atom)->setQuery(makeAtomTypeQuery((yyvsp[0].ival),false));
 }
     break;
 
   case 95: /* simple_atom: AROMATIC_ATOM_TOKEN  */
                       {
-  (yyval.atom) = new QueryAtom((yyvsp[0].ival));
+  (yyval.atom) = new Atom((yyvsp[0].ival));
   (yyval.atom)->setIsAromatic(true);
   (yyval.atom)->setQuery(makeAtomTypeQuery((yyvsp[0].ival),true));
 }
@@ -2397,7 +2401,7 @@ yyreduce:
 
   case 104: /* bondd: MINUS_TOKEN  */
               {
-  QueryBond *newB= new QueryBond();
+  Bond *newB= new Bond();
   newB->setBondType(Bond::SINGLE);
   newB->setQuery(makeBondOrderEqualsQuery(Bond::SINGLE));
   (yyval.bond) = newB;
@@ -2406,7 +2410,7 @@ yyreduce:
 
   case 105: /* bondd: HASH_TOKEN  */
              {
-  QueryBond *newB= new QueryBond();
+  Bond *newB= new Bond();
   newB->setBondType(Bond::TRIPLE);
   newB->setQuery(makeBondOrderEqualsQuery(Bond::TRIPLE));
   (yyval.bond) = newB;
@@ -2415,7 +2419,7 @@ yyreduce:
 
   case 106: /* bondd: COLON_TOKEN  */
               {
-  QueryBond *newB= new QueryBond();
+  Bond *newB= new Bond();
   newB->setBondType(Bond::AROMATIC);
   newB->setQuery(makeBondOrderEqualsQuery(Bond::AROMATIC));
   (yyval.bond) = newB;
@@ -2424,7 +2428,7 @@ yyreduce:
 
   case 107: /* bondd: AT_TOKEN  */
            {
-  QueryBond *newB= new QueryBond();
+  Bond *newB= new Bond();
   newB->setQuery(makeBondIsInRingQuery());
   (yyval.bond) = newB;
 }
@@ -2432,7 +2436,7 @@ yyreduce:
 
   case 108: /* bondd: AT_TOKEN RANGE_OPEN_TOKEN number RANGE_CLOSE_TOKEN  */
                                                      {
-  QueryBond *newB = new QueryBond();
+  Bond *newB = new Bond();
   newB->setQuery(makeBondInNRingsQuery((yyvsp[-1].ival)));
   (yyval.bond) = newB;
 }
@@ -2440,7 +2444,7 @@ yyreduce:
 
   case 109: /* bondd: AT_TOKEN RANGE_OPEN_TOKEN MINUS_TOKEN number RANGE_CLOSE_TOKEN  */
                                                                  {
-  QueryBond *newB = new QueryBond();
+  Bond *newB = new Bond();
   newB->setQuery(makeBondSimpleQuery<BOND_GREATEREQUAL_QUERY>(
       (yyvsp[-1].ival), queryIsBondInNRings, "greater_BondInNRings"));
   (yyval.bond) = newB;
@@ -2449,7 +2453,7 @@ yyreduce:
 
   case 110: /* bondd: AT_TOKEN RANGE_OPEN_TOKEN number MINUS_TOKEN RANGE_CLOSE_TOKEN  */
                                                                  {
-  QueryBond *newB = new QueryBond();
+  Bond *newB = new Bond();
   newB->setQuery(makeBondSimpleQuery<BOND_LESSEQUAL_QUERY>(
       (yyvsp[-2].ival), queryIsBondInNRings, "less_BondInNRings"));
   (yyval.bond) = newB;
@@ -2458,7 +2462,7 @@ yyreduce:
 
   case 111: /* bondd: AT_TOKEN RANGE_OPEN_TOKEN number MINUS_TOKEN number RANGE_CLOSE_TOKEN  */
                                                                         {
-  QueryBond *newB = new QueryBond();
+  Bond *newB = new Bond();
   newB->setQuery(makeBondRangeQuery((yyvsp[-3].ival), (yyvsp[-1].ival), false, false,
       queryIsBondInNRings, "range_BondInNRings"));
   (yyval.bond) = newB;

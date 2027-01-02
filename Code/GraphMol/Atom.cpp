@@ -16,6 +16,7 @@
 #include "QueryOps.h"
 #include "MonomerInfo.h"
 
+#include <Query/NullQueryAlgebra.h>
 #include <RDGeneral/Invariant.h>
 #include <RDGeneral/RDLog.h>
 #include <RDGeneral/types.h>
@@ -196,6 +197,9 @@ Atom::Atom(const std::string &what) : RDProps() {
 };
 
 void Atom::initFromOther(const Atom &other) {
+  // copy first so a throwing copy leaves dp_query intact
+  std::unique_ptr<QUERYATOM_QUERY> query(other.dp_query ? other.dp_query->copy()
+                                                        : nullptr);
   RDProps::operator=(other);
   // NOTE: we do *not* copy ownership!
   dp_mol = nullptr;
@@ -216,6 +220,7 @@ void Atom::initFromOther(const Atom &other) {
                                             : nullptr);
   dp_macroAtomInfo =
       other.dp_macroAtomInfo ? other.dp_macroAtomInfo->copy() : nullptr;
+  dp_query = std::move(query);
   d_flags = other.d_flags;
 }
 
@@ -714,18 +719,103 @@ bool Atom::hasValenceViolation() const {
   return false;
 }
 
-void Atom::setQuery(Atom::QUERYATOM_QUERY *) {
-  //  Atoms don't have complex queries so this has to fail
-  PRECONDITION(0, "plain atoms have no Query");
+void Atom::expandQuery(QUERYATOM_QUERY *what, Queries::CompositeQueryType how,
+                       bool maintainOrder) {
+  PRECONDITION(dp_query, "Can't expand empty query");
+  PRECONDITION(what, "bad query");
+  bool thisIsNullQuery = dp_query->getDescription() == "AtomNull";
+  bool otherIsNullQuery = what->getDescription() == "AtomNull";
+
+  if (thisIsNullQuery || otherIsNullQuery) {
+    // mergeNullQueries() may swap the two pointers
+    auto *query = dp_query.release();
+    mergeNullQueries(query, thisIsNullQuery, what, otherIsNullQuery, how);
+    dp_query.reset(query);
+    delete what;
+    return;
+  }
+
+  std::unique_ptr<QUERYATOM_QUERY> newQuery;
+  std::string descrip;
+  switch (how) {
+    case Queries::COMPOSITE_AND:
+      newQuery.reset(new ATOM_AND_QUERY);
+      descrip = "AtomAnd";
+      break;
+    case Queries::COMPOSITE_OR:
+      newQuery.reset(new ATOM_OR_QUERY);
+      descrip = "AtomOr";
+      break;
+    case Queries::COMPOSITE_XOR:
+      newQuery.reset(new ATOM_XOR_QUERY);
+      descrip = "AtomXor";
+      break;
+    default:
+      UNDER_CONSTRUCTION("unrecognized combination query");
+  }
+  newQuery->setDescription(descrip);
+  QUERYATOM_QUERY::CHILD_TYPE origQ(dp_query.release());
+  QUERYATOM_QUERY::CHILD_TYPE whatQ(what);
+  if (maintainOrder) {
+    newQuery->addChild(origQ);
+    newQuery->addChild(whatQ);
+  } else {
+    newQuery->addChild(whatQ);
+    newQuery->addChild(origQ);
+  }
+  dp_query = std::move(newQuery);
 }
-Atom::QUERYATOM_QUERY *Atom::getQuery() const { return nullptr; };
-void Atom::expandQuery(Atom::QUERYATOM_QUERY *, Queries::CompositeQueryType,
-                       bool) {
-  PRECONDITION(0, "plain atoms have no Query");
+
+namespace {
+struct AtomQueryTraits {
+  using BaseQuery = Atom::QUERYATOM_QUERY;
+  using RangeQuery = ATOM_RANGE_QUERY;
+  using EqQuery = ATOM_EQUALS_QUERY;
+  static constexpr std::string_view NullDesc = "AtomNull";
+  static constexpr std::string_view OrDesc = "AtomOr";
+  static constexpr std::string_view AndDesc = "AtomAnd";
+  static bool isEqualityQuery(std::string_view s) {
+    static const std::string queries[] = {"AtomType",
+                                          "AtomRingBondCount",
+                                          "AtomRingSize",
+                                          "AtomMinRingSize",
+                                          "AtomImplicitValence",
+                                          "AtomExplicitValence",
+                                          "AtomTotalValence",
+                                          "AtomAtomicNum",
+                                          "AtomExplicitDegree",
+                                          "AtomTotalDegree",
+                                          "AtomHCount",
+                                          "AtomIsAromatic",
+                                          "AtomIsAliphatic",
+                                          "AtomUnsaturated",
+                                          "AtomMass",
+                                          "AtomFormalCharge",
+                                          "AtomNegativeFormalCharge",
+                                          "AtomHybridization",
+                                          "AtomInRing",
+                                          "AtomInNRings"};
+    return std::find(std::begin(queries), std::end(queries), s) !=
+           std::end(queries);
+  }
+};
+}  // namespace
+
+bool Atom::QueryMatch(Atom const *what) const {
+  PRECONDITION(what, "bad query atom");
+  PRECONDITION(dp_query, "no query set");
+  if (!what->hasQuery()) {
+    return dp_query->Match(what);
+  }
+  return QueryOps::queriesMatch<AtomQueryTraits>(dp_query.get(),
+                                                 what->getQuery());
 }
 
 bool Atom::Match(Atom const *what) const {
   PRECONDITION(what, "bad query atom");
+  if (dp_query) {
+    return dp_query->Match(what);
+  }
   bool res = getAtomicNum() == what->getAtomicNum();
 
   // special dummy--dummy match case:

@@ -33,7 +33,6 @@
 #define CHEMDRAW_BOND_H
 
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryAtom.h>
 #include <GraphMol/QueryOps.h>
 
 #include "ChemDrawStartInclude.h"

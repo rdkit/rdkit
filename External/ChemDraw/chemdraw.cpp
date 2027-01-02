@@ -48,8 +48,6 @@
 
 #include <RDGeneral/BadFileException.h>
 #include <GraphMol/MolOps.h>
-#include <GraphMol/QueryAtom.h>
-#include <GraphMol/QueryBond.h>
 #include <GraphMol/QueryOps.h>
 #include <GraphMol/ChemTransforms/MolFragmenter.h>
 #include <GraphMol/FileParsers/MolFileStereochem.h>

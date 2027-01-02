@@ -7,9 +7,7 @@ python parse_doxy_html.py conformer.doxytext RDKit::Conformer > Conformer_doc.i
 python parse_doxy_html.py explicitbitvect.doxytext RDKit::ExplicitBitVect > ExplicitBitVect_doc.i
 python parse_doxy_html.py molops.doxytext RDKit::MolOps > RDKFuncs_doc.i
 python parse_doxy_html.py periodictable.doxytext RDKit::PeriodicTable > PeriodicTable_doc.i
-python parse_doxy_html.py queryatom.doxytext RDKit::QueryAtom > QueryAtom_doc.i
 python parse_doxy_html.py point.doxytext RDGeom::Point3D > Point3D_doc.i
-python parse_doxy_html.py querybond.doxytext RDKit::QueryBond > QueryBond_doc.i
 python parse_doxy_html.py ringinfo.doxytext RDKit::RingInfo > RingInfo_doc.i
 python parse_doxy_html.py romol.doxytext RDKit::ROMol > ROMol_doc.i
 python parse_doxy_html.py rwmol.doxytext RDKit::RWMol > RWMol_doc.i

@@ -399,15 +399,10 @@ void addRecursiveQuery(ROMol &mol, const ROMol &query, unsigned int atomIdx,
   auto *q = new RecursiveStructureQuery(new ROMol(query));
 
   Atom *oAt = mol.getAtomWithIdx(atomIdx);
-  if (!oAt->hasQuery()) {
-    QueryAtom qAt(*oAt);
-    static_cast<RWMol &>(mol).replaceAtom(atomIdx, &qAt);
-    oAt = mol.getAtomWithIdx(atomIdx);
-  }
-
   if (!preserveExistingQuery) {
     oAt->setQuery(q);
   } else {
+    QueryOps::ensureAtomHasQuery(*oAt);
     oAt->expandQuery(q, Queries::COMPOSITE_AND);
   }
 }

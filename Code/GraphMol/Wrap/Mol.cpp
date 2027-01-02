@@ -120,13 +120,13 @@ void MolDebug(const ROMol &mol, bool useStdout) {
 
 // FIX: we should eventually figure out how to do iterators properly
 QueryAtomIterSeq *MolGetAromaticAtoms(const ROMOL_SPTR &mol) {
-  auto *qa = new QueryAtom();
+  auto *qa = new Atom();
   qa->setQuery(makeAtomAromaticQuery());
   auto res = new QueryAtomIterSeq(mol, mol->beginQueryAtoms(qa),
                                   mol->endQueryAtoms(), AtomCountFunctor(mol));
   return res;
 }
-QueryAtomIterSeq *MolGetQueryAtoms(const ROMOL_SPTR &mol, QueryAtom *qa) {
+QueryAtomIterSeq *MolGetQueryAtoms(const ROMOL_SPTR &mol, Atom *qa) {
   if (qa && hasRecursiveQuery(*qa)) {
     SubstructMatchParameters params;
     detail::SUBQUERY_MAP subqueryMap;

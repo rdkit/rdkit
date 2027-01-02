@@ -57,13 +57,15 @@ public class WrapperTests extends GraphMolTest {
     }
     @Test 
     public void testBasicInstantiation_QueryAtom() {
-	QueryAtom queryAtom = new QueryAtom();
+	Atom queryAtom = RDKFuncs.AtomNumEqualsQueryAtom(6);
         assertNotNull(queryAtom);
+        assertTrue(queryAtom.hasQuery());
     }
     @Test
     public void testBasicInstantiation_QueryBond() {
-	QueryBond queryBond = new QueryBond();
+	Bond queryBond = RDKFuncs.HasPropQueryBond("foo");
         assertNotNull(queryBond);
+        assertTrue(queryBond.hasQuery());
     }
     @Test
     public void testBasicInstantiation_QueryOps() {
@@ -152,7 +154,7 @@ public class WrapperTests extends GraphMolTest {
     @Test
     public void testBasicInstantiation_QueryAtomIterator() {
        	ROMol m = RWMol.MolFromSmiles("CS");
-    	QueryAtomIterator atomiter = new QueryAtomIterator(m, new QueryAtom(6));
+    	QueryAtomIterator atomiter = new QueryAtomIterator(m, RDKFuncs.AtomNumEqualsQueryAtom(6));
         assertNotNull(atomiter);
     }
     @Test

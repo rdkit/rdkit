@@ -15,7 +15,7 @@
 #include <vector>
 #include <map>
 
-#include <GraphMol/QueryAtom.h>
+#include <GraphMol/QueryOps.h>
 
 namespace RDKit {
 class ROMol;
@@ -31,9 +31,9 @@ struct RDKIT_SUBSTRUCTMATCH_EXPORT RecursiveLocker {
   ~RecursiveLocker();
 };
 
-using SUBQUERY_MAP = std::map<unsigned int, QueryAtom::QUERYATOM_QUERY *>;
+using SUBQUERY_MAP = std::map<unsigned int, Atom::QUERYATOM_QUERY *>;
 RDKIT_SUBSTRUCTMATCH_EXPORT void MatchSubqueries(
-    const ROMol &mol, QueryAtom::QUERYATOM_QUERY *q,
+    const ROMol &mol, Atom::QUERYATOM_QUERY *q,
     const SubstructMatchParameters &params, SUBQUERY_MAP &subqueryMap,
     std::vector<RecursiveStructureQuery *> &locked);
 }  // namespace detail

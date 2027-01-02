@@ -14,7 +14,7 @@
 #include "props.hpp"
 
 #include <GraphMol/RDKitBase.h>
-#include <GraphMol/QueryBond.h>
+#include <GraphMol/QueryOps.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
 #include <GraphMol/SmilesParse/SmartsWrite.h>
 #include <RDGeneral/types.h>
@@ -22,18 +22,18 @@
 namespace python = boost::python;
 namespace RDKit {
 
-void expandQuery(QueryBond *self, const QueryBond *other,
-                 Queries::CompositeQueryType how, bool maintainOrder) {
+void expandQuery(Bond *self, const Bond *other, Queries::CompositeQueryType how,
+                 bool maintainOrder) {
   if (!other) {
     throw_value_error("other Bond is null");
   }
   if (other->hasQuery()) {
-    const QueryBond::QUERYBOND_QUERY *qry = other->getQuery();
+    const Bond::QUERYBOND_QUERY *qry = other->getQuery();
     self->expandQuery(qry->copy(), how, maintainOrder);
   }
 }
 
-void setQuery(QueryBond *self, const QueryBond *other) {
+void setQuery(Bond *self, const Bond *other) {
   if (!other) {
     throw_value_error("other Bond is null");
   }
@@ -79,7 +79,7 @@ INT_VECT getBondStereoAtoms(const Bond *bond) { return bond->getStereoAtoms(); }
 std::string BondGetSmarts(const Bond *bond, bool allBondsExplicit) {
   std::string res;
   if (bond->hasQuery()) {
-    res = SmartsWrite::GetBondSmarts(static_cast<const QueryBond *>(bond));
+    res = SmartsWrite::GetBondSmarts(bond);
   } else {
     res = SmilesWrite::GetBondSmiles(bond, -1, false, allBondsExplicit);
   }
@@ -188,7 +188,15 @@ struct bond_wrapper {
         .def("HasQuery", &Bond::hasQuery, python::args("self"),
              "Returns whether or not the bond has an associated query\n\n")
 
-        .def("DescribeQuery", describeQuery, python::args("self"),
+        .def("ExpandQuery", expandQuery,
+             (python::arg("self"), python::arg("other"),
+              python::arg("how") = Queries::COMPOSITE_AND,
+              python::arg("maintainOrder") = true),
+             "combines the query from other with ours")
+        .def("SetQuery", setQuery, (python::arg("self"), python::arg("other")),
+             "Replace our query with a copy of the other query")
+        .def("DescribeQuery", (std::string (*)(const Bond *))describeQuery,
+             python::args("self"),
              "returns a text description of the query. Primarily intended for "
              "debugging purposes.\n\n")
 
@@ -394,19 +402,6 @@ struct bond_wrapper {
         .value("STEREOTRANS", Bond::STEREOTRANS)
         .value("STEREOATROPCW", Bond::STEREOATROPCW)
         .value("STEREOATROPCCW", Bond::STEREOATROPCCW);
-
-    bondClassDoc =
-        "The class to store QueryBonds.\n\
-These cannot currently be constructed directly from Python\n";
-    python::class_<QueryBond, python::bases<Bond>>(
-        "QueryBond", bondClassDoc.c_str(), python::no_init)
-        .def("ExpandQuery", expandQuery,
-             (python::arg("self"), python::arg("other"),
-              python::arg("how") = Queries::COMPOSITE_AND,
-              python::arg("maintainOrder") = true),
-             "combines the query from other with ours")
-        .def("SetQuery", setQuery, (python::arg("self"), python::arg("other")),
-             "Replace our query with a copy of the other query");
   };
 };
 }  // namespace RDKit

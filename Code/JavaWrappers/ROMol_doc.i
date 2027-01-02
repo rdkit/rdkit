@@ -93,7 +93,7 @@ This is an overloaded member function, provided for convenience. It differs from
 */
 public";
 
-%javamethodmodifiers RDKit::ROMol::beginQueryAtoms 	( 	QueryAtom const *  	what 	 )  	const"
+%javamethodmodifiers RDKit::ROMol::beginQueryAtoms 	( 	Atom const *  	what 	 )  	const"
 /**
 <p>
 This is an overloaded member function, provided for convenience. It differs from the above function only in what argument(s) it accepts.
