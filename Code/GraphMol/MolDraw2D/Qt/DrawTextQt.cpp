@@ -65,9 +65,13 @@ void DrawTextQt::getStringRects(const string &text,
     draw_modes.push_back(draw_mode);
     draw_chars.push_back(text[i]);
 
-    max_width = std::max(
-        max_width,
-        static_cast<double>(qfm.boundingRect(QChar(draw_chars[i])).width()));
+    max_width =
+        std::max(max_width,
+                 static_cast<double>(qfm.boundingRect(QChar(text[i])).width()));
+  }
+  if (max_width == 0.0) {
+    // nothing in the string has a bounding rect to scale the widths against
+    max_width = 1.0;
   }
   for (size_t i = 0; i < draw_chars.size(); ++i) {
     auto br = qfm.boundingRect(QChar(draw_chars[i]));

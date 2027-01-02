@@ -51,6 +51,19 @@ const int char_widths[] = {
     0,   0,    0,   889, 0,   0,   0,    278,  0,    0,   222,  611, 944,  611,
     0,   0,    834};
 
+//! width of \p c in the metrics above, 0 for a byte they have no entry for
+/*!
+  The table is indexed by byte value, so the character has to be widened as
+  unsigned: char is signed on most platforms, and a byte of a UTF-8 label or
+  legend used as an index directly gives a negative one. The table is also one
+  entry short of covering 0xff.
+*/
+inline int charWidth(char c) {
+  constexpr auto nWidths = sizeof(char_widths) / sizeof(char_widths[0]);
+  const auto idx = static_cast<unsigned char>(c);
+  return idx < nWidths ? char_widths[idx] : 0;
+}
+
 // angles in degrees.
 RDKIT_MOLDRAW2D_EXPORT void arcPoints(const Point2D &cds1, const Point2D &cds2,
                                       std::vector<Point2D> &res,
