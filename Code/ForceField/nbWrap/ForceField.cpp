@@ -225,7 +225,10 @@ stored coordinates can reuse distances from pos. Call Initialize() to
 discard the cached distances.
 
 If pos is omitted, the stored coordinates are used and any distances
-already in the cache are reused.)DOC")
+already in the cache are reused. Minimize() and MinimizeTrajectory()
+can leave the cache filled from a rejected line-search trial after
+restoring the previous coordinates. Call Initialize() before a later
+evaluation that must use distances from the stored coordinates.)DOC")
       .def("CalcGrad", &PyForceField::calcGradWithPos, "pos"_a = nb::none(),
            R"DOC(Returns a tuple filled with the per-coordinate gradients
 of the current arrangement or of the supplied coordinate list (if non-empty).
@@ -238,8 +241,8 @@ CalcEnergy() at the same coordinates can share one distance-matrix fill.
 To compute a gradient from a new coordinate list, first call Initialize()
 to discard the cache, or call CalcEnergy() with that same coordinate list
 so the cache is rebuilt from those coordinates. After evaluating an
-external coordinate list, call Initialize() before later evaluations of
-the stored coordinates.)DOC")
+external coordinate list, or after Minimize() or MinimizeTrajectory(),
+call Initialize() before later evaluations of the stored coordinates.)DOC")
       .def("Positions", &PyForceField::positions,
            R"DOC(Returns a tuple filled with the coordinates of the
 points the ForceField is handling)DOC")
@@ -250,7 +253,13 @@ points the ForceField is handling)DOC")
       .def("Minimize", &PyForceField::minimize, "maxIts"_a = 200,
            "forceTol"_a = 1e-4, "energyTol"_a = 1e-6,
            "Runs some minimization iterations.\n\n  Returns 0 if the "
-           "minimization succeeded.")
+           "minimization succeeded.\n\n"
+           "Line search evaluates trial geometries with CalcEnergy(pos),\n"
+           "which fills the cached distance matrix from each trial. If\n"
+           "backtracking rejects those trials and restores the previous\n"
+           "coordinates, later CalcEnergy() or CalcGrad() calls on the\n"
+           "stored coordinates can reuse distances from the last rejected\n"
+           "trial. Call Initialize() to discard the cached distances.")
       .def("MinimizeTrajectory", &PyForceField::minimizeTrajectory,
            "snapshotFreq"_a, "maxIts"_a = 200, "forceTol"_a = 1e-4,
            "energyTol"_a = 1e-6,
@@ -258,7 +267,12 @@ points the ForceField is handling)DOC")
 trajectory every snapshotFreq steps.
 
 Returns a (int, []) tuple; the int is 0 if the minimization succeeded,
-while the list contains Snapshot objects.)DOC")
+while the list contains Snapshot objects.
+
+This uses the same line search as Minimize(), so it can leave the
+cached distance matrix filled from a rejected trial after restoring
+the previous coordinates. Call Initialize() before a later CalcEnergy()
+or CalcGrad() that must use distances from the stored coordinates.)DOC")
       .def("AddDistanceConstraint", ForceFieldAddDistanceConstraint, "idx1"_a,
            "idx2"_a, "minLen"_a, "maxLen"_a, "forceConstant"_a,
            "Adds a distance constraint to the UFF force field "
@@ -307,7 +321,9 @@ while the list contains Snapshot objects.)DOC")
            "Adds a position constraint to the MMFF force field.")
       .def("Initialize", &PyForceField::initialize,
            "initializes the force field (call this before minimizing).\n"
-           "Also rebuilds and clears the cached distance matrix.")
+           "Also rebuilds and clears the cached distance matrix. Call this\n"
+           "after Minimize() or MinimizeTrajectory() before evaluating the\n"
+           "stored coordinates if those distances must be recomputed.")
       .def("AddExtraPoint", &PyForceField::addExtraPoint, "x"_a, "y"_a, "z"_a,
            "fixed"_a = true,
            "Adds an extra point, this can be useful for adding constraints.")

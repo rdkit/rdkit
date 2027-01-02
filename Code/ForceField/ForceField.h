@@ -78,7 +78,10 @@ using ContribPtrVect = std::vector<ContribPtr>;
        internal cache. The cache is not tagged with the geometry that filled
        it. initialize() discards the cache. calcEnergy() with an explicit
        position array marks the cache stale; calcGrad() with an explicit
-       position array reuses distances already in the cache.
+       position array reuses distances already in the cache. minimize()
+       evaluates trial geometries through calcEnergy(pos); if line search
+       rejects those trials and restores the previous coordinates, gather()
+       writes them back without clearing the cache.
 
 */
 class RDKIT_FORCEFIELD_EXPORT ForceField {
@@ -96,8 +99,8 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
     Allocates the internal arrays from the current points and contributions
     and clears the cached distance matrix. Call this before the first energy
     or gradient evaluation, and again to discard cached distances after
-    evaluating an external coordinate array or after changing the stored
-    positions.
+    evaluating an external coordinate array, after minimize(), or after
+    changing the stored positions.
   */
   void initialize();
 
@@ -111,6 +114,9 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
       This function is less efficient than calcEnergy with postions passed in as
   double *
       the positions need to be converted to double * here
+      Cached distances are reused. After calcEnergy(pos) with a different
+      position array, or after minimize(), call initialize() if this
+      evaluation must use distances from the stored coordinates.
   */
   double calcEnergy(std::vector<double> *contribs = nullptr) const;
 
@@ -145,6 +151,9 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
     <b>Note:</b>
       This function is less efficient than calcGrad with positions passed in
       the positions need to be converted to double * here
+      Cached distances are reused. After calcEnergy(pos) with a different
+      position array, or after minimize(), call initialize() if this
+      evaluation must use distances from the stored coordinates.
    */
   void calcGrad(double *forces) const;
 
@@ -182,6 +191,15 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
             criteria were achieved:
       - 0: indicates success
       - 1: the minimization did not converge in \c maxIts iterations.
+
+    <b>Side effects:</b>
+      - Line search evaluates trial geometries with calcEnergy(pos), which
+        fills the distance cache from each trial. If backtracking rejects
+        the trial steps and restores the previous coordinates, those
+        coordinates are written back with gather() and the cache is left
+        unchanged. A later no-argument calcEnergy() or calcGrad() can then
+        reuse distances from the last rejected trial. Call initialize() to
+        discard the cache before such an evaluation.
   */
   int minimize(unsigned int snapshotFreq, RDKit::SnapshotVect *snapshotVect,
                unsigned int maxIts = 200, double forceTol = 1e-4,
@@ -203,6 +221,15 @@ class RDKIT_FORCEFIELD_EXPORT ForceField {
             criteria were achieved:
       - 0: indicates success
       - 1: the minimization did not converge in \c maxIts iterations.
+
+    <b>Side effects:</b>
+      - Line search evaluates trial geometries with calcEnergy(pos), which
+        fills the distance cache from each trial. If backtracking rejects
+        the trial steps and restores the previous coordinates, those
+        coordinates are written back with gather() and the cache is left
+        unchanged. A later no-argument calcEnergy() or calcGrad() can then
+        reuse distances from the last rejected trial. Call initialize() to
+        discard the cache before such an evaluation.
   */
   int minimize(unsigned int maxIts = 200, double forceTol = 1e-4,
                double energyTol = 1e-6);

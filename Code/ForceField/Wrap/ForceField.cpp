@@ -315,7 +315,11 @@ BOOST_PYTHON_MODULE(rdForceField) {
            "CalcGrad() calls on the stored coordinates can reuse distances\n"
            "from pos. Call Initialize() to discard the cached distances.\n\n"
            "If pos is omitted, the stored coordinates are used and any\n"
-           "distances already in the cache are reused.")
+           "distances already in the cache are reused. Minimize() and\n"
+           "MinimizeTrajectory() can leave the cache filled from a rejected\n"
+           "line-search trial after restoring the previous coordinates.\n"
+           "Call Initialize() before a later evaluation that must use\n"
+           "distances from the stored coordinates.")
       .def("CalcGrad", &PyForceField::calcGradWithPos,
            ((python::arg("self"), python::arg("pos") = python::object())),
            "Returns a tuple filled with the per-coordinate gradients\n"
@@ -329,8 +333,9 @@ BOOST_PYTHON_MODULE(rdForceField) {
            "To compute a gradient from a new coordinate list, first call\n"
            "Initialize() to discard the cache, or call CalcEnergy() with that\n"
            "same coordinate list so the cache is rebuilt from those\n"
-           "coordinates. After evaluating an external coordinate list, call\n"
-           "Initialize() before later evaluations of the stored coordinates.")
+           "coordinates. After evaluating an external coordinate list, or\n"
+           "after Minimize() or MinimizeTrajectory(), call Initialize()\n"
+           "before later evaluations of the stored coordinates.")
       .def("Positions", &PyForceField::positions, python::args("self"),
            "Returns a tuple filled with the coordinates of the\n"
            "points the ForceField is handling")
@@ -345,7 +350,13 @@ BOOST_PYTHON_MODULE(rdForceField) {
            ((python::arg("self"), python::arg("maxIts") = 200),
             python::arg("forceTol") = 1e-4, python::arg("energyTol") = 1e-6),
            "Runs some minimization iterations.\n\n  Returns 0 if the "
-           "minimization succeeded.")
+           "minimization succeeded.\n\n"
+           "Line search evaluates trial geometries with CalcEnergy(pos),\n"
+           "which fills the cached distance matrix from each trial. If\n"
+           "backtracking rejects those trials and restores the previous\n"
+           "coordinates, later CalcEnergy() or CalcGrad() calls on the\n"
+           "stored coordinates can reuse distances from the last rejected\n"
+           "trial. Call Initialize() to discard the cached distances.")
       .def("MinimizeTrajectory", &PyForceField::minimizeTrajectory,
            ((python::arg("self"), python::arg("snapshotFreq")),
             python::arg("maxIts") = 200, python::arg("forceTol") = 1e-4,
@@ -354,7 +365,12 @@ BOOST_PYTHON_MODULE(rdForceField) {
            "trajectory every snapshotFreq steps.\n\n"
            "Returns a (int, []) tuple; the int is 0 if the minimization "
            "succeeded, "
-           "while the list contains Snapshot objects.")
+           "while the list contains Snapshot objects.\n\n"
+           "This uses the same line search as Minimize(), so it can leave\n"
+           "the cached distance matrix filled from a rejected trial after\n"
+           "restoring the previous coordinates. Call Initialize() before a\n"
+           "later CalcEnergy() or CalcGrad() that must use distances from\n"
+           "the stored coordinates.")
       .def("AddDistanceConstraint", ForceFieldAddDistanceConstraint,
            (python::arg("self"), python::arg("idx1"), python::arg("idx2"),
             python::arg("minLen"), python::arg("maxLen"),
@@ -428,7 +444,9 @@ BOOST_PYTHON_MODULE(rdForceField) {
            "Adds a position constraint to the MMFF force field.")
       .def("Initialize", &PyForceField::initialize, python::args("self"),
            "initializes the force field (call this before minimizing).\n"
-           "Also rebuilds and clears the cached distance matrix.")
+           "Also rebuilds and clears the cached distance matrix. Call this\n"
+           "after Minimize() or MinimizeTrajectory() before evaluating the\n"
+           "stored coordinates if those distances must be recomputed.")
       .def("AddExtraPoint", &PyForceField::addExtraPoint,
            (python::arg("self"), python::arg("x"), python::arg("y"),
             python::arg("z"), python::arg("fixed") = true),
