@@ -14,6 +14,11 @@
 #include <map>
 #include <cmath>
 #include <random>
+#ifdef RDK_TEST_MULTITHREADED
+#include <atomic>
+#include <functional>
+#include <thread>
+#endif
 
 #include <catch2/catch_all.hpp>
 
@@ -593,6 +598,48 @@ TEST_CASE("pickFusedRings handles deeply fused systems without recursion") {
   REQUIRE(done.count() == numRings);
   REQUIRE(fused.front() == 0);
   REQUIRE(fused.back() == numRings - 1);
+}
+
+TEST_CASE("findFusedRingSystems matches makeRingNeighborMap + pickFusedRings") {
+  auto check = [](const VECT_INT_VECT &rings) {
+    INT_INT_VECT_MAP neighMap;
+    RingUtils::makeRingNeighborMap(rings, neighMap);
+    boost::dynamic_bitset<> done(rings.size());
+    VECT_INT_VECT expected;
+    for (int i = 0; i < static_cast<int>(rings.size()); ++i) {
+      if (!done[i]) {
+        auto &fused = expected.emplace_back();
+        RingUtils::pickFusedRings(i, neighMap, fused, done);
+        std::ranges::sort(fused);
+      }
+    }
+    CHECK(RingUtils::findFusedRingSystems(rings) == expected);
+  };
+
+  SECTION("toy ring lists") {
+    check({});
+    check({{0, 1, 2}});
+    check({{0, 1}, {2, 3}});
+    check({{0, 1}, {1, 2}, {0, 3}, {2, 4}, {5, 6}});
+    check({{0, 1}, {2, 3}, {1, 2}});
+    check({{0, 1, 2}, {}, {2, 3}});
+  }
+
+  SECTION("molecules") {
+    for (const auto smiles :
+         {"C1CC12CC2.c1ccccc1", "C12C3C4C1C5C2C3C45",
+          "S1C2=C(C3=CC=CC4=C3C2=CC=C4)C5=C1C6=C7C(=CC=C6)C=CC=C57",
+          "c1(cc2)ccc2-c(cc2)ccc2-c(cc2)ccc2-c(cc2)ccc2-c(cc2)ccc2-1"}) {
+      INFO(smiles);
+      auto m = v2::SmilesParse::MolFromSmiles(smiles);
+      REQUIRE(m);
+      VECT_INT_VECT atomRings, bondRings;
+      MolOps::symmetrizeSSSR(*m, atomRings);
+      RingUtils::convertToBonds(atomRings, bondRings, *m);
+      check(atomRings);
+      check(bondRings);
+    }
+  }
 }
 
 TEST_CASE("test4") {
@@ -8062,6 +8109,54 @@ TEST_CASE("Testing hasQueryHs") {
   auto github7687c = "[1&#7,#1,#6]"_smarts;
   REQUIRE(RDKit::MolOps::hasQueryHs(*github7687c) == has_unmergeable_hs);
 }
+
+TEST_CASE("Query hydrogen inspection is silent without silencing merging") {
+  auto mol = "[#1,N]"_smarts;
+  REQUIRE(mol);
+  RDLog::CaptureLog warnings(rdWarningLog);
+  const auto originalState = boost::logging::log_status();
+  CHECK(MolOps::hasQueryHs(*mol) == std::make_pair(true, true));
+  CHECK(warnings.messages().empty());
+  CHECK(boost::logging::log_status() == originalState);
+  MolOps::mergeQueryHs(*mol);
+  CHECK(warnings.messages().find("ORs is not supported") != std::string::npos);
+}
+
+#ifdef RDK_TEST_MULTITHREADED
+namespace {
+void inspectQueryHydrogens(const ROMol &mol, std::atomic<bool> &start,
+                           std::atomic<bool> &done, std::atomic<bool> &correct) {
+  while (!start.load()) {
+    std::this_thread::yield();
+  }
+  for (unsigned int i = 0; i < 100000; ++i) {
+    if (MolOps::hasQueryHs(mol) != std::make_pair(true, true)) {
+      correct.store(false);
+    }
+  }
+  done.store(true);
+}
+}  // namespace
+
+TEST_CASE("Query hydrogen inspection does not disable another thread's logs") {
+  auto mol = "[#1,N]"_smarts;
+  REQUIRE(mol);
+  RDLog::LogStateSetter configured({rdWarningLog});
+  const auto originalState = boost::logging::log_status();
+  std::atomic<bool> start{false}, done{false}, correct{true};
+  std::thread worker(inspectQueryHydrogens, std::cref(*mol), std::ref(start),
+                     std::ref(done), std::ref(correct));
+  start.store(true);
+  bool loggingStayedUnchanged = true;
+  while (!done.load()) {
+    loggingStayedUnchanged &= boost::logging::log_status() == originalState;
+  }
+  worker.join();
+  CHECK(correct.load());
+  CHECK(loggingStayedUnchanged);
+  CHECK(boost::logging::log_status() == originalState);
+}
+#endif
 
 TEST_CASE("Testing isRingFused") {
   auto molOrig = "C1C(C2CC3CCCCC3C12)C1CCCCC1"_smiles;

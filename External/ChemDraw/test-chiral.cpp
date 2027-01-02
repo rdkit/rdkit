@@ -81,17 +81,14 @@ TEST_CASE("Geometry") {
       REQUIRE(smi == MolToSmiles(*mols[0]));
     }
 
-    /* this one we still get wrong...
     {
       auto fname = path + "geometry-tetrahedral-4.cdxml";
       auto mols = MolsFromChemDrawFile(fname);
       REQUIRE(mols.size());
       auto mol =
-    "CC(S[C@@H]1CC2=C([H])C(CC[C@]2(C)[C@@]3([H])CC([H])([H])[C@]4(C)[C@](OC5=O)(CC5([H])[H])CC[C@@]4([H])[C@]13[H])=O)=O"_smiles;
+          "CC(S[C@@H]1CC2=C([H])C(CC[C@]2(C)[C@@]3([H])CC([H])([H])[C@]4(C)[C@](OC5=O)(CC5([H])[H])CC[C@@]4([H])[C@]13[H])=O)=O"_smiles;
       auto smi = MolToSmiles(*mol);
-      std::cerr << "** " << smi << std::endl;
       REQUIRE(smi == MolToSmiles(*mols[0]));
     }
-    */
   }
 }

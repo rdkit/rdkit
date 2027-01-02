@@ -61,6 +61,10 @@ struct RDKIT_FREESASALIB_EXPORT SASAOpts {
   Algorithm algorithm;
   Classifier classifier;
   double probeRadius;
+  //! number of test points per atom used by ShrakeRupley
+  int shrakeRupleyNumPoints;
+  //! number of slices per atom used by LeeRichards
+  int leeRichardsNumSlices;
   SASAOpts();
   SASAOpts(Algorithm alg, Classifier cls);
   SASAOpts(Algorithm alg, Classifier cls, double pr);
@@ -91,7 +95,7 @@ RDKIT_FREESASALIB_EXPORT bool classifyAtoms(
 
   \param mol:    Molecule to analyze
   \param radii   vector of radii where radii[idx] is the radius for atom with
-  index idx
+  index idx, with at least one entry per atom
                  These can be passed in or calculated with classifyAtoms for
   some proteins.
   \param confIdx specify the conformation [default -1]

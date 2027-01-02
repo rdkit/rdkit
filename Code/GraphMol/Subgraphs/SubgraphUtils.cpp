@@ -15,6 +15,7 @@
 #include <GraphMol/QueryAtom.h>
 #include <GraphMol/QueryBond.h>
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <map>
 #include <RDGeneral/hash/hash.hpp>
@@ -32,6 +33,11 @@ ROMol *pathToSubmol(const ROMol &mol, const PATH_TYPE &path, bool useQuery,
   options.copyAsQuery = useQuery;
   options.copyCoordinates = true;
   options.method = SubsetMethod::BONDS;
+  // Clear molecule-level computed props (e.g. _StereochemDone) inherited
+  // from the parent: without this, MolToSmiles skips assignStereochemistry
+  // on the fragment and keeps chiral tags that are not stereocenters in
+  // the fragment. Restores the pre-2025.09.4 behaviour (Github #103, #9878).
+  options.clearComputedProps = true;
 
   std::vector<unsigned int> upath{path.begin(), path.end()};
   SubsetInfo subsetInfo;
@@ -103,9 +109,9 @@ DiscrimTuple calcPathDiscriminators(const ROMol &mol, const PATH_TYPE &path,
     uint32_t invar = atom->getAtomicNum();
     gboost::hash_combine(invar, pathDegrees[i]);
     gboost::hash_combine(invar, atom->getFormalCharge());
-    int deltaMass = static_cast<int>(
+    int deltaMass = static_cast<int>(std::lround(
         atom->getMass() -
-        PeriodicTable::getTable()->getAtomicWeight(atom->getAtomicNum()));
+        PeriodicTable::getTable()->getAtomicWeight(atom->getAtomicNum())));
     gboost::hash_combine(invar, deltaMass);
     if (atom->getIsAromatic()) {
       gboost::hash_combine(invar, 1);

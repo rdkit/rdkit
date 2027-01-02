@@ -19,6 +19,15 @@
 #include <GraphMol/FileParsers/FileParsers.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
+#include <GraphMol/SmilesParse/SmartsWrite.h>
+
+#ifdef RDK_TEST_MULTITHREADED
+#include <barrier>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
+#endif
 
 using namespace RDKit;
 TEST_CASE("Github #6312: space overhead of serializing properties") {
@@ -705,3 +714,97 @@ $$$$
             "M  V30 1 SUP 1 ATOMS=(1 128) XBONDS=(1 257) LABEL=Generic") !=
         std::string::npos);
 }
+
+TEST_CASE("joint-ring pickling") {
+  auto mol = "CCCC |jr:0,1,jr:2,-3|"_smarts;
+  REQUIRE(mol);
+
+  std::string pickle;
+  MolPickler::pickleMol(*mol, pickle);
+  RWMol pickledMol(pickle);
+
+  CHECK(MolToCXSmarts(pickledMol) == "[C&R][C&R][C&R][C&R] |jr:0,1,jr:2,-3|");
+}
+
+TEST_CASE("OOB read in depickling") {
+  auto m = "C1CCC1"_smiles;
+  REQUIRE(m);
+  std::string pkl;
+  MolPickler::pickleMol(*m, pkl);
+  REQUIRE(pkl.size() == 95);
+  // these are bytes in the ring definitions of the pickle:
+  REQUIRE(static_cast<unsigned int>(pkl[80]) == 4);
+  REQUIRE(static_cast<unsigned int>(pkl[83]) == 2);
+  REQUIRE(static_cast<unsigned int>(pkl[84]) == 3);
+  SECTION("ring size zero") {
+    pkl[80] = 0;
+    {
+      RWMol m2;
+      std::istringstream inStream(pkl);
+      REQUIRE_THROWS_AS(MolPickler::molFromPickle(inStream, m2),
+                        MolPicklerException);
+    }
+    {
+      RWMol m2;
+      std::istringstream inStream(pkl);
+      REQUIRE_THROWS_WITH(MolPickler::molFromPickle(inStream, m2),
+                          "invalid ring size");
+    }
+  }
+  SECTION("invalid ring member order") {
+    pkl[83] = 3;
+    pkl[84] = 2;
+    {
+      RWMol m2;
+      std::istringstream inStream(pkl);
+      REQUIRE_THROWS_AS(MolPickler::molFromPickle(inStream, m2),
+                        MolPicklerException);
+    }
+    {
+      RWMol m2;
+      std::istringstream inStream(pkl);
+      REQUIRE_THROWS_WITH(MolPickler::molFromPickle(inStream, m2),
+                          "ring-bond not found");
+    }
+  }
+}
+
+#ifdef RDK_TEST_MULTITHREADED
+TEST_CASE("github #9974: concurrent AllProps pickling of distinct molecules") {
+  constexpr int nThreads = 8;
+  const char *smiles[nThreads] = {"CCO",       "c1ccccc1", "CC(=O)O",
+                                  "NCC(=O)O",  "C1CCCCC1", "c1ccncc1",
+                                  "CCN(CC)CC", "C=C"};
+  std::vector<std::unique_ptr<RWMol>> mols;
+  mols.reserve(nThreads);
+  for (int i = 0; i < nThreads; ++i) {
+    mols.emplace_back(SmilesToMol(smiles[i]));
+    REQUIRE(mols.back());
+    mols.back()->setProp("molNote", std::to_string(i));
+    mols.back()->getAtomWithIdx(0)->setProp("atomNote", std::to_string(i));
+  }
+
+  std::barrier sync(nThreads);
+  std::vector<std::string> pickles(nThreads);
+  std::vector<std::thread> threads;
+  threads.reserve(nThreads);
+  for (int i = 0; i < nThreads; ++i) {
+    threads.emplace_back([&sync, &mol = *mols[i], &pkl = pickles[i]] {
+      sync.arrive_and_wait();
+      MolPickler::pickleMol(mol, pkl, PicklerOps::AllProps);
+    });
+  }
+  for (auto &t : threads) {
+    t.join();
+  }
+
+  for (int i = 0; i < nThreads; ++i) {
+    REQUIRE(!pickles[i].empty());
+    RWMol mol2(pickles[i]);
+    CHECK(MolToSmiles(mol2) == MolToSmiles(*mols[i]));
+    CHECK(mol2.getProp<std::string>("molNote") == std::to_string(i));
+    CHECK(mol2.getAtomWithIdx(0)->getProp<std::string>("atomNote") ==
+          std::to_string(i));
+  }
+}
+#endif

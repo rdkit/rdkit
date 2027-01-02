@@ -533,11 +533,12 @@ point_query: NOT_TOKEN point_query {
 /* --------------------------------------------------------------- */
 recursive_query: BEGIN_RECURSE mol END_RECURSE {
   // this is a recursive SMARTS expression
+  RWMol *molP = (*molList)[$2];
+  // close rings, normalize chirality and bond types, clear bookmarks:
+  // (do this before allocating qA: FinishMol can throw)
+  SmilesParseOps::FinishMol(molP);
   QueryAtom *qA = new QueryAtom();
   //  FIX: there's maybe a leak here
-  RWMol *molP = (*molList)[$2];
-  // close any rings in the molecule:
-  SmilesParseOps::CloseMolRings(molP,0);
 
   //molP->debugMol(std::cout);
   qA->setQuery(new RecursiveStructureQuery(molP));
@@ -554,11 +555,12 @@ recursive_query: BEGIN_RECURSE mol END_RECURSE {
   // please don't write your own SMARTS that include this extension:
   // the RDKit smarts parsing code will automatically insert serial
   // numbers for recursive smarts patterns.
+  RWMol *molP = (*molList)[$2];
+  // close rings, normalize chirality and bond types, clear bookmarks:
+  // (do this before allocating qA: FinishMol can throw)
+  SmilesParseOps::FinishMol(molP);
   QueryAtom *qA = new QueryAtom();
   //  FIX: there's maybe a leak here
-  RWMol *molP = (*molList)[$2];
-  // close any rings in the molecule:
-  SmilesParseOps::CloseMolRings(molP,0);
 
   //molP->debugMol(std::cout);
   qA->setQuery(new RecursiveStructureQuery(molP,$5));
@@ -866,6 +868,29 @@ bondd: BOND_TOKEN
 | AT_TOKEN {
   QueryBond *newB= new QueryBond();
   newB->setQuery(makeBondIsInRingQuery());
+  $$ = newB;
+}
+| AT_TOKEN RANGE_OPEN_TOKEN number RANGE_CLOSE_TOKEN {
+  QueryBond *newB = new QueryBond();
+  newB->setQuery(makeBondInNRingsQuery($3));
+  $$ = newB;
+}
+| AT_TOKEN RANGE_OPEN_TOKEN MINUS_TOKEN number RANGE_CLOSE_TOKEN {
+  QueryBond *newB = new QueryBond();
+  newB->setQuery(makeBondSimpleQuery<BOND_GREATEREQUAL_QUERY>(
+      $4, queryIsBondInNRings, "greater_BondInNRings"));
+  $$ = newB;
+}
+| AT_TOKEN RANGE_OPEN_TOKEN number MINUS_TOKEN RANGE_CLOSE_TOKEN {
+  QueryBond *newB = new QueryBond();
+  newB->setQuery(makeBondSimpleQuery<BOND_LESSEQUAL_QUERY>(
+      $3, queryIsBondInNRings, "less_BondInNRings"));
+  $$ = newB;
+}
+| AT_TOKEN RANGE_OPEN_TOKEN number MINUS_TOKEN number RANGE_CLOSE_TOKEN {
+  QueryBond *newB = new QueryBond();
+  newB->setQuery(makeBondRangeQuery($3, $5, false, false,
+      queryIsBondInNRings, "range_BondInNRings"));
   $$ = newB;
 }
 | NOT_TOKEN bondd {

@@ -11,7 +11,7 @@
 #ifndef SYNTHONSPACEHITSET_H
 #define SYNTHONSPACEHITSET_H
 
-#include <numeric>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -43,7 +43,7 @@ struct RDKIT_SYNTHONSPACESEARCH_EXPORT SynthonSpaceHitSet {
   // may be different numbers in each.
   std::vector<std::vector<std::pair<std::string, const Synthon *>>>
       synthonsToUse;
-  size_t numHits{0};
+  std::uint64_t numHits{0};
   // The fragments that this hitset is derived from, useful for debugging.
   // Also required by the shape search.  This will be 1 single fragmentation
   // of the query.

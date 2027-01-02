@@ -19,6 +19,16 @@ try:
 except ImportError:
   IPython = None
 
+try:
+  import openpyxl
+except ImportError:
+  openpyxl = None
+
+try:
+  import xlsxwriter
+except ImportError:
+  xlsxwriter = None
+
 # We make sure that we don't mess up the Mol methods for the rest of the tests
 PandasTools.UninstallPandasTools()
 
@@ -237,7 +247,8 @@ class TestPandasTools(unittest.TestCase):
   '''
     try:
       with StringIO(csv_data) as hnd:
-        df = PandasTools.pd.read_csv(hnd, sep=";")
+        # The C CSV parser leaks encoding state; this test covers rendering.
+        df = PandasTools.pd.read_csv(hnd, sep=";", engine="python")
         PandasTools.InstallPandasTools()
         PandasTools.RenderImagesInAllDataFrames()
         PandasTools.AddMoleculeColumnToFrame(df, 'Smiles')
@@ -362,6 +373,44 @@ class TestWriteSDF(unittest.TestCase):
     self.assertIn("7\n\n", s)
     self.assertIn("8\n\n", s)
 
+  def test_all_numeric_with_nullable_columns(self):
+    pd = PandasTools.pd
+    for dtype, value in [('Int64', -7), ('UInt64', 2**63 + 1), ('Float64', 7.5)]:
+      with self.subTest(dtype=dtype):
+        df = pd.DataFrame({
+          'ROMol': [Chem.MolFromSmiles('C'), Chem.MolFromSmiles('CC')],
+          'value': pd.Series([value, pd.NA], dtype=dtype),
+        })
+        automatic = StringIO()
+        explicit = StringIO()
+        PandasTools.WriteSDF(df, automatic, allNumeric=True)
+        PandasTools.WriteSDF(df, explicit, properties=['value'])
+        # Automatic selection must preserve the existing explicit-property behavior,
+        # including the representation of missing values.
+        self.assertEqual(automatic.getvalue(), explicit.getvalue())
+        mols = list(Chem.ForwardSDMolSupplier(getStreamIO(automatic.getvalue())))
+        self.assertEqual(len(mols), 2)
+        self.assertEqual(mols[0].GetProp('value'), str(value))
+        self.assertEqual(mols[1].GetProp('value'), str(pd.NA))
+
+  def test_all_numeric_excludes_nonnumeric_extension_columns(self):
+    pd = PandasTools.pd
+    columns = [
+      pd.Series([True], dtype='boolean'),
+      pd.Series(['label'], dtype='category'),
+      pd.Series(['label'], dtype='string'),
+      pd.Series(pd.to_datetime(['2026-01-01'], utc=True)),
+      pd.Series(pd.to_timedelta([1], unit='day')),
+    ]
+    for column in columns:
+      with self.subTest(dtype=column.dtype):
+        df = pd.DataFrame({'ROMol': [Chem.MolFromSmiles('C')], 'value': column})
+        sio = StringIO()
+        PandasTools.WriteSDF(df, sio, allNumeric=True)
+        mol = next(Chem.ForwardSDMolSupplier(getStreamIO(sio.getvalue())))
+        self.assertIsNotNone(mol)
+        self.assertFalse(mol.HasProp('value'))
+
   def test_specify_numeric_column(self):
     sio = StringIO()
     df = self.df
@@ -385,6 +434,33 @@ class TestWriteSDF(unittest.TestCase):
     self.assertIn("7.0\n\n", s)
     self.assertIn("8\n\n", s)
     self.assertIn("8.0\n\n", s)
+
+  def test_float_properties_preserve_precision(self):
+    values = [1e-9, -1e-9, 1.2345678912345, numpy.float32(1e-8),
+              numpy.nextafter(0.0, 1.0), numpy.finfo(float).max, 7.0, 0.0, -0.0]
+    for value in values:
+      with self.subTest(value=value):
+        df = PandasTools.pd.DataFrame({'ROMol': [Chem.MolFromSmiles('C')], 'value': [value]})
+        sio = StringIO()
+        PandasTools.WriteSDF(df, sio, properties=['value'])
+        mol = next(Chem.ForwardSDMolSupplier(getStreamIO(sio.getvalue())))
+        self.assertIsNotNone(mol)
+        text = mol.GetProp('value')
+        self.assertNotIn('e', text.lower())
+        self.assertEqual(type(value)(text), value)
+        if value == 0:
+          self.assertEqual(numpy.signbit(float(text)), numpy.signbit(value))
+
+  def test_nonfinite_float_properties(self):
+    for value, expected in [(float('nan'), 'nan'), (float('inf'), 'inf'),
+                            (float('-inf'), '-inf')]:
+      with self.subTest(value=value):
+        df = PandasTools.pd.DataFrame({'ROMol': [Chem.MolFromSmiles('C')], 'value': [value]})
+        sio = StringIO()
+        PandasTools.WriteSDF(df, sio, properties=['value'])
+        mol = next(Chem.ForwardSDMolSupplier(getStreamIO(sio.getvalue())))
+        self.assertIsNotNone(mol)
+        self.assertEqual(mol.GetProp('value'), expected)
 
   def test_write_to_sdf(self):
     dirname = tempfile.mkdtemp()
@@ -429,6 +505,37 @@ class TestWriteSDF(unittest.TestCase):
       s = s.replace(os.linesep, '\n')
       self.assertEqual(s.count("\n$$$$\n"), 2)
       self.assertEqual(s.split("\n", 1)[0], "Methane")
+    finally:
+      shutil.rmtree(dirname)
+
+
+@unittest.skipIf((not hasattr(PandasTools, 'pd')) or PandasTools.pd is None,
+                 'Pandas not installed, skipping')
+class TestSaveXlsx(unittest.TestCase):
+
+  @unittest.skipIf(
+    xlsxwriter is None or openpyxl is None or not hasattr(rdMolDraw2D, 'MolDraw2DCairo'),
+    'xlsxwriter/openpyxl not installed')
+  def test_save_xlsx_nonfinite_numbers(self):
+    # Finite values stay numeric. NaN and Inf are text, as WriteSDF writes them.
+    mol = Chem.MolFromSmiles('C')
+    df = PandasTools.pd.DataFrame({
+      'ROMol': [mol, mol, mol, mol],
+      'value': [1.5, numpy.nan, numpy.inf, -numpy.inf],
+    })
+    dirname = tempfile.mkdtemp()
+    try:
+      filename = os.path.join(dirname, 'nonfinite.xlsx')
+      PandasTools.SaveXlsxFromFrame(df, filename)
+      worksheet = openpyxl.load_workbook(filename).active
+      self.assertEqual([cell.value for cell in worksheet[1]], ['ROMol', 'value'])
+      finite = worksheet.cell(2, 2)
+      self.assertEqual(finite.data_type, 'n')
+      self.assertEqual(finite.value, 1.5)
+      for row_idx, expected in ((3, 'nan'), (4, 'inf'), (5, '-inf')):
+        cell = worksheet.cell(row_idx, 2)
+        self.assertEqual(cell.data_type, 's')
+        self.assertEqual(cell.value, expected)
     finally:
       shutil.rmtree(dirname)
 

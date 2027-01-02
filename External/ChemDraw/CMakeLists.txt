@@ -11,14 +11,14 @@ include(CMakePrintHelpers)
 if(RDK_BUILD_CHEMDRAW_SUPPORT)
   if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/chemdraw/chemdraw/CDXIO.h")
     set(RELEASE_NO "1.0.14")
-    set(MD5 "44be1a8e5bd41faaa238a6d584ca258b")
+    set(MD5 "919c30df1b4e5037bbb8576abc714322")
     downloadAndCheckMD5("https://codeload.github.com/Glysade/chemdraw/tar.gz/refs/tags/v${RELEASE_NO}"
       "${CMAKE_CURRENT_SOURCE_DIR}/chemdraw-v${RELEASE_NO}.tar.gz" ${MD5})
 
     execute_process(COMMAND ${CMAKE_COMMAND} -E tar zxf
       ${CMAKE_CURRENT_SOURCE_DIR}/chemdraw-v${RELEASE_NO}.tar.gz
       WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-    file(RENAME "${CMAKE_CURRENT_SOURCE_DIR}/chemdraw-${RELEASE_NO}" "${CMAKE_CURRENT_SOURCE_DIR}/chemdraw")
+    file(RENAME "${CMAKE_CURRENT_SOURCE_DIR}/rdkit-chemdraw-support-${RELEASE_NO}" "${CMAKE_CURRENT_SOURCE_DIR}/chemdraw")
   endif()
 
   include(TestBigEndian)
@@ -128,7 +128,7 @@ if(RDK_BUILD_CHEMDRAW_SUPPORT)
   endif()
 
   if(TARGET ChemDraw_static)
-    target_link_libraries(ChemDraw_static PUBLIC expatpp)
+    target_link_libraries(ChemDraw_static PUBLIC expatpp EXPAT::EXPAT)
   endif()
 
   install(TARGETS ChemDraw DESTINATION ${RDKit_LibDir})

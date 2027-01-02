@@ -46,6 +46,14 @@ const std::string CDX_BOND_ORDERING("CDX_BOND_ORDERING");
 
 constexpr double RDKIT_DEPICT_BONDLENGTH = 1.5;
 
+//! ChemDraw stores 3D coordinates in drawing space: flipped y and z
+//!  from the RDKit.  ChemDraw's own MOL export uses
+//!     mol = (x, -y, -z) / 19.698
+//!  but the stored scale changes when the drawing is scaled, so the scale is
+//!  fit per molecule (getChemDraw3DAngstromsPerPoint) and 19.698 is only the
+//!  fallback when there are no usable bonds.
+constexpr double CHEMDRAW_3D_POINTS_PER_ANGSTROM = 19.698;
+
 struct BondInfo {
   enum class QueryType {
     None,
@@ -54,7 +62,11 @@ struct BondInfo {
     SingleOrAromatic,
     DoubleOrAromatic,
   };
-  enum class TopologyType { None, Ring, Chain };
+  enum class TopologyType {
+    None,
+    Ring,
+    Chain
+  };
 
   int bond_id = -1;
   int start = -1;
@@ -138,23 +150,25 @@ bool isWildcardQueryLabel(const std::string &label) {
   return label == "*" || isRQueryLabel(label);
 }
 
-enum class AtomUnsaturationConstraint { None, MustBeAbsent, MustBePresent };
+enum class AtomUnsaturationConstraint {
+  None,
+  MustBeAbsent,
+  MustBePresent
+};
 
 constexpr auto CDXML_FREE_SITES_PROP = "_cdxmlFreeSites";
-constexpr auto CDXML_RING_BOND_COUNT_AS_DRAWN_PROP = "_cdxmlRingBondCountAsDrawn";
+constexpr auto CDXML_RING_BOND_COUNT_AS_DRAWN_PROP =
+    "_cdxmlRingBondCountAsDrawn";
 constexpr auto CDXML_LINK_NODE_MIN_REP_PROP = "_cdxmlLinkNodeMinRep";
 constexpr auto CDXML_LINK_NODE_MAX_REP_PROP = "_cdxmlLinkNodeMaxRep";
 constexpr auto CDXML_VARIABLE_ATTACHMENT_ENDPOINTS_PROP =
-  "_cdxmlVariableAttachmentEndpoints";
+    "_cdxmlVariableAttachmentEndpoints";
 
-void applyAtomQueryRestrictions(RWMol &mol, Atom *&atom,
-                                const v2::CDXMLParser::CDXMLParserParams &params,
-                                bool restrictImplicitHydrogens,
-                                int ringBondCount,
-                                bool ringBondCountAtLeast,
-                                int substituentCount,
-                                int maxSubstituentCount,
-                                AtomUnsaturationConstraint unsaturation) {
+void applyAtomQueryRestrictions(
+    RWMol &mol, Atom *&atom, const v2::CDXMLParser::CDXMLParserParams &params,
+    bool restrictImplicitHydrogens, int ringBondCount,
+    bool ringBondCountAtLeast, int substituentCount, int maxSubstituentCount,
+    AtomUnsaturationConstraint unsaturation) {
   if (!params.parseQueries) {
     return;
   }
@@ -165,8 +179,8 @@ void applyAtomQueryRestrictions(RWMol &mol, Atom *&atom,
     return;
   }
 
-  auto *queryAtom = static_cast<QueryAtom *>(
-      QueryOps::replaceAtomWithQueryAtom(&mol, atom));
+  auto *queryAtom =
+      static_cast<QueryAtom *>(QueryOps::replaceAtomWithQueryAtom(&mol, atom));
   queryAtom->setNoImplicit(true);
 
   if (restrictImplicitHydrogens) {
@@ -182,9 +196,9 @@ void applyAtomQueryRestrictions(RWMol &mol, Atom *&atom,
     queryAtom->expandQuery(makeAtomExplicitDegreeQuery(substituentCount));
   }
   if (maxSubstituentCount >= 0) {
-    queryAtom->expandQuery(makeAtomRangeQuery(
-        0, maxSubstituentCount, false, false, queryAtomExplicitDegree,
-        "range_AtomExplicitDegree"));
+    queryAtom->expandQuery(makeAtomRangeQuery(0, maxSubstituentCount, false,
+                                              false, queryAtomExplicitDegree,
+                                              "range_AtomExplicitDegree"));
   }
   if (unsaturation != AtomUnsaturationConstraint::None) {
     auto *unsaturationQuery = makeAtomUnsaturatedQuery();
@@ -196,13 +210,13 @@ void applyAtomQueryRestrictions(RWMol &mol, Atom *&atom,
 
   atom = queryAtom;
 }
-  
-void applyDeferredFreeSitesQueryRestrictions(RWMol &mol,
-					     const v2::CDXMLParser::CDXMLParserParams &params) {
+
+void applyDeferredFreeSitesQueryRestrictions(
+    RWMol &mol, const v2::CDXMLParser::CDXMLParserParams &params) {
   if (!params.parseQueries) {
     return;
   }
-  
+
   for (auto atom : mol.atoms()) {
     if (!atom->hasProp(CDXML_FREE_SITES_PROP)) {
       continue;
@@ -215,8 +229,8 @@ void applyDeferredFreeSitesQueryRestrictions(RWMol &mol,
         QueryOps::replaceAtomWithQueryAtom(&mol, atom));
     queryAtom->setNoImplicit(true);
     queryAtom->expandQuery(makeAtomRangeQuery(
-        minDegree, minDegree + freeSites, false, false,
-        queryAtomExplicitDegree, "range_AtomExplicitDegree"));
+        minDegree, minDegree + freeSites, false, false, queryAtomExplicitDegree,
+        "range_AtomExplicitDegree"));
     queryAtom->clearProp(CDXML_FREE_SITES_PROP);
   }
 }
@@ -296,8 +310,8 @@ void applyDeferredLinkNodeProperties(RWMol &mol) {
     if (!linkNodes.empty()) {
       linkNodes += "|";
     }
-    linkNodes += std::to_string(minRep) + " " + std::to_string(maxRep) +
-                 " 2 " + std::to_string(atom->getIdx() + 1) + " " +
+    linkNodes += std::to_string(minRep) + " " + std::to_string(maxRep) + " 2 " +
+                 std::to_string(atom->getIdx() + 1) + " " +
                  std::to_string(neighborIdxs[0] + 1) + " " +
                  std::to_string(atom->getIdx() + 1) + " " +
                  std::to_string(neighborIdxs[1] + 1);
@@ -335,7 +349,7 @@ void applyDeferredVariableAttachmentProperties(RWMol &mol) {
     if (atom->getDegree() != 1) {
       BOOST_LOG(rdWarningLog) << "Only attachment-point nodes with a single "
                                  "substituent bond are supported on atom "
-                             << atom->getIdx() << std::endl;
+                              << atom->getIdx() << std::endl;
       continue;
     }
 
@@ -345,9 +359,8 @@ void applyDeferredVariableAttachmentProperties(RWMol &mol) {
     for (auto attachmentId : attachmentIds) {
       auto mappedIdx = atomIdToIdx.find(attachmentId);
       if (mappedIdx == atomIdToIdx.end()) {
-        BOOST_LOG(rdWarningLog)
-            << "Attachment endpoint " << attachmentId
-            << " not found in molecule" << std::endl;
+        BOOST_LOG(rdWarningLog) << "Attachment endpoint " << attachmentId
+                                << " not found in molecule" << std::endl;
         missingAttachment = true;
         break;
       }
@@ -374,8 +387,9 @@ struct FragmentReplacement {
 
     auto bond_ordering =
         replacement_atom->getProp<std::vector<int>>(CDX_BOND_ORDERING);
-    std::vector<Bond *> replacement_bonds(mol.atomBonds(replacement_atom).begin(),
-                                          mol.atomBonds(replacement_atom).end());
+    std::vector<Bond *> replacement_bonds(
+        mol.atomBonds(replacement_atom).begin(),
+        mol.atomBonds(replacement_atom).end());
 
     std::vector<Bond *> xbonds;
     for (auto bond : replacement_bonds) {
@@ -394,10 +408,11 @@ struct FragmentReplacement {
 
       auto pos = std::distance(bond_ordering.begin(), it);
       if (pos < 0 || static_cast<size_t>(pos) >= fragment_atoms.size()) {
-        BOOST_LOG(rdWarningLog) << "bond ordering and number of atoms in "
-                                   "fragment mismatch, can't attach fragment at "
-                                   "bond:"
-                                << bond_id << std::endl;
+        BOOST_LOG(rdWarningLog)
+            << "bond ordering and number of atoms in "
+               "fragment mismatch, can't attach fragment at "
+               "bond:"
+            << bond_id << std::endl;
         return false;
       }
 
@@ -496,6 +511,31 @@ void scaleBonds(const ROMol &mol, Conformer &conf, double targetBondLength,
     }
   }
 }
+
+//! Returns the factor converting ChemDraw 3D drawing coordinates in conf to
+//! Angstroms:
+//!  Returns 0.0 if no bond can be used.
+
+double getChemDraw3DAngstromsPerPoint(const ROMol &mol, const Conformer &conf) {
+  const auto *table = PeriodicTable::getTable();
+  double num = 0.0;
+  double den = 0.0;
+  for (const auto bond : mol.bonds()) {
+    const auto anum1 = bond->getBeginAtom()->getAtomicNum();
+    const auto anum2 = bond->getEndAtom()->getAtomicNum();
+    if (!anum1 || !anum2) {
+      continue;
+    }
+    const double expected =
+        table->getRcovalent(anum1) + table->getRcovalent(anum2);
+    const double actual = (conf.getAtomPos(bond->getBeginAtomIdx()) -
+                           conf.getAtomPos(bond->getEndAtomIdx()))
+                              .length();
+    num += actual * expected;
+    den += actual * actual;
+  }
+  return den > 0.0 ? num / den : 0.0;
+}
 bool parse_fragment(RWMol &mol, ptree &frag,
                     std::map<unsigned int, Atom *> &ids, int &missing_frag_id,
                     const v2::CDXMLParser::CDXMLParserParams &params,
@@ -538,6 +578,7 @@ bool parse_fragment(RWMol &mol, ptree &frag,
       std::vector<int> bond_ordering;
       std::vector<int> elementlist;
       std::vector<double> atom_coords;
+      std::vector<double> atom_coords_3d;
       std::string nodetype = "";
       std::string generic_nickname;
       bool negative_elementlist = false;
@@ -547,12 +588,12 @@ bool parse_fragment(RWMol &mol, ptree &frag,
       bool ring_bond_count_as_drawn = false;
       int substituent_count = -1;
       int max_substituent_count = -1;
-        int free_sites = -1;
+      int free_sites = -1;
       int link_count_low = -1;
       int link_count_high = -1;
       std::vector<unsigned int> variable_attachment_ids;
-        bool restrict_rxn_change = false;
-        int rxn_stereo = 0;
+      bool restrict_rxn_change = false;
+      int rxn_stereo = 0;
       AtomUnsaturationConstraint unsaturation =
           AtomUnsaturationConstraint::None;
       for (auto &attr : node.second.get_child("<xmlattr>")) {
@@ -663,8 +704,7 @@ bool parse_fragment(RWMol &mol, ptree &frag,
 
           } else if (attr.first == "ImplicitHydrogens") {
             auto value = attr.second.data();
-            restrict_implicit_hydrogens =
-                value == "yes" || value == "true";
+            restrict_implicit_hydrogens = value == "yes" || value == "true";
 
           } else if (attr.first == "RingBondCount") {
             auto value = attr.second.data();
@@ -679,9 +719,8 @@ bool parse_fragment(RWMol &mol, ptree &frag,
             } else if (value == "AsDrawn") {
               ring_bond_count_as_drawn = true;
             } else if (value != "Unspecified") {
-              BOOST_LOG(rdWarningLog)
-                  << "Unhandled RingBondCount query value " << value
-                  << " ignoring" << std::endl;
+              BOOST_LOG(rdWarningLog) << "Unhandled RingBondCount query value "
+                                      << value << " ignoring" << std::endl;
             }
 
           } else if (attr.first == "UnsaturatedBonds") {
@@ -717,13 +756,14 @@ bool parse_fragment(RWMol &mol, ptree &frag,
             } else if (value == "Retention") {
               rxn_stereo = 2;
             } else if (value != "Unspecified") {
-              BOOST_LOG(rdWarningLog)
-                  << "Unhandled RxnStereo query value " << value
-                  << " ignoring" << std::endl;
+              BOOST_LOG(rdWarningLog) << "Unhandled RxnStereo query value "
+                                      << value << " ignoring" << std::endl;
             }
 
           } else if (attr.first == "p") {
             atom_coords = to_vec<double>(attr.second.data());
+          } else if (attr.first == "xyz") {
+            atom_coords_3d = to_vec<double>(attr.second.data());
           } else if (attr.first == "EnhancedStereoGroupNum") {
             sgroup = stoi(attr.second.data());
           } else if (attr.first == "EnhancedStereoType") {
@@ -785,7 +825,9 @@ bool parse_fragment(RWMol &mol, ptree &frag,
         rd_atom->setProp<int>("MergeParent", mergeparent);
       }
 
-      rd_atom->setProp<std::vector<double>>(CDX_ATOM_POS, atom_coords);
+      rd_atom->setProp<std::vector<double>>(
+          CDX_ATOM_POS,
+          atom_coords_3d.size() == 3 ? atom_coords_3d : atom_coords);
       rd_atom->setProp<unsigned int>(CDX_ATOM_ID, atom_id);
 
       const bool updateLabels = true;
@@ -859,8 +901,7 @@ bool parse_fragment(RWMol &mol, ptree &frag,
         for (auto &fragment : node.second) {
           if (fragment.first == "fragment") {
             if (!parse_fragment(mol, fragment.second, ids, missing_frag_id,
-                                params,
-                                atom_id)) {
+                                params, atom_id)) {
               skip_fragment = true;
               break;
             }
@@ -900,26 +941,23 @@ bool parse_fragment(RWMol &mol, ptree &frag,
             } else if (orderTokens.size() == 1 &&
                        (orderText == "hydrogen" || orderText == "Hydrogen")) {
               order = Bond::BondType::HYDROGEN;
-            } else if (
-                orderTokens.size() == 2 &&
-                ((orderTokens[0] == "1" && orderTokens[1] == "2") ||
-                 (orderTokens[0] == "2" && orderTokens[1] == "1"))) {
+            } else if (orderTokens.size() == 2 &&
+                       ((orderTokens[0] == "1" && orderTokens[1] == "2") ||
+                        (orderTokens[0] == "2" && orderTokens[1] == "1"))) {
               order = Bond::BondType::SINGLE;
               queryType = BondInfo::QueryType::SingleOrDouble;
-            } else if (
-                orderTokens.size() == 2 &&
-                ((orderTokens[0] == "1" &&
-                  (orderTokens[1] == "1.5" || orderTokens[1] == "4")) ||
-                 (orderTokens[1] == "1" &&
-                  (orderTokens[0] == "1.5" || orderTokens[0] == "4")))) {
+            } else if (orderTokens.size() == 2 &&
+                       ((orderTokens[0] == "1" &&
+                         (orderTokens[1] == "1.5" || orderTokens[1] == "4")) ||
+                        (orderTokens[1] == "1" &&
+                         (orderTokens[0] == "1.5" || orderTokens[0] == "4")))) {
               order = Bond::BondType::SINGLE;
               queryType = BondInfo::QueryType::SingleOrAromatic;
-            } else if (
-                orderTokens.size() == 2 &&
-                ((orderTokens[0] == "2" &&
-                  (orderTokens[1] == "1.5" || orderTokens[1] == "4")) ||
-                 (orderTokens[1] == "2" &&
-                  (orderTokens[0] == "1.5" || orderTokens[0] == "4")))) {
+            } else if (orderTokens.size() == 2 &&
+                       ((orderTokens[0] == "2" &&
+                         (orderTokens[1] == "1.5" || orderTokens[1] == "4")) ||
+                        (orderTokens[1] == "2" &&
+                         (orderTokens[0] == "1.5" || orderTokens[0] == "4")))) {
               order = Bond::BondType::DOUBLE;
               queryType = BondInfo::QueryType::DoubleOrAromatic;
             } else {
@@ -965,8 +1003,8 @@ bool parse_fragment(RWMol &mol, ptree &frag,
       }
       // CHECK_INVARIANT(start_atom>=0 && end_atom>=0 && start_atom != end_atom,
       // "Bad bond in CDXML");
-      BondInfo bond{bond_id, start_atom, end_atom, order, display, queryType,
-                    topology};
+      BondInfo bond{bond_id, start_atom, end_atom, order,
+                    display, queryType,  topology};
       if (!bond.validate(ids, mol.getNumAtoms())) {
         BOOST_LOG(rdErrorLog) << "Bad bond in CDXML skipping fragment "
                               << frag_id << "..." << std::endl;
@@ -1177,12 +1215,13 @@ void visit_children(
         std::unique_ptr<ROMol> fused;
         try {
           if (replaceFragments(*mol)) {
-	    fused = molzip(*mol, molzip_params);
-	  } else {
-	    BOOST_LOG(rdWarningLog) << "Failed replacement of fragment skipping... "
-				    << frag_id << std::endl;
-	    continue;
-	  }
+            fused = molzip(*mol, molzip_params);
+          } else {
+            BOOST_LOG(rdWarningLog)
+                << "Failed replacement of fragment skipping... " << frag_id
+                << std::endl;
+            continue;
+          }
         } catch (Invar::Invariant &) {
           BOOST_LOG(rdWarningLog) << "Failed fusion of fragment skipping... "
                                   << frag_id << std::endl;
@@ -1200,6 +1239,14 @@ void visit_children(
       conf->set3D(false);
 
       bool hasConf = false;
+      bool is3D = false;
+      for (const auto atm : res->atoms()) {
+        std::vector<double> coord;
+        if (atm->getPropIfPresent(CDX_ATOM_POS, coord) && coord.size() == 3) {
+          is3D = true;
+          break;
+        }
+      }
       for (auto &atm : res->atoms()) {
         RDGeom::Point3D p{0.0, 0.0, 0.0};
 
@@ -1208,7 +1255,14 @@ void visit_children(
           const std::vector<double> coord =
               atm->getProp<std::vector<double>>(CDX_ATOM_POS);
 
-          if (coord.size() == 2) {
+          if (is3D && coord.size() >= 2) {
+            // need to flip y and z for the chemdraw drawing space.
+            // ChemDraw omits xyz for atoms with z == 0. Points here, scaled
+            // to Angstroms below.
+            p.x = coord[0];
+            p.y = -coord[1];
+            p.z = coord.size() == 3 ? -coord[2] : 0.0;
+          } else if (coord.size() == 2) {
             p.x = coord[0];
             p.y = -1 * coord[1];  // CDXML uses an inverted coordinate
             // system, so we need to reverse that
@@ -1220,9 +1274,23 @@ void visit_children(
       }
 
       if (hasConf) {
-        scaleBonds(*res, *conf, RDKIT_DEPICT_BONDLENGTH, bondLength);
-        auto confidx = res->addConformer(conf.release());
-        DetectAtomStereoChemistry(*res, &res->getConformer(confidx));
+        if (is3D) {
+          double scale = getChemDraw3DAngstromsPerPoint(*res, *conf);
+          if (scale <= 0.0) {
+            scale = 1.0 / CHEMDRAW_3D_POINTS_PER_ANGSTROM;
+          }
+          for (auto &pos : conf->getPositions()) {
+            pos *= scale;
+          }
+          conf->set3D(true);
+          auto confidx = res->addConformer(conf.release());
+          res->updatePropertyCache(false);
+          MolOps::assignChiralTypesFrom3D(*res, confidx, true);
+        } else {
+          scaleBonds(*res, *conf, RDKIT_DEPICT_BONDLENGTH, bondLength);
+          auto confidx = res->addConformer(conf.release());
+          DetectAtomStereoChemistry(*res, &res->getConformer(confidx));
+        }
       }
 
       // now that atom stereochem has been perceived, the wedging
@@ -1311,9 +1379,10 @@ std::vector<std::unique_ptr<RWMol>> MolsFromCDXMLDataStream(
     std::istream &inStream, const CDXMLParserParams &params) {
   // populate tree structure pt
   if (params.format == CDXMLFormat::CDX) {
-    throw FileParseException("Full ChemDraw support is not enabled, cannot parse CDX files");
+    throw FileParseException(
+        "Full ChemDraw support is not enabled, cannot parse CDX files");
   }
-  
+
   using boost::property_tree::ptree;
   ptree pt;
   try {
@@ -1434,14 +1503,12 @@ std::vector<std::unique_ptr<RWMol>> MolsFromCDXMLFile(
 
 std::vector<std::unique_ptr<RWMol>> MolsFromCDXML(
     const std::string &cdxml, const CDXMLParserParams &params) {
- 
   std::stringstream iss(cdxml);
   return MolsFromCDXMLDataStream(iss, params);
 }
 
-RDKIT_FILEPARSERS_EXPORT std::string MolToCDXMLBlock(
-    const ROMol &,
-    CDXMLFormat) {
+RDKIT_FILEPARSERS_EXPORT std::string MolToCDXMLBlock(const ROMol &,
+                                                     CDXMLFormat) {
   std::ostringstream errout;
   errout << "RDKit build withoutChemDraw writing support. ";
   throw FileParseException(errout.str());
@@ -1454,17 +1521,16 @@ RDKIT_FILEPARSERS_EXPORT std::string MolToCDXMLBlock(
 #else
 #include <ChemDraw/chemdraw.h>
 #include <RDGeneral/BadFileException.h>
-#include <filesystem> // For std::filesystem::path
-#include <algorithm>  // For std::transform
-#include <cctype>     // For std::tolower
+#include <filesystem>  // For std::filesystem::path
+#include <algorithm>   // For std::transform
+#include <cctype>      // For std::tolower
 
-namespace RDKit{
-
+namespace RDKit {
 
 namespace v2 {
 namespace CDXMLParser {
 bool hasChemDrawCDXSupport() { return true; }
-  
+
 std::vector<std::unique_ptr<RWMol>> MolsFromCDXMLDataStream(
     std::istream &inStream, const CDXMLParserParams &params) {
   // populate tree structure pt
@@ -1473,17 +1539,18 @@ std::vector<std::unique_ptr<RWMol>> MolsFromCDXMLDataStream(
   chemdraw_params.removeHs = params.removeHs;
   chemdraw_params.parseQueries = params.parseQueries;
   chemdraw_params.strictQueryParsing = params.strictQueryParsing;
-  switch(params.format) {
-  case CDXMLFormat::CDX: {
-    chemdraw_params.format = CDXFormat::CDX;
-    break;
-  }
-  case CDXMLFormat::CDXML: {
-    chemdraw_params.format = CDXFormat::CDXML; break;
-  }
-  case CDXMLFormat::Auto:
-    {
-      chemdraw_params.format = CDXFormat::AUTO; break;
+  switch (params.format) {
+    case CDXMLFormat::CDX: {
+      chemdraw_params.format = CDXFormat::CDX;
+      break;
+    }
+    case CDXMLFormat::CDXML: {
+      chemdraw_params.format = CDXFormat::CDXML;
+      break;
+    }
+    case CDXMLFormat::Auto: {
+      chemdraw_params.format = CDXFormat::AUTO;
+      break;
     }
   }
 
@@ -1492,7 +1559,7 @@ std::vector<std::unique_ptr<RWMol>> MolsFromCDXMLDataStream(
 
 std::vector<std::unique_ptr<RWMol>> MolsFromCDXMLFile(
     const std::string &fileName, const CDXMLParserParams &params) {
-  std::ifstream ifs(fileName,  std::ios::binary);
+  std::ifstream ifs(fileName, std::ios::binary);
   if (!ifs || ifs.bad()) {
     std::ostringstream errout;
     errout << "Bad inxput file " << fileName;
@@ -1515,10 +1582,7 @@ std::vector<std::unique_ptr<RWMol>> MolsFromCDXML(
   return MolsFromCDXMLDataStream(iss, params);
 }
 
-std::string MolToCDXMLBlock(
-    const ROMol &mol,
-    CDXMLFormat format) {
-
+std::string MolToCDXMLBlock(const ROMol &mol, CDXMLFormat format) {
   CDXFormat cdx_format = CDXFormat::CDXML;
 
   if (format == CDXMLFormat::CDX) {
@@ -1527,7 +1591,7 @@ std::string MolToCDXMLBlock(
 
   return MolToChemDrawBlock(mol, cdx_format);
 }
-}
-}
-}
+}  // namespace CDXMLParser
+}  // namespace v2
+}  // namespace RDKit
 #endif

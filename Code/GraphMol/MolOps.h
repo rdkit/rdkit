@@ -13,7 +13,7 @@
 
 #include <vector>
 #include <map>
-#include <list>
+#include <memory>
 #include <string_view>
 #include <RDGeneral/BoostStartInclude.h>
 #include <boost/smart_ptr.hpp>
@@ -204,6 +204,27 @@ struct RDKIT_GRAPHMOL_EXPORT AddHsParameters {
 RDKIT_GRAPHMOL_EXPORT void addHs(RWMol &mol, const AddHsParameters &params,
                                  const UINT_VECT *onlyOnAtoms = nullptr);
 
+//! adds Hs to a molecule as explicit Atoms
+/*!
+    \param mol          the molecule to add Hs to
+    \param params       parameters controlling which Hs are added.
+    \param onlyOnAtoms   (optional) if provided, this should be a vector of
+                IDs of the atoms that will be considered for H addition.
+
+    <b>Notes:</b>
+       - it makes no sense to use the \c addCoords option if the molecule's
+   heavy atoms don't already have coordinates.
+       - the caller is responsible for <tt>delete</tt>ing the pointer this
+   returns.
+ */
+inline RDKIT_GRAPHMOL_EXPORT ROMol *addHs(
+    const ROMol &mol, const AddHsParameters &params,
+    const UINT_VECT *onlyOnAtoms = nullptr) {
+  std::unique_ptr<RWMol> res{new RWMol(mol)};
+  addHs(*res, params, onlyOnAtoms);
+  return static_cast<ROMol *>(res.release());
+}
+
 //! returns a copy of a molecule with hydrogens added in as explicit Atoms
 /*!
     \param mol          the molecule to add Hs to
@@ -285,6 +306,10 @@ RDKIT_GRAPHMOL_EXPORT void setTerminalAtomCoords(ROMol &mol, unsigned int idx,
        - Hs that are not connected to anything else will not be removed
        - Hs that have a query defined (i.e. hasQuery() returns true) will not
          be removed
+       - Hs can't be removed from an RWMol with a batch edit in progress (see
+         RWMol::beginBatchEdit()); a ValueErrorException is thrown if this is
+         attempted. This applies to all overloads of removeHs() and
+         removeAllHs().
 
        - the caller is responsible for <tt>delete</tt>ing the pointer this
    returns.
@@ -331,7 +356,8 @@ struct RDKIT_GRAPHMOL_EXPORT RemoveHsParameters {
 };
 
 //! \overload
-/// modifies the molecule in place
+/// modifies the molecule in place. Throws a ValueErrorException if a batch
+/// edit is in progress on \c mol.
 RDKIT_GRAPHMOL_EXPORT void removeHs(
     RWMol &mol, const RemoveHsParameters &ps = RemoveHsParameters(),
     bool sanitize = true);
@@ -342,6 +368,8 @@ RDKIT_GRAPHMOL_EXPORT ROMol *removeHs(
     bool sanitize = true);
 
 //! removes all Hs from a molecule
+/// Throws a ValueErrorException if \c mol is an RWMol with a batch edit in
+/// progress.
 RDKIT_GRAPHMOL_EXPORT void removeAllHs(RWMol &mol, bool sanitize = true);
 //! \overload
 /// The caller owns the pointer this returns
@@ -979,6 +1007,8 @@ inline int symmetrizeSSSR(ROMol &mol, bool includeDativeBonds,
     - The result of this is cached in the molecule's local property
   dictionary, which will handle deallocation. The caller should <b>not</b> \c
   delete this pointer.
+    - Each combination of \c useBO, \c emptyVal, and \c bondsToUse is cached
+  separately.
 
 */
 RDKIT_GRAPHMOL_EXPORT double *getAdjacencyMatrix(
@@ -1459,6 +1489,17 @@ RDKIT_GRAPHMOL_EXPORT unsigned int addExplicitAttachmentPoint(
  */
 RDKIT_GRAPHMOL_EXPORT bool isAttachmentPoint(const Atom *atom,
                                              bool markedOnly = true);
+
+//! comparator for rings based on size and lexicographical order
+/*!
+ * Rings are compared first by size, then lexicographically by their atom
+ * indices.
+ *
+ * @param v1 the first ring
+ * @param v2 the second ring
+ */
+RDKIT_GRAPHMOL_EXPORT bool ringComparer(const std::vector<int> &v1,
+                                        const std::vector<int> &v2);
 
 }  // namespace details
 

@@ -6,6 +6,13 @@ if(RDK_BUILD_DESCRIPTORS3D)
 endif(RDK_BUILD_DESCRIPTORS3D)
 
 
+# the normalized descriptors include BCUT2D, which needs Eigen
+if(RDK_HAS_EIGEN)
+  set(NORMALIZED_SOURCES NormalizedDescriptors/NormalizedDescriptors.cpp
+                         NormalizedDescriptors/NormalizedProperties.cpp)
+endif(RDK_HAS_EIGEN)
+
+
 rdkit_library(Descriptors
               Crippen.cpp BCUT.cpp MolDescriptors.cpp MolSurf.cpp Lipinski.cpp ConnectivityDescriptors.cpp
               MQN.cpp
@@ -13,10 +20,14 @@ rdkit_library(Descriptors
               AUTOCORR2D.cpp Data3Ddescriptors.cpp MolData3Ddescriptors.cpp
               USRDescriptor.cpp AtomFeat.cpp
               OxidationNumbers.cpp
-              DCLV.cpp
+              DCLV.cpp DCLV_dots_1280.h DCLV_dots_5120.h
+              GraphDescriptors.cpp EState.cpp MiscDescriptors.cpp
+              FragmentDescriptors.cpp QED.cpp SpacialScore.cpp
+              SAScore.cpp
               ${DESC3D_SOURCES}
-              LINK_LIBRARIES PartialCharges SmilesParse FileParsers Subgraphs SubstructMatch MolTransforms GraphMol
-                 EigenSolvers RDGeneral)
+              ${NORMALIZED_SOURCES}
+              LINK_LIBRARIES PartialCharges SmilesParse FileParsers Subgraphs SubstructMatch MolTransforms
+                 ChemTransforms Fingerprints GraphMol EigenSolvers RDGeneral)
 target_compile_definitions(Descriptors PRIVATE RDKIT_DESCRIPTORS_BUILD)
 
 rdkit_headers(Crippen.h BCUT.h Lipinski.h
@@ -29,6 +40,9 @@ rdkit_headers(Crippen.h BCUT.h Lipinski.h
               USRDescriptor.h AtomFeat.h
               OxidationNumbers.h
               DCLV.h
+              GraphDescriptors.h EState.h MiscDescriptors.h
+              FragmentDescriptors.h QED.h SpacialScore.h
+              SAScore.h
               ${DESC3D_HDRS}
               DEST GraphMol/Descriptors)
 
@@ -71,6 +85,10 @@ endif(RDK_BUILD_DESCRIPTORS3D)
 
 rdkit_catch_test(descriptorsTestCatch catch_tests.cpp LINK_LIBRARIES Descriptors SmilesParse FileParsers)
 
+rdkit_catch_test(descriptorsPyPortsTestCatch catch_pyports.cpp LINK_LIBRARIES Descriptors SmilesParse)
+
+rdkit_catch_test(dclvDotsTestCatch catch_dclv_dots.cpp LINK_LIBRARIES RDGeometryLib)
+
 if(RDK_BUILD_BOOST_PYTHON_WRAPPERS)
 add_subdirectory(Wrap)
 endif()
@@ -78,3 +96,18 @@ endif()
 if(RDK_BUILD_NANOBIND_WRAPPERS)
   add_subdirectory(nbWrap)
 endif()
+
+
+if(RDK_HAS_EIGEN)
+  rdkit_headers(NormalizedDescriptors/NormalizedDescriptors.h
+                DEST GraphMol/Descriptors/NormalizedDescriptors)
+  rdkit_catch_test(normalizedDescriptorsTest
+                   NormalizedDescriptors/catch_tests.cpp
+                   LINK_LIBRARIES Descriptors SmilesParse)
+  if(NOT RDK_INSTALL_INTREE)
+    install(DIRECTORY NormalizedDescriptors/data DESTINATION
+            ${RDKit_ShareDir}/Code/GraphMol/Descriptors/NormalizedDescriptors
+            COMPONENT data)
+  endif(NOT RDK_INSTALL_INTREE)
+endif(RDK_HAS_EIGEN)
+
