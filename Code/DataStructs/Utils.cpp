@@ -9,6 +9,7 @@
 //
 #include "BitVects.h"
 #include "BitVectUtils.h"
+#include <RDGeneral/Exceptions.h>
 #include <RDGeneral/Invariant.h>
 
 //! Convert a SparseBitVector to an ExplicitBitVector
@@ -32,26 +33,39 @@ void FromDaylightString(T &sbv, const std::string &s) {
   size_t length = s.length();
   size_t nBits;
 
-  if (s[length - 1] == '\n') {
+  if (length && s[length - 1] == '\n') {
     length -= 1;
   }
 
   // 4 bytes in the ascii correspond to 3 bytes in the binary
   //  plus there's one extra ascii byte for the pad marker
+  // a2b() always consumes four characters, so a trailing partial block would
+  // be decoded from past the end of the string
+  if (!length || (length - 1) % 4) {
+    throw ValueErrorException("bad daylight fingerprint string");
+  }
   length -= 1;
   nBits = (3 * length / 4) * 8;
 
+  // the pad marker takes bits off the last block, it cannot take off more
+  // than the string encodes
   switch (s[length]) {
     case '1':
+      if (nBits < 16) {
+        throw ValueErrorException("bad daylight fingerprint string");
+      }
       nBits -= 16;
       break;
     case '2':
+      if (nBits < 8) {
+        throw ValueErrorException("bad daylight fingerprint string");
+      }
       nBits -= 8;
       break;
     case '3':
       break;
     default:
-      throw "ValueError bad daylight fingerprint string";
+      throw ValueErrorException("bad daylight fingerprint string");
   }
   size_t i = 0, nBitsDone = 0;
   while (i < length) {
@@ -82,7 +96,7 @@ template <typename T>
 void FromBitString(T &sbv, const std::string &s) {
   PRECONDITION(s.length() <= sbv.getNumBits(), "bad bitvect length");
   sbv.clearBits();
-  for (unsigned int i = 0; i < sbv.getNumBits(); ++i) {
+  for (unsigned int i = 0; i < s.length(); ++i) {
     if (s[i] == '1') {
       sbv.setBit(i);
     }

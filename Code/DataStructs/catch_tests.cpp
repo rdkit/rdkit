@@ -77,3 +77,34 @@ TEST_CASE("Base64Decode and badly padded input") {
     }
   }
 }
+
+TEST_CASE("the bit vect string readers stay inside their input") {
+  SECTION("a bit string narrower than the vector") {
+    ExplicitBitVect bv(2048);
+    FromBitString(bv, std::string("1011"));
+    CHECK(bv.getNumOnBits() == 3);
+    CHECK(bv.getBit(0));
+    CHECK(!bv.getBit(1));
+    CHECK(bv.getBit(2));
+    CHECK(bv.getBit(3));
+  }
+  SECTION("Daylight strings which do not hold whole blocks are rejected") {
+    ExplicitBitVect bv(2048);
+    // empty and newline-only wrap the length past zero, the rest leave a
+    // partial block for a2b() to read past the end of the string
+    for (const auto &in : {"", "\n", "A1", "....", "....12"}) {
+      INFO(in);
+      CHECK_THROWS_AS(FromDaylightString(bv, std::string(in)),
+                      ValueErrorException);
+    }
+  }
+  SECTION("well formed Daylight strings are unchanged") {
+    const std::string fp(".b+HHa.EgU6+ibEIr89.CpX0g8FZiXH+R0+Ps.mr6tg.2");
+    ExplicitBitVect bv(256);
+    FromDaylightString(bv, fp);
+    CHECK(bv.getNumOnBits() == 103);
+    ExplicitBitVect withNewline(256);
+    FromDaylightString(withNewline, fp + "\n");
+    CHECK(withNewline == bv);
+  }
+}

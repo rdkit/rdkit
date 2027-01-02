@@ -351,6 +351,21 @@ class TestCase(unittest.TestCase):
                        '1001001001001001001001001001001001001001001001001001001001001001')
       self.assertEqual(bv1.ToBitString(), text)
 
+  def test17DaylightString(self):
+    fp = '.b+HHa.EgU6+ibEIr89.CpX0g8FZiXH+R0+Ps.mr6tg.2'
+    for cls in [DataStructs.ExplicitBitVect, DataStructs.SparseBitVect]:
+      bv = cls(256)
+      DataStructs.InitFromDaylightString(bv, fp)
+      self.assertEqual(bv.GetNumOnBits(), 103)
+      bv2 = cls(256)
+      DataStructs.InitFromDaylightString(bv2, fp + '\n')
+      self.assertEqual(list(bv2.GetOnBits()), list(bv.GetOnBits()))
+      # a string which does not hold whole encoded blocks used to be decoded
+      # from the bytes after it
+      for bad in ['', '\n', 'A1', '....', '....12']:
+        with self.assertRaises(ValueError):
+          DataStructs.InitFromDaylightString(cls(256), bad)
+
 
 if __name__ == '__main__':
   unittest.main()
