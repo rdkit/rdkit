@@ -167,3 +167,4 @@ node_modules
 /compile_commands.json
 /External/ChemDraw/chemdraw
 /External/AvalonTools/ava-formake-AvalonToolkit*
+/.claude

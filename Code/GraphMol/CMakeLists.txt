@@ -135,6 +135,9 @@ add_subdirectory(ReducedGraphs)
 add_subdirectory(Trajectory)
 
 add_subdirectory(SubstructLibrary)
+if(RDK_BUILD_ARROW_SUPPORT)
+    add_subdirectory(ArrowSubstructLibrary)
+endif()
 add_subdirectory(RGroupDecomposition)
 
 if (RDK_BUILD_XYZ2MOL_SUPPORT)

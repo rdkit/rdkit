@@ -57,6 +57,7 @@ struct Bits {
   const ExplicitBitVect *queryBits;
   const FPHolderBase *fps;
   SubstructMatchParameters params;
+  std::function<bool(unsigned int)> filter;
 
   Bits(const FPHolderBase *fingerprints, const ROMol &m,
        const SubstructMatchParameters &ssparams)
@@ -66,6 +67,7 @@ struct Bits {
     } else {
       queryBits = nullptr;
     }
+    initFilter();
   }
 
   Bits(const FPHolderBase *fingerprints, const TautomerQuery &m,
@@ -87,6 +89,7 @@ struct Bits {
     } else {
       queryBits = nullptr;
     }
+    initFilter();
   }
 
   // FIX complete this
@@ -145,13 +148,21 @@ struct Bits {
     } else {
       queryBits = nullptr;
     }
+    initFilter();
   }
 
   bool check(unsigned int idx) const {
-    if (fps) {
-      return fps->passesFilter(idx, *queryBits);
+    if (filter) {
+      return filter(idx);
     }
     return true;
+  }
+
+ private:
+  void initFilter() {
+    if (fps) {
+      filter = fps->makeFilter(*queryBits);
+    }
   }
 };
 

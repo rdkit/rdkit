@@ -31,6 +31,18 @@ add_executable(smiles_pipeline_bench EXCLUDE_FROM_ALL
 )
 target_link_libraries(smiles_pipeline_bench SmilesParse)
 
+if(RDK_BUILD_ARROW_SUPPORT AND RDK_BUILD_THREADSAFE_SSS AND RDK_USE_BOOST_IOSTREAMS)
+  add_executable(arrow_substruct_library_load_bench EXCLUDE_FROM_ALL
+    arrow_substruct_library_load_bench.cpp
+  )
+  target_link_libraries(arrow_substruct_library_load_bench
+    ArrowSubstructLibrary
+    FileParsers
+    SmilesParse
+    RDStreams
+  )
+endif()
+
 if(RDK_BUILD_INCHI_SUPPORT)
   target_link_libraries(bench RDInchiLib)
   target_sources(bench PRIVATE inchi.cpp)

@@ -49,6 +49,7 @@
 #include <GraphMol/GeneralizedSubstruct/XQMol.h>
 
 #include <algorithm>
+#include <functional>
 #include <string>
 #include <boost/lexical_cast.hpp>
 
@@ -215,14 +216,14 @@ class RDKIT_SUBSTRUCTLIBRARY_EXPORT CachedSmilesMolHolder
     fingerprinter.
 
     See RDKit::FPHolder
-	
+
     Note: TrustedSmiles currently does not support CXSmiles
           use CachedSmilesMolHolder::addSmiles for cxsmiles support
-	  or use MolHolder or CachedMolHolder.
-	  
+          or use MolHolder or CachedMolHolder.
+
     Consequences of Trusted smiles:
-      - Because sanitization is not done on the molecule, this means that radical counts,
-         hybridization and conjugation are not supported for query.
+      - Because sanitization is not done on the molecule, this means that
+   radical counts, hybridization and conjugation are not supported for query.
       - In such cases use MolHolder, CachedMolHolder or CachedSmilesMolHolder
 
 
@@ -308,6 +309,22 @@ class RDKIT_SUBSTRUCTLIBRARY_EXPORT FPHolderBase {
     }
 
     return AllProbeBitsMatch(query, *fps[idx]);
+  }
+
+  //! Returns a function which can be called with the index of a molecule to
+  //! determine whether or not the molecule passes the filter for the query.
+  /*!
+     This is what is used while searching. The default implementation calls
+     passesFilter(); override it if the fingerprints are not stored as
+     ExplicitBitVects.
+
+     The query must outlive the function which is returned. The function may be
+     copied and called from multiple threads simultaneously.
+  */
+  virtual std::function<bool(unsigned int)> makeFilter(
+      const ExplicitBitVect &query) const {
+    return
+        [this, &query](unsigned int idx) { return passesFilter(idx, query); };
   }
 
   //! Get the bit vector at the specified index (throws IndexError if out of

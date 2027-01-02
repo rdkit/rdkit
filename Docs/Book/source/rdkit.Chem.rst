@@ -70,6 +70,7 @@ Submodules
    rdkit.Chem.TorsionFingerprints
    rdkit.Chem.inchi
    rdkit.Chem.rdAbbreviations
+   rdkit.Chem.rdArrowSubstructLibrary
    rdkit.Chem.rdChemicalFeatures
    rdkit.Chem.rdChemReactions
    rdkit.Chem.rdchem
