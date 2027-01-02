@@ -12,6 +12,7 @@
 #define RDKIT_SUBSTRUCT_METHODS_H
 #include <boost/python.hpp>
 #include <RDBoost/Wrap.h>
+#include <RDBoost/GILSafe.h>
 #include <GraphMol/Substruct/SubstructMatch.h>
 
 namespace RDKit {
@@ -23,7 +24,8 @@ class pyFunctor {
 
 class pyFinalMatchFunctor : public pyFunctor {
  public:
-  pyFinalMatchFunctor(python::object obj) : dp_obj(std::move(obj)) {}
+  pyFinalMatchFunctor(python::object obj)
+      : dp_obj(makeGILSafe(std::move(obj))) {}
   ~pyFinalMatchFunctor() override = default;
   bool operator()(const ROMol &m, const std::span<const unsigned int> &match) {
     // grab the GIL
@@ -31,25 +33,28 @@ class pyFinalMatchFunctor : public pyFunctor {
     // boost::python doesn't handle std::span, so we need to convert the span to
     // a vector before calling into python:
     std::vector<unsigned int> matchVec(match.begin(), match.end());
-    return python::extract<bool>(dp_obj(boost::ref(m), boost::ref(matchVec)));
+    return python::extract<bool>(
+        (*dp_obj)(boost::ref(m), boost::ref(matchVec)));
   }
 
  private:
-  python::object dp_obj;
+  // the C++ code can copy and destroy functors without holding the GIL
+  std::shared_ptr<python::object> dp_obj;
 };
 template <typename T>
 class pyMatchFunctor : public pyFunctor {
  public:
-  pyMatchFunctor(python::object obj) : dp_obj(std::move(obj)) {}
+  pyMatchFunctor(python::object obj) : dp_obj(makeGILSafe(std::move(obj))) {}
   ~pyMatchFunctor() override = default;
   bool operator()(const T &a1, const T &a2) {
     // grab the GIL
     PyGILStateHolder h;
-    return python::extract<bool>(dp_obj(boost::ref(a1), boost::ref(a2)));
+    return python::extract<bool>((*dp_obj)(boost::ref(a1), boost::ref(a2)));
   }
 
  private:
-  python::object dp_obj;
+  // the C++ code can copy and destroy functors without holding the GIL
+  std::shared_ptr<python::object> dp_obj;
 };
 
 inline PyObject *convertMatches(const MatchVectType &matches) {

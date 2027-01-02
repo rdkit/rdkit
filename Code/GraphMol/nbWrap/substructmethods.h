@@ -11,6 +11,7 @@
 #ifndef RDKIT_SUBSTRUCT_METHODS_H
 #define RDKIT_SUBSTRUCT_METHODS_H
 #include <RDBoost/Wrap_nb.h>
+#include <RDBoost/GILSafe.h>
 #include <nanobind/nanobind.h>
 #include <nanobind/stl/optional.h>
 #include <nanobind/stl/tuple.h>
@@ -21,8 +22,9 @@ namespace RDKit {
 template <typename T, typename U>
 class pyMatchFunctor {
  public:
-  pyMatchFunctor(nb::object obj) : dp_callable(nb::borrow<nb::callable>(obj)) {
-    if (!dp_callable.is_valid()) {
+  pyMatchFunctor(nb::object obj)
+      : dp_callable(makeGILSafe(nb::borrow<nb::callable>(obj))) {
+    if (!dp_callable->is_valid()) {
       throw std::runtime_error("Matcher object is not callable");
     }
 
@@ -44,7 +46,7 @@ class pyMatchFunctor {
       // a vector before calling into python. This might be dependent
       // on the nanobind version.
       std::vector<unsigned int> matchVec(a2.begin(), a2.end());
-      return nb::cast<bool>(dp_callable(&a1, matchVec));
+      return nb::cast<bool>((*dp_callable)(&a1, matchVec));
     } else {
       if constexpr (std::is_same_v<T, Atom> && std::is_same_v<U, Atom>) {
         // If the callable is a subclass of AtomCoordsMatchFunctor,
@@ -60,14 +62,15 @@ class pyMatchFunctor {
       // it seems there are copies made along the way. If we pass
       // Atom or Bond references, they seem to lose Mol ownership
       // info, resulting in an exception during the fn call.
-      return nb::cast<bool>(dp_callable(&a1, &a2));
+      return nb::cast<bool>((*dp_callable)(&a1, &a2));
     }
   }
 
  private:
   // The callable is borrowed, so ownership of the Python function
-  // is shared with instances.
-  nb::callable dp_callable;
+  // is shared with instances. The C++ code can copy and destroy functors
+  // without holding the GIL, so this can't be a bare nb::callable.
+  std::shared_ptr<nb::callable> dp_callable;
 
   // This function is guaranteed to exist for the lifetime of the callable.
   AtomCoordsMatchFunctor *dp_coordsMatchedFunc = nullptr;
