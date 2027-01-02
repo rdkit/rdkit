@@ -2304,11 +2304,27 @@ M  END
                           SmilesWrite::CXSmilesFields::CX_ALL,
                           RestoreBondDirOptionTrue);
     CHECK(cxsmi.find("wU:1.0") != std::string::npos);
-    // wiggly bonds get written even if we don't output coords:
+    CHECK(cxsmi.find("w:1.0") == std::string::npos);
+    // A conflicting UNKNOWN direction must not survive clearing a CFG=1
+    // bond, even when coordinates are not requested.
     cxsmi =
         MolToCXSmiles(*m, ps, SmilesWrite::CXSmilesFields::CX_ALL_BUT_COORDS,
                       RestoreBondDirOptionClear);
     CHECK(cxsmi.find("w:1.0") == std::string::npos);
+    // The same precedence applies if the conflicting direction is also
+    // recorded as an _UnknownStereo property.
+    auto bond = m->getBondWithIdx(2);
+    bond->setProp(common_properties::_UnknownStereo, 1);
+    cxsmi = MolToCXSmiles(*m, ps, SmilesWrite::CXSmilesFields::CX_ALL,
+                          RestoreBondDirOptionTrue);
+    CHECK(cxsmi.find("wU:1.0") != std::string::npos);
+    CHECK(cxsmi.find("w:1.0") == std::string::npos);
+    cxsmi =
+        MolToCXSmiles(*m, ps, SmilesWrite::CXSmilesFields::CX_ALL_BUT_COORDS,
+                      RestoreBondDirOptionClear);
+    CHECK(cxsmi.find("w:1.0") == std::string::npos);
+    CHECK(bond->getBondDir() == Bond::UNKNOWN);
+    CHECK(bond->getProp<int>(common_properties::_UnknownStereo) == 1);
   }
 
   SECTION("double bond stereo") {
