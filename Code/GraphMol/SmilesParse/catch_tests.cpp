@@ -3664,3 +3664,55 @@ TEST_CASE(
     CHECK(cip2 == cip);
   }
 }
+
+TEST_CASE(
+    "Github #9907: MolToSmiles preserves tetrahedral chirality on cubane cages",
+    "[SMILES][chirality][bug]") {
+  auto usingLegacyStereo = GENERATE(false, true);
+  CAPTURE(usingLegacyStereo);
+  UseLegacyStereoPerceptionFixture useLegacy(usingLegacyStereo);
+
+  SubstructMatchParameters sssParams;
+  sssParams.useChirality = true;
+
+  const std::string s0 =
+      "CN[C@]12[C@H]3[C@@H]4[C@H]1[C@H]1[C@@H]2[C@H]3[C@@]41[C@@H](C)C(=O)O";
+  const std::string sDiastereomer =
+      "CN[C@]12[C@H]3[C@H]4[C@H]1[C@@H]1[C@@H]2[C@H]3[C@@]41[C@@H](C)C(=O)O";
+
+  auto m0 = v2::SmilesParse::MolFromSmiles(s0);
+  auto mDia = v2::SmilesParse::MolFromSmiles(sDiastereomer);
+  REQUIRE(m0);
+  REQUIRE(mDia);
+  REQUIRE(SubstructMatch(*m0, *mDia, sssParams).empty());
+
+  const auto c0 = MolToSmiles(*m0);
+  auto m0RoundTrip = v2::SmilesParse::MolFromSmiles(c0);
+  REQUIRE(m0RoundTrip);
+  CHECK(MolToSmiles(*m0RoundTrip) == c0);
+  CHECK(!SubstructMatch(*m0, *m0RoundTrip, sssParams).empty());
+  CHECK(SubstructMatch(*mDia, *m0RoundTrip, sssParams).empty());
+
+  for (const auto &rs : MolToRandomSmilesVect(*m0, 30, 42)) {
+    INFO(rs);
+    auto rm = v2::SmilesParse::MolFromSmiles(rs);
+    REQUIRE(rm);
+    CHECK(MolToSmiles(*rm) == c0);
+    CHECK(!SubstructMatch(*m0, *rm, sssParams).empty());
+  }
+
+  // Symmetric 1-methyl cubane cage must also round-trip to a single
+  // stereoisomer
+  const std::string methylCubane =
+      "C[C@@]12[C@@H]3[C@H]4[C@H]5[C@@H]3[C@@H]1[C@H]5[C@H]42";
+  auto mc = v2::SmilesParse::MolFromSmiles(methylCubane);
+  REQUIRE(mc);
+  const auto mcCanon = MolToSmiles(*mc);
+  for (const auto &rs : MolToRandomSmilesVect(*mc, 30, 42)) {
+    INFO(rs);
+    auto rm = v2::SmilesParse::MolFromSmiles(rs);
+    REQUIRE(rm);
+    CHECK(MolToSmiles(*rm) == mcCanon);
+    CHECK(!SubstructMatch(*mc, *rm, sssParams).empty());
+  }
+}

@@ -1661,9 +1661,9 @@ TEST_CASE("Canonicalization issues watch (see GitHub Issue #8775)") {
       {R"smi([H]/N=C(C=C)\C(/N=C\[O-])=N\[H])smi", false, true},  // #7759
       {R"smi([H]N=C(/N=C\[O-])/C(C=C)=N\[H])smi", true, true},    // #7759
       {R"smi([H]/N=C(/C=C)C(=N)/N=C\[O-])smi", true, true},       // #7759
-      {R"smi([C@H]12[C@H]3[C@@H]4[C@H]5[C@@H]([C@H]1N24)N53)smi", false,
+      {R"smi([C@H]12[C@H]3[C@@H]4[C@H]5[C@@H]([C@H]1N24)N53)smi", true,
        true},  // #7759
-      {R"smi([C@H]12[C@H]3[C@H]4[C@@H]5[C@@H]([C@H]1N25)N34)smi", false,
+      {R"smi([C@H]12[C@H]3[C@H]4[C@@H]5[C@@H]([C@H]1N25)N34)smi", true,
        true},                                                      // #7759
       {R"smi([CH]1C[C@H]2C[C@H](C2)[C@]12CC2)smi", true, true},    // #7759
       {R"smi([CH]1O[C@H]2C[C@H](C2)[C@]12CC2)smi", true, true},    // #7759
@@ -1672,12 +1672,12 @@ TEST_CASE("Canonicalization issues watch (see GitHub Issue #8775)") {
       {R"smi([CH]1[C@H]2C[C@H](C2)[C@@]12COC2)smi", true, true},   // #7759
       {R"smi(O=C1[C]2C[C@H](C2)[C@@]12CC2)smi", true, true},       // #7759
       {R"smi(O=C1[C@H]2C[C](C2)[C@@]12CC2)smi", true, true},       // #7759
-      {R"smi(C1[C@H]2[C@@H]3C[C@H]4[C@@H]3[C@@H]1[C@@H]24)smi", false,
+      {R"smi(C1[C@H]2[C@@H]3C[C@H]4[C@@H]3[C@@H]1[C@@H]24)smi", true,
        true},  // #7759
-      {R"smi(C[C@]12[C@@H]3[C@@H]1C[C@H]1[C@H]2[C@]31C)smi", false,
+      {R"smi(C[C@]12[C@@H]3[C@@H]1C[C@H]1[C@H]2[C@]31C)smi", true,
        true},                                                      // #7759
       {R"smi([O][C@]12C[C@H](C1)[C@@]1(CC1)C2)smi", true, true},   // #7759
-      {R"smi(O[C@]12[C@@H]3[C@@H]4[CH][C@H]1[C@H]2[C@]34O)smi", false,
+      {R"smi(O[C@]12[C@@H]3[C@@H]4[CH][C@H]1[C@H]2[C@]34O)smi", true,
        true},                                                        // #7759
       {R"smi([CH2][C@]12C[C@H](C1)[C@]1(CC1)C2)smi", true, true},    // #7759
       {R"smi([CH2][C@]12C[C@H](C1)[C@@]1(CC1)O2)smi", true, true},   // #7759
@@ -1723,7 +1723,7 @@ TEST_CASE("Canonicalization issues watch (see GitHub Issue #8775)") {
       {R"smi(C[C@H]1[C]2C[C@H](C2)[C@]12CC2)smi", true, true},          // #7759
       {R"smi(O[C@H]1[C@H]2C[C](C2)[C@@]12CC2)smi", true, true},         // #7759
       {R"smi(C[C@H]1[C@H]2C[C](C2)[C@@]12CC2)smi", true, true},         // #7759
-      {R"smi(C[C@]12[C@@H]3[C@@H]1[CH-][C@H]1[C@H]2[C@]31C)smi", false,
+      {R"smi(C[C@]12[C@@H]3[C@@H]1[CH-][C@H]1[C@H]2[C@]31C)smi", true,
        true},                                                           // #7759
       {R"smi(C[C@]12C[C@H](C1)[N@+]1(CC1)C2)smi", true, true},          // #7759
       {R"smi(C[C@H]1[C@H]2C[C-](C2)[C@@]12CC2)smi", true, true},        // #7759
@@ -1753,20 +1753,20 @@ TEST_CASE("Canonicalization issues watch (see GitHub Issue #8775)") {
       {R"smi(C1=[O+][C@H]2CN(C2)[C@]12CC2)smi", true, true},            // #7759
       {R"smi([CH+]1[C@H]2C[C@H](C2)[C@]12CCC2)smi", true, true},        // #7759
       {R"smi([CH+]1[C@H]2C[C@H](C2)[C@@]12COC2)smi", true, true},       // #7759
-      {R"smi(C[C@]12[C@@H]3[C@@H]1[CH][C@H]1[C@H]2[C@]31C)smi", false,
+      {R"smi(C[C@]12[C@@H]3[C@@H]1[CH][C@H]1[C@H]2[C@]31C)smi", true,
        true},                                                           // #7759
       {R"smi(C[C+]1[C@H]2C[C@H](C2)[C@]12CC2)smi", true, true},         // #7759
       {R"smi([H]/[O+]=C1/[C@H]2C[C@H](C2)[C@]12CC2)smi", true, true},   // #7759
       {R"smi([CH+]1[C@H]2C[C@H](C2)[C@]12CC2)smi", true, true},         // #7759
-      {R"smi(C1[C@H]2O[C@@H]3C[C@H]4[C@@H]3[C@@H]1[C@@H]24)smi", false,
+      {R"smi(C1[C@H]2O[C@@H]3C[C@H]4[C@@H]3[C@@H]1[C@@H]24)smi", true,
        true},                                                          // #7759
       {R"smi(O=C1N2[C@H]3[C@@H]2[C@@H]2[C@H]3N12)smi", false, false},  // #7759
-      {R"smi(O1[C@H]2[C@@H]3O[C@H]4[C@@H]3[C@@H]1[C@@H]24)smi", false,
+      {R"smi(O1[C@H]2[C@@H]3O[C@H]4[C@@H]3[C@@H]1[C@@H]24)smi", true,
        true},                                                    // #7759
       {R"smi(O=C1[C@H]2C[C@H](C2)[C@@]12CC2)smi", true, true},   // #7759
       {R"smi(O=C1[C@H]2CN(C2)[C@@]12CC2)smi", true, true},       // #7759
       {R"smi(O[C@]12C[C@H](C1)[C@]1(CC1)C2)smi", true, true},    // #7759
-      {R"smi(O[C@]12[C@@H]3[C@@H]4O[C@H]1[C@H]2[C@]34O)smi", false,
+      {R"smi(O[C@]12[C@@H]3[C@@H]4O[C@H]1[C@H]2[C@]34O)smi", true,
        true},                                                    // #7759
       {R"smi(C[C@]12C[C@H](C1)[C@@]1(CC1)O2)smi", true, true},   // #7759
       {R"smi(C[C@]1(O)[C@H]2[C@@H]3[C@@H](O)[C@H]2[C@@H]31)smi", true,
@@ -1776,7 +1776,7 @@ TEST_CASE("Canonicalization issues watch (see GitHub Issue #8775)") {
       {R"smi(O[C@H]1[C@@H]2[C@@H]3[C@H]1[C@H]2[C@]31CN1)smi", true,
        true},                                                      // #7759
       {R"smi(C[C@H]1[C@H]2C[C@H](C2)[C@]12CC2)smi", true, true},   // #7759
-      {R"smi(C[C@]12[C@@H]3[C@@H]4O[C@H]1[C@H]2[C@]34C)smi", false,
+      {R"smi(C[C@]12[C@@H]3[C@@H]4O[C@H]1[C@H]2[C@]34C)smi", true,
        true},                                                      // #7759
       {R"smi(O[C@H]1[C@H]2C[C@H](C2)[C@]12CC2)smi", true, true},   // #7759
       {R"smi(N[C@]1(C(=O)O)[C@@H]2C[C@H]3C[C@@H](C2)C[C@H]1C3)smi", true,
@@ -1849,5 +1849,204 @@ TEST_CASE("Ring stereo canonicalization is independent of atom order") {
     std::shuffle(order.begin(), order.end(), rng);
     std::unique_ptr<ROMol> renumbered{MolOps::renumberAtoms(*mol, order)};
     CHECK(MolToSmiles(*renumbered) == expected);
+  }
+}
+
+TEST_CASE("Github #9907: cubane cage chirality and canonical idempotency") {
+  auto usingLegacyStereo = GENERATE(false, true);
+  CAPTURE(usingLegacyStereo);
+  UseLegacyStereoPerceptionFixture useLegacy(usingLegacyStereo);
+
+  const std::string s0 =
+      "CN[C@]12[C@H]3[C@@H]4[C@H]1[C@H]1[C@@H]2[C@H]3[C@@]41[C@@H](C)C(=O)O";
+  const std::string sDiastereomer =
+      "CN[C@]12[C@H]3[C@H]4[C@H]1[C@@H]1[C@@H]2[C@H]3[C@@]41[C@@H](C)C(=O)O";
+
+  checkSmilesRoundtrip(s0, true);
+  checkSmilesRoundtrip(sDiastereomer, true);
+
+  auto m0 = v2::SmilesParse::MolFromSmiles(s0);
+  auto mDia = v2::SmilesParse::MolFromSmiles(sDiastereomer);
+  REQUIRE(m0);
+  REQUIRE(mDia);
+  const auto canon0 = MolToSmiles(*m0);
+  const auto canonDia = MolToSmiles(*mDia);
+  CHECK(canon0 != canonDia);
+
+  for (unsigned int root = 0; root < m0->getNumAtoms(); ++root) {
+    CAPTURE(root);
+    SmilesWriteParams ps;
+    ps.canonical = false;
+    ps.rootedAtAtom = static_cast<int>(root);
+    auto rooted = v2::SmilesParse::MolFromSmiles(MolToSmiles(*m0, ps));
+    REQUIRE(rooted);
+    CHECK(MolToSmiles(*rooted) == canon0);
+  }
+
+  std::vector<unsigned int> order(m0->getNumAtoms());
+  std::iota(order.begin(), order.end(), 0u);
+  std::mt19937 rng(42);
+  for (int i = 0; i < 20; ++i) {
+    std::shuffle(order.begin(), order.end(), rng);
+    std::unique_ptr<ROMol> renumbered{MolOps::renumberAtoms(*m0, order)};
+    CHECK(MolToSmiles(*renumbered) == canon0);
+  }
+}
+
+TEST_CASE(
+    "findInvertibleRingStereoAtoms preserves outside stereo and linked "
+    "groups") {
+  auto usingLegacyStereo = GENERATE(false, true);
+  CAPTURE(usingLegacyStereo);
+  UseLegacyStereoPerceptionFixture useLegacy(usingLegacyStereo);
+
+  auto findRingPair = [](const ROMol &m) {
+    unsigned int fNbr = 0;
+    unsigned int meRingNbr = 0;
+    for (const auto *at : m.atoms()) {
+      if (at->getAtomicNum() == 9 && at->getDegree() == 1) {
+        fNbr = (*m.atomNeighbors(at).begin())->getIdx();
+      } else if (at->getAtomicNum() == 6 && at->getDegree() == 1) {
+        const auto *nbr = *m.atomNeighbors(at).begin();
+        if (m.getRingInfo()->numAtomRings(nbr->getIdx()) > 0) {
+          meRingNbr = nbr->getIdx();
+        }
+      }
+    }
+    return std::pair<unsigned int, unsigned int>{fNbr, meRingNbr};
+  };
+
+  auto ensureRingStereoPair = [](ROMol &m, unsigned int a, unsigned int b) {
+    if (!m.getAtomWithIdx(a)->hasProp(common_properties::_ringStereoAtoms)) {
+      m.getAtomWithIdx(a)->setProp(
+          common_properties::_ringStereoAtoms,
+          INT_VECT{static_cast<int>(b) + 1});
+    }
+    if (!m.getAtomWithIdx(b)->hasProp(common_properties::_ringStereoAtoms)) {
+      m.getAtomWithIdx(b)->setProp(
+          common_properties::_ringStereoAtoms,
+          INT_VECT{static_cast<int>(a) + 1});
+    }
+  };
+
+  SECTION("Peeled tetrahedral substituents permit or block ring inversion") {
+    const std::string homoSmiles =
+        "F[C@H]1CCN([C@H](C)Cl)CC[C@H](C)CCN([C@H](C)Cl)CC1";
+    const std::string heteroA =
+        "F[C@H]1CCN([C@H](C)Cl)CC[C@H](C)CCN([C@@H](C)Cl)CC1";
+    const std::string heteroB =
+        "F[C@@H]1CCN([C@H](C)Cl)CC[C@@H](C)CCN([C@@H](C)Cl)CC1";
+
+    auto mHomo = v2::SmilesParse::MolFromSmiles(homoSmiles);
+    auto mHetA = v2::SmilesParse::MolFromSmiles(heteroA);
+    auto mHetB = v2::SmilesParse::MolFromSmiles(heteroB);
+    REQUIRE(mHomo);
+    REQUIRE(mHetA);
+    REQUIRE(mHetB);
+
+    const auto canonHomo = MolToSmiles(*mHomo);
+    const auto canonHetA = MolToSmiles(*mHetA);
+    const auto canonHetB = MolToSmiles(*mHetB);
+    CHECK(canonHetA != canonHetB);
+
+    std::mt19937 rng(10053);
+    for (int i = 0; i < 15; ++i) {
+      std::vector<unsigned int> ordHomo(mHomo->getNumAtoms());
+      std::iota(ordHomo.begin(), ordHomo.end(), 0u);
+      std::shuffle(ordHomo.begin(), ordHomo.end(), rng);
+      std::unique_ptr<ROMol> renHomo{MolOps::renumberAtoms(*mHomo, ordHomo)};
+      const auto [hf, hm] = findRingPair(*renHomo);
+      CHECK(renHomo->getAtomWithIdx(hf)->hasProp(
+          common_properties::_ringStereoAtoms));
+      boost::dynamic_bitset<> invHomo;
+      Canon::details::findInvertibleRingStereoAtoms(*renHomo, invHomo);
+      CHECK(invHomo.count() == 2);
+      CHECK(invHomo.test(hf));
+      CHECK(invHomo.test(hm));
+      CHECK(MolToSmiles(*renHomo) == canonHomo);
+
+      std::vector<unsigned int> ordHet(mHetA->getNumAtoms());
+      std::iota(ordHet.begin(), ordHet.end(), 0u);
+      std::shuffle(ordHet.begin(), ordHet.end(), rng);
+      std::unique_ptr<ROMol> renHetA{MolOps::renumberAtoms(*mHetA, ordHet)};
+      CHECK(MolToSmiles(*renHetA) == canonHetA);
+      const auto [af, am] = findRingPair(*renHetA);
+      ensureRingStereoPair(*renHetA, af, am);
+      boost::dynamic_bitset<> invHet;
+      Canon::details::findInvertibleRingStereoAtoms(*renHetA, invHet);
+      CHECK(invHet.none());
+    }
+  }
+
+  SECTION("Outside E/Z double bonds permit or block ring inversion") {
+    const std::string eeSmiles = "F[C@H]1CC/C=C/CC[C@H](C)CC/C=C/CC1";
+    const std::string ezA = "F[C@H]1CC/C=C/CC[C@H](C)CC/C=C\\CC1";
+    const std::string ezB = "F[C@@H]1CC/C=C/CC[C@@H](C)CC/C=C\\CC1";
+
+    auto mEE = v2::SmilesParse::MolFromSmiles(eeSmiles);
+    auto mEZA = v2::SmilesParse::MolFromSmiles(ezA);
+    auto mEZB = v2::SmilesParse::MolFromSmiles(ezB);
+    REQUIRE(mEE);
+    REQUIRE(mEZA);
+    REQUIRE(mEZB);
+
+    const auto canonEE = MolToSmiles(*mEE);
+    const auto canonEZA = MolToSmiles(*mEZA);
+    const auto canonEZB = MolToSmiles(*mEZB);
+    CHECK(canonEZA != canonEZB);
+
+    std::mt19937 rng(2026);
+    for (int i = 0; i < 15; ++i) {
+      std::vector<unsigned int> ordEE(mEE->getNumAtoms());
+      std::iota(ordEE.begin(), ordEE.end(), 0u);
+      std::shuffle(ordEE.begin(), ordEE.end(), rng);
+      std::unique_ptr<ROMol> renEE{MolOps::renumberAtoms(*mEE, ordEE)};
+      const auto [ef, em] = findRingPair(*renEE);
+      CHECK(renEE->getAtomWithIdx(ef)->hasProp(
+          common_properties::_ringStereoAtoms));
+      boost::dynamic_bitset<> invEE;
+      Canon::details::findInvertibleRingStereoAtoms(*renEE, invEE);
+      CHECK(invEE.count() == 2);
+      CHECK(invEE.test(ef));
+      CHECK(invEE.test(em));
+      CHECK(MolToSmiles(*renEE) == canonEE);
+
+      std::vector<unsigned int> ordEZ(mEZA->getNumAtoms());
+      std::iota(ordEZ.begin(), ordEZ.end(), 0u);
+      std::shuffle(ordEZ.begin(), ordEZ.end(), rng);
+      std::unique_ptr<ROMol> renEZA{MolOps::renumberAtoms(*mEZA, ordEZ)};
+      CHECK(MolToSmiles(*renEZA) == canonEZA);
+      const auto [zf, zm] = findRingPair(*renEZA);
+      ensureRingStereoPair(*renEZA, zf, zm);
+      boost::dynamic_bitset<> invEZ;
+      Canon::details::findInvertibleRingStereoAtoms(*renEZA, invEZ);
+      CHECK(invEZ.none());
+    }
+  }
+
+  SECTION("Linked invertible rings and non-invertible cage share component") {
+    const std::string linkedSmiles =
+        "C[C@H]1CC[C@H](CC[C@H]2CC[C@H](CN[C@]34[C@H]5[C@@H]6[C@H]3[C@H]3"
+        "[C@@H]4[C@H]5[C@@]63[C@@H](C)C(=O)O)CC2)CC1";
+    auto mLinked = v2::SmilesParse::MolFromSmiles(linkedSmiles);
+    REQUIRE(mLinked);
+    const auto canonLinked = MolToSmiles(*mLinked);
+
+    std::mt19937 rng(7759);
+    std::vector<unsigned int> ord(mLinked->getNumAtoms());
+    std::iota(ord.begin(), ord.end(), 0u);
+    for (int i = 0; i < 15; ++i) {
+      std::shuffle(ord.begin(), ord.end(), rng);
+      std::unique_ptr<ROMol> ren{MolOps::renumberAtoms(*mLinked, ord)};
+      boost::dynamic_bitset<> inv;
+      Canon::details::findInvertibleRingStereoAtoms(*ren, inv);
+      CHECK(inv.count() == 4);
+      for (const auto *at : ren->atoms()) {
+        if (ren->getRingInfo()->numAtomRings(at->getIdx()) >= 2) {
+          CHECK_FALSE(inv.test(at->getIdx()));
+        }
+      }
+      CHECK(MolToSmiles(*ren) == canonLinked);
+    }
   }
 }
