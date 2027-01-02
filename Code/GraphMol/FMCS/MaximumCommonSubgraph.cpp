@@ -64,6 +64,8 @@ void MaximumCommonSubgraph::init(size_t startIdx) {
   QueryBondLabels.clear();
   QueryAtomMatchTable.clear();
   QueryBondMatchTable.clear();
+  // the entries refer to atoms and bonds of the previous query molecule
+  HashCache.clear();
 #endif
 #ifdef DUP_SUBSTRUCT_CACHE
   DuplicateCache.clear();
@@ -235,6 +237,76 @@ void MaximumCommonSubgraph::init(size_t startIdx) {
   }
 }
 
+namespace {
+bool isCompleteMapping(const TargetMatch &mapping, const Seed &seed) {
+  return !mapping.empty() && mapping.MatchedAtomSize == seed.getNumAtoms() &&
+         mapping.MatchedBondSize == seed.getNumBonds();
+}
+}  // namespace
+
+MatchStepCounter MaximumCommonSubgraph::separateMatchCounter(
+    unsigned int numAtoms, const ROMol &mol) const {
+  MatchStepCounter counter;
+  if (Parameters.MaxMatchSteps) {
+    // the lower bound keeps a small limit from spoiling the result
+    const std::uint64_t minSteps = std::uint64_t{10} * numAtoms *
+                                   mol.getNumAtoms();
+    // saturates instead of being truncated
+    counter.Limit = static_cast<unsigned int>(std::min<std::uint64_t>(
+        std::max<std::uint64_t>(Parameters.MaxMatchSteps, minSteps),
+        std::numeric_limits<unsigned int>::max()));
+    counter.Enforce = true;
+  }
+  return counter;
+}
+
+bool MaximumCommonSubgraph::hasFinalMatchCheck() const {
+  return Parameters.UserFinalMatchChecker ||
+         Parameters.AtomCompareParameters.MatchChiralTag ||
+         Parameters.BondCompareParameters.MatchFusedRings ||
+         Parameters.BondCompareParameters.MatchFusedRingsStrict;
+}
+
+bool MaximumCommonSubgraph::completeTargetMatches(Seed &seed) {
+  if (hasFinalMatchCheck()) {
+    // the search may have found these mappings without the final match check
+    seed.MatchResult.clear();
+  }
+  seed.MatchResult.resize(Targets.size());
+  unsigned int numMatched = 0;
+  bool refused = false;
+  for (unsigned int itarget = 0;
+       itarget < Targets.size() && numMatched < ThresholdCount; ++itarget) {
+    auto &mapping = seed.MatchResult[itarget];
+    const auto &target = Targets[itarget];
+    bool matched = isCompleteMapping(mapping, seed);
+    if (!matched) {
+      // the steps of the search must not be affected by this
+      auto searchCounter = StepCounter;
+      StepCounter = separateMatchCounter(seed.getNumAtoms(), *target.Molecule);
+      matched = !mapping.empty() && matchIncrementalFast(seed, itarget);
+      if (!matched) {
+        match_V_t match;
+        matched = SubstructMatchCustomTable(
+            target.Topology, *target.Molecule, seed.Topology, *QueryMolecule,
+            target.AtomMatchTable, target.BondMatchTable, &Parameters, &match,
+            &StepCounter);
+        if (matched) {
+          mapping.init(seed, match, *QueryMolecule, target);
+        }
+      }
+      refused = refused || (!matched && StepCounter.Refused);
+      StepCounter = searchCounter;
+    }
+    numMatched += matched;
+  }
+  if (numMatched >= ThresholdCount) {
+    return true;
+  }
+  StepCounter.Refused = StepCounter.Refused || refused;
+  return false;
+}
+
 struct WeightedBond {
   const Bond *BondPtr{nullptr};
   unsigned int Weight{0};
@@ -266,13 +338,25 @@ void MaximumCommonSubgraph::makeInitialSeeds() {
   QueryMoleculeMatchedBonds = 0;
   QueryMoleculeMatchedAtoms = 0;
   QueryMoleculeSingleMatchedAtom = nullptr;
+  InitialSeedMatched = false;
   if (!Parameters.InitialSeed.empty()) {  // make user defined seed
     std::unique_ptr<const ROMol> initialSeedMolecule(
         static_cast<const ROMol *>(SmartsToMol(Parameters.InitialSeed)));
     // make a set of of seed as indices and pointers to current query
     // molecule items based on matching results
-    std::vector<MatchVectType> matching_substructs;
-    SubstructMatch(*QueryMolecule, *initialSeedMolecule, matching_substructs);
+    // This gets an allowance of its own, so a small limit does not lose a seed
+    // which is easy to find. The matches found until then are used.
+    auto counter = separateMatchCounter(initialSeedMolecule->getNumAtoms(),
+                                        *QueryMolecule);
+    SubstructMatchParameters matchParams;
+    if (Parameters.MaxMatchSteps) {
+      matchParams.extraAtomCheck = [&counter](const Atom &, const Atom &) {
+        return counter.step();
+      };
+    }
+    const auto matching_substructs =
+        SubstructMatch(*QueryMolecule, *initialSeedMolecule, matchParams);
+    StepCounter.Refused = StepCounter.Refused || counter.Refused;
     // loop throw all fragments of Query matched to initial seed
     for (const auto &ms : matching_substructs) {
       Seed seed;
@@ -315,11 +399,15 @@ void MaximumCommonSubgraph::makeInitialSeeds() {
       }
       seed.computeRemainingSize(*QueryMolecule);
 
+      // the user's seed can be large, so matching it may take a long time
+      StepCounter.Enforce = true;
       if (checkIfMatchAndAppend(seed)) {
         QueryMoleculeMatchedBonds = seed.getNumBonds();
       }
+      StepCounter.Enforce = false;
     }
-    if (Seeds.empty()) {
+    InitialSeedMatched = !Seeds.empty();
+    if (Seeds.empty() && !StepCounter.Refused) {
       BOOST_LOG(rdWarningLog)
           << "The provided InitialSeed is not an MCS and will be ignored"
           << std::endl;
@@ -521,7 +609,8 @@ bool checkIfRingsAreClosed(const Seed &fs, bool noLoneRingAtoms) {
 
 bool checkIfShouldAcceptMCS(const FMCS::MolFragment &f, const ROMol &query,
                             const std::vector<Target> &targets,
-                            const MCSParameters &p) {
+                            const MCSParameters &p,
+                            MatchStepCounter &counter) {
   if (!p.ShouldAcceptMCS || f.Bonds.empty()) {
     return true;
   }
@@ -536,9 +625,17 @@ bool checkIfShouldAcceptMCS(const FMCS::MolFragment &f, const ROMol &query,
   }
   for (const auto &target : targets) {
     match_V_t match;
+    const bool refusedBefore = counter.Refused;
+    counter.Refused = false;
     bool targetMatched = SubstructMatchCustomTable(
         target.Topology, *target.Molecule, seed.Topology, query,
-        target.AtomMatchTable, target.BondMatchTable, &p, &match);
+        target.AtomMatchTable, target.BondMatchTable, &p, &match, &counter);
+    const bool interrupted = !targetMatched && counter.Refused;
+    counter.Refused = counter.Refused || refusedBefore;
+    // we do not know if this target matches, so the MCS can not be accepted
+    if (interrupted) {
+      return false;
+    }
     // it is OK to skip non-matches here as threshold could be < 1.0;
     // we only want to triage matches
     if (!targetMatched) {
@@ -582,13 +679,29 @@ bool checkIfShouldAcceptMCS(const FMCS::MolFragment &f, const ROMol &query,
 }
 
 }  // namespace
+void MaximumCommonSubgraph::storeDegenerateMCS() {
+  std::vector<unsigned int> key(McsIdx.Bonds.size());
+  std::transform(McsIdx.Bonds.begin(), McsIdx.Bonds.end(), key.begin(),
+                 [](const auto bond) { return bond->getIdx(); });
+  std::sort(key.begin(), key.end());
+  MCS value(McsIdx);
+  value.QueryMolecule = QueryMolecule;
+  value.Targets = Targets;
+  DegenerateMcsMap[key] = value;
+}
+
 bool MaximumCommonSubgraph::growSeeds() {
   bool mcsFound = false;
   bool canceled = false;
   // Find MCS -- SDF Seed growing OPTIMISATION (it works in 3 times
   // faster)
+  StepCounter.Enforce = true;
   while (!Seeds.empty()) {
     if (getMaxNumberBonds() == QueryMoleculeMatchedBonds) {  // MCS == Query
+      break;
+    }
+    if (StepCounter.Refused) {
+      canceled = true;
       break;
     }
 #ifdef VERBOSE_STATISTICS_ON
@@ -622,8 +735,16 @@ bool MaximumCommonSubgraph::growSeeds() {
               fs, Parameters.AtomCompareParameters.CompleteRingsOnly);
         }
         if (possibleMCS) {
-          possibleMCS = checkIfShouldAcceptMCS(
-              fs.MoleculeFragment, *QueryMolecule, Targets, Parameters);
+          possibleMCS =
+              checkIfShouldAcceptMCS(fs.MoleculeFragment, *QueryMolecule,
+                                     Targets, Parameters, StepCounter);
+        }
+        Seed accepted;
+        if (possibleMCS &&
+            (Parameters.MaxMatchSteps || hasFinalMatchCheck())) {
+          // the result can only be described if these mappings are known
+          accepted = fs;
+          possibleMCS = completeTargetMatches(accepted);
         }
         if (possibleMCS) {
           mcsFound = true;
@@ -633,6 +754,7 @@ bool MaximumCommonSubgraph::growSeeds() {
 #endif
           McsIdx.Atoms = fs.MoleculeFragment.Atoms;
           McsIdx.Bonds = fs.MoleculeFragment.Bonds;
+          McsIdx.Mappings = accepted.MatchResult;
           if (Parameters.Verbose) {
             std::cout << VerboseStatistics.TotalSteps
                       << " Seeds:" << Seeds.size() << " MCS "
@@ -646,15 +768,7 @@ bool MaximumCommonSubgraph::growSeeds() {
             if (!isDegenerateMCS) {
               DegenerateMcsMap.clear();
             }
-            std::vector<unsigned int> key(McsIdx.Bonds.size());
-            std::transform(McsIdx.Bonds.begin(), McsIdx.Bonds.end(),
-                           key.begin(),
-                           [](const auto bond) { return bond->getIdx(); });
-            std::sort(key.begin(), key.end());
-            MCS value(McsIdx);
-            value.QueryMolecule = QueryMolecule;
-            value.Targets = Targets;
-            DegenerateMcsMap[key] = value;
+            storeDegenerateMCS();
           }
         }
       }
@@ -665,6 +779,7 @@ bool MaximumCommonSubgraph::growSeeds() {
     if (Parameters.ProgressCallback) {
       Stat.NumAtoms = getMaxNumberAtoms();
       Stat.NumBonds = getMaxNumberBonds();
+      Stat.MatchSteps = StepCounter.Count;
       if (!Parameters.ProgressCallback(Stat, Parameters,
                                        Parameters.ProgressCallbackUserData)) {
         canceled = true;
@@ -672,6 +787,11 @@ bool MaximumCommonSubgraph::growSeeds() {
       }
     }
   }
+
+  // the rest (result generation etc.) must not be limited
+  StepCounter.Enforce = false;
+  // a refused step means that part of the search has been skipped
+  canceled = canceled || StepCounter.Refused;
 
   if (mcsFound) {  // postponed copy of current set of molecules for
                    // threshold < 1.
@@ -690,7 +810,7 @@ typedef std::vector<AtomMatch> AtomMatchSet;
 
 std::pair<std::string, ROMOL_SPTR>
 MaximumCommonSubgraph::generateResultSMARTSAndQueryMol(
-    const MCS &mcsIdx) const {
+    const MCS &mcsIdx, bool &interrupted) const {
   // match the result MCS with all targets to check if it is exact match
   // or template
   Seed seed;  // result MCS
@@ -715,13 +835,29 @@ MaximumCommonSubgraph::generateResultSMARTSAndQueryMol(
   if (!mcsIdx.Bonds.empty()) {
     for (const auto &tag : mcsIdx.Targets) {
       match_V_t match;  // THERE IS NO Bonds match INFO !!!!
+      // each target gets an allowance of its own, which does not depend on what
+      // the search has used
+      auto counter = separateMatchCounter(seed.getNumAtoms(), *tag.Molecule);
       bool target_matched = SubstructMatchCustomTable(
           tag.Topology, *tag.Molecule, seed.Topology, *QueryMolecule,
-          tag.AtomMatchTable, tag.BondMatchTable, &Parameters, &match);
+          tag.AtomMatchTable, tag.BondMatchTable, &Parameters, &match,
+          &counter);
+      unsigned int itarget = &tag - &mcsIdx.Targets.front();
+      if (!target_matched && counter.Refused &&
+          itarget < mcsIdx.Mappings.size() &&
+          isCompleteMapping(mcsIdx.Mappings[itarget], seed)) {
+        // the search has matched this target already
+        match.clear();
+        for (unsigned int ai = 0; ai < seed.getNumAtoms(); ++ai) {
+          match.emplace_back(
+              ai, mcsIdx.Mappings[itarget].TargetAtomIdx[seed.Topology[ai]]);
+        }
+        target_matched = true;
+      }
       if (!target_matched) {
+        interrupted = interrupted || counter.Refused;
         continue;
       }
-      unsigned int itarget = &tag - &mcsIdx.Targets.front();
       matchedTargetIndices.push_back(itarget);
       atomMatchResult.at(itarget).resize(seed.getNumAtoms());
       for (const auto &m : match) {
@@ -859,59 +995,10 @@ MaximumCommonSubgraph::generateResultSMARTSAndQueryMol(
   return std::make_pair(MolToSmarts(*mol, true), molSptr);
 }
 
-bool MaximumCommonSubgraph::createSeedFromMCS(size_t newQueryTarget,
-                                              Seed &newSeed) {
-  Seed mcs;
-  mcs.setStoreAllDegenerateMCS(Parameters.StoreAll);
-  mcs.ExcludedBonds.resize(McsIdx.QueryMolecule->getNumBonds(), false);
-  std::vector<unsigned int> mcsAtomIdxMap(McsIdx.QueryMolecule->getNumAtoms());
-
-  for (const auto &atom : McsIdx.Atoms) {
-    mcsAtomIdxMap[atom->getIdx()] = mcs.addAtom(atom);
-  }
-  for (const auto &bond : McsIdx.Bonds) {
-    mcs.addBond(bond);
-  }
-
-  const Target &newQuery = McsIdx.Targets.at(newQueryTarget);
-
-  match_V_t match;
-  bool target_matched = SubstructMatchCustomTable(
-      newQuery.Topology, *newQuery.Molecule, mcs.Topology,
-      *McsIdx.QueryMolecule, newQuery.AtomMatchTable, newQuery.BondMatchTable,
-      &Parameters, &match);
-  if (!target_matched) {
-    return false;
-  }
-
-  AtomMatchSet atomMatchResult(mcs.getNumAtoms());
-
-  newSeed.ExcludedBonds.resize(newQuery.Molecule->getNumBonds(), false);
-
-  for (const auto &m : match) {
-    unsigned int ai = m.first;  // SeedAtomIdx in mcs seed
-    atomMatchResult[ai].QueryAtomIdx = mcs.Topology[m.first];
-    atomMatchResult[ai].TargetAtomIdx = newQuery.Topology[m.second];
-    const auto ta =
-        newQuery.Molecule->getAtomWithIdx(newQuery.Topology[m.second]);
-    newSeed.addAtom(ta);
-  }
-
-  for (const auto &bond : McsIdx.Bonds) {
-    unsigned int i = mcsAtomIdxMap.at(bond->getBeginAtomIdx());
-    unsigned int j = mcsAtomIdxMap.at(bond->getEndAtomIdx());
-    unsigned int ti = atomMatchResult.at(i).TargetAtomIdx;
-    unsigned int tj = atomMatchResult.at(j).TargetAtomIdx;
-    const auto tb = newQuery.Molecule->getBondBetweenAtoms(ti, tj);
-    CHECK_INVARIANT(tb, "tb most not be NULL");
-    newSeed.addBond(tb);
-  }
-  newSeed.computeRemainingSize(*newQuery.Molecule);
-  return true;
-}
-
 MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
   clear();
+  StepCounter = MatchStepCounter();
+  StepCounter.Limit = Parameters.MaxMatchSteps;
   MCSResult res;
 
   if (src_mols.size() < 2) {
@@ -979,6 +1066,7 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
     Parameters.FinalMatchChecker = nullptr;
     makeInitialSeeds();
     Parameters.FinalMatchChecker = tff;  // restore final functor
+    const bool initialSeedUsed = InitialSeedMatched;
 
     if (Parameters.Verbose) {
       std::cout << "Query " << MolToSmiles(*QueryMolecule) << " "
@@ -989,24 +1077,73 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
     }
 
     areSeedsEmpty = Seeds.empty();
-    res.Canceled = !(areSeedsEmpty || growSeeds());
+    res.Canceled =
+        !(areSeedsEmpty || growSeeds()) || StepCounter.Refused;
     // verify what MCS is equal to one of initial seed for chirality match
     if (getMaxNumberBonds() == 0) {
-      McsIdx = MCS();      // clear
+      McsIdx = MCS();  // clear
+      // matching the InitialSeed again gets the same allowance once more, so a
+      // seed which has been matched within the limit is not lost
+      if (Parameters.MaxMatchSteps) {
+        // saturates instead of wrapping around
+        StepCounter.Limit =
+            StepCounter.Count +
+            std::min(Parameters.MaxMatchSteps,
+                     std::numeric_limits<unsigned int>::max() -
+                         StepCounter.Count);
+      }
       makeInitialSeeds();  // check all possible initial seeds
-      if (!areSeedsEmpty) {
-        const Seed &fs = Seeds.front();
-        if ((1 == getMaxNumberBonds() ||
-             !(Parameters.BondCompareParameters.CompleteRingsOnly &&
-               fs.MoleculeFragment.Bonds.size() == 1 &&
-               queryIsBondInRing(fs.MoleculeFragment.Bonds.front()))) &&
-            checkIfShouldAcceptMCS(fs.MoleculeFragment, *QueryMolecule, Targets,
-                                   Parameters)) {
-          McsIdx.QueryMolecule = QueryMolecule;
-          McsIdx.Targets = Targets;
-          McsIdx.Atoms = fs.MoleculeFragment.Atoms;
-          McsIdx.Bonds = fs.MoleculeFragment.Bonds;
+      // The first seed which passes all checks is the result. There may be no
+      // seeds: a FinalMatchChecker, not used the first time, may reject them.
+      const bool alreadyRefused = StepCounter.Refused;
+      StepCounter.Refused = false;
+      for (const auto &fs : Seeds) {
+        if (areSeedsEmpty || McsIdx.QueryMolecule || StepCounter.Refused) {
+          break;
         }
+        if (Parameters.BondCompareParameters.CompleteRingsOnly &&
+            fs.getNumBonds() == 1 &&
+            queryIsBondInRing(fs.MoleculeFragment.Bonds.front())) {
+          continue;
+        }
+        // like matching them, checking single bond seeds is not limited
+        StepCounter.Enforce = fs.getNumBonds() > 1;
+        if (!checkIfShouldAcceptMCS(fs.MoleculeFragment, *QueryMolecule,
+                                    Targets, Parameters, StepCounter)) {
+          continue;
+        }
+        // a seed which was found in the caches has not been matched, so it
+        // has no mappings yet. As in growSeeds(), they have to be known.
+        Seed accepted;
+        if (Parameters.MaxMatchSteps || hasFinalMatchCheck()) {
+          accepted = fs;
+          if (!completeTargetMatches(accepted)) {
+            continue;
+          }
+        }
+        McsIdx.QueryMolecule = QueryMolecule;
+        McsIdx.Targets = Targets;
+        McsIdx.Atoms = fs.MoleculeFragment.Atoms;
+        McsIdx.Bonds = fs.MoleculeFragment.Bonds;
+        McsIdx.Mappings = accepted.MatchResult;
+        if (Parameters.StoreAll) {
+          storeDegenerateMCS();
+        }
+      }
+      StepCounter.Refused = StepCounter.Refused || alreadyRefused;
+      StepCounter.Enforce = false;
+      StepCounter.Limit = Parameters.MaxMatchSteps;
+      res.Canceled = res.Canceled || StepCounter.Refused;
+      if (!McsIdx.QueryMolecule && initialSeedUsed && !res.Canceled &&
+          hasFinalMatchCheck()) {
+        // the InitialSeed was matched without the final match check, which has
+        // rejected it and everything grown from it
+        BOOST_LOG(rdWarningLog) << "The provided InitialSeed does not pass the "
+                                   "final match check and will be ignored"
+                                << std::endl;
+        Parameters.InitialSeed.clear();
+        --i;  // search the same query molecule again
+        continue;
       }
       if (!McsIdx.QueryMolecule && QueryMoleculeSingleMatchedAtom) {
         McsIdx.QueryMolecule = QueryMolecule;
@@ -1016,10 +1153,6 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
         McsIdx.Bonds = std::vector<const Bond *>();
       }
     } else if (i + 1 < endIdx) {
-      Seed seed;
-      if (createSeedFromMCS(i, seed)) {  // MCS is matched with new query
-        Seeds.push_back(seed);
-      }
       std::swap(
           Molecules.at(startIdx),
           Molecules.at(i + 1));  // change query molecule for threshold < 1.
@@ -1033,23 +1166,31 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
   res.NumBonds = getMaxNumberBonds();
 
   if (res.NumBonds > 0 || QueryMoleculeSingleMatchedAtom) {
+    bool interrupted = false;
     if (!Parameters.StoreAll) {
-      auto smartsQueryMolPair = generateResultSMARTSAndQueryMol(McsIdx);
+      auto smartsQueryMolPair =
+          generateResultSMARTSAndQueryMol(McsIdx, interrupted);
       res.SmartsString = std::move(smartsQueryMolPair.first);
       res.QueryMol = std::move(smartsQueryMolPair.second);
     } else {
       std::transform(DegenerateMcsMap.begin(), DegenerateMcsMap.end(),
                      std::inserter(res.DegenerateSmartsQueryMolDict,
                                    res.DegenerateSmartsQueryMolDict.end()),
-                     [this](const auto &pair) {
-                       return generateResultSMARTSAndQueryMol(pair.second);
+                     [this, &interrupted](const auto &pair) {
+                       return generateResultSMARTSAndQueryMol(pair.second,
+                                                              interrupted);
                      });
     }
+    res.Canceled = res.Canceled || interrupted;
   }
 
 #ifdef VERBOSE_STATISTICS_ON
   if (Parameters.Verbose && res.NumAtoms > 0) {
+    // these matches are not limited, so they are skipped if there is a limit
     for (const auto &tag : Targets) {
+      if (Parameters.MaxMatchSteps) {
+        break;
+      }
       unsigned int itarget = &tag - &Targets.front();
       MatchVectType match;
 
@@ -1138,6 +1279,10 @@ MCSResult MaximumCommonSubgraph::find(const std::vector<ROMOL_SPTR> &src_mols) {
 }
 
 bool MaximumCommonSubgraph::checkIfMatchAndAppend(Seed &seed) {
+  // a step for the seed itself: not every check needs a substructure match
+  if (!StepCounter.step()) {
+    return false;
+  }
 #ifdef VERBOSE_STATISTICS_ON
   ++VerboseStatistics.SeedCheck;
 #endif
@@ -1187,7 +1332,8 @@ bool MaximumCommonSubgraph::checkIfMatchAndAppend(Seed &seed) {
           // EXACT MATCH
           foundInCache = SubstructMatchCustomTable(
               g, *QueryMolecule, seed.Topology, *QueryMolecule,
-              QueryAtomMatchTable, QueryBondMatchTable, &Parameters);
+              QueryAtomMatchTable, QueryBondMatchTable, &Parameters, nullptr,
+              &StepCounter);
 #ifdef VERBOSE_STATISTICS_ON
           if (foundInCache) {
             ++VerboseStatistics.ExactMatchCallTrue;
@@ -1265,7 +1411,8 @@ bool MaximumCommonSubgraph::match(Seed &seed) {
       match_V_t match;      // THERE IS NO Bonds match INFO !!!!
       target_matched = SubstructMatchCustomTable(
           tag.Topology, *tag.Molecule, seed.Topology, *QueryMolecule,
-          tag.AtomMatchTable, tag.BondMatchTable, &Parameters, &match);
+          tag.AtomMatchTable, tag.BondMatchTable, &Parameters, &match,
+          &StepCounter);
       // save current match info
       if (target_matched) {
         if (seed.MatchResult.empty()) {
@@ -1393,6 +1540,9 @@ bool MaximumCommonSubgraph::matchIncrementalFast(Seed &seed,
           continue;
         }
         // check OtherAtom and bond
+        if (!StepCounter.step()) {
+          break;
+        }
         matched = target.AtomMatchTable.at(newBondOtherAtomQueryIdx,
                                            newBondOtherAtomTargetIdx) &&
                   target.BondMatchTable.at(

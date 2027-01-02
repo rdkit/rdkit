@@ -157,6 +157,11 @@ class RDKIT_FMCS_EXPORT SubstructureCache {
     }
   }
 
+  void clear() {
+    ValueStorage.clear();
+    NumericIndex.clear();
+  }
+
   size_t keyssize() const {  // for statistics only
     return ValueStorage.size();
   }

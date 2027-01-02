@@ -132,6 +132,7 @@ struct RDKIT_FMCS_EXPORT MCSProgressData {
   unsigned int NumAtoms{0};
   unsigned int NumBonds{0};
   unsigned int SeedProcessed{0};
+  unsigned int MatchSteps{0};  // see MCSParameters::MaxMatchSteps
 
  public:
   MCSProgressData() {}
@@ -176,6 +177,11 @@ struct RDKIT_FMCS_EXPORT MCSParameters {
   MCSAcceptanceFunction ShouldAcceptMCS = nullptr;
   void *ShouldAcceptMCSUserData = nullptr;
   std::string InitialSeed = "";  // user defined or empty string (default)
+  // Maximum number of search steps, mostly tested atom pairs; 0 means no limit.
+  // Unlike Timeout, gives reproducible results. Finding the InitialSeed and
+  // matching each MCS candidate to a molecule once more to describe it have
+  // separate limits of at least this size, so the total can be larger.
+  unsigned int MaxMatchSteps = 0;
   void setMCSAtomTyperFromEnum(AtomComparator atomComp);
   void setMCSAtomTyperFromConstChar(const char *atomComp);
   void setMCSBondTyperFromEnum(BondComparator bondComp);
@@ -195,8 +201,9 @@ struct RDKIT_FMCS_EXPORT MCSResult {
   unsigned int NumAtoms{0};
   unsigned int NumBonds{0};
   std::string SmartsString;
-  bool Canceled{false};  // interrupted by timeout or user defined progress
-                         // callback. Contains valid current MCS !
+  bool Canceled{false};  // interrupted by timeout, MaxMatchSteps or user
+                         // defined progress callback. Contains valid current
+                         // MCS !
   ROMOL_SPTR QueryMol;
   std::map<std::string, ROMOL_SPTR> DegenerateSmartsQueryMolDict;
 

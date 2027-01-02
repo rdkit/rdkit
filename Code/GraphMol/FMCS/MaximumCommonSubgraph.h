@@ -17,6 +17,7 @@
 #include "DebugTrace.h"  // algorithm filter definitions
 #include "SeedSet.h"
 #include "Target.h"
+#include "SubstructMatchCustom.h"
 #include "SubstructureCache.h"
 #include "DuplicatedSeedCache.h"
 #include "MatchTable.h"
@@ -42,9 +43,12 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
     std::vector<const Bond *> Bonds;
     const ROMol *QueryMolecule = nullptr;
     std::vector<Target> Targets;
+    // MCS-to-target mappings, kept only with MaxMatchSteps
+    std::vector<TargetMatch> Mappings;
   };
   unsigned long long To;
   MCSProgressData Stat;
+  MatchStepCounter StepCounter;  // limited by Parameters.MaxMatchSteps
   detail::MCSParametersInternal Parameters;
   // min number of matches
   unsigned int ThresholdCount = 0;
@@ -65,6 +69,7 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
   unsigned int QueryMoleculeMatchedBonds;
   unsigned int QueryMoleculeMatchedAtoms;
   const Atom *QueryMoleculeSingleMatchedAtom;
+  bool InitialSeedMatched{false};  // the seeds are made from the InitialSeed
   std::vector<Target> Targets;
   SeedSet Seeds;
   MCS McsIdx;
@@ -84,6 +89,8 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
   unsigned int getMaxNumberAtoms() const { return McsIdx.Atoms.size(); }
   bool checkIfMatchAndAppend(Seed &seed);
   bool match(Seed &seed);
+  // returns false if MaxMatchSteps has been reached
+  bool countMatchStep() { return StepCounter.step(); }
   const MCSParameters &parameters() const { return Parameters; }
   MCSParameters &parameters() { return Parameters; }
 
@@ -95,12 +102,22 @@ class RDKIT_FMCS_EXPORT MaximumCommonSubgraph {
   }
   void init(size_t startIdx);
   void makeInitialSeeds();
-  bool createSeedFromMCS(size_t newQueryTarget, Seed &seed);
   bool growSeeds();  // returns false if canceled
+  // adds McsIdx to the results returned with StoreAll
+  void storeDegenerateMCS();
+  // interrupted is set if matching a target had to be given up
   std::pair<std::string, ROMOL_SPTR> generateResultSMARTSAndQueryMol(
-      const MCS &mcsIdx) const;
+      const MCS &mcsIdx, bool &interrupted) const;
 
   bool matchIncrementalFast(Seed &seed, unsigned int itarget);
+  // true if complete matches are checked, e.g. for chirality
+  bool hasFinalMatchCheck() const;
+  // allowance for a match which is not part of the search: finding the
+  // InitialSeed in the query or describing the result
+  MatchStepCounter separateMatchCounter(unsigned int numAtoms,
+                                        const ROMol &mol) const;
+  // matches the targets still needed for the MCS; false if given up
+  bool completeTargetMatches(Seed &seed);
 };
 }  // namespace FMCS
 }  // namespace RDKit

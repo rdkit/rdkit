@@ -189,6 +189,7 @@ class PyMCSProgressData {
   unsigned int getNumAtoms() const { return pd->NumAtoms; }
   unsigned int getNumBonds() const { return pd->NumBonds; }
   unsigned int getSeedProcessed() const { return pd->SeedProcessed; }
+  unsigned int getMatchSteps() const { return pd->MatchSteps; }
 
  private:
   std::unique_ptr<MCSProgressData> pd;
@@ -238,6 +239,8 @@ class PyMCSParameters {
   void setThreshold(double value) { p->Threshold = value; }
   unsigned int getTimeout() const { return p->Timeout; }
   void setTimeout(unsigned int value) { p->Timeout = value; }
+  unsigned int getMaxMatchSteps() const { return p->MaxMatchSteps; }
+  void setMaxMatchSteps(unsigned int value) { p->MaxMatchSteps = value; }
   bool getVerbose() const { return p->Verbose; }
   void setVerbose(bool value) { p->Verbose = value; }
   const MCSAtomCompareParameters &getAtomCompareParameters() const {
@@ -637,6 +640,11 @@ NB_MODULE(rdFMCS, m) {
       .def_prop_rw("Timeout", &RDKit::PyMCSParameters::getTimeout,
                    &RDKit::PyMCSParameters::setTimeout,
                    "timeout (in seconds) for the calculation")
+      .def_prop_rw("MaxMatchSteps", &RDKit::PyMCSParameters::getMaxMatchSteps,
+                   &RDKit::PyMCSParameters::setMaxMatchSteps,
+                   "maximum number of substructure matching steps; "
+                   "0 means no limit. Unlike Timeout, results are "
+                   "reproducible")
       .def_prop_rw("Verbose", &RDKit::PyMCSParameters::getVerbose,
                    &RDKit::PyMCSParameters::setVerbose, "toggles verbose mode")
       .def_prop_rw(
@@ -750,6 +758,8 @@ won't match cyclodecane)DOC")
                    "number of atoms in MCS")
       .def_prop_ro("numBonds", &RDKit::PyMCSProgressData::getNumBonds,
                    "number of bonds in MCS")
+      .def_prop_ro("matchSteps", &RDKit::PyMCSProgressData::getMatchSteps,
+                   "number of substructure matching steps taken")
       .def_prop_ro("seedProcessed", &RDKit::PyMCSProgressData::getSeedProcessed,
                    "number of processed seeds");
 
