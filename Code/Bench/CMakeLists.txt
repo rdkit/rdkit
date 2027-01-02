@@ -11,6 +11,7 @@ add_executable(bench EXCLUDE_FROM_ALL bench_common.cpp
   stereo.cpp
   substruct_match.cpp
   electrostatic_potential.cpp
+  sdf.cpp
 )
 target_link_libraries(bench rdkitCatch
   CIPLabeler

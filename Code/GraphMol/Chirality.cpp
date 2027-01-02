@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <numeric>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -949,16 +950,6 @@ bool isWigglyBond(const Bond *bond, const Atom *atom) {
 
 using boost::container::small_vector;
 
-template <typename T>
-void debugVect(const T &arg) {
-  typename T::const_iterator viIt;
-  std::stringstream outS;
-  for (viIt = arg.begin(); viIt != arg.end(); viIt++) {
-    outS << *viIt << " ";
-  }
-  BOOST_LOG(rdDebugLog) << outS.str() << std::endl;
-}
-
 // --------------------------------------------------
 //
 // Calculates chiral invariants for the atoms of a molecule
@@ -1021,119 +1012,27 @@ void buildCIPInvariants(const ROMol &mol, DOUBLE_VECT &res) {
   }
 }
 
-//! Lightweight sortable wrapper that references a CIP entry and keeps track of
-//! the current rank.
-struct SortableCIPReference {
-  SortableCIPReference(small_vector<int, 16> *cipRef, const int atomIdx)
-      : cip(cipRef), atomIdx(atomIdx) {
-    CHECK_INVARIANT(cip != nullptr, "null CIP entry");
-  }
-  SortableCIPReference(SortableCIPReference &&other) noexcept {
-    cip = other.cip;
-    atomIdx = other.atomIdx;
-    other.cip = nullptr;
-    currRank = other.currRank;
-  }
-  SortableCIPReference &operator=(SortableCIPReference &&other) noexcept {
-    if (this == &other) {
-      return *this;
-    }
-    cip = other.cip;
-    atomIdx = other.atomIdx;
-    other.cip = nullptr;
-    currRank = other.currRank;
-    return *this;
-  }
-
-  bool operator==(const SortableCIPReference &rhs) const {
-    PRECONDITION(cip != nullptr, "null CIP entry");
-    PRECONDITION(rhs.cip != nullptr, "null CIP entry");
-    return *cip == *rhs.cip;
-  }
-
-  bool operator<(const SortableCIPReference &rhs) const {
-    PRECONDITION(cip != nullptr, "null CIP entry");
-    PRECONDITION(rhs.cip != nullptr, "null CIP entry");
-    return *cip < *rhs.cip;
-  }
-
-  small_vector<int, 16> *cip = nullptr;
-  int atomIdx = -1;
-  int currRank = -1;
+//! The neighbors of each atom. The neighbors of atom i are at positions
+//! offsets[i] to offsets[i + 1]
+struct CIPNeighbors {
+  struct Neighbor {
+    unsigned int atomIdx;
+    unsigned int count;  // the number of times this neighbor is counted
+  };
+  std::vector<Neighbor> neighbors;
+  std::vector<unsigned int> offsets;
 };
-
-//! Iterate over sorted entries, track tied regions and assign ranks.
-//! \param sortedEntries CIP entries
-//! \param res Pairs of start, end index of tied atoms
-//! \param numIndependentEntries The number of unique ranks.
-void findSegmentsToResort(std::vector<SortableCIPReference> &sortedEntries,
-                          small_vector<std::pair<int, int>, 8> &res,
-                          unsigned int &numIndependentEntries) {
-  res.clear();
-  numIndependentEntries = rdcast<unsigned int>(sortedEntries.size());
-  SortableCIPReference *current = &sortedEntries.front();
-  int runningRank = 0;
-  current->currRank = runningRank;
-  bool inEqualSection = false;
-
-  for (size_t i = 1; i < sortedEntries.size(); i++) {
-    SortableCIPReference &entry = sortedEntries[i];
-    if (*current == entry) {
-      entry.currRank = runningRank;
-      numIndependentEntries--;
-      // Case where we need to open a section
-      if (!inEqualSection) {
-        inEqualSection = true;
-        auto &[firstIndex, _] = res.emplace_back();
-        // Go back to the first in this section, we only catch at first + 1
-        firstIndex = i - 1;
-      } else {
-        // Case where we are already in a section, nullop
-      }
-    } else {
-      // Case where we're closing an open section.
-      runningRank++;
-      entry.currRank = runningRank;
-      current = &entry;
-
-      if (inEqualSection) {
-        auto &[_, finalIndex] = res.back();
-        finalIndex = i;
-        inEqualSection = false;
-      }
-    }
-  }
-  // Handle currently open.
-  if (inEqualSection) {
-    auto &[_, finalIndex] = res.back();
-    finalIndex = sortedEntries.size() - 1;
-  }
-}
-
-struct PrecomputedBondFeatures {
-  //! Pairs of {atom index, counts}, strided by 8 for each atom.
-  std::vector<std::pair<std::uint8_t, int>> countsAndNeighborIndices;
-  //! Number of neighbors per atom.
-  std::vector<std::uint8_t> numNeighbors;
-};
-
-constexpr int kMaxBonds = 16;
 
 //! Lookup neighbor indices and compute counts for each atom.
-PrecomputedBondFeatures computeBondFeatures(const ROMol &mol) {
-  PrecomputedBondFeatures features;
-  const unsigned int numAtoms = mol.getNumAtoms();
-  features.countsAndNeighborIndices.resize(numAtoms * kMaxBonds);
-  features.numNeighbors.resize(numAtoms, 0);
+CIPNeighbors computeCIPNeighbors(const ROMol &mol) {
+  CIPNeighbors res;
+  res.neighbors.reserve(2 * mol.getNumBonds());
+  res.offsets.reserve(mol.getNumAtoms() + 1);
+  res.offsets.push_back(0);
 
-  for (size_t atomIdx = 0; atomIdx < numAtoms; atomIdx++) {
-    int indexOffset = atomIdx * kMaxBonds;
-    for (const auto bond : mol.atomBonds(mol[atomIdx])) {
-      const unsigned int nbrIdx = bond->getOtherAtomIdx(atomIdx);
-      features.numNeighbors[nbrIdx]++;
-      auto &[count, neighborIndex] =
-          features.countsAndNeighborIndices.at(indexOffset);
-      neighborIndex = nbrIdx;
+  for (const auto atom : mol.atoms()) {
+    for (const auto bond : mol.atomBonds(atom)) {
+      const unsigned int nbrIdx = bond->getOtherAtomIdx(atom->getIdx());
 
       // put the neighbor in 2N times where N is the bond order as a double.
       // this is to treat aromatic linkages on fair footing. i.e. at least in
@@ -1158,159 +1057,195 @@ PrecomputedBondFeatures computeBondFeatures(const ROMol &mol) {
       // "(b) Contributions by d orbitals to bonds of quadriligant atoms are
       // neglected."
       // FIX: this applies to more than just P
-      if (isChiralPhosphorusSpecialCase) {
-        count += 1;
-      } else {
-        count += getTwiceBondType(*bond);
-      }
-
-      ++indexOffset;
+      const unsigned int count =
+          isChiralPhosphorusSpecialCase ? 1 : getTwiceBondType(*bond);
+      res.neighbors.push_back({nbrIdx, count});
     }
+    res.offsets.push_back(res.neighbors.size());
   }
-  return features;
+  return res;
 }
 
-void recomputeRanks(const std::vector<SortableCIPReference> &sortedEntries,
-                    std::vector<unsigned int> &ranks) {
-  for (size_t rank = 0; rank < ranks.size(); ++rank) {
-    const auto &cipEntry = sortedEntries[rank];
-    ranks[cipEntry.atomIdx] = cipEntry.currRank;
-  }
-}
-
+// Ranks the atoms by iteratively refining the ordering from the invariants.
+//
+// The atoms are kept in sorted order and divided into classes of tied atoms. In
+// each iteration the atoms within a class are compared using the sorted ranks
+// of their neighbors, which may split the class. Atoms never move between
+// classes, so the relative order of two atoms can't change once they are in
+// different classes.
+//
+// This needs to be efficient for molecules with a large number of atoms, like
+// proteins. Two things help with that:
+//   - While iterating, the rank of a class is the position of its first atom in
+//     the sorted list. Splitting a class then doesn't change the ranks of any
+//     of the other classes.
+//   - The atoms in a class had equivalent neighbors the last time they were
+//     compared, so we only need to look at a class again if the rank of one of
+//     those neighbors has changed.
 void iterateCIPRanks(const ROMol &mol, const DOUBLE_VECT &invars,
-                     UINT_VECT &ranks, bool seedWithInvars) {
+                     UINT_VECT &ranks) {
   PRECONDITION(invars.size() == mol.getNumAtoms(), "bad invars size");
   PRECONDITION(ranks.size() >= mol.getNumAtoms(), "bad ranks size");
 
-  unsigned int numAtoms = mol.getNumAtoms();
-  std::vector<small_vector<int, 16>> cipEntries(numAtoms);
+  const unsigned int numAtoms = mol.getNumAtoms();
+  if (!numAtoms) {
+    return;
+  }
 
-  std::vector<SortableCIPReference> sortableEntries;
-  sortableEntries.reserve(numAtoms);
-  for (size_t i = 0; i < cipEntries.size(); i++) {
-    sortableEntries.emplace_back(&cipEntries[i], i);
-  }
-#ifdef VERBOSE_CANON
-  BOOST_LOG(rdDebugLog) << "invariants:" << std::endl;
-  for (unsigned int i = 0; i < numAtoms; i++) {
-    BOOST_LOG(rdDebugLog) << i << ": " << invars[i] << std::endl;
-  }
-#endif
+  // the atom indices, sorted by rank
+  std::vector<unsigned int> order(numAtoms);
+  std::iota(order.begin(), order.end(), 0);
+  auto getInvar = [&invars](unsigned int idx) {
+    return static_cast<int>(invars[idx]);
+  };
+  std::sort(order.begin(), order.end(),
+            [&getInvar](unsigned int idx1, unsigned int idx2) {
+              return getInvar(idx1) < getInvar(idx2);
+            });
 
-  for (unsigned int i = 0; i < numAtoms; i++) {
-    cipEntries[i].push_back(static_cast<int>(invars[i]));
-  }
-  unsigned int numRanks;
-  std::sort(sortableEntries.begin(), sortableEntries.end());
-  small_vector<std::pair<int, int>, 8> needsSorting;
-  findSegmentsToResort(sortableEntries, needsSorting, numRanks);
-  recomputeRanks(sortableEntries, ranks);
-
-#ifdef VERBOSE_CANON
-  BOOST_LOG(rdDebugLog) << "initial ranks:" << std::endl;
-  for (unsigned int i = 0; i < numAtoms; ++i) {
-    BOOST_LOG(rdDebugLog) << i << ": " << ranks[i] << std::endl;
-  }
-#endif
-  // Start each atom's rank vector with its atomic number:
-  //  Note: in general one should avoid the temptation to
-  //  use invariants here, those lead to incorrect answers
-  for (unsigned int i = 0; i < numAtoms; i++) {
-    if (seedWithInvars) {
-      cipEntries[i][0] = static_cast<int>(invars[i]);
-    } else {
-      cipEntries[i][0] = mol[i]->getAtomicNum();
-      cipEntries[i].push_back(static_cast<int>(ranks[i]));
+  // classes are identified by the position of their first atom in order,
+  // classEnds has the position after the last atom
+  std::vector<unsigned int> classEnds(numAtoms);
+  std::vector<unsigned int> classesToCheck;
+  for (unsigned int begin = 0; begin < numAtoms;) {
+    unsigned int end = begin;
+    while (end < numAtoms && getInvar(order[end]) == getInvar(order[begin])) {
+      ranks[order[end++]] = begin;
     }
+    classEnds[begin] = end;
+    if (end - begin > 1) {
+      classesToCheck.push_back(begin);
+    }
+    begin = end;
   }
 
-  // Based on above seeding, the rank will be set at index 1 or 2.
-  const int cipRankIndex = seedWithInvars ? 1 : 2;
-
-  // Loop until either:
-  //   1) all classes are uniquified
-  //   2) the number of ranks doesn't change from one iteration to
-  //      the next
-  //   3) we've gone through maxIts times
-  //      maxIts is calculated by dividing the number of atoms
-  //      by 2. That's a pessimal version of the
-  //      maximum number of steps required for two atoms to
-  //      "feel" each other (each influences one additional
-  //      neighbor shell per iteration).
-  unsigned int maxIts = numAtoms / 2 + 1;
-  unsigned int numIts = 0;
-  int lastNumRanks = -1;
-
-  PrecomputedBondFeatures bondFeatures = computeBondFeatures(mol);
-
-  while (!needsSorting.empty() && numIts < maxIts &&
-         (lastNumRanks < 0 ||
-          static_cast<unsigned int>(lastNumRanks) < numRanks)) {
-    // ----------------------------------------------------
-    //
-    // for each atom, get a sorted list of its neighbors' ranks:
-    //
-    for (unsigned int index = 0; index < numAtoms; ++index) {
-      const unsigned int indexOffset = kMaxBonds * index;
-      const int numNeighbors = bondFeatures.numNeighbors[index];
-
-      auto *sortBegin = &bondFeatures.countsAndNeighborIndices[indexOffset];
-      auto *sortEnd = sortBegin + numNeighbors + 1;
-
-      // For each of our neighbors' ranks weighted by bond type, copy it N times
-      // to our cipEntry in reverse rank order, where N is the weight.
-      if (numNeighbors > 1) {  // compare vs 1 for performance.
-        std::sort(sortBegin, sortEnd,
-                  [&ranks](const std::pair<std::uint8_t, int> &countAndIdx1,
-                           const std::pair<std::uint8_t, int> &countAndIdx2) {
-                    return ranks[countAndIdx1.second] >
-                           ranks[countAndIdx2.second];
-                  });
-      }
-      auto &cipEntry = cipEntries[index];
-      for (auto *iter = sortBegin; iter != sortEnd; ++iter) {
-        const auto &[count, idx] = *iter;
-        cipEntry.insert(cipEntry.end(), count, ranks[idx] + 1);
-      }
-      // add a zero for each coordinated H as long as we're not a query atom
-      if (!mol[index]->hasQuery()) {
-        cipEntry.insert(cipEntry.end(), mol[index]->getTotalNumHs(), 0);
-      }
-    }
-    // ----------------------------------------------------
-    //
-    // sort the new ranks and update the list of active indices:
-    //
-    lastNumRanks = numRanks;
-
-    // Loop through previously tied atom sections and re-sort.
-    for (const auto &[firstIdx, lastIdx] : needsSorting) {
-      std::sort(sortableEntries.begin() + firstIdx,
-                sortableEntries.begin() + lastIdx + 1);
-    }
-    findSegmentsToResort(sortableEntries, needsSorting, numRanks);
-    // Map out of order rankings back to the absolute rankings vector.
-    recomputeRanks(sortableEntries, ranks);
-
-    // now truncate each vector and stick the rank at the end
-    if (static_cast<unsigned int>(lastNumRanks) != numRanks) {
-      for (unsigned int i = 0; i < numAtoms; ++i) {
-        cipEntries[i].resize(cipRankIndex + 1);
-        cipEntries[i][cipRankIndex] = ranks[i];
+  if (!classesToCheck.empty()) {
+    const auto nbrs = computeCIPNeighbors(mol);
+    std::vector<unsigned int> numHs(numAtoms, 0);
+    for (const auto atom : mol.atoms()) {
+      // Hs aren't counted for query atoms
+      if (!atom->hasQuery()) {
+        numHs[atom->getIdx()] = atom->getTotalNumHs();
       }
     }
 
-    ++numIts;
-#ifdef VERBOSE_CANON
-    BOOST_LOG(rdDebugLog) << "strings and ranks:" << std::endl;
-    for (unsigned int i = 0; i < numAtoms; i++) {
-      BOOST_LOG(rdDebugLog) << i << ": " << ranks[i] << " > ";
-      debugVect(cipEntries[i]);
+    // What we compare for each atom: the ranks of its neighbors in descending
+    // order, repeated based on the bond order, and then a zero for each H.
+    // These are all stored in one vector.
+    struct Entry {
+      unsigned int atomIdx;
+      unsigned int begin;
+      unsigned int end;
+    };
+    std::vector<Entry> entries;
+    std::vector<unsigned int> values;
+    auto addEntry = [&](unsigned int atomIdx) {
+      small_vector<CIPNeighbors::Neighbor, 8> sortedNbrs(
+          nbrs.neighbors.begin() + nbrs.offsets[atomIdx],
+          nbrs.neighbors.begin() + nbrs.offsets[atomIdx + 1]);
+      for (auto &nbr : sortedNbrs) {
+        // we don't need the index any more. Reserve zero for the Hs
+        nbr.atomIdx = ranks[nbr.atomIdx] + 1;
+      }
+      std::sort(sortedNbrs.begin(), sortedNbrs.end(),
+                [](const auto &nbr1, const auto &nbr2) {
+                  return nbr1.atomIdx > nbr2.atomIdx;
+                });
+      const auto begin = static_cast<unsigned int>(values.size());
+      for (const auto &[rank, count] : sortedNbrs) {
+        values.insert(values.end(), count, rank);
+      }
+      values.insert(values.end(), numHs[atomIdx], 0);
+      entries.push_back(
+          {atomIdx, begin, static_cast<unsigned int>(values.size())});
+    };
+    auto entriesEqual = [&values](const Entry &e1, const Entry &e2) {
+      return std::equal(values.begin() + e1.begin, values.begin() + e1.end,
+                        values.begin() + e2.begin, values.begin() + e2.end);
+    };
+    auto entryLess = [&values](const Entry &e1, const Entry &e2) {
+      return std::lexicographical_compare(
+          values.begin() + e1.begin, values.begin() + e1.end,
+          values.begin() + e2.begin, values.begin() + e2.end);
+    };
+
+    // Loop until either:
+    //   1) none of the classes can be split further
+    //   2) we've gone through maxIts times
+    //      maxIts is calculated by dividing the number of atoms
+    //      by 2. That's a pessimal version of the
+    //      maximum number of steps required for two atoms to
+    //      "feel" each other (each influences one additional
+    //      neighbor shell per iteration).
+    const unsigned int maxIts = numAtoms / 2 + 1;
+    // pairs of atom index, new rank
+    std::vector<std::pair<unsigned int, unsigned int>> newRanks;
+    std::vector<char> needsCheck(numAtoms, 0);
+    for (unsigned int numIts = 0; numIts < maxIts && !classesToCheck.empty();
+         ++numIts) {
+      // The new ranks can't be used until the next iteration, otherwise the
+      // results would depend on the order in which we go through the classes
+      newRanks.clear();
+      for (const auto classBegin : classesToCheck) {
+        const auto classEnd = classEnds[classBegin];
+        entries.clear();
+        values.clear();
+        for (auto i = classBegin; i < classEnd; ++i) {
+          addEntry(order[i]);
+        }
+        if (std::all_of(entries.begin() + 1, entries.end(),
+                        [&](const Entry &entry) {
+                          return entriesEqual(entries.front(), entry);
+                        })) {
+          continue;
+        }
+        std::sort(entries.begin(), entries.end(), entryLess);
+        auto begin = classBegin;
+        for (auto i = classBegin; i < classEnd; ++i) {
+          const auto &entry = entries[i - classBegin];
+          order[i] = entry.atomIdx;
+          if (i > classBegin &&
+              !entriesEqual(entries[i - classBegin - 1], entry)) {
+            classEnds[begin] = i;
+            begin = i;
+          }
+          if (begin != classBegin) {
+            newRanks.emplace_back(entry.atomIdx, begin);
+          }
+        }
+        classEnds[begin] = classEnd;
+      }
+
+      for (const auto &[atomIdx, rank] : newRanks) {
+        ranks[atomIdx] = rank;
+      }
+      classesToCheck.clear();
+      for (const auto &[atomIdx, rank] : newRanks) {
+        for (auto i = nbrs.offsets[atomIdx]; i < nbrs.offsets[atomIdx + 1];
+             ++i) {
+          const auto nbrClass = ranks[nbrs.neighbors[i].atomIdx];
+          if (!needsCheck[nbrClass] && classEnds[nbrClass] - nbrClass > 1) {
+            needsCheck[nbrClass] = 1;
+            classesToCheck.push_back(nbrClass);
+          }
+        }
+      }
+      for (const auto classBegin : classesToCheck) {
+        needsCheck[classBegin] = 0;
+      }
     }
-#endif
+  }
+
+  // convert the class positions to consecutive ranks
+  unsigned int rank = 0;
+  for (unsigned int begin = 0; begin < numAtoms; begin = classEnds[begin]) {
+    for (auto i = begin; i < classEnds[begin]; ++i) {
+      ranks[order[i]] = rank;
+    }
+    ++rank;
   }
 }
+
 // Figure out the CIP ranks for the atoms of a molecule
 void assignAtomCIPRanks(const ROMol &mol, UINT_VECT &ranks) {
   PRECONDITION((!ranks.size() || ranks.size() >= mol.getNumAtoms()),
@@ -1323,7 +1258,7 @@ void assignAtomCIPRanks(const ROMol &mol, UINT_VECT &ranks) {
   // get the initial invariants:
   DOUBLE_VECT invars(numAtoms, 0);
   buildCIPInvariants(mol, invars);
-  iterateCIPRanks(mol, invars, ranks, false);
+  iterateCIPRanks(mol, invars, ranks);
 #else
   Canon::chiralRankMolAtoms(mol, ranks);
 #endif
@@ -2107,7 +2042,7 @@ void rerankAtoms(const ROMol &mol, UINT_VECT &ranks) {
       }
     }
   }
-  iterateCIPRanks(mol, invars, ranks, true);
+  iterateCIPRanks(mol, invars, ranks);
   // copy the ranks onto the atoms:
   for (unsigned int i = 0; i < mol.getNumAtoms(); i++) {
     mol.getAtomWithIdx(i)->setProp(common_properties::_CIPRank, ranks[i]);
