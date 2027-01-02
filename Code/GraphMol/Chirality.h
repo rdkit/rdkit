@@ -187,6 +187,9 @@ RDKIT_GRAPHMOL_EXPORT bool isAtomPotentialTetrahedralCenter(const Atom *atom);
 RDKIT_GRAPHMOL_EXPORT bool isAtomPotentialTetrahedralChalcogenCenter(
     const Atom *atom);
 RDKIT_GRAPHMOL_EXPORT bool isAtomPotentialStereoAtom(const Atom *atom);
+RDKIT_GRAPHMOL_EXPORT bool isSymmetricSpiroStereoCandidate(
+    const ROMol &mol, const Atom *atom,
+    const std::vector<unsigned int> &atomRanks);
 RDKIT_GRAPHMOL_EXPORT bool isBondPotentialStereoBond(const Bond *bond);
 RDKIT_GRAPHMOL_EXPORT StereoInfo getStereoInfo(const Bond *bond);
 RDKIT_GRAPHMOL_EXPORT StereoInfo getStereoInfo(const Atom *atom);

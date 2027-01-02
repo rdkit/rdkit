@@ -2078,6 +2078,184 @@ TEST_CASE(
   }
 }
 
+TEST_CASE("Symmetric spiro stereochemistry is preserved", "[chirality][bug]") {
+  auto useLegacy = GENERATE(false, true);
+  UseLegacyStereoPerceptionFixture reset_stereo_perception(useLegacy);
+  auto [smiles, centerIdx, expectedAt, expectedAtAt, expectedCip] = GENERATE(
+      table<std::string, unsigned int, std::string, std::string, std::string>({
+          {"FC1C[C@]12CC2F", 3, "FC1C[C@]12CC2F", "FC1C[C@@]12CC2F", "S"},
+          {"ClC1C[C@]12CC2Cl", 3, "ClC1C[C@]12CC2Cl", "ClC1C[C@@]12CC2Cl", "S"},
+          {"CC1C[C@]12CC2C", 3, "CC1C[C@]12CC2C", "CC1C[C@@]12CC2C", "S"},
+          {"CC1CC[C@]12CCC2C", 4, "CC1CC[C@]12CCC2C", "CC1CC[C@@]12CCC2C", "S"},
+          {"C1CC(=O)[C@]2(C1)CCCC2=O", 4, "O=C1CCC[C@]12CCCC2=O",
+           "O=C1CCC[C@@]12CCCC2=O", "S"},
+          {"C1C([C@]12CC2C3=CC=CC=C3)C4=CC=CC=C4", 2,
+           "c1ccc(C2C[C@@]23CC3c2ccccc2)cc1", "c1ccc(C2C[C@]23CC3c2ccccc2)cc1",
+           "R"},
+          {"C1CC2=C(C=CC=C2)[C@]12CCC1=C2C=CC=C1", 8,
+           "c1ccc2c(c1)CC[C@@]21CCc2ccccc21", "c1ccc2c(c1)CC[C@]21CCc2ccccc21",
+           "R"},
+          {"C1C[C@]2(CCC3=C2C(=CC=C3)O)C4=C1C=CC=C4O", 2,
+           "Oc1cccc2c1[C@]1(CC2)CCc2cccc(O)c21",
+           "Oc1cccc2c1[C@@]1(CC2)CCc2cccc(O)c21", "S"},
+      }));
+  CAPTURE(useLegacy, smiles);
+
+  auto atAtSmiles = smiles;
+  auto markerPos = atAtSmiles.find("[C@]");
+  REQUIRE(markerPos != std::string::npos);
+  atAtSmiles.replace(markerPos, 4, "[C@@]");
+
+  std::unique_ptr<RWMol> atMol{SmilesToMol(smiles)};
+  std::unique_ptr<RWMol> atAtMol{SmilesToMol(atAtSmiles)};
+  REQUIRE(atMol);
+  REQUIRE(atAtMol);
+  CHECK(atMol->getAtomWithIdx(centerIdx)->getChiralTag() !=
+        Atom::CHI_UNSPECIFIED);
+  CHECK(atAtMol->getAtomWithIdx(centerIdx)->getChiralTag() !=
+        Atom::CHI_UNSPECIFIED);
+  CHECK(MolToSmiles(*atMol) == expectedAt);
+  CHECK(MolToSmiles(*atAtMol) == expectedAtAt);
+
+  std::unique_ptr<RWMol> roundtrip{SmilesToMol(expectedAt)};
+  std::unique_ptr<RWMol> atAtRoundtrip{SmilesToMol(expectedAtAt)};
+  REQUIRE(roundtrip);
+  REQUIRE(atAtRoundtrip);
+  CHECK(MolToSmiles(*roundtrip) == expectedAt);
+  CHECK(MolToSmiles(*atAtRoundtrip) == expectedAtAt);
+
+  if (!useLegacy) {
+    RWMol molCopy(*atMol);
+    auto stereoInfo = Chirality::findPotentialStereo(molCopy, true, false);
+    REQUIRE(stereoInfo.size() == 1);
+    CHECK(stereoInfo[0].centeredOn == centerIdx);
+    CHECK(stereoInfo[0].specified == Chirality::StereoSpecified::Specified);
+    CHECK(stereoInfo[0].descriptor != Chirality::StereoDescriptor::None);
+
+    auto unspecifiedSmiles = smiles;
+    unspecifiedSmiles.replace(markerPos, 4, "[C]");
+    std::unique_ptr<RWMol> unspecifiedMol{SmilesToMol(unspecifiedSmiles)};
+    REQUIRE(unspecifiedMol);
+    stereoInfo = Chirality::findPotentialStereo(*unspecifiedMol, false, true);
+    auto centerInfo = std::ranges::find_if(
+        stereoInfo,
+        [centerIdx](const auto &si) { return si.centeredOn == centerIdx; });
+    REQUIRE(centerInfo != stereoInfo.end());
+    CHECK(centerInfo->specified == Chirality::StereoSpecified::Unspecified);
+    CHECK(centerInfo->descriptor == Chirality::StereoDescriptor::None);
+    CHECK(Chirality::findPotentialStereo(*unspecifiedMol, true, false).empty());
+  }
+
+  std::string cip;
+  CIPLabeler::assignCIPLabels(*atMol);
+  CHECK(atMol->getAtomWithIdx(centerIdx)->getPropIfPresent(
+      common_properties::_CIPCode, cip));
+  CHECK(cip == expectedCip);
+  CIPLabeler::assignCIPLabels(*atAtMol);
+  CHECK(atAtMol->getAtomWithIdx(centerIdx)->getPropIfPresent(
+      common_properties::_CIPCode, cip));
+  CHECK(cip == (expectedCip == "R" ? "S" : "R"));
+}
+
+TEST_CASE("Non-stereogenic spiro centers remain cleaned", "[chirality][bug]") {
+  auto useLegacy = GENERATE(false, true);
+  UseLegacyStereoPerceptionFixture reset_stereo_perception(useLegacy);
+  auto [smiles, centerIdx, expected] =
+      GENERATE(table<std::string, unsigned int, std::string>({
+          {"C1C[C@]12CC2", 2, "C1CC12CC2"},
+          {"C1CC[C@]12CCC2", 3, "C1CC2(C1)CCC2"},
+          {"C1CCC[C@]12CCCC2", 4, "C1CCC2(C1)CCCC2"},
+          {"C1C[C@]12CC2O", 2, "OC1CC12CC2"},
+          {"C1C[C@]2(C1)CCC2O", 2, "OC1CCC12CCC2"},
+          {"C1C(=O)C[C@]12CC(=O)C2", 4, "O=C1CC2(C1)CC(=O)C2"},
+      }));
+  CAPTURE(useLegacy, smiles);
+
+  std::unique_ptr<RWMol> mol{SmilesToMol(smiles)};
+  REQUIRE(mol);
+  CHECK(mol->getAtomWithIdx(centerIdx)->getChiralTag() ==
+        Atom::CHI_UNSPECIFIED);
+  CHECK(MolToSmiles(*mol) == expected);
+
+  auto stereoInfo = Chirality::findPotentialStereo(*mol, true, true);
+  CHECK(std::ranges::none_of(stereoInfo, [centerIdx](const auto &si) {
+    return si.centeredOn == centerIdx;
+  }));
+
+  if (smiles == "C1C[C@]12CC2") {
+    RDDepict::compute2DCoords(*mol, nullptr, true);
+    Chirality::wedgeMolBonds(*mol);
+    CHECK(std::ranges::none_of(mol->bonds(), [](const auto bond) {
+      return bond->getBondDir() == Bond::BEGINWEDGE ||
+             bond->getBondDir() == Bond::BEGINDASH;
+    }));
+  }
+}
+
+TEST_CASE("Symmetric spiro canonicalization and depiction",
+          "[chirality][bug]") {
+  UseLegacyStereoPerceptionFixture reset_stereo_perception(false);
+  auto [smiles, expectedAt, expectedAtAt] =
+      GENERATE(table<std::string, std::string, std::string>({
+          {"C1C[C@]2(CCC3=C2C(=CC=C3)O)C4=C1C=CC=C4O",
+           "Oc1cccc2c1[C@]1(CC2)CCc2cccc(O)c21",
+           "Oc1cccc2c1[C@@]1(CC2)CCc2cccc(O)c21"},
+          {"ClC1C[C@]12CC2Cl", "ClC1C[C@]12CC2Cl", "ClC1C[C@@]12CC2Cl"},
+      }));
+  CAPTURE(smiles);
+
+  auto referenceDirection = Bond::NONE;
+  for (bool invert : {false, true}) {
+    auto inputSmiles = smiles;
+    if (invert) {
+      inputSmiles.replace(inputSmiles.find("[C@]"), 4, "[C@@]");
+    }
+    const auto &expected = invert ? expectedAtAt : expectedAt;
+    std::unique_ptr<RWMol> mol{SmilesToMol(inputSmiles)};
+    REQUIRE(mol);
+
+    std::vector<unsigned int> newOrder(mol->getNumAtoms());
+    for (unsigned int i = 0; i < newOrder.size(); ++i) {
+      newOrder[i] = (i + 1) % newOrder.size();
+    }
+    std::unique_ptr<ROMol> renumbered{MolOps::renumberAtoms(*mol, newOrder)};
+    REQUIRE(renumbered);
+    CHECK(MolToSmiles(*renumbered) == expected);
+
+    for (unsigned int root = 0; root < mol->getNumAtoms(); ++root) {
+      SmilesWriteParams params;
+      params.canonical = false;
+      params.rootedAtAtom = static_cast<int>(root);
+      auto rootedSmiles = MolToSmiles(*mol, params);
+      std::unique_ptr<RWMol> rootedMol{SmilesToMol(rootedSmiles)};
+      REQUIRE(rootedMol);
+      CHECK(MolToSmiles(*rootedMol) == expected);
+    }
+
+    std::unique_ptr<RWMol> drawMol{SmilesToMol(expected)};
+    REQUIRE(drawMol);
+    RDDepict::compute2DCoords(*drawMol, nullptr, true);
+    Chirality::wedgeMolBonds(*drawMol);
+    std::vector<Bond::BondDir> wedgeDirections;
+    for (const auto bond : drawMol->bonds()) {
+      if (bond->getBondDir() == Bond::BEGINWEDGE ||
+          bond->getBondDir() == Bond::BEGINDASH) {
+        CHECK(bond->getBeginAtom()->getChiralTag() != Atom::CHI_UNSPECIFIED);
+        wedgeDirections.push_back(bond->getBondDir());
+      }
+    }
+    REQUIRE(wedgeDirections.size() == 1);
+    if (!invert) {
+      referenceDirection = wedgeDirections[0];
+    } else {
+      CHECK(((referenceDirection == Bond::BEGINWEDGE &&
+              wedgeDirections[0] == Bond::BEGINDASH) ||
+             (referenceDirection == Bond::BEGINDASH &&
+              wedgeDirections[0] == Bond::BEGINWEDGE)));
+    }
+  }
+}
+
 TEST_CASE(
     "Github #4279: FindPotentialStereo() doesn't find *marked* ring stereo "
     "when flagPossible=False") {
