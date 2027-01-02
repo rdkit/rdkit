@@ -326,6 +326,11 @@ class RDKIT_FINGERPRINTS_EXPORT FingerprintGenerator
   const bool df_ownsAtomInvGenerator;
   const bool df_ownsBondInvGenerator;
 
+  // calls addBit with the id of each bit the molecule sets, including repeats
+  template <typename BitAdder>
+  void generateBits(const ROMol &mol, FingerprintFuncArguments &args,
+                    const std::uint64_t fpSize, BitAdder addBit) const;
+
   std::unique_ptr<SparseIntVect<OutputType>> getFingerprintHelper(
       const ROMol &mol, FingerprintFuncArguments &args,
       const std::uint64_t fpSize = 0) const;

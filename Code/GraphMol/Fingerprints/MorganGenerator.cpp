@@ -23,6 +23,7 @@
 #include <RDGeneral/BoostEndInclude.h>
 #include <tuple>
 #include <algorithm>
+#include <bit>
 #include <memory>
 
 #include <GraphMol/Fingerprints/FingerprintUtil.h>
@@ -176,8 +177,7 @@ std::vector<std::uint32_t> *MorganBondInvGenerator::getBondInvariants(
     const ROMol &mol) const {
   std::vector<std::uint32_t> *result =
       new std::vector<std::uint32_t>(mol.getNumBonds());
-  for (unsigned int i = 0; i < mol.getNumBonds(); ++i) {
-    Bond const *bond = mol.getBondWithIdx(i);
+  for (const auto bond : mol.bonds()) {
     int32_t bondInvariant = 1;
     if (df_useBondTypes) {
       if (!df_useChirality || bond->getBondType() != Bond::DOUBLE ||
@@ -303,6 +303,56 @@ OutputType MorganAtomEnv<OutputType>::getBitId(
   return d_code;
 }  // namespace MorganFingerprint
 
+namespace {
+// A hash set of neighborhoods with open addressing. A neighborhood is a set of
+// bonds: numWords 64-bit words with one bit per bond.
+class NeighborhoodSet {
+ public:
+  // the set can hold up to maxSize neighborhoods
+  NeighborhoodSet(size_t numWords, size_t maxSize)
+      : d_numWords(numWords), d_slots(std::bit_ceil(2 * maxSize + 1)) {}
+
+  bool contains(const std::uint64_t *neighborhood) const {
+    return d_slots[findSlot(neighborhood)] != 0;
+  }
+
+  void insert(const std::uint64_t *neighborhood) {
+    auto &slot = d_slots[findSlot(neighborhood)];
+    if (!slot) {
+      d_words.insert(d_words.end(), neighborhood, neighborhood + d_numWords);
+      slot = ++d_size;
+    }
+  }
+
+ private:
+  // returns the slot of the neighborhood, or the empty one to put it in
+  size_t findSlot(const std::uint64_t *neighborhood) const {
+    std::uint64_t hash = 0;
+    for (size_t i = 0; i < d_numWords; ++i) {
+      hash = (hash ^ neighborhood[i]) * 0x9E3779B97F4A7C15;
+      hash ^= hash >> 32;
+    }
+    // more than half of the slots are empty, so this always ends
+    const size_t mask = d_slots.size() - 1;
+    size_t slot = hash & mask;
+    while (d_slots[slot] &&
+           !std::equal(neighborhood, neighborhood + d_numWords,
+                       d_words.data() + (d_slots[slot] - 1) * d_numWords)) {
+      slot = (slot + 1) & mask;
+    }
+    return slot;
+  }
+
+  size_t d_numWords;
+  std::uint32_t d_size = 0;
+  // the neighborhoods, one after another
+  std::vector<std::uint64_t> d_words;
+  // the position in d_words of the neighborhood in each slot, counted from 1,
+  // or 0 if the slot is empty
+  std::vector<std::uint32_t> d_slots;
+};
+}  // namespace
+
 template <typename OutputType>
 std::vector<AtomEnvironment<OutputType> *>
 MorganEnvGenerator<OutputType>::getEnvironments(
@@ -361,18 +411,20 @@ MorganEnvGenerator<OutputType>::getEnvironments(
 
   boost::dynamic_bitset<> chiralAtoms(nAtoms);
 
+  // the number of 64-bit words in a neighborhood, which has one bit per bond
+  const size_t numWords = (mol.getNumBonds() + 63) / 64;
   // these are the neighborhoods that have already been added
-  // to the fingerprint
-  std::unordered_set<boost::dynamic_bitset<>> neighborhoods;
-  neighborhoods.reserve(maxNumResults);
-  // these are the environments around each atom:
-  std::vector<boost::dynamic_bitset<>> atomNeighborhoods(
-      nAtoms, boost::dynamic_bitset<>(mol.getNumBonds()));
-  // holds atoms in the environment (neighborhood) for the current layer for
+  // to the fingerprint. An atom adds at most one per layer, and each of them
+  // has more bonds than the one before.
+  NeighborhoodSet neighborhoods(
+      numWords,
+      size_t(nAtoms) * std::min(morganArguments->d_radius, mol.getNumBonds()));
+  // these are the environments around each atom, one after another:
+  std::vector<std::uint64_t> atomNeighborhoods(nAtoms * numWords);
+  // holds bonds in the environment (neighborhood) for the current layer for
   // each atom, starts with the immediate neighbors of atoms and expands
   // with every iteration
-  std::vector<boost::dynamic_bitset<>> roundAtomNeighborhoods =
-      atomNeighborhoods;
+  std::vector<std::uint64_t> roundAtomNeighborhoods = atomNeighborhoods;
   boost::dynamic_bitset<> deadAtoms(nAtoms);
 
   // if df_onlyNonzeroInvariants is set order the atoms to make sure atoms
@@ -408,9 +460,13 @@ MorganEnvGenerator<OutputType>::getEnvironments(
     }
   }
 
+  // the atoms with a neighborhood in the current layer
+  std::vector<unsigned int> atomsThisRound;
+  atomsThisRound.reserve(nAtoms);
+
   // now do our subsequent rounds:
   for (unsigned int layer = 0; layer < morganArguments->d_radius; ++layer) {
-    std::vector<AccumTuple> allNeighborhoodsThisRound;
+    atomsThisRound.clear();
     for (auto atomIdx : atomOrder) {
       // skip atoms which will not generate unique environments
       // (neighborhoods) anymore
@@ -429,12 +485,17 @@ MorganEnvGenerator<OutputType>::getEnvironments(
         // haven't seen a molecule of this size.
         neighborhoodInvariants.clear();
 
+        auto *neighborhood = &roundAtomNeighborhoods[atomIdx * numWords];
         while (beg != end) {
           const Bond *bond = mol[*beg];
-          roundAtomNeighborhoods[atomIdx][bond->getIdx()] = 1;
+          neighborhood[bond->getIdx() / 64] |= std::uint64_t(1)
+                                               << (bond->getIdx() % 64);
 
           unsigned int oIdx = bond->getOtherAtomIdx(atomIdx);
-          roundAtomNeighborhoods[atomIdx] |= atomNeighborhoods[oIdx];
+          const auto *otherNeighborhood = &atomNeighborhoods[oIdx * numWords];
+          for (size_t i = 0; i < numWords; ++i) {
+            neighborhood[i] |= otherNeighborhood[i];
+          }
 
           auto bt = static_cast<int32_t>((*bondInvariants)[bond->getIdx()]);
           neighborhoodInvariants.push_back(
@@ -486,35 +547,42 @@ MorganEnvGenerator<OutputType>::getEnvironments(
         // it here
         nextLayerInvariants[atomIdx] = static_cast<OutputType>(invar);
 
-        // store the environment that generated this bit id along with the bit
-        // id and the atom id
-        allNeighborhoodsThisRound.push_back(
-            std::make_tuple(roundAtomNeighborhoods[atomIdx],
-                            static_cast<OutputType>(invar), atomIdx));
+        atomsThisRound.push_back(atomIdx);
       }
     }
 
-    std::sort(allNeighborhoodsThisRound.begin(),
-              allNeighborhoodsThisRound.end());
-    for (std::vector<AccumTuple>::const_iterator iter =
-             allNeighborhoodsThisRound.begin();
-         iter != allNeighborhoodsThisRound.end(); ++iter) {
+    // order the atoms by neighborhood, bit id, and atom id. The last word of a
+    // neighborhood is the most significant one.
+    std::sort(atomsThisRound.begin(), atomsThisRound.end(),
+              [&](unsigned int a, unsigned int b) {
+                const auto *aWords = &roundAtomNeighborhoods[a * numWords];
+                const auto *bWords = &roundAtomNeighborhoods[b * numWords];
+                for (size_t i = numWords; i-- > 0;) {
+                  if (aWords[i] != bWords[i]) {
+                    return aWords[i] < bWords[i];
+                  }
+                }
+                return std::tie(nextLayerInvariants[a], a) <
+                       std::tie(nextLayerInvariants[b], b);
+              });
+    for (auto atomIdx : atomsThisRound) {
+      const auto *neighborhood = &roundAtomNeighborhoods[atomIdx * numWords];
       // if we haven't seen this exact environment before, add it to the
       // result
       if (morganArguments->df_includeRedundantEnvironments ||
-          neighborhoods.count(std::get<0>(*iter)) == 0) {
+          !neighborhoods.contains(neighborhood)) {
         if (!morganArguments->df_onlyNonzeroInvariants ||
-            (*atomInvariants)[std::get<2>(*iter)]) {
-          if (includeAtoms[std::get<2>(*iter)]) {
+            (*atomInvariants)[atomIdx]) {
+          if (includeAtoms[atomIdx]) {
             result.push_back(new MorganAtomEnv<OutputType>(
-                std::get<1>(*iter), std::get<2>(*iter), layer + 1, &mol));
-            neighborhoods.insert(std::get<0>(*iter));
+                nextLayerInvariants[atomIdx], atomIdx, layer + 1, &mol));
+            neighborhoods.insert(neighborhood);
           }
         }
       } else {
         // we have seen this exact environment before, this atom
         // is now out of consideration:
-        deadAtoms[std::get<2>(*iter)] = 1;
+        deadAtoms[atomIdx] = 1;
       }
     }
 

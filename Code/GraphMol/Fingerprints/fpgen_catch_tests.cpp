@@ -8,6 +8,9 @@
 //  of the RDKit source tree.
 //
 
+#include <algorithm>
+#include <numeric>
+
 #include <catch2/catch_all.hpp>
 
 #include <RDGeneral/RDLog.h>
@@ -630,5 +633,175 @@ TEST_CASE("Morgan feature patterns are checked when read from JSON") {
     json.replace(arrayPos, end - arrayPos, R"("C(")");
     CHECK_THROWS_WITH(generatorFromJSON(json),
                       ContainsSubstring("could not parse pattern SMARTS C("));
+  }
+}
+
+namespace {
+using MorganEnvironments = std::vector<std::pair<unsigned int, unsigned int>>;
+
+// returns the (radius, atom) pairs that set bits, sorted
+MorganEnvironments getMorganEnvironments(const ROMol &mol,
+                                         unsigned int radius) {
+  std::unique_ptr<FingerprintGenerator<std::uint64_t>> fpgen(
+      MorganFingerprint::getMorganGenerator<std::uint64_t>(radius));
+  AdditionalOutput ao;
+  ao.allocateBitInfoMap();
+  FingerprintFuncArguments args;
+  args.additionalOutput = &ao;
+  fpgen->getSparseCountFingerprint(mol, args);
+  MorganEnvironments res;
+  for (const auto &[bitId, environments] : *ao.bitInfoMap) {
+    for (const auto &[atomIdx, layer] : environments) {
+      res.emplace_back(layer, atomIdx);
+    }
+  }
+  std::sort(res.begin(), res.end());
+  return res;
+}
+}  // namespace
+
+TEST_CASE("Morgan environments of molecules with unusual sizes") {
+  SECTION("no bonds") {
+    auto mol = "[Na+].[Cl-]"_smiles;
+    REQUIRE(mol);
+    CHECK(getMorganEnvironments(*mol, 2) == MorganEnvironments{{0, 0}, {0, 1}});
+    CHECK(getMorganEnvironments(ROMol(), 2).empty());
+  }
+  SECTION("an atom without bonds next to one with bonds") {
+    auto mol = "O.CC"_smiles;
+    REQUIRE(mol);
+    CHECK(getMorganEnvironments(*mol, 2) ==
+          MorganEnvironments{{0, 0}, {0, 1}, {0, 2}, {1, 1}});
+  }
+  SECTION("more than 8 neighbors") {
+    auto mol = "F[U](F)(F)(F)(F)(F)(F)(F)(F)F"_smiles;
+    REQUIRE(mol);
+    REQUIRE(mol->getAtomWithIdx(1)->getDegree() == 10);
+    MorganEnvironments expected;
+    for (auto layer : {0u, 1u}) {
+      for (auto i = 0u; i < mol->getNumAtoms(); ++i) {
+        expected.emplace_back(layer, i);
+      }
+    }
+    CHECK(getMorganEnvironments(*mol, 3) == expected);
+  }
+  SECTION("chains") {
+    // around 64 and 128 bonds
+    auto nAtoms = GENERATE(64u, 65u, 66u, 128u, 129u, 130u);
+    CAPTURE(nAtoms);
+    std::unique_ptr<ROMol> mol(SmilesToMol(std::string(nAtoms, 'C')));
+    REQUIRE(mol);
+    REQUIRE(mol->getNumBonds() == nAtoms - 1);
+    // An atom is out once its environment reaches the end of the chain: its
+    // neighbor further in had the same bonds one layer earlier.
+    MorganEnvironments expected;
+    for (auto i = 0u; i < nAtoms; ++i) {
+      expected.emplace_back(0, i);
+    }
+    for (auto layer = 1u; layer <= 5; ++layer) {
+      for (auto i = layer - 1; i <= nAtoms - layer; ++i) {
+        expected.emplace_back(layer, i);
+      }
+    }
+    CHECK(getMorganEnvironments(*mol, 5) == expected);
+  }
+  SECTION("macrocycles") {
+    // The environments of all atoms become equal when they cover the ring, and
+    // the one with the smallest bit id and atom index is used.
+    const unsigned int nAtoms = 130;
+    std::unique_ptr<ROMol> mol(
+        SmilesToMol("C1" + std::string(nAtoms - 2, 'C') + "C1"));
+    REQUIRE(mol);
+    REQUIRE(mol->getNumBonds() == nAtoms);
+    MorganEnvironments expected;
+    for (auto layer = 0u; layer < nAtoms / 2; ++layer) {
+      for (auto i = 0u; i < nAtoms; ++i) {
+        expected.emplace_back(layer, i);
+      }
+    }
+    expected.emplace_back(nAtoms / 2, 0);
+    CHECK(getMorganEnvironments(*mol, nAtoms) == expected);
+  }
+}
+
+TEST_CASE("Morgan environments are ordered by their bonds") {
+  const unsigned int nAtoms = 130;
+  std::unique_ptr<ROMol> mol(SmilesToMol(std::string(nAtoms, 'C')));
+  REQUIRE(mol);
+  // The atoms that are more than one bond from an end of the chain set the same
+  // bit in the first layer.
+  std::vector<std::pair<std::uint32_t, std::uint32_t>> expected;
+  for (auto i = 2u; i < nAtoms - 2; ++i) {
+    expected.emplace_back(i, 1);
+  }
+  SECTION("bonds in the order of the atoms") {}
+  SECTION("bonds in the opposite order") {
+    std::vector<unsigned int> order(nAtoms);
+    std::iota(order.rbegin(), order.rend(), 0);
+    mol.reset(MolOps::renumberAtoms(*mol, order));
+    REQUIRE(mol->getBondWithIdx(0)->getBeginAtomIdx() == nAtoms - 1);
+    std::reverse(expected.begin(), expected.end());
+  }
+  std::unique_ptr<FingerprintGenerator<std::uint64_t>> fpgen(
+      MorganFingerprint::getMorganGenerator<std::uint64_t>(1));
+  AdditionalOutput ao;
+  ao.allocateBitInfoMap();
+  FingerprintFuncArguments args;
+  args.additionalOutput = &ao;
+  fpgen->getSparseCountFingerprint(*mol, args);
+  unsigned int numFound = 0;
+  for (const auto &[bitId, environments] : *ao.bitInfoMap) {
+    if (environments.size() == expected.size() && environments[0].second == 1) {
+      CHECK(environments == expected);
+      ++numFound;
+    }
+  }
+  CHECK(numFound == 1);
+}
+
+TEST_CASE("bits match counts without count simulation") {
+  auto mol = "C[C@H](F)c1ccc(CC(=O)N2CCOCC2)cc1"_smiles;
+  REQUIRE(mol);
+  using Generator = std::unique_ptr<FingerprintGenerator<std::uint64_t>>;
+  std::vector<Generator> fpgens;
+  fpgens.emplace_back(MorganFingerprint::getMorganGenerator<std::uint64_t>(2));
+  fpgens.emplace_back(RDKitFP::getRDKitFPGenerator<std::uint64_t>());
+  fpgens.emplace_back(AtomPair::getAtomPairGenerator<std::uint64_t>());
+  fpgens.emplace_back(
+      TopologicalTorsion::getTopologicalTorsionGenerator<std::uint64_t>());
+  auto numBitsPerFeature = GENERATE(1u, 3u);
+  auto fpSize = GENERATE(64u, 2048u);
+  for (auto &fpgen : fpgens) {
+    fpgen->getOptions()->df_countSimulation = false;
+    fpgen->getOptions()->d_numBitsPerFeature = numBitsPerFeature;
+    fpgen->getOptions()->d_fpSize = fpSize;
+    CAPTURE(fpgen->infoString());
+
+    AdditionalOutput bitOutput;
+    AdditionalOutput countOutput;
+    for (auto *ao : {&bitOutput, &countOutput}) {
+      ao->allocateAtomToBits();
+      ao->allocateAtomCounts();
+      ao->allocateBitInfoMap();
+      ao->allocateBitPaths();
+    }
+    FingerprintFuncArguments args;
+    args.additionalOutput = &bitOutput;
+    auto bits = fpgen->getFingerprint(*mol, args);
+    args.additionalOutput = &countOutput;
+    auto counts = fpgen->getCountFingerprint(*mol, args);
+
+    IntVect expected;
+    for (const auto &[bitId, count] : counts->getNonzeroElements()) {
+      expected.push_back(bitId);
+    }
+    IntVect onBits;
+    bits->getOnBits(onBits);
+    CHECK(onBits == expected);
+    CHECK(bits->getNumOnBits() == expected.size());
+    CHECK(*bitOutput.atomToBits == *countOutput.atomToBits);
+    CHECK(*bitOutput.atomCounts == *countOutput.atomCounts);
+    CHECK(*bitOutput.bitInfoMap == *countOutput.bitInfoMap);
+    CHECK(*bitOutput.bitPaths == *countOutput.bitPaths);
   }
 }
