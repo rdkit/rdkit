@@ -210,7 +210,10 @@ void MultithreadedMolSupplier::startThreads() {
 }
 
 bool MultithreadedMolSupplier::atEnd() {
-  return (d_outputQueue->isEmpty() && d_outputQueue->getDone());
+  // the empty and done checks have to happen under a single lock: a writer can
+  // push its last item and set done between the two checks, which would make
+  // atEnd() report the end of the supplier with an item still in the queue
+  return d_outputQueue->isEmptyAndDone();
 }
 
 unsigned int MultithreadedMolSupplier::getLastRecordId() const {

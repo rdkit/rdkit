@@ -1,3 +1,11 @@
+# Copyright (C) 2009-2026 Greg Landrum and other RDKit contributors
+#   All rights reserved.
+#
+#  This file is part of the RDKit.
+#  The contents are covered by the terms of the BSD license
+#  which is included in the file license.txt, found at the root
+#  of the RDKit source tree.
+
 import gc
 from os import environ
 from pathlib import Path
@@ -474,6 +482,15 @@ class TestCase(unittest.TestCase):
     self.assertEqual(len(sa), 2)
     self.assertEqual(sorted(sa), [6, 9])
 
+  def testSAScore(self):
+    aspirin = Chem.MolFromSmiles('CC(=O)Oc1ccccc1C(=O)O')
+    self.assertAlmostEqual(rdMD.CalcSAScore(aspirin), 1.580040, 4)
+    # the new stereo perception finds a third, dependent, stereocenter here
+    trimethylcyclohexane = Chem.MolFromSmiles('C1CC(C)C(C)C(C)C1')
+    self.assertAlmostEqual(rdMD.CalcSAScore(trimethylcyclohexane), 3.031471, 4)
+    with self.assertRaises(ValueError):
+      rdMD.CalcSAScore(Chem.Mol())
+
   def testNumRotatableBonds(self):
     for s in [
         "C1CC1CC",
@@ -570,11 +587,13 @@ class TestCase(unittest.TestCase):
     with self.assertRaises(TypeError):
       props.ComputeProperties(None)
 
-    # failures in C++ calculators become NaN instead of raising
+    # failures in C++ calculators become NaN instead of raising, for single
+    # molecules and batches alike
     m = Chem.MolFromSmiles('CCO', sanitize=False)
     hbdProps = rdMD.Properties(['NumHeavyAtoms', 'lipinskiHBD'])
-    with self.assertRaises(RuntimeError):
-      hbdProps.ComputeProperties(m)
+    single = hbdProps.ComputeProperties(m)
+    self.assertEqual(single[0], 3)
+    self.assertTrue(np.isnan(single[1]))
     res = hbdProps.ComputeProperties([m])
     self.assertEqual(res[0, 0], 3)
     self.assertTrue(np.isnan(res[0, 1]))
@@ -964,9 +983,7 @@ class TestCase(unittest.TestCase):
         self.assertTrue(len(all_pts[i]) == 320)
         self.assertTrue(len(all_pts[i]) >= len(pts[i]))
 
-        
-
-
+  
   def testPortedDescriptors(self):
     m = Chem.MolFromSmiles('c1ccccc1C(=O)NCC[NH3+]')
     estate = rdMD.CalcEStateIndices(m)
@@ -1026,6 +1043,52 @@ class TestCase(unittest.TestCase):
                'NumRadicalElectrons', 'MaxPartialCharge', 'FpDensityMorgan',
                'FragmentDescriptors', 'QED', 'SPS'):
       self.assertTrue(getattr(rdMD, f'_Calc{nm}_version'))
+
+  def testDCLVDotDensity(self):
+      fname = Path(environ["RDBASE"]) / 'Code' / 'GraphMol' / 'Descriptors' / 'test_data' / 'ethane.sdf'
+      mol = Chem.MolFromMolFile(str(fname))
+      dclv = rdMD.DoubleCubicLatticeVolume(mol)
+      self.assertEqual(dclv.dotDensity, rdMD.DCLVDotDensity.Dots320)
+      self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 320)
+      coarse_area = dclv.GetSurfaceArea()
+      dclv.dotDensity = rdMD.DCLVDotDensity.Dots1280
+      self.assertEqual(dclv.dotDensity, rdMD.DCLVDotDensity.Dots1280)
+      self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 1280)
+      medium_area = dclv.GetSurfaceArea()
+      self.assertNotEqual(medium_area, coarse_area)
+      dclv.dotDensity = rdMD.DCLVDotDensity.Dots5120
+      self.assertEqual(dclv.dotDensity, rdMD.DCLVDotDensity.Dots5120)
+      self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 5120)
+      self.assertNotEqual(dclv.GetSurfaceArea(), coarse_area)
+      with self.assertRaises((TypeError, ValueError)):
+        dclv.dotDensity = "invalid"
+      dclv.dotDensity = rdMD.DCLVDotDensity.Dots1280
+      self.assertAlmostEqual(dclv.GetSurfaceArea(), medium_area)
+      self.assertEqual(len(dclv.GetSurfacePoints(allPoints=True)[0]), 1280)
+      dclv.dotDensity = rdMD.DCLVDotDensity.Dots320
+      self.assertAlmostEqual(dclv.GetSurfaceArea(), coarse_area)
+  
+  def testDCLVRadiiLength(self):
+    fname = str(Path(environ["RDBASE"]) / 'Code' / 'GraphMol' / 'Descriptors' / 'test_data' /
+                'ethane.sdf')
+    mol = Chem.MolFromMolFile(fname)
+    self.assertEqual(mol.GetNumAtoms(), 2)
+    expected = rdMD.DoubleCubicLatticeVolume(mol, [1.7, 1.7]).GetSurfaceArea()
+    # an empty list asks for the default radii, as leaving the argument out does
+    self.assertAlmostEqual(rdMD.DoubleCubicLatticeVolume(mol, []).GetSurfaceArea(), expected)
+    with self.assertRaisesRegex(ValueError,
+                                'radii must be empty or have at least one entry per atom'):
+      rdMD.DoubleCubicLatticeVolume(mol, [1.7])
+    # entries past the last atom are ignored
+    self.assertAlmostEqual(
+      rdMD.DoubleCubicLatticeVolume(mol, [1.7, 1.7, 10.0]).GetSurfaceArea(), expected)
+
+  def testDCLVEmptyMolecule(self):
+    mol = Chem.RWMol()
+    mol.AddConformer(Chem.Conformer(0), assignId=True)
+    with self.assertRaisesRegex(ValueError, 'Empty molecule'):
+      rdMD.DoubleCubicLatticeVolume(mol)
+
 
 if __name__ == '__main__':
   unittest.main()

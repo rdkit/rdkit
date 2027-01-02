@@ -6,6 +6,8 @@
 see your contribution acknowledged with your name, please set your name in
 GitHub)
 
+Co5mos, İlker YILMAZ
+
 ## Highlights
 
 ## Backwards incompatible changes:
@@ -19,6 +21,16 @@ GitHub)
   invalidated when the `RingInfo` is modified. `RingInfo::addRing()` now takes
   `std::span<const int>` arguments. The Python, Java, and C# APIs are unchanged.
 - `Flippers.h` has been removed from the installed headers.
+- The algorithm used to identify bridgehead atoms has changed slightly. The
+  function CalcNumBridgeheadAtoms() may now return different results for some
+  molecules. To reflect this, the version number of that descriptor has been
+  increased from 2.0 to 3.0.
+- The isotope term in the Morgan fingerprint atom invariants, and in the
+  subgraph path discriminators used by the fragment catalog, is now rounded
+  instead of truncated toward zero. Isotopes within 1 amu of an element's
+  average atomic weight (e.g. 13C, 11C, 15N, 18F) are no longer collapsed onto
+  the unlabeled atom, so Morgan fingerprint bit IDs for isotope-labeled
+  molecules may change. Unlabeled molecules are unaffected (#7195).
 
 ## Code removed in this release:
 
@@ -26,7 +38,10 @@ GitHub)
 - The C++ functions `RingUtils::makeRingNeighborMap()` and
   `RingUtils::pickFusedRings()` have been deprecated, please use
   `RingUtils::findFusedRingSystems()` instead.
-
+- The pure-Python implementation for `EnumerateStereoisomers` has been
+  deprecated in favor of the Python wrappers for the C++ `StereoisomerEnumerator`
+  class. The replacement is almost a drop-in replacement, though the random
+  seed and the default max number of isomers to return are different.
 
 # Release_2026.09.1
 (Changes relative to Release_2026.03.1)

@@ -30,6 +30,7 @@
 #include <GraphMol/Descriptors/MolDescriptors.h>
 #include <GraphMol/Descriptors/AtomFeat.h>
 #include <GraphMol/Descriptors/OxidationNumbers.h>
+#include <GraphMol/Descriptors/SAScore.h>
 #include <GraphMol/Fingerprints/AtomPairs.h>
 #include <GraphMol/Fingerprints/MorganFingerprints.h>
 #include <GraphMol/Fingerprints/MACCS.h>
@@ -1095,6 +1096,10 @@ const double *distMatData(const RDKit::ROMol &mol,
 
 }  // namespace
 
+#ifdef RDK_HAS_EIGEN3
+void wrap_normalizeddescriptors(nb::module_ &m);
+#endif
+
 NB_MODULE(rdMolDescriptors, m) {
   m.doc() = "Module containing functions to compute molecular descriptors";
 
@@ -1605,6 +1610,16 @@ assigning hybridization)DOC");
         "Returns the number of bridgehead atoms (atoms shared between rings "
         "that share at least two bonds)");
 
+  m.def("CalcSAScore",
+        static_cast<double (*)(const RDKit::ROMol &)>(
+            RDKit::Descriptors::calcSAScore),
+        "mol"_a,
+        "Returns the synthetic accessibility score of Ertl and Schuffenhauer, "
+        "from 1 (easy to make) to 10 (hard to make).\n\n"
+        "Stereocenters are counted with the new stereo perception, so results "
+        "differ from Contrib/SA_Score/sascorer.py where the two perceptions "
+        "disagree.");
+
   m.attr("_CalcNumAtomStereoCenters_version") =
       RDKit::Descriptors::NumAtomStereoCentersVersion;
   m.def("CalcNumAtomStereoCenters", RDKit::Descriptors::numAtomStereoCenters,
@@ -1638,12 +1653,41 @@ values = properties.ComputeProperties(mols, numThreads=4))DOC")
       .def("GetPropertyNames",
            &RDKit::Descriptors::Properties::getPropertyNames,
            "Return the property names computed by this instance")
+      .def("GetPropertyVersions",
+           &RDKit::Descriptors::Properties::getPropertyVersions,
+           "Return the version of each property computed by this instance, "
+           "in GetPropertyNames() order")
       .def("ComputeProperties",
            &RDKit::Descriptors::Properties::computeProperties, "mol"_a,
            "annotateMol"_a = false,
            "Return a list of computed properties, if annotateMol==True, "
            "annotate the molecule with the computed properties.")
       .def("ComputeProperties", &computePropertiesForMolsHelper, "mols"_a,
+           "numThreads"_a = 1,
+           R"DOC(Compute the properties for a sequence of molecules.
+      .def("ComputePropertiesForMols", &computePropertiesForMolsHelper, "mols"_a,
+           "numThreads"_a = 1,
+           R"DOC(Compute the properties for a sequence of molecules.
+
+  ARGUMENTS:
+    - mols: an iterable of molecules. None entries are allowed and produce
+      a row of NaNs.
+    - numThreads: the number of threads to use, only has an effect if the
+      RDKit was built with multi-thread support. If this is zero, the max
+      supported by the system will be used. If it is negative, that number
+      is subtracted from the max supported by the system.
+      Python-defined properties are always computed on the calling thread.
+
+  RETURNS:
+    a numpy array of floats with shape (len(mols), len(GetPropertyNames())).
+    Row i contains the values ComputeProperties(mols[i]) returns. Values that
+    cannot be computed are NaN; exceptions raised by Python-defined
+    properties are propagated.
+)DOC")
+      .def("ComputePropertiesForMols", &computePropertiesForMolsHelper,
+           "mols"_a, "numThreads"_a = 1,
+           R"DOC(Compute the properties for a sequence of molecules.
+      .def("ComputePropertiesForMols", &computePropertiesForMolsHelper, "mols"_a,
            "numThreads"_a = 1,
            R"DOC(Compute the properties for a sequence of molecules.
 
@@ -1705,6 +1749,13 @@ query = MakePropertyRangeQuery('exactmw', 0, 500)
 query.Match( mol ))DOC",
       nb::rv_policy::take_ownership);
 
+  using DCLVDotDensity =
+      RDKit::Descriptors::DoubleCubicLatticeVolume::DotDensity;
+  nb::enum_<DCLVDotDensity>(m, "DCLVDotDensity", "DCLV surface dot density")
+      .value("Dots320", DCLVDotDensity::Dots320)
+      .value("Dots1280", DCLVDotDensity::Dots1280)
+      .value("Dots5120", DCLVDotDensity::Dots5120);
+
   nb::class_<RDKit::Descriptors::DoubleCubicLatticeVolume>(
       m, "DoubleCubicLatticeVolume",
       "Class for the Double Cubic Lattice Volume method")
@@ -1733,6 +1784,9 @@ query.Match( mol ))DOC",
    - includeLigand: flag to include or exclude a bound ligand when input is a protein (default=True)
    - probeRadius: radius of the solvent probe (default=1.2)
    - confId: conformer ID to consider (default=-1))DOC")
+      .def_rw("dotDensity",
+              &RDKit::Descriptors::DoubleCubicLatticeVolume::dotDensity,
+              "DCLVDotDensity.Dots320 (default), Dots1280 or Dots5120.")
       .def("GetSurfaceArea",
            &RDKit::Descriptors::DoubleCubicLatticeVolume::getSurfaceArea,
            "Get the Surface Area of the Molecule or Protein")
@@ -1863,21 +1917,23 @@ query.Match( mol ))DOC",
         "Returns 2D Autocorrelation descriptors vector");
 #endif
 
-  nb::class_<RDKit::Descriptors::EStates>(m, "EStates",R"DOC(Holds the maximum and minimum EState and absolute EState indices [Hall, Mohney and Kier].)DOC")
-    .def(nb::init<>())
-    .def_ro("maxEState", &RDKit::Descriptors::EStates::maxEState,
-	    "Maximum EState index")
-    .def_ro("minEState", &RDKit::Descriptors::EStates::minEState,
-	    "Minimum EState index")
-    .def_ro("maxAbsEState", &RDKit::Descriptors::EStates::maxAbsEState,
-	    "Maximum Absolute EState index")
-    .def_ro("minAbsEState", &RDKit::Descriptors::EStates::minAbsEState,
-	    "Minimum Absolute EState index")
-    ;
-  m.def("CalcEStates", RDKit::Descriptors::calcEStates, "mol"_a,
-        "Returns the maximum and minimum EState and absolute EState indices for the molecule (Hall, Mohney and Kier, "
-        "JCICS 31, 76-81 (1991))");
-      
+  nb::class_<RDKit::Descriptors::EStates>(
+      m, "EStates",
+      R"DOC(Holds the maximum and minimum EState and absolute EState indices [Hall, Mohney and Kier].)DOC")
+      .def(nb::init<>())
+      .def_ro("maxEState", &RDKit::Descriptors::EStates::maxEState,
+              "Maximum EState index")
+      .def_ro("minEState", &RDKit::Descriptors::EStates::minEState,
+              "Minimum EState index")
+      .def_ro("maxAbsEState", &RDKit::Descriptors::EStates::maxAbsEState,
+              "Maximum Absolute EState index")
+      .def_ro("minAbsEState", &RDKit::Descriptors::EStates::minAbsEState,
+              "Minimum Absolute EState index");
+  m.def(
+      "CalcEStates", RDKit::Descriptors::calcEStates, "mol"_a,
+      "Returns the maximum and minimum EState and absolute EState indices for the molecule (Hall, Mohney and Kier, "
+      "JCICS 31, 76-81 (1991))");
+
   // descriptors ported from python
   m.def("CalcEStateIndices", RDKit::Descriptors::calcEStateIndices, "mol"_a,
         "Returns the EState indices of the atoms (Hall, Mohney and Kier, "
@@ -1965,7 +2021,7 @@ query.Match( mol ))DOC",
       "Trinajstic). dMat is as for CalcIpc");
   m.attr("_CalcAvgIpc_version") = RDKit::Descriptors::avgIpcVersion;
 #endif
-  
+
   m.def("CalcHeavyAtomMolWt", RDKit::Descriptors::calcHeavyAtomMolWt, "mol"_a,
         "Returns the average molecular weight ignoring hydrogens");
   m.attr("_CalcHeavyAtomMolWt_version") =
@@ -1979,24 +2035,28 @@ query.Match( mol ))DOC",
   m.attr("_CalcNumRadicalElectrons_version") =
       RDKit::Descriptors::NumRadicalElectronsVersion;
 
-  nb::class_<RDKit::Descriptors::PartialCharges>(m, "PartialCharges",
-						 "Computes max and min of Gasteiger partial charges and absolute partial charges")
-    .def(nb::init<>())
-    
-    .def_ro("maxPartialCharge", &RDKit::Descriptors::PartialCharges::maxPartialCharge,
-	    "Maximum partial charge")
-    .def_ro("minPartialCharge", &RDKit::Descriptors::PartialCharges::minPartialCharge,
-	    "Minimum partial charge")
-    .def_ro("maxAbsPartialCharge", &RDKit::Descriptors::PartialCharges::maxAbsPartialCharge,
-	    "Maximum Absolute partial charge")
-    .def_ro("minAbsPartialCharge", &RDKit::Descriptors::PartialCharges::minAbsPartialCharge,
-	    "Minimum Absolute partial charge")
-    ;
+  nb::class_<RDKit::Descriptors::PartialCharges>(
+      m, "PartialCharges",
+      "Computes max and min of Gasteiger partial charges and absolute partial charges")
+      .def(nb::init<>())
 
-  m.def("CalcPartialCharges", RDKit::Descriptors::calcPartialCharges,
-	"mol"_a,
-	"Returns Computes max and min of Gasteiger partial charges and absolute partial charges"
-	"molecule with no atoms return -500 for max and 500 for minimum charges");
+      .def_ro("maxPartialCharge",
+              &RDKit::Descriptors::PartialCharges::maxPartialCharge,
+              "Maximum partial charge")
+      .def_ro("minPartialCharge",
+              &RDKit::Descriptors::PartialCharges::minPartialCharge,
+              "Minimum partial charge")
+      .def_ro("maxAbsPartialCharge",
+              &RDKit::Descriptors::PartialCharges::maxAbsPartialCharge,
+              "Maximum Absolute partial charge")
+      .def_ro("minAbsPartialCharge",
+              &RDKit::Descriptors::PartialCharges::minAbsPartialCharge,
+              "Minimum Absolute partial charge");
+
+  m.def(
+      "CalcPartialCharges", RDKit::Descriptors::calcPartialCharges, "mol"_a,
+      "Returns Computes max and min of Gasteiger partial charges and absolute partial charges"
+      "molecule with no atoms return -500 for max and 500 for minimum charges");
 
   m.def("CalcMaxPartialCharge", RDKit::Descriptors::calcMaxPartialCharge,
         "mol"_a,
@@ -2125,4 +2185,8 @@ atom_propname must exist on each atom and be convertible to a float)DOC");
         " property OxidationNumber on each atom.  Use Pauling"
         " electronegativities."
         "  This is experimental code, still under development.");
+
+#ifdef RDK_HAS_EIGEN3
+  wrap_normalizeddescriptors(m);
+#endif
 }

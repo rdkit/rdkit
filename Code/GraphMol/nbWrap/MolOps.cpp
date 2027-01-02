@@ -33,6 +33,7 @@
 #include <GraphMol/FileParsers/MolFileStereochem.h>
 #include <GraphMol/ChemTransforms/ChemTransforms.h>
 #include <GraphMol/GenericGroups/GenericGroups.h>
+#include <GraphMol/Bridgeheads.h>
 #include <GraphMol/Subset.h>
 #include <RDBoost/Wrap_nb.h>
 #include <nanobind/stl/string.h>
@@ -1458,6 +1459,8 @@ struct molops_wrapper {
     - Hs that are part of the definition of double bond Stereochemistry\n\
       will not be removed\n\
     - Hs that are not connected to anything else will not be removed\n\
+    - Hs can't be removed from an RWMol with a batch edit in progress;\n\
+      a ValueError is raised if this is attempted.\n\
 \n ";
 #if defined(__GNUC__) or defined(__clang__)
 #pragma GCC diagnostic push
@@ -1527,12 +1530,14 @@ struct molops_wrapper {
             MolOps::removeHs,
         "mol"_a, "params"_a, "sanitize"_a = true,
         "Returns a copy of the molecule with Hs removed. Which Hs are "
-        "removed is controlled by the params argument",
+        "removed is controlled by the params argument. Raises a ValueError "
+        "if mol is an RWMol with a batch edit in progress.",
         nb::rv_policy::take_ownership);
     m.def("RemoveAllHs",
           (ROMol * (*)(const ROMol &, bool)) & MolOps::removeAllHs, "mol"_a,
           "sanitize"_a = true,
-          "Returns a copy of the molecule with all Hs removed.",
+          "Returns a copy of the molecule with all Hs removed. Raises a "
+          "ValueError if mol is an RWMol with a batch edit in progress.",
           nb::rv_policy::take_ownership);
     m.def("MergeQueryHs",
           (ROMol * (*)(const ROMol &, bool, bool)) & MolOps::mergeQueryHs,
@@ -3242,7 +3247,6 @@ A note on the flags controlling which atoms/bonds are modified:
             
             If there is no chiral flag set (i.e. the property is not present), the
             molecule will not be modified.)DOC");
-#if 1
 
     m.def(
         "ExpandAttachmentPoints", expandAttachmentPointsHelper, "mol"_a,
@@ -3392,7 +3396,19 @@ ARGUMENTS:\n\
           "bondIndices"_a, "options"_a = nb::none(), docString.c_str(),
           nb::rv_policy::take_ownership);
 
-#endif
+    docString = R"DOC(Bridgehead)DOC";
+    nb::class_<MolOps::Bridgehead>(m, "Bridgehead", docString.c_str())
+        .def_ro("atom1", &MolOps::Bridgehead::atom1, "first bridgehead atom")
+        .def_ro("atom2", &MolOps::Bridgehead::atom2, "second bridgehead atom")
+        .def_ro("ring1", &MolOps::Bridgehead::ring1,
+                "first ring involved in the bridgehead")
+        .def_ro("ring2", &MolOps::Bridgehead::ring2,
+                "second ring involved in the bridgehead");
+    m.def("FindBridgeheadAtoms", &MolOps::findBridgeheadAtoms, "mol"_a,
+          "onlyWithAtoms"_a = nb::list(),
+          "Find bridgehead atoms in a molecule");
+    m.def("FindBridgeheads", &MolOps::findBridgeheads, "mol"_a,
+          "onlyWithAtoms"_a = nb::list(), "Find bridgeheads in a molecule");
   }
 };
 

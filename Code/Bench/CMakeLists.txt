@@ -1,4 +1,5 @@
 add_executable(bench EXCLUDE_FROM_ALL bench_common.cpp
+  bitops.cpp
   descriptors.cpp
   fingerprint.cpp
   meta.cpp
@@ -9,12 +10,15 @@ add_executable(bench EXCLUDE_FROM_ALL bench_common.cpp
   smiles.cpp
   stereo.cpp
   substruct_match.cpp
+  electrostatic_potential.cpp
 )
 target_link_libraries(bench rdkitCatch
   CIPLabeler
+  DataStructs
   Descriptors
   Fingerprints
   SmilesParse
+  ElectrostaticPotential  ${TBB_DEP}
 )
 
 add_executable(ringinfo_memory_bench EXCLUDE_FROM_ALL

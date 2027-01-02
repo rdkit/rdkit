@@ -3726,6 +3726,21 @@ You can make this more concise using a context manager, which takes care of the 
   >>> Chem.MolToSmiles(mw)
   'C=CC.CC.O'
 
+Hs can't be removed with ``Chem.RemoveHs()`` or ``Chem.RemoveAllHs()`` while
+a batch edit is in progress; commit (or roll back) the batch edit first:
+
+.. doctest::
+
+  >>> mw = Chem.RWMol(Chem.AddHs(m))
+  >>> mw.BeginBatchEdit()
+  >>> Chem.RemoveHs(mw)
+  Traceback (most recent call last):
+    ...
+  ValueError: Hs can't be removed from a molecule with a batch edit in progress
+  >>> mw.CommitBatchEdit()
+  >>> Chem.MolToSmiles(Chem.RemoveHs(mw))
+  'C=CC=CC(C)=O'
+
 It is even easier to generate nonsense using the RWMol than it
 is with standard molecules.  If you need chemically reasonable
 results, be certain to sanitize the results.
@@ -3765,7 +3780,7 @@ cubane only contains 5 rings, even though there are
 (instead of *smallest*) set of smallest rings algorithm that returns
 symmetric results. This is the approach that we took with the RDKit
 in :py:func:`rdkit.Chem.GetSymmSSSR`; we return the set of "Relevant 
-Cycles" calculated by the RingDecomposerLib library [#RDL]_.
+Cycles" calculated using the RingDecomposerLib library [#RDL]_.
 
 Because it is sometimes useful to know the "true" SSSR rings, there
 is a :py:func:`rdkit.Chem.GetSSSR` function which returns this
@@ -4166,7 +4181,7 @@ All of the available filters can also be considered at once. Additional informat
 .. [#brenk] Brenk, R.; Schipani, A.; James, D.; Krasowski, A.; Gilbert, I. H.; Frearson, J.; Wyatt, P. G. "Lessons Learnt from Assembling Screening Libraries for Drug Discovery for Neglected Diseases." *ChemMedChem* **3**:435–444 (2008)
 .. [#jadhav] Jadhav, A.; Ferreira, R. S.; Klumpp, C.; Mott, B. T.; Austin, C. P.; Inglese, J.; Thomas, C. J.; Maloney, D. J.; Shoichet, B. K.; Simeonov, A. "Quantitative Analyses of Aggregation, Autofluorescence, and Reactivity Artifacts in a Screen for Inhibitors of a Thiol Protease." *J. Med. Chem.* **53**:37–51 (2010)
 .. [#doveston] Doveston, R. G.; Tosatti, P.; Dow, M.; Foley, D. J.; Li, H. Y.; Campbell, A. J.; House, D.; Churcher, I.; Marsden, S. P.; Nelson, A. "A Unified Lead-Oriented Synthesis of over Fifty Molecular Scaffolds." *Org. Biomol. Chem.* **13**:859–865. (2014)
-.. [#RDL] Flachsenberg, F.; Andresen, N.; Rarey, M. "RingDecomposerLib: An Open-Source Implementation of Unique Ring Families and Other Cycle Bases." *J. Chem. Inf. Model.* **57**:122-126 (2017)
+.. [#RDL] Flachsenberg, F.; Andresen, N.; Rarey, M. "RingDecomposerLib: An Open-Source Implementation of Unique Ring Families and Other Cycle Bases." *J. Chem. Inf. Model.* **57**:122-126 (2017) https://github.com/rareylab/RingDecomposerLib
 
 License
 *******

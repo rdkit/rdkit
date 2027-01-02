@@ -112,7 +112,11 @@ RDKIT_FINGERPRINTS_EXPORT extern std::vector<std::string> defaultFeatureSmarts;
 RDKIT_FINGERPRINTS_EXPORT void getConnectivityInvariants(
     const ROMol &mol, std::vector<std::uint32_t> &invars,
     bool includeRingMembership = true);
-const std::string morganConnectivityInvariantVersion = "1.0.0";
+const std::string morganConnectivityInvariantVersion = "1.1.0";
+
+//! the most patterns getFeatureInvariants() takes: one per bit of the 32-bit
+//! invariant
+constexpr unsigned int maxFeatureInvariantPatterns = 32;
 
 //! returns the feature invariants for a molecule
 /*!
@@ -120,7 +124,7 @@ const std::string morganConnectivityInvariantVersion = "1.0.0";
   \param mol:    the molecule to be considered
   \param invars : used to return the results
   \param patterns: if provided should contain the queries used to assign
-  atom-types.
+  atom-types, at most maxFeatureInvariantPatterns of them, none of them null.
                    if not provided, feature definitions adapted from reference:
                    Gobbi and Poppinger, Biotech. Bioeng. _61_ 47-54 (1998)
                    will be used for Donor, Acceptor, Aromatic, Halogen, Basic,

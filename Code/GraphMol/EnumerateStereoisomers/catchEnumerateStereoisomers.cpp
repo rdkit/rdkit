@@ -10,6 +10,7 @@
 
 #include <ranges>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include <GraphMol/CIPLabeler/CIPLabeler.h>
@@ -161,6 +162,111 @@ TEST_CASE("StereoisomerEnumerator is an input range") {
       rangeIterated, std::back_inserter(got),
       [](const auto &isomer) { return MolToSmiles(isomer); });
   CHECK(got == expected);
+}
+
+TEST_CASE("Enumerated stereo survives mol block round trips of wiggly input") {
+  // Each isomer resolves the stereo the wiggly bond marked as unknown, so the
+  // wiggly bond has to go, or writing the isomer would mark it unknown again.
+  // The input itself must be left alone.
+  auto check = [](const ROMol &mol,
+                  const std::unordered_set<std::string> &expected) {
+    const auto before = MolToMolBlock(mol);
+    StereoisomerEnumerator enumerator(mol);
+    std::unordered_set<std::string> smiles;
+    unsigned int count = 0;
+    while (auto isomer = enumerator.next()) {
+      ++count;
+      const auto smi = MolToSmiles(*isomer);
+      smiles.insert(smi);
+      // Let the writers generate coordinates for each enumerated E/Z state.
+      isomer->clearConformers();
+      for (const auto &block :
+           {MolToMolBlock(*isomer), MolToV3KMolBlock(*isomer)}) {
+        std::unique_ptr<RWMol> reread{MolBlockToMol(block)};
+        REQUIRE(reread);
+        CHECK(MolToSmiles(*reread) == smi);
+      }
+    }
+    CHECK(smiles == expected);
+    CHECK(count == 2);
+    CHECK(MolToMolBlock(mol) == before);
+  };
+  auto parse = [](const ROMol &mol) {
+    std::unique_ptr<RWMol> parsed{MolBlockToMol(MolToMolBlock(mol))};
+    REQUIRE(parsed);
+    REQUIRE(parsed->getBondWithIdx(0)->getProp<int>(
+                common_properties::_UnknownStereo) == 1);
+    return parsed;
+  };
+  const std::unordered_set<std::string> alkeneIsomers{"C/C=C/C", R"(C/C=C\C)"};
+  const std::unordered_set<std::string> centerIsomers{"C[C@](F)(Cl)Br",
+                                                      "C[C@@](F)(Cl)Br"};
+  auto alkene = "CC=CC |w:1.0|"_smiles;
+  REQUIRE(alkene);
+  auto center = "CC(F)(Cl)Br |w:1.0|"_smiles;
+  REQUIRE(center);
+
+  SECTION("double bond, from SMILES") { check(*alkene, alkeneIsomers); }
+  SECTION("double bond, from a mol block") {
+    check(*parse(*alkene), alkeneIsomers);
+  }
+  SECTION("stereocenter, from SMILES") { check(*center, centerIsomers); }
+  SECTION("stereocenter, from a mol block") {
+    check(*parse(*center), centerIsomers);
+  }
+}
+
+TEST_CASE("Enumeration removes wiggly bonds without an enumerable center") {
+  // A wiggly bond at an atom which cannot be a stereocenter marks nothing, so
+  // it is not carried over to the isomers.
+  auto check = [](const ROMol &mol) {
+    StereoisomerEnumerator enumerator(mol);
+    auto isomer = enumerator.next();
+    REQUIRE(isomer);
+    CHECK(!enumerator.next());
+    std::unique_ptr<RWMol> reread{MolBlockToMol(MolToMolBlock(*isomer))};
+    REQUIRE(reread);
+    CHECK(
+        !reread->getBondWithIdx(1)->hasProp(common_properties::_UnknownStereo));
+  };
+  auto mol = "CCO |w:1.1|"_smiles;
+  REQUIRE(mol);
+  SECTION("from SMILES") { check(*mol); }
+  SECTION("from a mol block") {
+    std::unique_ptr<RWMol> parsed{MolBlockToMol(MolToMolBlock(*mol))};
+    REQUIRE(parsed);
+    REQUIRE(parsed->getBondWithIdx(1)->getProp<int>(
+                common_properties::_UnknownStereo) == 1);
+    check(*parsed);
+  }
+}
+
+TEST_CASE("Enumeration preserves the defined neighbor of a wiggly bond") {
+  // The wiggly bond marks atom 1 as unknown and says nothing about the defined
+  // center at its other end, atom 3. With onlyUnassigned, atom 3 must keep its
+  // configuration.
+  auto check = [](const ROMol &mol) {
+    const auto tag = mol.getAtomWithIdx(3)->getChiralTag();
+    REQUIRE(tag != Atom::CHI_UNSPECIFIED);
+    StereoisomerEnumerator enumerator(mol);
+    unsigned int count = 0;
+    while (auto isomer = enumerator.next()) {
+      ++count;
+      CHECK(isomer->getAtomWithIdx(3)->getChiralTag() == tag);
+    }
+    CHECK(count == 2);
+  };
+  auto mol = "CC(F)[C@H](Cl)Br"_smiles;
+  REQUIRE(mol);
+  mol->getBondBetweenAtoms(1, 3)->setBondDir(Bond::UNKNOWN);
+  SECTION("from SMILES") { check(*mol); }
+  SECTION("from a mol block") {
+    std::unique_ptr<RWMol> parsed{MolBlockToMol(MolToMolBlock(*mol))};
+    REQUIRE(parsed);
+    REQUIRE(parsed->getBondBetweenAtoms(1, 3)->getProp<int>(
+                common_properties::_UnknownStereo) == 1);
+    check(*parsed);
+  }
 }
 
 TEST_CASE("Unique") {
@@ -376,6 +482,137 @@ TEST_CASE("EnhancedStereo") {
   }
   CHECK(got.size() == 8);
 #endif
+}
+
+TEST_CASE("onlyStereoGroups") {
+  auto base = "C[C@H](F)C[C@H](Cl)C[C@H](Br)C[C@H](I)C[CH](O)C"_smiles;
+  REQUIRE(base);
+
+  // The last chiral center in the SMILES is intentionally left unspecified.
+  // It is not included in any group, so it must not be enumerated.
+  const std::vector<unsigned int> centers{1, 4, 7, 10};
+
+  std::ranges::for_each(centers, [&](auto idx) {
+    REQUIRE(base->getAtomWithIdx(idx)->getChiralTag() != Atom::CHI_UNSPECIFIED);
+  });
+
+  unsigned int undefinedCenterIdx = 13;
+  auto undefinedCenter = base->getAtomWithIdx(undefinedCenterIdx);
+  REQUIRE(undefinedCenter->getTotalDegree() == 4);
+  REQUIRE(undefinedCenter->getChiralTag() == Atom::CHI_UNSPECIFIED);
+
+  using GroupSpec = std::pair<StereoGroupType, std::vector<unsigned int>>;
+  auto molWithGroups = [&](const std::vector<GroupSpec> &groupSpecs) {
+    auto mol = std::make_unique<RWMol>(*base);
+    std::vector<StereoGroup> groups;
+    for (const auto &[groupType, atomIndices] : groupSpecs) {
+      std::vector<Atom *> atoms;
+      for (auto atomIdx : atomIndices) {
+        atoms.push_back(mol->getAtomWithIdx(atomIdx));
+      }
+      groups.emplace_back(groupType, std::move(atoms), std::vector<Bond *>{});
+    }
+    mol->setStereoGroups(std::move(groups));
+    return mol;
+  };
+
+  auto enumerateCXSmiles = [](const ROMol &mol) {
+    StereoEnumerationOptions options;
+    options.onlyStereoGroups = true;
+    StereoisomerEnumerator enumerator(mol, options);
+
+    // Do not canonicalize the SMILES to preserve the atom ordering
+    // from the input and make it easier to compare enumerated parities.
+    SmilesWriteParams params;
+    params.canonical = false;
+    params.rootedAtAtom = 0;
+    std::vector<std::string> results;
+    while (auto isomer = enumerator.next()) {
+      results.push_back(MolToCXSmiles(*isomer, params));
+    }
+    return results;
+  };
+
+  const std::vector<unsigned int> firstTwoTetrahedrals{centers[0], centers[1]};
+
+  SECTION("ABS groups are preserved when there is nothing to enumerate") {
+    auto mol = molWithGroups(
+        {{StereoGroupType::STEREO_ABSOLUTE, firstTwoTetrahedrals}});
+    const std::unordered_set<std::string> expected{
+        // In this case, nothing is enumerated, because the group is absolute.
+        // No flippers are detected, so we just return the original molecule
+        // (including the ABS stereo group).
+        "C[C@H](F)C[C@H](Cl)C[C@H](Br)C[C@H](I)CC(O)C |a:1,4|"};
+    const auto gotVec = enumerateCXSmiles(*mol);
+    const std::unordered_set<std::string> got(gotVec.begin(), gotVec.end());
+    CHECK(gotVec.size() == 1);
+    CHECK(got.size() == 1);
+    CHECK(got == expected);
+  }
+
+  SECTION("AND and OR groups can each be flipped as a whole") {
+    const std::unordered_set<std::string> expected{
+        "C[C@H](F)C[C@H](Cl)C[C@H](Br)C[C@H](I)CC(O)C",
+        "C[C@@H](F)C[C@@H](Cl)C[C@H](Br)C[C@H](I)CC(O)C"};
+    for (auto groupType :
+         {StereoGroupType::STEREO_AND, StereoGroupType::STEREO_OR}) {
+      CAPTURE(groupType);
+      auto mol = molWithGroups({{groupType, firstTwoTetrahedrals}});
+      const auto gotVec = enumerateCXSmiles(*mol);
+      const std::unordered_set<std::string> got(gotVec.begin(), gotVec.end());
+      CHECK(gotVec.size() == 2);
+      CHECK(got.size() == 2);
+      CHECK(got == expected);
+    }
+  }
+
+  const std::vector<unsigned int> lastAndUndefinedTetrahedrals{
+      centers[3], undefinedCenterIdx};
+
+  SECTION("undefined centers are not enumerated in absolute groups") {
+    auto mol = molWithGroups(
+        {{StereoGroupType::STEREO_ABSOLUTE, lastAndUndefinedTetrahedrals}});
+    const std::unordered_set<std::string> expected{
+        "C[C@H](F)C[C@H](Cl)C[C@H](Br)C[C@H](I)CC(O)C |a:10|"};
+    const auto gotVec = enumerateCXSmiles(*mol);
+    const std::unordered_set<std::string> got(gotVec.begin(), gotVec.end());
+    CHECK(gotVec.size() == 1);
+    CHECK(got.size() == 1);
+    CHECK(got == expected);
+  }
+
+  SECTION("undefined centers are not enumerated in AND and OR groups") {
+    const std::unordered_set<std::string> expected{
+        "C[C@H](F)C[C@H](Cl)C[C@H](Br)C[C@H](I)CC(O)C",
+        "C[C@H](F)C[C@H](Cl)C[C@H](Br)C[C@@H](I)CC(O)C"};
+    for (auto groupType :
+         {StereoGroupType::STEREO_AND, StereoGroupType::STEREO_OR}) {
+      CAPTURE(groupType);
+      auto mol = molWithGroups({{groupType, lastAndUndefinedTetrahedrals}});
+      const auto gotVec = enumerateCXSmiles(*mol);
+      const std::unordered_set<std::string> got(gotVec.begin(), gotVec.end());
+      CHECK(gotVec.size() == 2);
+      CHECK(got.size() == 2);
+      CHECK(got == expected);
+    }
+  }
+
+  SECTION("Multiple group types and an ungrouped center") {
+    auto mol = molWithGroups(
+        {{StereoGroupType::STEREO_ABSOLUTE, {centers[0]}},
+         {StereoGroupType::STEREO_AND, {centers[1], centers[2]}},
+         {StereoGroupType::STEREO_OR, lastAndUndefinedTetrahedrals}});
+    const std::unordered_set<std::string> expected{
+        "C[C@H](F)C[C@H](Cl)C[C@H](Br)C[C@H](I)CC(O)C",
+        "C[C@H](F)C[C@@H](Cl)C[C@@H](Br)C[C@H](I)CC(O)C",
+        "C[C@H](F)C[C@H](Cl)C[C@H](Br)C[C@@H](I)CC(O)C",
+        "C[C@H](F)C[C@@H](Cl)C[C@@H](Br)C[C@@H](I)CC(O)C"};
+    const auto gotVec = enumerateCXSmiles(*mol);
+    const std::unordered_set<std::string> got(gotVec.begin(), gotVec.end());
+    CHECK(gotVec.size() == 4);
+    CHECK(got.size() == 4);
+    CHECK(got == expected);
+  }
 }
 
 TEST_CASE("Issue 2890") {
@@ -815,4 +1052,60 @@ TEST_CASE("Ring system patterns") {
   }
 
   REQUIRE(patterns.size() == 10);
+}
+
+TEST_CASE(
+    "GitHub Issue #9964: StereoisomerEnumerator may return mols with incorrect wedge/dash bonds") {
+  auto m = R"CTAB(
+     RDKit          2D
+
+  0  0  0  0  0  0  0  0  0  0999 V3000
+M  V30 BEGIN CTAB
+M  V30 COUNTS 6 5 0 0 0
+M  V30 BEGIN ATOM
+M  V30 1 C 0.000000 0.000000 0.000000 0
+M  V30 2 C 1.299038 0.750000 0.000000 0
+M  V30 3 N 1.299038 2.250000 0.000000 0
+M  V30 4 C 2.598076 -0.000000 0.000000 0
+M  V30 5 C 3.897114 0.750000 0.000000 0
+M  V30 6 O 2.598076 -1.500000 0.000000 0
+M  V30 END ATOM
+M  V30 BEGIN BOND
+M  V30 1 1 2 1 CFG=1
+M  V30 2 1 2 3
+M  V30 3 1 2 4
+M  V30 4 1 4 5 CFG=1
+M  V30 5 1 4 6
+M  V30 END BOND
+M  V30 END CTAB
+M  END
+    )CTAB"_ctab;
+  REQUIRE(m);
+
+  // Input has no wedges, but has mol bond cfg properties
+  for (auto idx : {0, 3}) {
+    CAPTURE(idx);
+    auto b = m->getBondWithIdx(idx);
+    REQUIRE(b->getBondDir() == Bond::NONE);
+    REQUIRE(b->hasProp(common_properties::_MolFileBondCfg));
+    REQUIRE(b->getBeginAtom()->getChiralTag() == Atom::CHI_TETRAHEDRAL_CW);
+  }
+
+  unsigned int isomersSeen = 0;
+  std::unordered_set<std::string> smiles;
+  StereoEnumerationOptions opts;
+  opts.onlyUnassigned = false;
+  for (auto isomer : StereoisomerEnumerator(*m, opts)) {
+    ++isomersSeen;
+
+    // Roundtrip through MolBlock: exporting to mol block will
+    // honor the wedge/dash bond directions
+    auto m2 = v2::FileParsers::MolFromMolBlock(MolToMolBlock(isomer));
+    smiles.insert(MolToSmiles(*m2));
+  }
+  REQUIRE(isomersSeen == 4);
+
+  // Check that the isomers are still different after roundtripping
+  // through MolBlock
+  REQUIRE(smiles.size() == 4);
 }

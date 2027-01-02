@@ -19,6 +19,7 @@
 #include <GraphMol/Chirality.h>
 #include <GraphMol/CIPLabeler/CIPLabeler.h>
 #include <algorithm>
+#include <cmath>
 #include <RDGeneral/BoostStartInclude.h>
 #include <boost/flyweight.hpp>
 #include <boost/flyweight/key_value.hpp>
@@ -29,6 +30,7 @@
 #include <DataStructs/ExplicitBitVect.h>
 #include <DataStructs/BitOps.h>
 #include <GraphMol/Subgraphs/SubgraphUtils.h>
+#include <RDGeneral/Exceptions.h>
 #include <RDGeneral/Invariant.h>
 #include <RDGeneral/BoostStartInclude.h>
 #include <boost/random.hpp>
@@ -210,6 +212,17 @@ void getFeatureInvariants(const ROMol &mol, std::vector<uint32_t> &invars,
                           const std::vector<const ROMol *> *patterns) {
   unsigned int nAtoms = mol.getNumAtoms();
   PRECONDITION(invars.size() >= nAtoms, "vector too small");
+  if (patterns) {
+    if (patterns->size() > maxFeatureInvariantPatterns) {
+      throw ValueErrorException("getFeatureInvariants() takes at most " +
+                                std::to_string(maxFeatureInvariantPatterns) +
+                                " patterns");
+    }
+    if (std::find(patterns->begin(), patterns->end(), nullptr) !=
+        patterns->end()) {
+      throw ValueErrorException("getFeatureInvariants() got a null pattern");
+    }
+  }
 
   auto useLocalPatterns = patterns == nullptr;
   std::vector<const ROMol *> featureMatchers;
@@ -224,7 +237,7 @@ void getFeatureInvariants(const ROMol &mol, std::vector<uint32_t> &invars,
   std::fill(invars.begin(), invars.end(), 0);
   auto &queries = (useLocalPatterns ? featureMatchers : *patterns);
   for (unsigned int i = 0; i < queries.size(); ++i) {
-    unsigned int mask = 1 << i;
+    std::uint32_t mask = 1u << i;
     std::vector<MatchVectType> matchVect;
     // to maintain thread safety, we have to copy the pattern
     // molecules:
@@ -249,9 +262,9 @@ void getConnectivityInvariants(const ROMol &mol, std::vector<uint32_t> &invars,
     components.push_back(atom->getTotalDegree());
     components.push_back(atom->getTotalNumHs(true));
     components.push_back(atom->getFormalCharge());
-    int deltaMass = static_cast<int>(
+    int deltaMass = static_cast<int>(std::lround(
         atom->getMass() -
-        PeriodicTable::getTable()->getAtomicWeight(atom->getAtomicNum()));
+        PeriodicTable::getTable()->getAtomicWeight(atom->getAtomicNum())));
     components.push_back(deltaMass);
 
     if (includeRingMembership &&
