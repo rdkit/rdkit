@@ -13,16 +13,25 @@
 #include <cstring>
 #include <cstdlib>
 #include <cstdio>
+#include <algorithm>
 #include <deque>
+#include <iterator>
+#include <map>
+#include <memory>
 
 // #define VERBOSE_HASH 1
 
 #include <string>
+#include <tuple>
 #include <GraphMol/RDKitBase.h>
+#include <GraphMol/Chirality.h>
 #include <GraphMol/RDKitQueries.h>
+#include <GraphMol/new_canon.h>
+#include <GraphMol/Subset.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/Substruct/SubstructMatch.h>
+#include <RDGeneral/utils.h>
 
 #include "nmmolhash.h"
 #include "mf.h"
@@ -113,6 +122,91 @@ RDKit::Bond *NMRDKitMolNewBond(RDKit::RWMol *mol, RDKit::Atom *src,
   return result;
 }
 
+// The chiral tag of an atom (and, for non-tetrahedral stereo, its chiral
+// permutation) is defined relative to the order of its bonds, with implicit
+// Hs coming last. When the bonds `bnds` are about to be removed from `atom`
+// and replaced either by implicit Hs or by new bonds (which are appended to
+// the end of the atom's bond list), this updates the stereo of `atom` so that
+// it still describes the same configuration once `bnds` have been moved, in
+// the given order, from their current positions to the end of the list.
+// All bonds which are removed from an atom before the bond list is next
+// modified must be passed in a single call.
+// For tetrahedral stereo this is the same check that molRemoveH() (in
+// AddHs.cpp) does.
+void NMRDKitFixChiralityForBondsMovedToEnd(
+    RDKit::Atom *atom, const std::vector<const RDKit::Bond *> &bnds) {
+  PRECONDITION(atom, "bad atom");
+  bool tetrahedral = atom->getChiralTag() == RDKit::Atom::CHI_TETRAHEDRAL_CW ||
+                     atom->getChiralTag() == RDKit::Atom::CHI_TETRAHEDRAL_CCW;
+  bool nonTetrahedral = RDKit::Chirality::hasNonTetrahedralStereo(atom);
+  if ((!tetrahedral && !nonTetrahedral) || bnds.empty()) {
+    return;
+  }
+  auto isMoved = [&bnds](const RDKit::Bond *bnd) {
+    return std::any_of(bnds.begin(), bnds.end(), [bnd](const auto b) {
+      return b->getIdx() == bnd->getIdx();
+    });
+  };
+  RDKit::INT_LIST currentOrder;
+  RDKit::INT_LIST newOrder;
+  for (const auto nbnd : atom->getOwningMol().atomBonds(atom)) {
+    currentOrder.push_back(nbnd->getIdx());
+    if (!isMoved(nbnd)) {
+      newOrder.push_back(nbnd->getIdx());
+    }
+  }
+  for (const auto bnd : bnds) {
+    PRECONDITION(bnd, "bad bond");
+    newOrder.push_back(bnd->getIdx());
+  }
+  CHECK_INVARIANT(newOrder.size() == currentOrder.size(),
+                  "bonds to move must be unique bonds of the atom");
+  if (tetrahedral) {
+    if (RDKit::countSwapsToInterconvert(newOrder, currentOrder) % 2) {
+      atom->invertChirality();
+    }
+  } else {
+    unsigned int perm = RDKit::Chirality::getChiralPermutation(atom, newOrder);
+    if (perm) {
+      atom->setProp(RDKit::common_properties::_chiralPermutation, perm);
+    }
+  }
+}
+
+void NMRDKitFixChiralityForBondMovedToEnd(RDKit::Atom *atom,
+                                          const RDKit::Bond *bnd) {
+  PRECONDITION(bnd, "bad bond");
+  NMRDKitFixChiralityForBondsMovedToEnd(atom, {bnd});
+}
+
+// Returns the chiral permutation which describes the configuration obtained by
+// exchanging the ligands in positions i and j of a non-tetrahedral center
+// with chiral tag `tag` and permutation `perm`. Positions are in storage
+// order, with the implicit/missing neighbors last. A small star-shaped
+// molecule is used so that the implicit neighbors can also be addressed.
+unsigned int NMRDKitSwapChiralPositions(RDKit::Atom::ChiralType tag,
+                                        unsigned int perm, unsigned int i,
+                                        unsigned int j) {
+  unsigned int nslots = RDKit::Chirality::getMaxNbors(tag);
+  PRECONDITION(i < nslots && j < nslots, "bad position");
+  RDKit::RWMol star;
+  auto *cen = new RDKit::Atom(0);
+  cen->setChiralTag(tag);
+  cen->setProp(RDKit::common_properties::_chiralPermutation, perm);
+  bool updateLabel = false;
+  bool takeOwnership = true;
+  star.addAtom(cen, updateLabel, takeOwnership);
+  RDKit::INT_LIST probe;
+  for (unsigned int k = 0; k < nslots; ++k) {
+    star.addAtom(new RDKit::Atom(0), updateLabel, takeOwnership);
+    probe.push_back(star.addBond(0u, k + 1, RDKit::Bond::SINGLE) - 1);
+  }
+  auto pi = std::next(probe.begin(), i);
+  auto pj = std::next(probe.begin(), j);
+  std::iter_swap(pi, pj);
+  return RDKit::Chirality::getChiralPermutation(star.getAtomWithIdx(0), probe);
+}
+
 void NMRDKitSanitizeHydrogens(RDKit::RWMol *mol) {
   PRECONDITION(mol, "bad molecule");
   // Move all of the implicit Hs into one box
@@ -125,6 +219,37 @@ void NMRDKitSanitizeHydrogens(RDKit::RWMol *mol) {
     aptr->updatePropertyCache(
         strict);  // or else the valence is reported incorrectly
   }
+}
+
+// Cleans up the stereo of a molecule whose atoms or bonds have been modified:
+// the valences are updated first and the ring info is made available, then
+// chiral tags are removed from atoms which can no longer be stereocenters.
+// assignStereochemistry() may otherwise keep tetrahedral tags (e.g. as ring
+// stereo) and never removes non-tetrahedral ones, but the SMILES writer would
+// then output them in a way that depends on the input atom order (e.g. for
+// the dummy atoms created by AnonymousGraph).
+void NMRDKitUpdateStereo(RDKit::RWMol *mol) {
+  PRECONDITION(mol, "bad molecule");
+  mol->updatePropertyCache(false);
+  if (!mol->getRingInfo()->isFindFastOrBetter()) {
+    RDKit::MolOps::fastFindRings(*mol);
+  }
+  for (auto aptr : mol->atoms()) {
+    if (aptr->getChiralTag() == RDKit::Atom::CHI_TETRAHEDRAL_CW ||
+        aptr->getChiralTag() == RDKit::Atom::CHI_TETRAHEDRAL_CCW) {
+      if (!RDKit::Chirality::detail::isAtomPotentialTetrahedralCenter(aptr)) {
+        aptr->setChiralTag(RDKit::Atom::CHI_UNSPECIFIED);
+      }
+    } else if (RDKit::Chirality::hasNonTetrahedralStereo(aptr) &&
+               !RDKit::Chirality::detail::isAtomPotentialNontetrahedralCenter(
+                   aptr)) {
+      aptr->setChiralTag(RDKit::Atom::CHI_UNSPECIFIED);
+      aptr->clearProp(RDKit::common_properties::_chiralPermutation);
+    }
+  }
+  bool cleanIt = true;
+  bool force = true;
+  RDKit::MolOps::assignStereochemistry(*mol, cleanIt, force);
 }
 
 }  // namespace
@@ -306,6 +431,222 @@ std::string convertToSmilesWithCXFlags(
   return SmilesWrite::detail::MolToSmiles(mol, ps, doingCXSmiles,
                                           !skipStereoGroups);
 }
+
+// Exchanging two equivalent ligands of a non-tetrahedral center gives the
+// same stereoisomer, but a different chiral permutation. The SMILES writer
+// does not account for this, so which of the equivalent permutations it
+// writes depends on the input atom order (e.g. [*][Pt@SP1]([*])([F])[Cl] vs
+// [*][Pt@SP3]([*])([F])[Cl]). For each such center, this tries every
+// equivalent permutation and keeps the one which gives the smallest SMILES
+// for the center's fragment.
+// Only two kinds of ligands are considered to be exchangeable: implicit or
+// missing neighbors, and terminal dummy atoms (such as the ones added by
+// RegioisomerHash) which are equivalent and attached by the same type of bond.
+// Other symmetry-equivalent neighbors are never exchanged: for these the
+// exchange can change the configuration (e.g. swapping the ends of two
+// chelate rings converts trans- into cis-[Pt@SP1]12(CCC1)CCC2).
+void NMRDKitCanonicalizeNonTetrahedralStereo(RDKit::RWMol &mol,
+                                             bool doingCXSmiles,
+                                             unsigned cxFlagsToSkip) {
+  std::vector<RDKit::Atom *> centers;
+  for (auto atom : mol.atoms()) {
+    unsigned int perm = 0;
+    if (RDKit::Chirality::hasNonTetrahedralStereo(atom) &&
+        atom->getPropIfPresent(RDKit::common_properties::_chiralPermutation,
+                               perm) &&
+        perm > 0 &&
+        atom->getDegree() <=
+            RDKit::Chirality::getMaxNbors(atom->getChiralTag())) {
+      centers.push_back(atom);
+    }
+  }
+  if (centers.empty()) {
+    return;
+  }
+  std::vector<unsigned int> ranks;
+  bool breakTies = false;
+  RDKit::Canon::rankMolAtoms(mol, ranks, breakTies);
+
+  // the candidate permutations are compared using the SMILES of the center's
+  // fragment only, so that the cost does not grow with the number of
+  // fragments in the molecule.
+  std::vector<int> fragMapping;
+  RDKit::MolOps::getMolFrags(mol, fragMapping);
+  struct Fragment {
+    std::unique_ptr<RDKit::RWMol> mol;
+    RDKit::SubsetInfo info;
+  };
+  std::map<int, Fragment> fragments;
+
+  for (auto atom : centers) {
+    auto tag = atom->getChiralTag();
+    unsigned int nslots = RDKit::Chirality::getMaxNbors(tag);
+    // positions holding exchangeable ligands have the same key; the implicit
+    // or missing neighbors at the end are all equivalent to each other.
+    // Ligands which may not be exchanged get a key unique to their position.
+    using CXKey = std::vector<std::pair<std::string, std::string>>;
+    using LigandKey =
+        std::tuple<int, int, int, int, int, int, int, int, CXKey>;
+    std::vector<LigandKey> keys;
+    for (const auto bnd : mol.atomBonds(atom)) {
+      const auto nbr = bnd->getOtherAtom(atom);
+      if (nbr->getAtomicNum() == 0 && nbr->getDegree() == 1) {
+        const auto btype = bnd->getBondType();
+        int dativeDir = 0;
+        if (btype == RDKit::Bond::DATIVE || btype == RDKit::Bond::DATIVEONE ||
+            btype == RDKit::Bond::DATIVEL || btype == RDKit::Bond::DATIVER) {
+          dativeDir = bnd->getBeginAtomIdx() == atom->getIdx() ? 1 : -1;
+        }
+        CXKey cxKey;
+        if (doingCXSmiles) {
+          if (!(cxFlagsToSkip & RDKit::SmilesWrite::CX_ATOM_LABELS)) {
+            std::string lbl;
+            int attachVal = 0;
+            if (nbr->getPropIfPresent(
+                    RDKit::common_properties::_QueryAtomGenericLabel, lbl)) {
+              cxKey.emplace_back("Q", std::move(lbl));
+            } else if (nbr->getPropIfPresent(
+                           RDKit::common_properties::dummyLabel, lbl) &&
+                       (lbl == "Pol" || lbl == "Mod")) {
+              cxKey.emplace_back("D", std::move(lbl));
+            } else if (nbr->getPropIfPresent(
+                           RDKit::common_properties::_fromAttachPoint,
+                           attachVal) &&
+                       (attachVal == 1 || attachVal == 2)) {
+              cxKey.emplace_back("A", std::to_string(attachVal));
+            } else if (nbr->getPropIfPresent(
+                           RDKit::common_properties::atomLabel, lbl)) {
+              cxKey.emplace_back("L", std::move(lbl));
+            }
+          }
+          if (!(cxFlagsToSkip & RDKit::SmilesWrite::CX_MOLFILE_VALUES)) {
+            std::string val;
+            if (nbr->getPropIfPresent(RDKit::common_properties::molFileValue,
+                                      val)) {
+              cxKey.emplace_back("V", std::move(val));
+            }
+          }
+          if (!(cxFlagsToSkip & RDKit::SmilesWrite::CX_ATOM_PROPS)) {
+            const bool isAttachmentPoint =
+                nbr->hasProp(RDKit::common_properties::_fromAttachPoint);
+            auto props = nbr->getPropList(false, false);
+            std::sort(props.begin(), props.end());
+            for (const auto &pn : props) {
+              if (pn == RDKit::common_properties::atomLabel ||
+                  pn == RDKit::common_properties::molFileValue ||
+                  pn == RDKit::common_properties::molParity ||
+                  pn == RDKit::common_properties::molAtomMapNumber ||
+                  pn == RDKit::common_properties::molStereoCare ||
+                  pn == RDKit::common_properties::molRxnExactChange ||
+                  pn == RDKit::common_properties::molInversionFlag) {
+                continue;
+              }
+              std::string pval;
+              if (nbr->getPropIfPresent(pn, pval)) {
+                if (pn == RDKit::common_properties::dummyLabel &&
+                    (isAttachmentPoint || pval == "*" || pval == "Pol" ||
+                     pval == "Mod")) {
+                  continue;
+                }
+                cxKey.emplace_back("P:" + pn, std::move(pval));
+              }
+            }
+          }
+        }
+        keys.emplace_back(static_cast<int>(ranks[nbr->getIdx()]),
+                          static_cast<int>(btype), dativeDir,
+                          static_cast<int>(nbr->getIsotope()),
+                          nbr->getFormalCharge(),
+                          static_cast<int>(nbr->getTotalNumHs()),
+                          static_cast<int>(nbr->getNumRadicalElectrons()),
+                          nbr->getAtomMapNum(), std::move(cxKey));
+      } else {
+        keys.emplace_back(-2 - static_cast<int>(keys.size()), -1, 0, -1, -1,
+                          -1, -1, -1, CXKey());
+      }
+    }
+    keys.resize(nslots,
+                LigandKey(-1, -1, 0, -1, -1, -1, -1, -1, CXKey()));
+    std::vector<std::pair<unsigned int, unsigned int>> swaps;
+    for (unsigned int i = 0; i < nslots; ++i) {
+      for (unsigned int j = i + 1; j < nslots; ++j) {
+        if (keys[i] == keys[j]) {
+          swaps.emplace_back(i, j);
+        }
+      }
+    }
+    if (swaps.empty()) {
+      continue;
+    }
+    // all of the permutations reachable by exchanging equivalent ligands:
+    std::vector<unsigned int> equivPerms{atom->getProp<unsigned int>(
+        RDKit::common_properties::_chiralPermutation)};
+    for (size_t k = 0; k < equivPerms.size(); ++k) {
+      for (const auto &[i, j] : swaps) {
+        auto perm = NMRDKitSwapChiralPositions(tag, equivPerms[k], i, j);
+        if (perm && std::find(equivPerms.begin(), equivPerms.end(), perm) ==
+                        equivPerms.end()) {
+          equivPerms.push_back(perm);
+        }
+      }
+    }
+    if (equivPerms.size() < 2) {
+      continue;
+    }
+
+    auto fragIdx = fragMapping[atom->getIdx()];
+    auto &frag = fragments[fragIdx];
+    if (!frag.mol) {
+      std::vector<unsigned int> fragAtoms;
+      for (unsigned int idx = 0; idx < mol.getNumAtoms(); ++idx) {
+        if (fragMapping[idx] == fragIdx) {
+          fragAtoms.push_back(idx);
+        }
+      }
+      RDKit::SubsetOptions opts;
+      opts.sanitize = false;
+      opts.clearComputedProps = false;
+      opts.copyCoordinates = false;
+      opts.method = RDKit::SubsetMethod::BONDS_BETWEEN_ATOMS;
+      frag.mol = RDKit::copyMolSubset(mol, fragAtoms, frag.info, opts);
+    }
+    auto *fragAtom =
+        frag.mol->getAtomWithIdx(frag.info.atomMapping.at(atom->getIdx()));
+    // the permutations are relative to the order of the bonds, which is
+    // preserved when the fragment is copied:
+    bool sameOrder = fragAtom->getDegree() == atom->getDegree();
+    if (sameOrder) {
+      auto fragBonds = frag.mol->atomBonds(fragAtom);
+      auto fbit = fragBonds.begin();
+      for (const auto bnd : mol.atomBonds(atom)) {
+        if (frag.info.bondMapping.at(bnd->getIdx()) != (*fbit)->getIdx()) {
+          sameOrder = false;
+          break;
+        }
+        ++fbit;
+      }
+    }
+    RDKit::RWMol &evalMol = sameOrder ? *frag.mol : mol;
+    RDKit::Atom *evalAtom = sameOrder ? fragAtom : atom;
+
+    std::string bestSmiles;
+    unsigned int bestPerm = 0;
+    for (auto perm : equivPerms) {
+      evalAtom->setProp(RDKit::common_properties::_chiralPermutation, perm);
+      auto smiles =
+          convertToSmilesWithCXFlags(evalMol, doingCXSmiles, cxFlagsToSkip);
+      if (!bestPerm || smiles < bestSmiles) {
+        bestSmiles = std::move(smiles);
+        bestPerm = perm;
+      }
+    }
+    atom->setProp(RDKit::common_properties::_chiralPermutation, bestPerm);
+    if (sameOrder) {
+      fragAtom->setProp(RDKit::common_properties::_chiralPermutation,
+                        bestPerm);
+    }
+  }
+}
 }  // namespace
 
 std::string AnonymousGraph(RWMol *mol, bool elem, bool useCXSmiles,
@@ -334,9 +675,7 @@ std::string AnonymousGraph(RWMol *mol, bool elem, bool useCXSmiles,
 
   // we may have just destroyed some stereocenters/bonds
   // clean that up:
-  bool cleanIt = true;
-  bool force = true;
-  MolOps::assignStereochemistry(*mol, cleanIt, force);
+  NMRDKitUpdateStereo(mol);
 
   result = convertToSmilesWithCXFlags(*mol, useCXSmiles, cxFlagsToSkip);
 
@@ -368,9 +707,7 @@ std::string MesomerHash(RWMol *mol, bool netq, bool useCXSmiles,
 
   // we may have just destroyed some stereocenters/bonds
   // clean that up:
-  bool cleanIt = true;
-  bool force = true;
-  MolOps::assignStereochemistry(*mol, cleanIt, force);
+  NMRDKitUpdateStereo(mol);
 
   result = convertToSmilesWithCXFlags(*mol, useCXSmiles, cxFlagsToSkip);
   if (netq) {
@@ -980,9 +1317,7 @@ std::string TautomerHashv2(RWMol *mol, bool proto, bool useCXSmiles,
     MolOps::assignRadicals(*mol);
     // we may have just destroyed some stereocenters/bonds
     // clean that up:
-    bool cleanIt = true;
-    bool force = true;
-    MolOps::assignStereochemistry(*mol, cleanIt, force);
+    NMRDKitUpdateStereo(mol);
   }
 
   SmilesWriteParams ps;
@@ -1034,9 +1369,7 @@ std::string TautomerHash(RWMol *mol, bool proto, bool useCXSmiles,
   MolOps::assignRadicals(*mol);
   // we may have just destroyed some stereocenters/bonds
   // clean that up:
-  bool cleanIt = true;
-  bool force = true;
-  MolOps::assignStereochemistry(*mol, cleanIt, force);
+  NMRDKitUpdateStereo(mol);
   result = convertToSmilesWithCXFlags(*mol, useCXSmiles, cxFlagsToSkip);
   if (!proto) {
     sprintf(buffer, "_%d_%d", hcount, charge);
@@ -1150,9 +1483,7 @@ std::string ExtendedMurckoScaffold(RWMol *mol, bool useCXSmiles,
 
   // we may have just destroyed some stereocenters/bonds
   // clean that up:
-  bool cleanIt = true;
-  bool force = true;
-  MolOps::assignStereochemistry(*mol, cleanIt, force);
+  NMRDKitUpdateStereo(mol);
 
   std::string result;
   result = convertToSmilesWithCXFlags(*mol, useCXSmiles, cxFlagsToSkip);
@@ -1166,8 +1497,11 @@ std::string MurckoScaffoldHash(RWMol *mol, bool useCXSmiles,
                                unsigned cxFlagsToSkip = 0) {
   PRECONDITION(mol, "bad molecule");
   std::vector<Atom *> for_deletion;
+  // for each atom, the bonds to it that are being replaced by implicit Hs:
+  std::vector<std::pair<Atom *, std::vector<const Bond *>>> removed_bonds;
   do {
     for_deletion.clear();
+    removed_bonds.clear();
     for (auto aptr : mol->atoms()) {
       unsigned int deg = aptr->getDegree();
       if (deg < 2) {
@@ -1176,6 +1510,14 @@ std::string MurckoScaffoldHash(RWMol *mol, bool useCXSmiles,
                    aptr->getOwningMol().getAtomBonds(aptr))) {
             auto bptr = (aptr->getOwningMol())[nbri];
             Atom *nbr = bptr->getOtherAtom(aptr);
+            auto it = std::find_if(
+                removed_bonds.begin(), removed_bonds.end(),
+                [nbr](const auto &entry) { return entry.first == nbr; });
+            if (it == removed_bonds.end()) {
+              removed_bonds.emplace_back(nbr, std::vector<const Bond *>());
+              it = std::prev(removed_bonds.end());
+            }
+            it->second.push_back(bptr);
             unsigned int hcount = nbr->getTotalNumHs(false);
             nbr->setNumExplicitHs(hcount + NMRDKitBondGetOrder(bptr));
             nbr->setNoImplicit(true);
@@ -1183,6 +1525,12 @@ std::string MurckoScaffoldHash(RWMol *mol, bool useCXSmiles,
         }
         for_deletion.push_back(aptr);
       }
+    }
+    // The bonds are only removed from the molecule once the batch edit is
+    // committed, so the chirality of each atom has to be updated for all of
+    // its removed bonds at once, relative to its current bond order:
+    for (const auto &[nbr, bnds] : removed_bonds) {
+      NMRDKitFixChiralityForBondsMovedToEnd(nbr, bnds);
     }
     mol->beginBatchEdit();
     for (auto &i : for_deletion) {
@@ -1194,9 +1542,9 @@ std::string MurckoScaffoldHash(RWMol *mol, bool useCXSmiles,
 
   // we may have just destroyed some stereocenters/bonds
   // clean that up:
-  bool cleanIt = true;
-  bool force = true;
-  MolOps::assignStereochemistry(*mol, cleanIt, force);
+  NMRDKitUpdateStereo(mol);
+  NMRDKitCanonicalizeNonTetrahedralStereo(*mol, useCXSmiles,
+                                          cxFlagsToSkip);
 
   std::string result;
   result = convertToSmilesWithCXFlags(*mol, useCXSmiles, cxFlagsToSkip);
@@ -1346,6 +1694,11 @@ std::string RegioisomerHash(RWMol *mol, bool useCXSmiles,
       bptr = mol->getBondWithIdx(i);
       Atom *beg = bptr->getBeginAtom();
       Atom *end = bptr->getEndAtom();
+      // the bond is about to be replaced on each of its atoms by either an
+      // implicit H or a new bond to a dummy atom, both of which come after
+      // the atom's remaining bonds:
+      NMRDKitFixChiralityForBondMovedToEnd(beg, bptr);
+      NMRDKitFixChiralityForBondMovedToEnd(end, bptr);
       mol->removeBond(bptr->getBeginAtomIdx(), bptr->getEndAtomIdx());
       ClearEZStereo(beg);
       ClearEZStereo(end);
@@ -1375,9 +1728,9 @@ std::string RegioisomerHash(RWMol *mol, bool useCXSmiles,
 
   // we may have just destroyed some stereocenters/bonds
   // clean that up:
-  bool cleanIt = true;
-  bool force = true;
-  MolOps::assignStereochemistry(*mol, cleanIt, force);
+  NMRDKitUpdateStereo(mol);
+  NMRDKitCanonicalizeNonTetrahedralStereo(*mol, useCXSmiles,
+                                          cxFlagsToSkip);
 
   auto result = convertToSmilesWithCXFlags(*mol, useCXSmiles, cxFlagsToSkip);
   if (useCXSmiles) {
