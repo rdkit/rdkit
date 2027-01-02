@@ -1855,6 +1855,15 @@ std::string get_sgroup_hierarchy_block(const ROMol &mol) {
   }
 }
 
+// XBHEAD and XBCORR are set from the SGroup block of a mol file, so they may
+// name bonds which are not in the molecule
+bool crossingBondsInRange(const std::vector<unsigned int> &crossings,
+                          const std::vector<unsigned int> &bondOrder) {
+  return std::all_of(
+      crossings.begin(), crossings.end(),
+      [&bondOrder](unsigned int idx) { return idx < bondOrder.size(); });
+}
+
 std::string get_sgroup_polymer_block(
     const ROMol &mol, const std::vector<unsigned int> &atomOrder,
     const std::vector<unsigned int> &bondOrder) {
@@ -1925,7 +1934,8 @@ std::string get_sgroup_polymer_block(
       res << ":";
       std::vector<unsigned int> headCrossings;
       if (sg.getPropIfPresent("XBHEAD", headCrossings) &&
-          headCrossings.size() > 1) {
+          headCrossings.size() > 1 &&
+          crossingBondsInRange(headCrossings, bondOrder)) {
         for (auto v : headCrossings) {
           res << bondOrder[v] << ",";
         }
@@ -1935,7 +1945,8 @@ std::string get_sgroup_polymer_block(
       res << ":";
       std::vector<unsigned int> tailCrossings;
       if (sg.getPropIfPresent("XBCORR", tailCrossings) &&
-          tailCrossings.size() > 2) {
+          tailCrossings.size() > 2 &&
+          crossingBondsInRange(tailCrossings, bondOrder)) {
         for (unsigned int i = 1; i < tailCrossings.size(); i += 2) {
           res << bondOrder[tailCrossings[i]] << ",";
         }

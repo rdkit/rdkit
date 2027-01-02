@@ -592,6 +592,46 @@ M  END''')
     sgs[0].ClearAttachPoints()
     self.assertEqual(len(sgs[0].GetAttachPoints()), 0)
 
+  def testCrossingBondsOutOfRange(self):
+    mb = """
+     RDKit          2D
+
+  0  0  0  0  0  0  0  0  0  0999 V3000
+M  V30 BEGIN CTAB
+M  V30 COUNTS 5 4 1 0 0
+M  V30 BEGIN ATOM
+M  V30 1 C 0.0 0.0 0.0 0
+M  V30 2 C 1.0 0.0 0.0 0
+M  V30 3 C 2.0 0.0 0.0 0
+M  V30 4 C 3.0 0.0 0.0 0
+M  V30 5 C 4.0 0.0 0.0 0
+M  V30 END ATOM
+M  V30 BEGIN BOND
+M  V30 1 1 1 2
+M  V30 2 1 2 3
+M  V30 3 1 3 4
+M  V30 4 1 4 5
+M  V30 END BOND
+M  V30 BEGIN SGROUP
+M  V30 1 SRU 0 ATOMS=(2 2 3) XBONDS=(2 1 3) CONNECT=HT LABEL=n XBHEAD=(2 1 3) XBCORR=(4 1 3 1 3)
+M  V30 END SGROUP
+M  V30 END CTAB
+M  END
+"""
+    mol = Chem.MolFromMolBlock(mb)
+    self.assertIsNotNone(mol)
+    self.assertEqual(len(Chem.GetMolSubstanceGroups(mol)), 1)
+    self.assertIn("Sg:n:1,2:n:ht:0,2:2,2:", Chem.MolToCXSmiles(mol))
+
+    # bond 0 is not in the molecule and neither is bond 777777
+    for bad in (mb.replace("XBHEAD=(2 1 3)", "XBHEAD=(2 0 0)"),
+                mb.replace("XBCORR=(4 1 3 1 3)", "XBCORR=(4 1 777777 1 3)")):
+      self.assertIsNone(Chem.MolFromMolBlock(bad))
+      mol = Chem.MolFromMolBlock(bad, strictParsing=False)
+      self.assertIsNotNone(mol)
+      self.assertEqual(len(Chem.GetMolSubstanceGroups(mol)), 0)
+      self.assertNotIn("Sg:", Chem.MolToCXSmiles(mol))
+
   def testCreateDataSGroup(self):
     mol = Chem.MolFromSmiles('CC(=O)O')
     sg = Chem.CreateMolDataSubstanceGroup(mol, "pKa", "4.5")
