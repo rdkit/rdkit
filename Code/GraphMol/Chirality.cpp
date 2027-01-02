@@ -1740,6 +1740,8 @@ std::pair<bool, bool> isAtomPotentialChiralCenter(
   return std::make_pair(legalCenter, hasDupes);
 }
 
+void rerankAtoms(const ROMol &mol, UINT_VECT &ranks);
+
 // returns a pair:
 //   1) are there unassigned stereoatoms
 //   2) did we assign any?
@@ -1761,12 +1763,35 @@ std::pair<bool, bool> assignAtomChiralCodes(ROMol &mol, UINT_VECT &ranks,
     if (flagPossibleStereoCenters ||
         (tag != Atom::CHI_UNSPECIFIED && tag != Atom::CHI_OTHER)) {
       if (atom->hasProp(common_properties::_CIPCode)) {
+        if (flagPossibleStereoCenters) {
+          atom->setProp(common_properties::_ChiralityPossible, 1);
+        }
         continue;
       }
 
       if (!ranks.size()) {
         //  if we need to, get the "CIP" ranking of each atom:
         assignAtomCIPRanks(mol, ranks);
+        bool hasExistingStereo = false;
+        for (const auto *checkAtom : mol.atoms()) {
+          if (checkAtom->hasProp(common_properties::_CIPCode)) {
+            hasExistingStereo = true;
+            break;
+          }
+        }
+        if (!hasExistingStereo) {
+          for (const auto *checkBond : mol.bonds()) {
+            if (checkBond->getBondType() == Bond::DOUBLE &&
+                (checkBond->getStereo() == Bond::STEREOE ||
+                 checkBond->getStereo() == Bond::STEREOZ)) {
+              hasExistingStereo = true;
+              break;
+            }
+          }
+        }
+        if (hasExistingStereo) {
+          rerankAtoms(mol, ranks);
+        }
       }
       small_vector<std::pair<int, int>, 4> nbrs;
       // note that hasDupes is only evaluated if legalCenter==true
@@ -2959,7 +2984,9 @@ namespace MolOps {
 
 void assignStereochemistry(ROMol &mol, bool cleanIt, bool force,
                            bool flagPossibleStereoCenters) {
-  if (!force && mol.hasProp(common_properties::_StereochemDone)) {
+  if (!force && mol.hasProp(common_properties::_StereochemDone) &&
+      (!flagPossibleStereoCenters ||
+       mol.hasProp(Chirality::_PossibleChiralityDone))) {
     return;
   }
 
@@ -2973,6 +3000,11 @@ void assignStereochemistry(ROMol &mol, bool cleanIt, bool force,
     Chirality::legacyStereoPerception(mol, cleanIt, flagPossibleStereoCenters);
   }
   mol.setProp(common_properties::_StereochemDone, 1, true);
+  if (flagPossibleStereoCenters) {
+    mol.setProp(Chirality::_PossibleChiralityDone, 1, true);
+  } else if (mol.hasProp(Chirality::_PossibleChiralityDone)) {
+    mol.clearProp(Chirality::_PossibleChiralityDone);
+  }
 }
 
 // Find bonds than can be cis/trans in a molecule and mark them as
@@ -3455,6 +3487,9 @@ void assignChiralTypesFrom3D(ROMol &mol, int confId, bool replaceExistingTags) {
   if (mol.hasProp(common_properties::_StereochemDone)) {
     mol.clearProp(common_properties::_StereochemDone);
   }
+  if (mol.hasProp(Chirality::_PossibleChiralityDone)) {
+    mol.clearProp(Chirality::_PossibleChiralityDone);
+  }
 
   auto allowNontetrahedralStereo = Chirality::getAllowNontetrahedralChirality();
 
@@ -3573,6 +3608,9 @@ void assignChiralTypesFromMolParity(ROMol &mol, bool replaceExistingTags) {
   // that we go again.
   if (mol.hasProp(common_properties::_StereochemDone)) {
     mol.clearProp(common_properties::_StereochemDone);
+  }
+  if (mol.hasProp(Chirality::_PossibleChiralityDone)) {
+    mol.clearProp(Chirality::_PossibleChiralityDone);
   }
   // Atom-based parity
   // Number the atoms surrounding the stereo center with 1, 2, 3, and 4
@@ -3885,6 +3923,9 @@ void assignChiralTypesFromBondDirs(ROMol &mol, const int confId,
 void removeStereochemistry(ROMol &mol) {
   if (mol.hasProp(common_properties::_StereochemDone)) {
     mol.clearProp(common_properties::_StereochemDone);
+  }
+  if (mol.hasProp(Chirality::_PossibleChiralityDone)) {
+    mol.clearProp(Chirality::_PossibleChiralityDone);
   }
   for (auto atom : mol.atoms()) {
     atom->setChiralTag(Atom::CHI_UNSPECIFIED);

@@ -9,6 +9,7 @@
 //
 
 #include <GraphMol/RDKitBase.h>
+#include <GraphMol/Chirality.h>
 #include <GraphMol/MolPickler.h>
 #include <GraphMol/Bridgeheads.h>
 #include <GraphMol/Descriptors/MolDescriptors.h>
@@ -479,7 +480,8 @@ unsigned int calcNumBridgeheadAtoms(const ROMol &mol,
 
 namespace {
 bool hasStereoAssigned(const ROMol &mol) {
-  return mol.hasProp(common_properties::_StereochemDone);
+  return mol.hasProp(common_properties::_StereochemDone) &&
+         mol.hasProp(Chirality::_PossibleChiralityDone);
 }
 }  // namespace
 const std::string NumAtomStereoCentersVersion = "1.0.1";

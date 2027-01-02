@@ -12,6 +12,9 @@
 
 #include <RDGeneral/Exceptions.h>
 #include <GraphMol/RDKitBase.h>
+#include <GraphMol/Chirality.h>
+#include <GraphMol/MolPickler.h>
+#include <GraphMol/test_fixtures.h>
 #include <GraphMol/FileParsers/FileParsers.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
@@ -1656,5 +1659,95 @@ TEST_CASE("SA score") {
     CHECK_THROWS_AS(Descriptors::SAScoreFragmentTable(truncatedPath),
                     ValueErrorException);
     std::remove(truncatedPath.c_str());
+  }
+}
+
+TEST_CASE(
+    "GitHub #7917: stereocenter counts after default pickling and AssignStereochemistry") {
+  auto mol = "OCC1OCOC2COCOC12"_smiles;
+  REQUIRE(mol);
+  MolOps::assignStereochemistry(*mol);
+  REQUIRE(Descriptors::numAtomStereoCenters(*mol) == 3);
+  REQUIRE(Descriptors::numUnspecifiedAtomStereoCenters(*mol) == 3);
+
+  SECTION("default NoProps pickle followed by default assignStereochemistry") {
+    std::string pkl;
+    MolPickler::pickleMol(*mol, pkl);
+    RWMol unpickled(pkl);
+    // Default flagPossibleStereoCenters=false sets _StereochemDone without
+    // setting _ChiralityPossible on atoms.
+    MolOps::assignStereochemistry(unpickled);
+    CHECK(Descriptors::numAtomStereoCenters(unpickled) == 3);
+    CHECK(Descriptors::numUnspecifiedAtomStereoCenters(unpickled) == 3);
+
+    // Calling assignStereochemistry with flagPossibleStereoCenters=true and
+    // force=false must still populate _ChiralityPossible on atoms.
+    MolOps::assignStereochemistry(unpickled, false, false, true);
+    unsigned int flagged = 0;
+    for (const auto *atom : unpickled.atoms()) {
+      if (atom->hasProp(common_properties::_ChiralityPossible)) {
+        ++flagged;
+      }
+    }
+    CHECK(flagged == 3);
+  }
+
+  SECTION("MolProps-only pickle without AtomProps") {
+    std::string pkl;
+    MolPickler::pickleMol(*mol, pkl,
+                          PicklerOps::MolProps | PicklerOps::PrivateProps |
+                              PicklerOps::ComputedProps);
+    RWMol unpickled(pkl);
+    CHECK(Descriptors::numAtomStereoCenters(unpickled) == 3);
+    CHECK(Descriptors::numUnspecifiedAtomStereoCenters(unpickled) == 3);
+  }
+
+  SECTION("specified stereocenters across default and legacy perception") {
+    for (bool useLegacy : {false, true}) {
+      UseLegacyStereoPerceptionFixture fx(useLegacy);
+      auto spec = "C[C@H](F)Cl"_smiles;
+      REQUIRE(spec);
+      std::string pkl;
+      MolPickler::pickleMol(*spec, pkl);
+      RWMol unpickled(pkl);
+      MolOps::assignStereochemistry(unpickled);
+      MolOps::assignStereochemistry(unpickled, false, false, true);
+      CHECK(Descriptors::numAtomStereoCenters(unpickled) == 1);
+      CHECK(Descriptors::numUnspecifiedAtomStereoCenters(unpickled) == 0);
+
+      auto pseudo = "C[C@H](F)C(C)[C@H](F)C"_smiles;
+      REQUIRE(pseudo);
+      REQUIRE(Descriptors::numAtomStereoCenters(*pseudo) == 3);
+      std::string pseudoPkl;
+      MolPickler::pickleMol(*pseudo, pseudoPkl);
+      RWMol pseudoUnpickled(pseudoPkl);
+      MolOps::assignStereochemistry(pseudoUnpickled);
+      MolOps::assignStereochemistry(pseudoUnpickled, false, false, true);
+      CHECK(Descriptors::numAtomStereoCenters(pseudoUnpickled) == 3);
+      CHECK(Descriptors::numUnspecifiedAtomStereoCenters(pseudoUnpickled) == 1);
+    }
+  }
+
+  SECTION("cleanIt + force assignStereochemistry without pickling") {
+    for (bool useLegacy : {false, true}) {
+      UseLegacyStereoPerceptionFixture fx(useLegacy);
+      auto spec = "C[C@H](F)Cl"_smiles;
+      REQUIRE(spec);
+      REQUIRE(Descriptors::numAtomStereoCenters(*spec) == 1);
+      // cleanIt=true, force=true with default flagPossibleStereoCenters=false
+      // clears _ChiralityPossible on atoms while leaving _StereochemDone set,
+      // and must also clear _PossibleChiralityDone so subsequent descriptor
+      // calls re-flag possible stereocenters.
+      MolOps::assignStereochemistry(*spec, true, true);
+      CHECK(Descriptors::numAtomStereoCenters(*spec) == 1);
+      CHECK(Descriptors::numUnspecifiedAtomStereoCenters(*spec) == 0);
+
+      auto unspec = "OCC1OCOC2COCOC12"_smiles;
+      REQUIRE(unspec);
+      REQUIRE(Descriptors::numAtomStereoCenters(*unspec) == 3);
+      MolOps::assignStereochemistry(*unspec, true, true);
+      CHECK(Descriptors::numAtomStereoCenters(*unspec) == 3);
+      CHECK(Descriptors::numUnspecifiedAtomStereoCenters(*unspec) == 3);
+    }
   }
 }
