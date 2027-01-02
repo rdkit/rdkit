@@ -75,6 +75,9 @@ endif (RDK_BUILD_CPP_TESTS)
 rdkit_catch_test(dictTestsCatch catch_dict.cpp
         LINK_LIBRARIES RDGeneral)
 
+rdkit_catch_test(invariantTestsCatch catch_invariant.cpp
+        LINK_LIBRARIES RDGeneral)
+
 rdkit_catch_test(logTestsCatch catch_logs.cpp
         LINK_LIBRARIES RDGeneral)
 

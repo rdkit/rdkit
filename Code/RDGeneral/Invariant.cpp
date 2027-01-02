@@ -26,6 +26,17 @@ std::ostream &operator<<(std::ostream &s, const Invariant &inv) {
   return s << inv.toString().c_str();
 }
 
+void throwInvariant(const char *prefix, const char *mess, const char *expr,
+                    const char *file, int line) {
+  const Invariant inv(prefix, mess, expr, file, line);
+  BOOST_LOG(rdErrorLog) << "\n\n****\n" << inv << "****\n" << std::endl;
+  throw inv;
+}
+void throwInvariant(const char *prefix, const std::string &mess,
+                    const char *expr, const char *file, int line) {
+  throwInvariant(prefix, mess.c_str(), expr, file, line);
+}
+
 std::string Invariant::toString() const {
   std::string line = std::to_string(this->getLine());
 

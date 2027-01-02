@@ -14,11 +14,13 @@
 #define __RD_INVARIANT_H__
 
 #include <cassert>
+#include <sstream>
 #include <string>
 #include <stdexcept>
 
 #include "BoostStartInclude.h"
 #include <RDGeneral/RDLog.h>
+#include <boost/config.hpp>
 #include "BoostEndInclude.h"
 
 #ifdef RDDEBUG
@@ -87,6 +89,31 @@ class RDKIT_RDGENERAL_EXPORT Invariant : public std::runtime_error {
 };
 RDKIT_RDGENERAL_EXPORT std::ostream &operator<<(std::ostream &s,
                                                 const Invariant &inv);
+
+//! \name Log an Invariant and throw it
+//! The checks below call these, which keeps the code that reports an error out
+//! of the functions that make the checks, so that the compiler can inline them.
+//! @{
+[[noreturn]] RDKIT_RDGENERAL_EXPORT void throwInvariant(const char *prefix,
+                                                        const char *mess,
+                                                        const char *expr,
+                                                        const char *file,
+                                                        int line);
+[[noreturn]] RDKIT_RDGENERAL_EXPORT void throwInvariant(const char *prefix,
+                                                        const std::string &mess,
+                                                        const char *expr,
+                                                        const char *file,
+                                                        int line);
+//! \c parts are the values and operators of the comparison that failed.
+template <class... Parts>
+[[noreturn]] BOOST_NOINLINE void throwRangeError(const char *name,
+                                                 const char *file, int line,
+                                                 Parts... parts) {
+  std::stringstream comparison;
+  (comparison << ... << parts);
+  throwInvariant("Range Error", name, comparison.str().c_str(), file, line);
+}
+//! @}
 }  // end of namespace Invar
 
 #define ASSERT_INVARIANT(expr, mess) assert(expr)
@@ -97,64 +124,43 @@ RDKIT_RDGENERAL_EXPORT std::ostream &operator<<(std::ostream &s,
 
 #if INVARIANT_EXCEPTION_METHOD
 
-#define CHECK_INVARIANT(expr, mess)                                        \
-  if (!(expr)) {                                                           \
-    Invar::Invariant inv("Invariant Violation", mess, #expr, __FILE__,     \
-                         __LINE__);                                        \
-    BOOST_LOG(rdErrorLog) << "\n\n****\n" << inv << "****\n" << std::endl; \
-    throw inv;                                                             \
+#define CHECK_INVARIANT(expr, mess)                                     \
+  if (!(expr)) {                                                        \
+    Invar::throwInvariant("Invariant Violation", mess, #expr, __FILE__, \
+                          __LINE__);                                    \
   }
 
-#define PRECONDITION(expr, mess)                                           \
-  if (!(expr)) {                                                           \
-    Invar::Invariant inv("Pre-condition Violation", mess, #expr, __FILE__, \
-                         __LINE__);                                        \
-    BOOST_LOG(rdErrorLog) << "\n\n****\n" << inv << "****\n" << std::endl; \
-    throw inv;                                                             \
-  }
-
-#define POSTCONDITION(expr, mess)                                           \
+#define PRECONDITION(expr, mess)                                            \
   if (!(expr)) {                                                            \
-    Invar::Invariant inv("Post-condition Violation", mess, #expr, __FILE__, \
-                         __LINE__);                                         \
-    BOOST_LOG(rdErrorLog) << "\n\n****\n" << inv << "****\n" << std::endl;  \
-    throw inv;                                                              \
+    Invar::throwInvariant("Pre-condition Violation", mess, #expr, __FILE__, \
+                          __LINE__);                                        \
   }
 
-#define UNDER_CONSTRUCTION(fn)                                           \
-  Invar::Invariant inv("Incomplete Code",                                \
-                       "This routine is still under development", fn,    \
-                       __FILE__, __LINE__);                              \
-  BOOST_LOG(rdErrorLog) << "\n\n****\n" << inv << "****\n" << std::endl; \
-  throw inv;
-
-#define RANGE_CHECK(lo, x, hi)                                              \
-  if ((lo) > (hi) || (x) < (lo) || (x) > (hi)) {                            \
-    std::stringstream errstr;                                               \
-    errstr << lo << " <= " << x << " <= " << hi;                            \
-    Invar::Invariant inv("Range Error", #x, errstr.str().c_str(), __FILE__, \
-                         __LINE__);                                         \
-    BOOST_LOG(rdErrorLog) << "\n\n****\n" << inv << "****\n" << std::endl;  \
-    throw inv;                                                              \
+#define POSTCONDITION(expr, mess)                                            \
+  if (!(expr)) {                                                             \
+    Invar::throwInvariant("Post-condition Violation", mess, #expr, __FILE__, \
+                          __LINE__);                                         \
   }
 
-#define URANGE_CHECK(x, hi)                                                 \
-  if (x >= (hi)) {                                                          \
-    std::stringstream errstr;                                               \
-    errstr << x << " < " << hi;                                             \
-    Invar::Invariant inv("Range Error", #x, errstr.str().c_str(), __FILE__, \
-                         __LINE__);                                         \
-    BOOST_LOG(rdErrorLog) << "\n\n****\n" << inv << "****\n" << std::endl;  \
-    throw inv;                                                              \
+#define UNDER_CONSTRUCTION(fn)                                         \
+  Invar::throwInvariant("Incomplete Code",                             \
+                        "This routine is still under development", fn, \
+                        __FILE__, __LINE__);
+
+#define RANGE_CHECK(lo, x, hi)                                                 \
+  if ((lo) > (hi) || (x) < (lo) || (x) > (hi)) {                               \
+    Invar::throwRangeError(#x, __FILE__, __LINE__, lo, " <= ", x, " <= ", hi); \
   }
 
-#define TEST_ASSERT(expr)                                                  \
-  if (!(expr)) {                                                           \
-    Invar::Invariant inv("Test Assert", "Expression Failed: ", #expr,      \
-                         __FILE__, __LINE__);                              \
-    BOOST_LOG(rdErrorLog) << "\n\n****\n" << inv << "****\n" << std::endl; \
-    ;                                                                      \
-    throw inv;                                                             \
+#define URANGE_CHECK(x, hi)                                       \
+  if (x >= (hi)) {                                                \
+    Invar::throwRangeError(#x, __FILE__, __LINE__, x, " < ", hi); \
+  }
+
+#define TEST_ASSERT(expr)                                              \
+  if (!(expr)) {                                                       \
+    Invar::throwInvariant("Test Assert", "Expression Failed: ", #expr, \
+                          __FILE__, __LINE__);                         \
   }
 
 #elif INVARIANT_ASSERT_METHOD
