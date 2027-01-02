@@ -12,4 +12,7 @@ rdkit_headers(MarvinParser.h
 rdkit_test(testMrvToMol testMrvToMol.cpp
            LINK_LIBRARIES MarvinParser FileParsers SubstructMatch )
 
+rdkit_catch_test(marvinParserCatchTest marvin_catch.cpp
+           LINK_LIBRARIES MarvinParser FileParsers SmilesParse )
+
 
