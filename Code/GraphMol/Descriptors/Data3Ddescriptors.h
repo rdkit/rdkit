@@ -35,13 +35,16 @@
 #define DATA3DDESCRIPTORS_2017
 
 class RDKIT_DESCRIPTORS_EXPORT Data3Ddescriptors {
+ public:
+  static constexpr int tableSize = 110;
+
  private:
-  static double mw[110];
-  static double vdW[110];
-  static double neg[110];
-  static double pol[110];
-  static double ionpol[110];
-  static double rcov[110];
+  static double mw[tableSize];
+  static double vdW[tableSize];
+  static double neg[tableSize];
+  static double pol[tableSize];
+  static double ionpol[tableSize];
+  static double rcov[tableSize];
 
  public:
   Data3Ddescriptors();
