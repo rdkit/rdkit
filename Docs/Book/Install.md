@@ -128,7 +128,7 @@ the Boost wrappers are built by default.  In order to build the nanobind wrapper
 to your conda environment:
 
 ```
-conda install -c conda-forge nanobind 
+conda install -c conda-forge "nanobind>=3,<4"
 ```
 
 The cmake command needs to be modified to turn off the default Boost build and instead use nanobind:
