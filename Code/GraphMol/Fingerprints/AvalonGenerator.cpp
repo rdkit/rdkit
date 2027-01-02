@@ -1623,8 +1623,8 @@ int countScaffoldFeatures(AvalonState &state,
    * the             */
   /* previously collected length_matrix. */
   if (!as_query && (which_bits & (USE_NON_SSS_BITS))) {
-    std::vector<int> extcon(nAtoms, 0);
-    std::vector<int> extcon2(nAtoms, 0);
+    std::vector<std::uint64_t> extcon(nAtoms, 0);
+    std::vector<std::uint64_t> extcon2(nAtoms, 0);
     seed = NON_SSS_SEED;
     /* initialized extended connectivity */
     ap = state.atoms.data();
@@ -1645,8 +1645,8 @@ int countScaffoldFeatures(AvalonState &state,
           continue;
         }
         extcon2[j] = atom_status[j] * 3 + (extcon[j] * 0xF);
-        int sum = 0;
-        int prod = 0;
+        std::uint64_t sum = 0;
+        std::uint64_t prod = 0;
         for (int jj = 0; jj < nbp[j].n_ligands; jj++) {
           // only propagate through ring bonds
           if (bond_status[nbp[j].bonds[jj]] <= 0) {
