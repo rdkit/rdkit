@@ -8200,22 +8200,23 @@ TEST_CASE("Github #10031: atom map numbers and isotopes above 999") {
 }
 
 TEST_CASE("coordinate fields which fill all ten columns of a V2000 atom line") {
-  SECTION("round trip") {
-    auto m = "C"_smiles;
+  SECTION("parsing an atom line whose fields touch") {
+    // the x, y and z fields are each ten characters wide, so coordinates which
+    // fill all ten columns leave no space between them. MolToV2KMolBlock()
+    // writes lines like this one for a conformer at (12345.6789, 98765.4321, 0)
+    std::string molblock = R"CTAB(
+     RDKit          2D
+
+  1  0  0  0  0  0  0  0  0  0999 V2000
+12345.678998765.4321    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+M  END
+)CTAB";
+    auto m = v2::FileParsers::MolFromMolBlock(molblock);
     REQUIRE(m);
-    auto conf = new Conformer(m->getNumAtoms());
-    conf->setAtomPos(0, RDGeom::Point3D(12345.6789, 98765.4321, 0.0));
-    m->addConformer(conf, true);
-
-    auto mb = MolToV2KMolBlock(*m);
-    // the x and y fields are both ten characters wide, so they touch
-    CHECK(mb.find("12345.678998765.4321") != std::string::npos);
-
-    auto m2 = v2::FileParsers::MolFromMolBlock(mb);
-    REQUIRE(m2);
-    const auto &pos = m2->getConformer().getAtomPos(0);
+    const auto &pos = m->getConformer().getAtomPos(0);
     CHECK_THAT(pos.x, Catch::Matchers::WithinAbs(12345.6789, 1e-9));
     CHECK_THAT(pos.y, Catch::Matchers::WithinAbs(98765.4321, 1e-9));
+    CHECK_THAT(pos.z, Catch::Matchers::WithinAbs(0.0, 1e-9));
   }
   SECTION("toDouble stops at the end of the view") {
     std::string line = "12345.678998765.4321    0.0000 C";

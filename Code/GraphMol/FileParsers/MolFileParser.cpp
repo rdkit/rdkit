@@ -133,12 +133,31 @@ double toDouble(const std::string_view input, bool acceptSpaces) {
       throw boost::bad_lexical_cast();
     }
   }
-  // unfortunately from_chars() with doubles didn't work on g++ until v11.1
-  // and the status with clang is hard to figure out... we remain old-school
-  // remove leading spaces
-  // atof() stops at a NUL, which a view onto a longer line does not have, so
-  // give it a terminated copy of this field and nothing else
-  double res = atof(std::string(input).c_str());
+  // remove leading spaces and a leading '+', neither of which from_chars()
+  // accepts
+  txt = input.data();
+  size_t sz = input.size();
+  while (sz > 0U && (*txt == ' ' || *txt == '+')) {
+    ++txt;
+    --sz;
+  }
+  // have we run off the end of the view?
+  if (sz < 1U) {
+    return 0.0;
+  }
+  double res = 0.0;
+#if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L
+  // from_chars() is handed both ends of the view, so the conversion stops at
+  // the end of the field
+  std::from_chars(txt, txt + sz, res);
+#else
+  // from_chars() with doubles didn't work on g++ until v11.1 and the status
+  // with clang is hard to figure out, so fall back to the old-school route.
+  // strtod() stops at a NUL, which a view onto a longer line does not have, so
+  // hand it a terminated copy of this field and nothing else
+  const std::string field(txt, sz);
+  res = std::strtod(field.c_str(), nullptr);
+#endif
   return res;
 }
 double toDouble(const std::string &input, bool acceptSpaces) {
