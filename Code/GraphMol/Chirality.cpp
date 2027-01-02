@@ -3528,7 +3528,16 @@ void assignChiralTypesFrom3D(ROMol &mol, int confId, bool replaceExistingTags) {
     auto v2 = *nbrs[1] - p0;
     auto v3 = *nbrs[2] - p0;
 
-    double chiralVol = v1.dotProduct(v2.crossProduct(v3));
+    double chiralVol;
+    if (nbrIdx == 4) {
+      auto v4 = *nbrs[3] - p0;
+      chiralVol = 0.25 * (v1.dotProduct(v2.crossProduct(v3)) -
+                          v1.dotProduct(v2.crossProduct(v4)) +
+                          v1.dotProduct(v3.crossProduct(v4)) -
+                          v2.dotProduct(v3.crossProduct(v4)));
+    } else {
+      chiralVol = v1.dotProduct(v2.crossProduct(v3));
+    }
     bool chiralitySet = false;
     if (chiralVol < -ZERO_VOLUME_TOL) {
       atom->setChiralTag(Atom::CHI_TETRAHEDRAL_CW);
@@ -3536,23 +3545,6 @@ void assignChiralTypesFrom3D(ROMol &mol, int confId, bool replaceExistingTags) {
     } else if (chiralVol > ZERO_VOLUME_TOL) {
       atom->setChiralTag(Atom::CHI_TETRAHEDRAL_CCW);
       chiralitySet = true;
-    } else if (nbrIdx == 4) {
-      // The first three neighbors are on the same plane as the chiral atom (or
-      // very close to it). If a 4th neighbor is present, let's see if this one
-      // determines a chiral volume
-
-      auto v4 = *nbrs[3] - p0;
-      // v4 would be in the opposite direction to v3
-      chiralVol = -v1.dotProduct(v2.crossProduct(v4));
-      if (chiralVol < -ZERO_VOLUME_TOL) {
-        atom->setChiralTag(Atom::CHI_TETRAHEDRAL_CW);
-        chiralitySet = true;
-      } else if (chiralVol > ZERO_VOLUME_TOL) {
-        atom->setChiralTag(Atom::CHI_TETRAHEDRAL_CCW);
-        chiralitySet = true;
-      } else {
-        atom->setChiralTag(Atom::CHI_UNSPECIFIED);
-      }
     } else {
       atom->setChiralTag(Atom::CHI_UNSPECIFIED);
     }
