@@ -31,6 +31,11 @@ Co5mos, İlker YILMAZ
   average atomic weight (e.g. 13C, 11C, 15N, 18F) are no longer collapsed onto
   the unlabeled atom, so Morgan fingerprint bit IDs for isotope-labeled
   molecules may change. Unlabeled molecules are unaffected (#7195).
+- The I-state atom weights used by the AUTOCORR2D, AUTOCORR3D, RDF, MORSE, WHIM
+  and GETAWAY descriptors were wrong for atoms with implicit hydrogens. The
+  I-state weighted values of molecules with implicit hydrogens are now
+  different; nothing changes if all hydrogens are explicit. To reflect this,
+  the version numbers of these descriptors have been increased.
 
 ## Code removed in this release:
 
