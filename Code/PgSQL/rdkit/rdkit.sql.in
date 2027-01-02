@@ -218,9 +218,8 @@ LANGUAGE C STRICT IMMUTABLE COST 100;
 CREATE OR REPLACE FUNCTION mol_from_smiles(text) 
 RETURNS mol 
 PARALLEL SAFE
-AS 'select mol_from_smiles($1::cstring);' 
-LANGUAGE SQL IMMUTABLE 
-RETURNS NULL ON NULL INPUT;
+AS 'MODULE_PATHNAME', 'mol_from_smiles_text'
+LANGUAGE C STRICT IMMUTABLE COST 100;
 
 CREATE CAST (text as mol) WITH FUNCTION mol_from_smiles(text) AS IMPLICIT;
 CREATE CAST (varchar as mol) WITH FUNCTION mol_from_smiles(text) AS IMPLICIT;
@@ -2116,14 +2115,14 @@ CREATE OR REPLACE FUNCTION fmcs_smiles(cstring, cstring)  -- find MCS in 'space'
 CREATE OR REPLACE FUNCTION fmcs_smiles(text, text)  -- find MCS in 'space' separated SMILES string
     RETURNS text
     PARALLEL SAFE
-    AS 'SELECT CAST( fmcs_smiles(CAST($1 AS CSTRING), CAST($2 AS CSTRING)) AS text);'
-    LANGUAGE SQL IMMUTABLE;
+    AS 'MODULE_PATHNAME', 'fmcs_smiles_text'
+    LANGUAGE C STRICT IMMUTABLE COST 100;
 
 CREATE OR REPLACE FUNCTION fmcs_smiles(text)  -- find MCS in 'space' separated SMILES string WITH default params
     RETURNS text
     PARALLEL SAFE
-    AS 'SELECT CAST( fmcs_smiles(CAST($1 AS CSTRING), CAST('''' AS CSTRING)) AS text);'
-    LANGUAGE SQL IMMUTABLE;
+    AS 'MODULE_PATHNAME', 'fmcs_smiles_text'
+    LANGUAGE C STRICT IMMUTABLE COST 100;
 
 --// fmcs_smiles aggregate function
 CREATE OR REPLACE FUNCTION fmcs_smiles_transition(text, text)

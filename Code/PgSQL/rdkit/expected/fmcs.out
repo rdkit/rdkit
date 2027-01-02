@@ -14,10 +14,21 @@ select fmcs(m) from pgmol where m@>'c1ncccc1';
 -- github #3687 : crash on bogus fmcs input
 select fmcs('q');
 ERROR:  findMCS: could not create molecule from SMILES 'q'
-CONTEXT:  SQL function "fmcs_smiles" statement 1
 select fmcs('p');
 ERROR:  findMCS: could not create molecule from SMILES 'p'
-CONTEXT:  SQL function "fmcs_smiles" statement 1
 select fmcs('C1CC');
 ERROR:  findMCS: could not create molecule from SMILES 'C1CC'
-CONTEXT:  SQL function "fmcs_smiles" statement 1
+set search_path = pg_catalog;
+select public.mol_from_smiles('CCO'::text), public.fmcs_smiles('CC CC'::text);
+ mol_from_smiles | fmcs_smiles 
+-----------------+-------------
+ CCO             | [#6]-[#6]
+(1 row)
+
+select public.fmcs_smiles('CCO CCN'::text), public.fmcs_smiles('CCO CCN'::text, '{"AtomCompare": "Any"}'::text);
+ fmcs_smiles |    fmcs_smiles    
+-------------+-------------------
+ [#6]-[#6]   | [#6]-[#6]-[#8,#7]
+(1 row)
+
+reset search_path;
