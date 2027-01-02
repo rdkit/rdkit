@@ -19,6 +19,7 @@
 #include <GraphMol/Chirality.h>
 #include <GraphMol/CIPLabeler/CIPLabeler.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <RDGeneral/BoostStartInclude.h>
 #include <boost/flyweight.hpp>
@@ -254,24 +255,25 @@ void getConnectivityInvariants(const ROMol &mol, std::vector<uint32_t> &invars,
                                bool includeRingMembership) {
   unsigned int nAtoms = mol.getNumAtoms();
   PRECONDITION(invars.size() >= nAtoms, "vector too small");
-  gboost::hash<std::vector<uint32_t>> vectHasher;
   for (unsigned int i = 0; i < nAtoms; ++i) {
     Atom const *atom = mol.getAtomWithIdx(i);
-    std::vector<uint32_t> components;
-    components.push_back(atom->getAtomicNum());
-    components.push_back(atom->getTotalDegree());
-    components.push_back(atom->getTotalNumHs(true));
-    components.push_back(atom->getFormalCharge());
+    std::array<uint32_t, 6> components;
+    unsigned int nComponents = 0;
+    components[nComponents++] = atom->getAtomicNum();
+    components[nComponents++] = atom->getTotalDegree();
+    components[nComponents++] = atom->getTotalNumHs(true);
+    components[nComponents++] = atom->getFormalCharge();
     int deltaMass = static_cast<int>(std::lround(
         atom->getMass() -
         PeriodicTable::getTable()->getAtomicWeight(atom->getAtomicNum())));
-    components.push_back(deltaMass);
+    components[nComponents++] = deltaMass;
 
     if (includeRingMembership &&
         atom->getOwningMol().getRingInfo()->numAtomRings(atom->getIdx())) {
-      components.push_back(1);
+      components[nComponents++] = 1;
     }
-    invars[i] = vectHasher(components);
+    invars[i] = gboost::hash_range(components.begin(),
+                                   components.begin() + nComponents);
   }
 }  // end of getConnectivityInvariants()
 

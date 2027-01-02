@@ -321,10 +321,10 @@ std::unique_ptr<FingerprintGenerator<std::uint64_t>> generatorFromJSON(
 }
 
 template <typename OutputType>
-std::unique_ptr<SparseIntVect<OutputType>>
-FingerprintGenerator<OutputType>::getFingerprintHelper(
+template <typename BitAdder>
+void FingerprintGenerator<OutputType>::generateBits(
     const ROMol &mol, FingerprintFuncArguments &args,
-    const std::uint64_t fpSize) const {
+    const std::uint64_t fpSize, BitAdder addBit) const {
   const ROMol *lmol = &mol;
   std::unique_ptr<ROMol> tmol;
   if (dp_fingerprintArguments->df_includeChirality &&
@@ -365,10 +365,9 @@ FingerprintGenerator<OutputType>::getFingerprintHelper(
       *lmol, dp_fingerprintArguments, args.fromAtoms, args.ignoreAtoms,
       args.confId, args.additionalOutput, atomInvariants.get(),
       bondInvariants.get(), hashResults);
-
-  // allocate the result
-  auto res = std::make_unique<SparseIntVect<OutputType>>(
-      fpSize ? fpSize : dp_atomEnvironmentGenerator->getResultSize());
+  // make sure that the environments are deleted even if addBit throws
+  std::vector<std::unique_ptr<AtomEnvironment<OutputType>>> ownedEnvironments(
+      atomEnvironments.begin(), atomEnvironments.end());
 
   // define a mersenne twister with customized parameters.
   // The standard parameters (used to create boost::mt19937)
@@ -399,7 +398,7 @@ FingerprintGenerator<OutputType>::getFingerprintHelper(
 
   // iterate over every atom environment and generate bit-ids that will make
   // up the fingerprint
-  for (const auto env : atomEnvironments) {
+  for (auto &env : ownedEnvironments) {
     OutputType seed = env->getBitId(dp_fingerprintArguments,
                                     atomInvariants.get(), bondInvariants.get(),
                                     args.additionalOutput, hashResults, fpSize);
@@ -408,7 +407,7 @@ FingerprintGenerator<OutputType>::getFingerprintHelper(
     if (fpSize != 0) {
       bitId %= fpSize;
     }
-    res->setVal(bitId, res->getVal(bitId) + 1);
+    addBit(bitId);
     if (args.additionalOutput) {
       env->updateAdditionalOutput(args.additionalOutput, bitId);
     }
@@ -422,17 +421,29 @@ FingerprintGenerator<OutputType>::getFingerprintHelper(
         if (fpSize != 0) {
           bitId %= fpSize;
         }
-        res->setVal(bitId, res->getVal(bitId) + 1);
+        addBit(bitId);
         if (args.additionalOutput) {
           env->updateAdditionalOutput(args.additionalOutput, bitId);
         }
       }
     }
-    delete env;
+    env.reset();
   }
+}
 
+template <typename OutputType>
+std::unique_ptr<SparseIntVect<OutputType>>
+FingerprintGenerator<OutputType>::getFingerprintHelper(
+    const ROMol &mol, FingerprintFuncArguments &args,
+    const std::uint64_t fpSize) const {
+  auto res = std::make_unique<SparseIntVect<OutputType>>(
+      fpSize ? fpSize : dp_atomEnvironmentGenerator->getResultSize());
+  generateBits(mol, args, fpSize, [&res](OutputType bitId) {
+    res->setVal(bitId, res->getVal(bitId) + 1);
+  });
   return res;
 }
+
 namespace {
 template <typename OutputType>
 void duplicateAdditionalOutputBit(AdditionalOutput &oldAO,
@@ -614,30 +625,32 @@ FingerprintGenerator<OutputType>::getFingerprint(
     origAO = args.additionalOutput;
     args.additionalOutput = &countSimulationOutput;
   }
-  auto tempResult = getFingerprintHelper(mol, args, effectiveSize);
 
   auto result =
       std::make_unique<ExplicitBitVect>(dp_fingerprintArguments->d_fpSize);
+  if (!dp_fingerprintArguments->df_countSimulation) {
+    generateBits(mol, args, effectiveSize,
+                 [&result](OutputType bitId) { result->setBit(bitId); });
+    return result;
+  }
+
+  auto tempResult = getFingerprintHelper(mol, args, effectiveSize);
   for (auto val : tempResult->getNonzeroElements()) {
-    if (dp_fingerprintArguments->df_countSimulation) {
-      for (unsigned int i = 0;
-           i < dp_fingerprintArguments->d_countBounds.size(); ++i) {
-        // for every bound in the d_countBounds in dp_fingerprintArguments,
-        // set a bit if the occurrence count is equal or higher than the bound
-        // for that bit
-        const auto &bounds_count = dp_fingerprintArguments->d_countBounds;
-        if (val.second >= static_cast<int>(bounds_count[i])) {
-          OutputType nBitId = val.first * bounds_count.size() + i;
-          result->setBit(nBitId);
-          if (args.additionalOutput) {
-            duplicateAdditionalOutputBit(*args.additionalOutput, *origAO,
-                                         static_cast<OutputType>(val.first),
-                                         nBitId);
-          }
+    for (unsigned int i = 0; i < dp_fingerprintArguments->d_countBounds.size();
+         ++i) {
+      // for every bound in the d_countBounds in dp_fingerprintArguments,
+      // set a bit if the occurrence count is equal or higher than the bound
+      // for that bit
+      const auto &bounds_count = dp_fingerprintArguments->d_countBounds;
+      if (val.second >= static_cast<int>(bounds_count[i])) {
+        OutputType nBitId = val.first * bounds_count.size() + i;
+        result->setBit(nBitId);
+        if (args.additionalOutput) {
+          duplicateAdditionalOutputBit(*args.additionalOutput, *origAO,
+                                       static_cast<OutputType>(val.first),
+                                       nBitId);
         }
       }
-    } else {
-      result->setBit(val.first);
     }
   }
 
