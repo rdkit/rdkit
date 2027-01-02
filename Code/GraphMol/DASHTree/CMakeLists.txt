@@ -24,7 +24,7 @@ if(EXISTS "${dashTree}")
 endif()
 if(RDK_INSTALL_DASH_TREE AND NOT EXISTS "${dashTree}")
   # a download that fails stops with the partial file, which no test reads
-  downloadAndCheckMD5("https://github.com/MTLehner/dash-trees/raw/v1/initial_test.dash"
+  downloadAndCheckMD5("https://raw.githubusercontent.com/MTLehner/dash-trees/v1/initial_test.dash"
                       "${dashTree}.part" "${dashTreeMD5}")
   file(RENAME "${dashTree}.part" "${dashTree}")
 endif()
