@@ -269,8 +269,8 @@ struct ArrowSubstructContents {
     unsigned int start;  // index of the first row
     // typed pointers to the columns of the batch.
     // n.b. StringArray is derived from BinaryArray
-    const arrow::BinaryArray *mols;
-    const arrow::FixedSizeBinaryArray *fps;
+    const arrow::BinaryArray *mols = nullptr;
+    const arrow::FixedSizeBinaryArray *fps = nullptr;
     std::vector<const arrow::StringArray *> keys;
   };
   struct Row {

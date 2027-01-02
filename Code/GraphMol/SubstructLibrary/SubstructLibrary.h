@@ -216,14 +216,14 @@ class RDKIT_SUBSTRUCTLIBRARY_EXPORT CachedSmilesMolHolder
     fingerprinter.
 
     See RDKit::FPHolder
-	
+
     Note: TrustedSmiles currently does not support CXSmiles
           use CachedSmilesMolHolder::addSmiles for cxsmiles support
-	  or use MolHolder or CachedMolHolder.
-	  
+          or use MolHolder or CachedMolHolder.
+
     Consequences of Trusted smiles:
-      - Because sanitization is not done on the molecule, this means that radical counts,
-         hybridization and conjugation are not supported for query.
+      - Because sanitization is not done on the molecule, this means that
+   radical counts, hybridization and conjugation are not supported for query.
       - In such cases use MolHolder, CachedMolHolder or CachedSmilesMolHolder
 
 
@@ -311,7 +311,6 @@ class RDKIT_SUBSTRUCTLIBRARY_EXPORT FPHolderBase {
     return AllProbeBitsMatch(query, *fps[idx]);
   }
 
-#ifndef SWIG
   //! Returns a function which can be called with the index of a molecule to
   //! determine whether or not the molecule passes the filter for the query.
   /*!
@@ -327,7 +326,6 @@ class RDKIT_SUBSTRUCTLIBRARY_EXPORT FPHolderBase {
     return
         [this, &query](unsigned int idx) { return passesFilter(idx, query); };
   }
-#endif
 
   //! Get the bit vector at the specified index (throws IndexError if out of
   //! range)
