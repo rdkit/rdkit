@@ -193,3 +193,94 @@ TEST_CASE("testBFGSOptimizationNegativeEnergy") {
   REQUIRE_THAT(oLoc[0], Catch::Matchers::WithinAbs(3.0, 1e-3));
   REQUIRE_THAT(oLoc[1], Catch::Matchers::WithinAbs(-1.0, 1e-3));
 }
+
+TEST_CASE("Github10100: linearSearch restores value when no step is taken") {
+  // Case 1: lambda < lambdaMin before any trial evaluation (0 evals).
+  // newVal must be restored to oldVal rather than keeping the initial value.
+  {
+    auto func = [](double *x) {
+      return 3.5 + 0.5 * (x[0] - 2.0) * (x[0] - 2.0);
+    };
+    auto gradFunc = [](double *x, double *grad) {
+      grad[0] = (x[0] - 2.0);
+      return 1.0;
+    };
+    double oldPt = 2.0 + 1e-8;
+    double oldVal = func(&oldPt);
+    double grad = 0.0;
+    gradFunc(&oldPt, &grad);
+    double dir = -grad;
+    double newPt = -111.0;
+    double newVal = 0.0;
+    int resCode = -1;
+    int evals = 0;
+    BFGSOpt::linearSearch(
+        1, &oldPt, oldVal, &grad, &dir, &newPt, newVal,
+        [&](double *x) {
+          ++evals;
+          return func(x);
+        },
+        1000.0, resCode);
+    REQUIRE(resCode == 1);
+    REQUIRE(evals == 0);
+    REQUIRE(newPt == oldPt);
+    REQUIRE_THAT(newVal, Catch::Matchers::WithinAbs(oldVal, 1e-12));
+
+    double pos = oldPt;
+    double funcVal = 0.0;
+    unsigned int numIters = 0;
+    RDKit::SnapshotVect snapshots;
+    int rc = BFGSOpt::minimize(1, &pos, 1e-4, numIters, funcVal, func, gradFunc,
+                               1, &snapshots);
+    REQUIRE(rc == 0);
+    REQUIRE(snapshots.size() == 1);
+    REQUIRE_THAT(funcVal, Catch::Matchers::WithinAbs(oldVal, 1e-12));
+    REQUIRE_THAT(snapshots.back().getEnergy(),
+                 Catch::Matchers::WithinAbs(oldVal, 1e-12));
+  }
+
+  // Case 2: trial step evaluated and rejected before backtracking exits.
+  // newVal must be restored to oldVal rather than keeping the rejected value.
+  {
+    constexpr double k = 1000.0;
+    auto func = [](double *x) {
+      return 3.5 + 0.5 * k * (x[0] - 2.0) * (x[0] - 2.0);
+    };
+    auto gradFunc = [](double *x, double *grad) {
+      grad[0] = k * (x[0] - 2.0);
+      return 1.0;
+    };
+    double oldPt = 2.0 + 5e-10;
+    double oldVal = func(&oldPt);
+    double grad = 0.0;
+    gradFunc(&oldPt, &grad);
+    double dir = -grad;
+    double newPt = -111.0;
+    double newVal = 0.0;
+    int resCode = -1;
+    int evals = 0;
+    BFGSOpt::linearSearch(
+        1, &oldPt, oldVal, &grad, &dir, &newPt, newVal,
+        [&](double *x) {
+          ++evals;
+          return func(x);
+        },
+        1000.0, resCode);
+    REQUIRE(resCode == 1);
+    REQUIRE(evals >= 1);
+    REQUIRE(newPt == oldPt);
+    REQUIRE_THAT(newVal, Catch::Matchers::WithinAbs(oldVal, 1e-15));
+
+    double pos = oldPt;
+    double funcVal = 0.0;
+    unsigned int numIters = 0;
+    RDKit::SnapshotVect snapshots;
+    int rc = BFGSOpt::minimize(1, &pos, 1e-4, numIters, funcVal, func, gradFunc,
+                               1, &snapshots);
+    REQUIRE(rc == 0);
+    REQUIRE(snapshots.size() == 1);
+    REQUIRE_THAT(funcVal, Catch::Matchers::WithinAbs(oldVal, 1e-15));
+    REQUIRE_THAT(snapshots.back().getEnergy(),
+                 Catch::Matchers::WithinAbs(oldVal, 1e-15));
+  }
+}
